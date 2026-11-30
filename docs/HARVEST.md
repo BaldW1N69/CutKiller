@@ -1,7 +1,7 @@
 # Récolte : briques réutilisables pour CutKiller
 
 Source : 5 archives open source (toutes sous licence MIT), importées dans `third_party/` **telles quelles**, licences et copyrights conservés.
-Rien n'est encore branché : c'est une base de travail à intégrer.
+Le noyau `cutkiller/` reprend déjà : transcription (claude-shorts), calage des bornes (claude-shorts), suppression des pauses (ghost-editor `autocut.py`), presets d'export (claude-shorts). Le reste est une base de travail à intégrer.
 
 ## Vue d'ensemble
 
