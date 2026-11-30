@@ -32,6 +32,18 @@ Rien n'est encore branché : c'est une base de travail à intégrer.
 
 Le pipeline complet de ghost-editor est décrit dans `third_party/ghost-editor/SKILL.md`, celui de claude-shorts dans `third_party/claude-shorts/SKILL.md`.
 
+## Moteur de transcription (Whisper)
+
+Le code source d'OpenAI Whisper (`openai-whisper` 20250625, MIT) n'est **pas** copié dans le dépôt : c'est exactement la version que ghost-editor épingle déjà, et elle s'installe avec `pip install openai-whisper==20250625`. Les trois moteurs déjà utilisés par les briques importées :
+
+| Moteur | Utilisé par | Cible |
+|---|---|---|
+| `faster-whisper` | claude-shorts | GPU NVIDIA (CUDA), repli CPU ; le plus rapide hors Mac |
+| `mlx-whisper` | ghost-editor | Mac Apple Silicon |
+| `openai-whisper` | ghost-editor (repli) | Référence, plus lent |
+
+Recommandation : faster-whisper comme moteur par défaut, mlx-whisper sur Mac, derrière une même interface qui produit un `words.json` mot à mot.
+
 ## Ce qui a été volontairement exclu
 
 - **ghost-editor** : `docs/media` et `docs/img` (16 Mo de GIF de démo) ; `library/models/face_landmarker.task` (3,7 Mo, modèle MediaPipe Apache-2.0, à télécharger) :
