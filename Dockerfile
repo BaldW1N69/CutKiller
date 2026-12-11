@@ -19,7 +19,7 @@ RUN ln -s /usr/local/lib/node_modules/corepack/dist/corepack.js /usr/local/bin/c
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg fontconfig ca-certificates \
-    xvfb xauth libgl1 libxi6 \
+    xvfb libgl1 libxi6 \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable
 
@@ -44,8 +44,11 @@ RUN cd workers && uv sync --locked --no-dev && rm -rf /root/.cache
 
 COPY . .
 # Virtual display: shader transitions (headless-gl) need an OpenGL context.
-RUN printf '#!/bin/sh\nexec xvfb-run -a /app/node_modules/.bin/tsx /app/packages/cli/src/main.ts "$@"\n' > /usr/local/bin/cutkiller \
+# Started by docker/with-display.sh, not xvfb-run (which hangs as PID 1).
+RUN install -m 755 docker/with-display.sh /usr/local/bin/with-display \
+ && printf '#!/bin/sh\nexec with-display /app/node_modules/.bin/tsx /app/packages/cli/src/main.ts "$@"\n' > /usr/local/bin/cutkiller \
  && chmod +x /usr/local/bin/cutkiller \
+ && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix \
  && useradd --create-home --uid 10001 cutkiller \
  && mkdir -p /models /work \
  && chmod 1777 /models /work
