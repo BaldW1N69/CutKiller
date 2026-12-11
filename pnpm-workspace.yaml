@@ -9,3 +9,8 @@ onlyBuiltDependencies:
 overrides:
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (via @modelcontextprotocol/sdk)
   cross-spawn: ^7.1.2
+  # gl@8 pins node-gyp 10 (tar, glob, minimatch advisories); node-gyp is only its build fallback.
+  gl>node-gyp: ^13.2.0
+  # Dev only (vitest): launch-editor / fs.allow advisories (vite <8.3.3), source-map-js DoS (<1.2.2).
+  vite: ^8.4.2
+  source-map-js: ^1.2.2

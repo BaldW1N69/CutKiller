@@ -15,9 +15,18 @@ describe("third-party URL guard", () => {
       "fd00::1",
       "fe80::1",
       "::ffff:127.0.0.1",
+      // IPv4 inside IPv6, as URL parsing writes it (hex): mapped, compatible, NAT64, 6to4.
+      "::ffff:7f00:1",
+      "::ffff:a9fe:a9fe",
+      "::7f00:1",
+      "64:ff9b::a9fe:a9fe",
+      "2002:c0a8:101::1",
+      "::",
+      "ff02::1",
+      "not-an-ip",
     ])
       expect(isPrivateAddress(ip), ip).toBe(true);
-    for (const ip of ["93.184.216.34", "172.66.153.86", "2606:4700::6810:1101"])
+    for (const ip of ["93.184.216.34", "172.66.153.86", "2606:4700::6810:1101", "::ffff:5db8:d822"])
       expect(isPrivateAddress(ip), ip).toBe(false);
   });
 
@@ -31,5 +40,8 @@ describe("third-party URL guard", () => {
     await expect(publicHttpsUrl("file:///etc/passwd", publicDns)).rejects.toThrow();
     await expect(publicHttpsUrl("https://intranet.example/a.mp4", privateDns)).rejects.toThrow();
     await expect(publicHttpsUrl("https://127.0.0.1/a.mp4", publicDns)).rejects.toThrow();
+    // A literal IPv6 host is normalised to hex by URL parsing: still refused.
+    await expect(publicHttpsUrl("https://[::ffff:127.0.0.1]/a.mp4", publicDns)).rejects.toThrow();
+    await expect(publicHttpsUrl("https://[::ffff:169.254.169.254]/latest", publicDns)).rejects.toThrow();
   });
 });

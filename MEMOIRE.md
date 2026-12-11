@@ -109,10 +109,12 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
    (skills `yt-script`, `ig-reel`, grille `docs/review/RUBRIC.md`).
 5. **Zooms motivés seulement** : auditer `packages/motion/src/emphasis.ts` contre la remarque « zooms sans sens ».
 6. **Qualité de sortie** : vérifier qu'aucune étape ne dégrade (débit, ré-encodages), forcer 1080p ; agrandissement IA en option.
-7. Choix des transitions GL par l'éditorial (aujourd'hui : listes des profils) ; scènes Motion Canvas ; diarisation pyannote ; Blender.
+7. Sécurité : épingler `revision=` des modèles Whisper/wav2vec2 (S7 de `docs/review/SECURITY-2026-12-11.md`).
+8. Choix des transitions GL par l'éditorial (aujourd'hui : listes des profils) ; scènes Motion Canvas ; diarisation pyannote ; Blender.
 
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-11 (3) | **Audit de sécurité** (`docs/review/SECURITY-2026-12-11.md`) : faille SSRF IPv6 corrigée, 29 avis de dépendances (via `gl`) et 7 de dev supprimés, sortie MCP `render` restreinte, studio durci. Reste ouvert : épingler les révisions des modèles HF (S7). Workers : 38 tests verts. | PR #12 |
 | 2026-12-11 (2) | **212 transitions GL** portées dans le compositeur TS (headless-gl, repli en fondu si pas d'OpenGL), commande `transitions`, contrôle `doctor`, CI et Docker sous Xvfb. Évaluation de 10 outils envoyés (§ 4). Plan : piste graphismes puis détourage (§ 6). | PR suivante |
 | 2026-12-11 | Consolidation des 11 branches dans `main` (base eager-faraday). Ajouts : Freesound (`sfx`), Jamendo, Pixabay, clés via `.env`, `doctor` liste les clés, outil MCP `find_sound`, `install.ps1` Windows, `docs/review/`, 4 skills de l'utilisateur. Analyse des 4 vidéos de référence (§ 3). 251 tests verts. | [#11](https://github.com/BaldW1N69/CutKiller/pull/11) fusionnée |
