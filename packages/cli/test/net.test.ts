@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPrivateAddress, publicHttpsUrl } from "../src/net";
+import { fetchTimed, isPrivateAddress, publicHttpsUrl } from "../src/net";
 
 describe("third-party URL guard", () => {
   it("knows private, local and metadata addresses", () => {
@@ -43,5 +43,21 @@ describe("third-party URL guard", () => {
     // A literal IPv6 host is normalised to hex by URL parsing: still refused.
     await expect(publicHttpsUrl("https://[::ffff:127.0.0.1]/a.mp4", publicDns)).rejects.toThrow();
     await expect(publicHttpsUrl("https://[::ffff:169.254.169.254]/latest", publicDns)).rejects.toThrow();
+  });
+});
+
+describe("fetchTimed", () => {
+  const silent: typeof fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+
+  it("gives up on a server that never answers", async () => {
+    await expect(fetchTimed(silent, "https://api.example.org/", {}, 20)).rejects.toThrow(/20|0\.02/);
+  });
+
+  it("returns the response of a server that answers", async () => {
+    const ok: typeof fetch = async () => new Response("ok");
+    expect(await (await fetchTimed(ok, "https://api.example.org/", {}, 20)).text()).toBe("ok");
   });
 });

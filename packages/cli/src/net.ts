@@ -87,6 +87,37 @@ export async function publicHttpsUrl(url: string, resolveHost: HostResolver = re
 /** FFmpeg reading a remote media: https only, never local files or other protocols. */
 export const REMOTE_INPUT_GUARD = ["-protocol_whitelist", "https,tls,tcp,crypto"];
 
+/** Longest wait for a remote server to answer: past it the request fails instead of hanging. */
+export const NET_TIMEOUT_MS = 30_000;
+
+/**
+ * fetch() that gives up when no response headers arrive within `ms`
+ * (a silent API used to block `auto --music` forever).
+ */
+export async function fetchTimed(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+  ms = NET_TIMEOUT_MS,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(
+    () =>
+      ctrl.abort(
+        new Error(tr(`no answer within ${ms / 1000} s: ${url}`, `pas de réponse en ${ms / 1000} s : ${url}`)),
+      ),
+    ms,
+  );
+  const signal = init.signal ? AbortSignal.any([init.signal, ctrl.signal]) : ctrl.signal;
+  try {
+    return await fetchImpl(url, { ...init, signal });
+  } catch (e) {
+    throw ctrl.signal.aborted ? ctrl.signal.reason : e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** fetch() of a third-party URL, every redirect checked again (at most 5). */
 export async function fetchPublic(
   url: string,
@@ -95,7 +126,7 @@ export async function fetchPublic(
   let current = url;
   for (let hop = 0; hop <= 5; hop++) {
     const target = await publicHttpsUrl(current, opts.resolveHost);
-    const res = await (opts.fetchImpl ?? fetch)(target, { ...opts.init, redirect: "manual" });
+    const res = await fetchTimed(opts.fetchImpl ?? fetch, target, { ...opts.init, redirect: "manual" });
     const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!location) return res;
     current = new URL(location, target).toString();

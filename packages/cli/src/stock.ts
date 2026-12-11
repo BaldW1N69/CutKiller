@@ -13,7 +13,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
 import { ffmpeg, MEDIA_FORMATS } from "@cutkiller/media";
-import { type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
+import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
 
 export interface StockClip {
   provider: "pexels" | "pixabay" | "commons";
@@ -59,7 +59,7 @@ export async function searchCommons(query: string, opts: StockOptions = {}): Pro
     iiprop: "url|size|mime|extmetadata",
     iiextmetadatafilter: "LicenseShortName|Artist",
   });
-  const res = await (opts.fetchImpl ?? fetch)(`https://commons.wikimedia.org/w/api.php?${params}`, {
+  const res = await fetchTimed(opts.fetchImpl ?? fetch, `https://commons.wikimedia.org/w/api.php?${params}`, {
     headers: UA,
   });
   if (!res.ok) throw new Error(`Wikimedia Commons: HTTP ${res.status}`);
@@ -105,7 +105,7 @@ export async function searchPexels(query: string, opts: StockOptions = {}): Prom
   const key = (opts.env ?? process.env).PEXELS_API_KEY;
   if (!key) return [];
   const params = new URLSearchParams({ query, per_page: "15", size: "medium" });
-  const res = await (opts.fetchImpl ?? fetch)(`https://api.pexels.com/videos/search?${params}`, {
+  const res = await fetchTimed(opts.fetchImpl ?? fetch, `https://api.pexels.com/videos/search?${params}`, {
     headers: { ...UA, Authorization: key },
   });
   if (!res.ok) throw new Error(`Pexels: HTTP ${res.status}`);
@@ -143,7 +143,9 @@ export async function searchPixabay(query: string, opts: StockOptions = {}): Pro
   const key = (opts.env ?? process.env).PIXABAY_API_KEY?.trim();
   if (!key) return [];
   const params = new URLSearchParams({ key, q: query.slice(0, 100), per_page: "20", safesearch: "true" });
-  const res = await (opts.fetchImpl ?? fetch)(`https://pixabay.com/api/videos/?${params}`, { headers: UA });
+  const res = await fetchTimed(opts.fetchImpl ?? fetch, `https://pixabay.com/api/videos/?${params}`, {
+    headers: UA,
+  });
   if (!res.ok) throw new Error(`Pixabay: HTTP ${res.status}`);
   type Rendition = { url: string; width: number; height: number };
   type Hit = {
