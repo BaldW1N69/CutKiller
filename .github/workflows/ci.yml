@@ -18,8 +18,12 @@ jobs:
 
       - name: FFmpeg, espeak-ng (fixtures vocales)
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+          # A third-party repository of the runner image (e.g. packages.microsoft.com, 403 on
+          # 2026-12-11) can make `apt-get update` fail; Ubuntu's own lists still refresh.
+          sudo apt-get update || echo "::warning::apt-get update failed for some repositories"
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
           ffmpeg -version | head -1
+          espeak-ng --version
 
       - name: Cache des modèles (Whisper, wav2vec2) et des analyses
         uses: actions/cache@v4
