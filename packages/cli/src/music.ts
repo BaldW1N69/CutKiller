@@ -5,6 +5,10 @@
  *
  * Only CC0 and CC BY are requested: both allow commercial use and edits; CC BY
  * requires the credit, which is why it is always written.
+ *
+ * With JAMENDO_CLIENT_ID set (free: https://devportal.jamendo.com), Jamendo's
+ * own catalogue is searched first (ported from the Python line, modest-faraday);
+ * most of it is NC or SA, so only its CC BY and public-domain tracks are kept.
  */
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -50,7 +54,92 @@ interface OpenverseAudio {
  */
 export async function searchMusic(
   query: string,
-  opts: { minDurationS?: number; licenses?: string[]; fetchImpl?: typeof fetch } = {},
+  opts: {
+    minDurationS?: number;
+    licenses?: string[];
+    fetchImpl?: typeof fetch;
+    env?: NodeJS.ProcessEnv;
+  } = {},
+): Promise<Track[]> {
+  const jamendo: Track[] = await searchJamendo(query, opts).catch(() => []);
+  const openverse = await searchOpenverse(query, opts);
+  return rankByLength([...jamendo, ...openverse], opts.minDurationS ?? 0);
+}
+
+/** Long enough to cover the edit first (keeping the given order), then the longest of the rest. */
+function rankByLength(tracks: Track[], min: number): Track[] {
+  const long = tracks.filter((t) => t.duration >= min);
+  const short = tracks.filter((t) => t.duration < min).sort((a, b) => b.duration - a.duration);
+  return [...long, ...short];
+}
+
+interface JamendoTrack {
+  id: string | number;
+  name?: string;
+  artist_name?: string;
+  duration?: number | string;
+  audio?: string;
+  audiodownload?: string;
+  audiodownload_allowed?: boolean;
+  shareurl?: string;
+  license_ccurl?: string;
+}
+
+/** "by", "by-sa", "by-nc-nd"…, or "cc0" for public domain; "" when unknown. */
+export function ccFromUrl(url: string): { license: string; version: string } {
+  const u = url.toLowerCase();
+  if (u.includes("publicdomain")) return { license: "cc0", version: "1.0" };
+  const m = /\/licenses\/([a-z-]+)\/([0-9.]+)?/.exec(u);
+  return { license: m?.[1] ?? "", version: m?.[2] ?? "" };
+}
+
+export async function searchJamendo(
+  query: string,
+  opts: { fetchImpl?: typeof fetch; env?: NodeJS.ProcessEnv } = {},
+): Promise<Track[]> {
+  const id = (opts.env ?? process.env).JAMENDO_CLIENT_ID?.trim();
+  if (!id) return [];
+  const params = new URLSearchParams({
+    client_id: id,
+    format: "json",
+    limit: "50",
+    search: query,
+    audioformat: "mp32",
+    audiodlformat: "mp32",
+    include: "musicinfo licenses",
+    order: "relevance",
+  });
+  const res = await (opts.fetchImpl ?? fetch)(`https://api.jamendo.com/v3.0/tracks/?${params}`, {
+    headers: { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" },
+  });
+  if (!res.ok) throw new Error(`Jamendo: HTTP ${res.status}`);
+  const body = (await res.json()) as { results?: JamendoTrack[] };
+  return (body.results ?? []).flatMap((r) => {
+    const { license, version } = ccFromUrl(r.license_ccurl ?? "");
+    const url = (r.audiodownload_allowed && r.audiodownload) || r.audio;
+    if (!url || (license !== "by" && license !== "cc0")) return [];
+    const title = r.name ?? "untitled";
+    const creator = r.artist_name ?? "unknown";
+    return [
+      {
+        id: `jamendo-${r.id}`,
+        title,
+        creator,
+        license,
+        licenseVersion: version,
+        duration: Number(r.duration ?? 0),
+        url,
+        filetype: "mp3",
+        landingUrl: r.shareurl ?? "",
+        attribution: `"${title}" by ${creator} (${license === "cc0" ? "CC0" : `CC BY ${version}`}) via Jamendo`,
+      },
+    ];
+  });
+}
+
+async function searchOpenverse(
+  query: string,
+  opts: { licenses?: string[]; fetchImpl?: typeof fetch },
 ): Promise<Track[]> {
   const params = new URLSearchParams({
     q: query,
@@ -63,8 +152,7 @@ export async function searchMusic(
   });
   if (!res.ok) throw new Error(tr(`Openverse: HTTP ${res.status}`, `Openverse : HTTP ${res.status}`));
   const body = (await res.json()) as { results?: OpenverseAudio[] };
-  const min = opts.minDurationS ?? 0;
-  const tracks: Track[] = (body.results ?? [])
+  return (body.results ?? [])
     .filter((r) => !r.mature && r.url && (r.filetype ?? "mp3").match(/mp3|wav|ogg|flac|m4a/i))
     .map((r) => ({
       id: r.id,
@@ -80,9 +168,6 @@ export async function searchMusic(
         r.attribution ??
         `"${r.title}" by ${r.creator} (${r.license.toUpperCase()} ${r.license_version ?? ""})`,
     }));
-  const long = tracks.filter((t) => t.duration >= min);
-  const short = tracks.filter((t) => t.duration < min).sort((a, b) => b.duration - a.duration);
-  return [...long, ...short];
 }
 
 /** Downloads the best match into `dir` and appends its credit to `dir/credits.txt`. Returns the file path. */
@@ -92,6 +177,7 @@ export async function fetchMusic(
   opts: {
     minDurationS?: number;
     fetchImpl?: typeof fetch;
+    env?: NodeJS.ProcessEnv;
     resolveHost?: HostResolver;
     log?: (m: string) => void;
   } = {},

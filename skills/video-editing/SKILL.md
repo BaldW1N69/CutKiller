@@ -9,7 +9,7 @@ CutKiller edits real footage and returns a **quality report** (26 measured rules
 
 ## 0. Which interface
 
-1. MCP tools `auto_edit`, `plan_edit`, `read_edl`, `write_edl`, `render_edl`, `quality_check`, `export_timeline`, `list_styles`, `doctor` present → use them.
+1. MCP tools `auto_edit`, `plan_edit`, `read_edl`, `write_edl`, `render_edl`, `quality_check`, `export_timeline`, `find_sound`, `list_styles`, `doctor` present → use them.
 2. Otherwise the CLI: `cutkiller …` (from a clone: `pnpm cutkiller …`; Docker: `docker run --rm -v "$PWD:/work" -v cutkiller-models:/models ghcr.io/baldw1n69/cutkiller …`).
 3. Anything fails unexpectedly → `doctor` first; it prints the fix for each problem.
 

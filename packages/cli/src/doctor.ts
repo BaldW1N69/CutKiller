@@ -127,7 +127,30 @@ export async function doctor(): Promise<DoctorCheck[]> {
     detail: `${ram.toFixed(1)} GB total, ${(freemem() / GB).toFixed(1)} GB free`,
     fix: "8 GB recommended; with less, use a smaller model: CUTKILLER_WHISPER_MODEL=small",
   });
+
+  checks.push(apiKeysCheck());
   return checks;
+}
+
+/** Free media APIs: which keys were found (values never printed). */
+export function apiKeysCheck(env: NodeJS.ProcessEnv = process.env): DoctorCheck {
+  const keys = {
+    FREESOUND_API_KEY: "sfx",
+    JAMENDO_CLIENT_ID: "music",
+    PEXELS_API_KEY: "B-roll",
+    PIXABAY_API_KEY: "B-roll",
+  } as const;
+  const set = Object.keys(keys).filter((k) => env[k]?.trim());
+  const missing = Object.keys(keys).filter((k) => !env[k]?.trim());
+  return {
+    name: "API keys",
+    ok: missing.length === 0,
+    optional: true,
+    detail: set.length
+      ? `found: ${set.join(", ")}`
+      : "none (Openverse and Wikimedia Commons still work without keys)",
+    fix: `missing: ${missing.join(", ")} — write them in .env or %APPDATA%\\cutkiller\\.env / ~/.config/cutkiller/.env`,
+  };
 }
 
 export function doctorReport(checks: readonly DoctorCheck[]): { text: string; ok: boolean } {

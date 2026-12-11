@@ -32,6 +32,7 @@ describe("MCP server (stdio, real client)", () => {
         "auto_edit",
         "doctor",
         "export_timeline",
+        "find_sound",
         "list_styles",
         "make_shorts",
         "plan_edit",

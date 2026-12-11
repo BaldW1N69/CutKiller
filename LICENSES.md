@@ -17,6 +17,7 @@ Colonne « Vérifiée » : ✅ = lue dans le fichier de licence de la source (20
 | OpenCut (réécriture, zip `OpenCut-main`) | snapshot fourni le 2026-09-30 | MIT, © 2026 OpenCut | ✅ | Non |
 | opencut-classic (`github.com/opencut-app/opencut-classic`) | commit `cf5e79e` (2026-05-17) | MIT, © 2025-2026 OpenCut | ✅ | Non |
 | claude-code-video-toolkit (zip, présenté comme « CapCut AI toolkit ») | v0.20.1 | MIT, © 2024 Digital Samba | ✅ | Non (grep `capcut|bytedance|jianying|douyin` : 0 résultat) |
+| youtube-agent-skill / instagram-agent-skill (zips fournis le 2026-12-11) | `main` | MIT, © 2026 Jake Schincariol | ✅ | Non. Skills `yt-script`, `yt-retention`, `yt-shorts`, `ig-reel` copiés tels quels dans `.claude/skills/` avec leur `LICENSE` |
 
 Le toolkit s'appuie sur des API propriétaires : ElevenLabs, Ideogram, et du GPU cloud via Modal ou RunPod. **Aucune de ces briques n'est reprise.**
 

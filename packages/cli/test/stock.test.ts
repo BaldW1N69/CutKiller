@@ -76,3 +76,41 @@ describe("B-roll search", () => {
     expect(clips[0]?.credit).toBe("Video by Ana on Pexels (https://www.pexels.com/video/boats-123/)");
   });
 });
+
+describe("B-roll search (Pixabay)", () => {
+  const PIXABAY = {
+    hits: [
+      {
+        id: 1,
+        pageURL: "https://pixabay.com/videos/tokyo-street-1/",
+        duration: 15,
+        user: "Ken",
+        videos: {
+          large: { url: "https://cdn.pixabay.com/1-large.mp4", width: 3840, height: 2160 },
+          medium: { url: "https://cdn.pixabay.com/1-medium.mp4", width: 1920, height: 1080 },
+          small: { url: "https://cdn.pixabay.com/1-small.mp4", width: 1280, height: 720 },
+        },
+      },
+      { id: 2, pageURL: "https://pixabay.com/videos/short-2/", duration: 2, user: "X", videos: {} },
+    ],
+  };
+
+  it("only with a key; smallest rendition at least 720p; credit names the author", async () => {
+    const routes = { "pixabay.com/api": PIXABAY };
+    const { searchPixabay } = await import("../src/stock");
+    expect(await searchPixabay("tokyo", { env: {}, fetchImpl: fake(routes) })).toEqual([]);
+    const clips = await searchPixabay("tokyo", { env: { PIXABAY_API_KEY: "k" }, fetchImpl: fake(routes) });
+    expect(clips).toHaveLength(1);
+    expect(clips[0]?.url).toBe("https://cdn.pixabay.com/1-small.mp4");
+    expect(clips[0]?.credit).toBe("Video by Ken on Pixabay (https://pixabay.com/videos/tokyo-street-1/)");
+  });
+
+  it("searchBroll: Pixabay fills in before Commons", async () => {
+    const clips = await searchBroll("tokyo", {
+      env: { PIXABAY_API_KEY: "k" },
+      count: 2,
+      fetchImpl: fake({ "pixabay.com/api": PIXABAY, commons: COMMONS }),
+    });
+    expect(clips.map((c) => c.provider)).toEqual(["pixabay", "commons"]);
+  });
+});

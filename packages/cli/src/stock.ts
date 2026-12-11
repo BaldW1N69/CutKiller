@@ -3,7 +3,8 @@
  * of free footage and adds them as cutaways, with their credits in credits.txt.
  *
  * Sources, in order: Pexels when PEXELS_API_KEY is set (Pexels license: free for
- * commercial use, no attribution required), then Wikimedia Commons (no key).
+ * commercial use, no attribution required), Pixabay when PIXABAY_API_KEY is set
+ * (Pixabay Content License, same terms), then Wikimedia Commons (no key).
  * From Commons only public domain, CC0 and CC BY are taken by default: CC BY-SA
  * would put the whole edited video under BY-SA (opt in with allowShareAlike).
  * Only the excerpt is read (FFmpeg seeks over HTTP), never the whole file.
@@ -15,7 +16,7 @@ import { ffmpeg, MEDIA_FORMATS } from "@cutkiller/media";
 import { type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
 
 export interface StockClip {
-  provider: "pexels" | "commons";
+  provider: "pexels" | "pixabay" | "commons";
   title: string;
   url: string;
   page: string;
@@ -138,11 +139,50 @@ export async function searchPexels(query: string, opts: StockOptions = {}): Prom
   });
 }
 
-/** Up to `count` clips for a query, Pexels first when a key is set. */
+export async function searchPixabay(query: string, opts: StockOptions = {}): Promise<StockClip[]> {
+  const key = (opts.env ?? process.env).PIXABAY_API_KEY?.trim();
+  if (!key) return [];
+  const params = new URLSearchParams({ key, q: query.slice(0, 100), per_page: "20", safesearch: "true" });
+  const res = await (opts.fetchImpl ?? fetch)(`https://pixabay.com/api/videos/?${params}`, { headers: UA });
+  if (!res.ok) throw new Error(`Pixabay: HTTP ${res.status}`);
+  type Rendition = { url: string; width: number; height: number };
+  type Hit = {
+    id: number;
+    pageURL: string;
+    duration: number;
+    user?: string;
+    videos: Record<string, Rendition>;
+  };
+  const body = (await res.json()) as { hits?: Hit[] };
+  const min = opts.minHeight ?? 720;
+  return (body.hits ?? []).flatMap((h) => {
+    const file = Object.values(h.videos ?? {})
+      .filter((v) => v?.url && v.height >= min)
+      .sort((a, b) => a.height - b.height)[0];
+    if (!file || h.duration < 4) return [];
+    return [
+      {
+        provider: "pixabay" as const,
+        title: h.pageURL.split("/").filter(Boolean).pop() ?? `pixabay ${h.id}`,
+        url: file.url,
+        page: h.pageURL,
+        width: file.width,
+        height: file.height,
+        durationS: h.duration,
+        license: "Pixabay Content License",
+        credit: `Video by ${h.user ?? "unknown"} on Pixabay (${h.pageURL})`,
+      },
+    ];
+  });
+}
+
+/** Up to `count` clips for a query: Pexels, then Pixabay (when their keys are set), then Wikimedia Commons. */
 export async function searchBroll(query: string, opts: StockOptions = {}): Promise<StockClip[]> {
-  const pexels = await searchPexels(query, opts).catch(() => []);
-  const commons = pexels.length >= (opts.count ?? 3) ? [] : await searchCommons(query, opts);
-  return [...pexels, ...commons].slice(0, opts.count ?? 3);
+  const want = opts.count ?? 3;
+  const found: StockClip[] = await searchPexels(query, opts).catch(() => []);
+  if (found.length < want) found.push(...(await searchPixabay(query, opts).catch(() => [])));
+  if (found.length < want) found.push(...(await searchCommons(query, opts)));
+  return found.slice(0, want);
 }
 
 /**

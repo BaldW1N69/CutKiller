@@ -4,6 +4,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+- **Consolidation**: `main` now holds the whole product (base: the TypeScript line); the older branches are listed in `MEMOIRE.md` with what was ported and what is still to port.
+- **Recorded sound effects from Freesound**: `cutkiller sfx "<query>"` and the MCP tool `find_sound` (CC0 / CC BY only, credit in credits.txt; `FREESOUND_API_KEY`). Ported from the Python line.
+- **Jamendo music** searched before Openverse when `JAMENDO_CLIENT_ID` is set (CC BY and public domain only); **Pixabay B-roll** between Pexels and Wikimedia Commons with `PIXABAY_API_KEY`.
+- **API keys in a `.env` file** read at every run (`./.env`, then `%APPDATA%\cutkiller\.env` or `~/.config/cutkiller/.env`); `doctor` lists the keys found, never their values.
+- **`install.ps1`**: Windows installer (Node 22, FFmpeg, uv via winget; dependencies; key file; doctor).
+- `MEMOIRE.md` + `CLAUDE.md`: the short project memory read at the start of every session; `docs/review/`: video review grid and corrections log.
+
 ### Security
 Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2026-11-20.md), [SECURITY.md](SECURITY.md)):
 - **FFmpeg inputs restricted to local files of self-contained media formats**: a `.m3u8` playlist sent as a rush made FFmpeg read another file of the machine into the render (reproduced, now refused; TS and Python tests).

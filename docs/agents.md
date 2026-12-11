@@ -43,6 +43,7 @@ CutKiller ships an [MCP](https://modelcontextprotocol.io) server, so Claude, Cur
 | `render_edl` | Render an EDL (draft or final) |
 | `quality_check` | Score a video on the 39 rules |
 | `export_timeline` | `.otio` / `.xml` for Premiere Pro, DaVinci Resolve, Final Cut |
+| `find_sound` | Free music (Jamendo, Openverse) or a recorded sound effect (Freesound), with its credit |
 | `list_styles` | Profiles, looks and supported languages |
 | `doctor` | Installation check with fixes |
 

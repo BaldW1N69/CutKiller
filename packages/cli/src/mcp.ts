@@ -313,6 +313,33 @@ export function createServer(): McpServer {
   );
 
   server.registerTool(
+    "find_sound",
+    {
+      title: "Find free music or a sound effect",
+      description:
+        "Downloads free audio with its credit (appended to outDir/credits.txt). kind=music: a music bed (Jamendo with JAMENDO_CLIENT_ID, Openverse otherwise; CC0 / CC BY). kind=sfx: a recorded sound effect from Freesound (whoosh, pop, impact, riser, ding…; CC0 / CC BY; needs FREESOUND_API_KEY). Returns the file path and the credit.",
+      inputSchema: {
+        kind: z.enum(["music", "sfx"]),
+        query: z
+          .string()
+          .min(1)
+          .describe('What to search, e.g. "cinematic riser", "cash register ding", "lofi chill"'),
+        outDir: z.string(),
+      },
+    },
+    async ({ kind, query, outDir }) => {
+      outDir = confinePath(outDir);
+      if (kind === "music") {
+        const { path, track } = await fetchMusic(query, outDir, { minDurationS: 60 });
+        return text(`${path}\nCredit: ${track.attribution}`);
+      }
+      const { fetchSfx } = await import("./freesound");
+      const { path, sfx } = await fetchSfx(query, outDir);
+      return text(`${path}\nCredit: ${sfx.credit}`);
+    },
+  );
+
+  server.registerTool(
     "export_timeline",
     {
       title: "Export to Premiere / DaVinci / Final Cut",

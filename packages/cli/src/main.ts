@@ -18,6 +18,7 @@ import {
 import { listLooks, loadProfile, PresetRegistry, withLook } from "@cutkiller/style";
 import { calibrate, calibrationMarkdown } from "./calibrate";
 import { doctor, doctorReport } from "./doctor";
+import { loadUserEnv } from "./env";
 import { fetchMusic } from "./music";
 import { check, doRender, plan, readEdl } from "./pipeline";
 
@@ -32,6 +33,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
+  music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
+  sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90]
   looks                                     liste les styles d'image (--look)
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
@@ -48,7 +51,9 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --look  : style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
           teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
-          (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.`;
+          (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
+--broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
+Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
 
   auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90]
@@ -63,7 +68,8 @@ const USAGE_EN = `cutkiller <command> [options]
   shorts <long video…> -p short -o <dir> [--count 5] [--min 15] [--max 60] [--ai]
                                             one long video → N Shorts chosen for their hook, edited, scored and ranked
                                             (--ai: Claude picks the clips; needs Anthropic credentials)
-  music <query> [-o <dir>]                  downloads free music (CC0 / CC BY, Openverse) and writes its credit
+  music <query> [-o <dir>]                  downloads free music (CC0 / CC BY: Jamendo with JAMENDO_CLIENT_ID, Openverse) and writes its credit
+  sfx <query> [-o <dir>]                    downloads a recorded sound effect from Freesound (CC0 / CC BY, needs FREESOUND_API_KEY)
   validate <edl.json>                       checks an EDL (schema + invariants)
   doctor                                    checks the installation (FFmpeg, workers, models, GPU)
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
@@ -83,7 +89,8 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --fast  : no speech or beat analysis (raw assembly).
 --look  : image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
---broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
+--broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
+API keys: write them once in ./.env or in the user config folder (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).
 Messages in French: CUTKILLER_LANG=fr.`;
 const usage = () => tr(USAGE_EN, USAGE_FR);
 
@@ -317,6 +324,13 @@ async function main(argv: string[]): Promise<void> {
       console.log(`✔ ${path}\n${track.attribution}`);
       return;
     }
+    case "sfx": {
+      const query = need(positionals.join(" ") || undefined, "query");
+      const { fetchSfx } = await import("./freesound");
+      const { path, sfx } = await fetchSfx(query, values.out ?? ".", { log: (m) => console.error(m) });
+      console.log(`✔ ${path}\n${sfx.credit}`);
+      return;
+    }
     case "docs": {
       const { writeRulesReference } = await import("./docs");
       const out = values.out ?? "docs/rules.md";
@@ -361,6 +375,7 @@ async function main(argv: string[]): Promise<void> {
   }
 }
 
+loadUserEnv();
 main(process.argv.slice(2)).catch((err: Error) => {
   console.error(`✖ ${err.message}`);
   process.exitCode = 1;

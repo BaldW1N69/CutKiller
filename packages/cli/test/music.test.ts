@@ -81,3 +81,51 @@ describe("free music (Openverse)", () => {
     await expect(fetchMusic("zzz", tmpdir(), { fetchImpl: fakeFetch([]) })).rejects.toThrow(/zzz/);
   });
 });
+
+describe("free music (Jamendo)", () => {
+  const jamendo = (name: string, license: string, duration: number) => ({
+    id: name,
+    name,
+    artist_name: "band",
+    duration,
+    audio: `https://prod.jamendo.com/${name}.mp3`,
+    shareurl: `https://www.jamendo.com/track/${name}`,
+    license_ccurl: license,
+  });
+  const routes = (tracks: unknown[]): typeof fetch =>
+    (async (url: string) => {
+      if (String(url).includes("api.jamendo.com"))
+        return new Response(JSON.stringify({ results: tracks }), { status: 200 });
+      if (String(url).includes("api.openverse.org"))
+        return new Response(JSON.stringify({ results: [result("openverse-bed", 120)] }), { status: 200 });
+      return new Response(new Uint8Array([1]), { status: 200 });
+    }) as typeof fetch;
+
+  it("maps CC URLs", async () => {
+    const { ccFromUrl } = await import("../src/music");
+    expect(ccFromUrl("http://creativecommons.org/licenses/by-nc-sa/3.0/")).toEqual({
+      license: "by-nc-sa",
+      version: "3.0",
+    });
+    expect(ccFromUrl("https://creativecommons.org/publicdomain/zero/1.0/").license).toBe("cc0");
+  });
+
+  it("with a client id: Jamendo CC BY first, NC and SA dropped, Openverse after", async () => {
+    const tracks = await searchMusic("epic", {
+      minDurationS: 60,
+      env: { JAMENDO_CLIENT_ID: "id" },
+      fetchImpl: routes([
+        jamendo("nc", "http://creativecommons.org/licenses/by-nc/3.0/", 200),
+        jamendo("sa", "http://creativecommons.org/licenses/by-sa/3.0/", 200),
+        jamendo("free", "http://creativecommons.org/licenses/by/3.0/", 180),
+      ]),
+    });
+    expect(tracks.map((t) => t.title)).toEqual(["free", "openverse-bed"]);
+    expect(tracks[0]?.attribution).toBe('"free" by band (CC BY 3.0) via Jamendo');
+  });
+
+  it("without a client id: Openverse only", async () => {
+    const tracks = await searchMusic("epic", { env: {}, fetchImpl: routes([jamendo("x", "", 1)]) });
+    expect(tracks.map((t) => t.title)).toEqual(["openverse-bed"]);
+  });
+});
