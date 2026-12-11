@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Ease, type EdlInput, parseEdl } from "@cutkiller/core";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
-import { loadProfile, PresetRegistry } from "@cutkiller/style";
+import { loadGlCatalog, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   checkDurations,
@@ -54,10 +54,11 @@ const punch = (from: number, to: number, ease: Ease = spring, extra = {}) => ({
 });
 
 describe("bibliothèque de presets", () => {
-  it("les presets du repo respectent toutes les règles", () => {
+  it("les presets du repo respectent toutes les règles", async () => {
     const r = checkPresets(edlOf(input()), registry, profile);
     expect(r.violations).toEqual([]);
-    expect(r.measured).toMatchObject({ presets: 11 });
+    // 11 fichiers + un preset par shader GL du catalogue.
+    expect(r.measured).toMatchObject({ presets: 11 + (await loadGlCatalog()).length });
   });
 
   it("signale durée, linéarité, forme et dépassement hors règles", async () => {

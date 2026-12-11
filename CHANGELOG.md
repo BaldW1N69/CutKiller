@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **212 shader transitions** (gl-transitions collection, ported from the Python line): presets `gl-*@1`, rendered by headless-gl in the compositor (each picture composed alone, then mixed). `cutkiller transitions [word]` lists them; `doctor` checks OpenGL. Without an OpenGL context (Linux server without `xvfb-run`) they fall back to a cross-dissolve, with a warning.
 - **Consolidation**: `main` now holds the whole product (base: the TypeScript line); the older branches are listed in `MEMOIRE.md` with what was ported and what is still to port.
 - **Recorded sound effects from Freesound**: `cutkiller sfx "<query>"` and the MCP tool `find_sound` (CC0 / CC BY only, credit in credits.txt; `FREESOUND_API_KEY`). Ported from the Python line.
 - **Jamendo music** searched before Openverse when `JAMENDO_CLIENT_ID` is set (CC BY and public domain only); **Pixabay B-roll** between Pexels and Wikimedia Commons with `PIXABAY_API_KEY`.

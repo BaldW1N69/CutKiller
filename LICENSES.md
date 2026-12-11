@@ -9,6 +9,8 @@ Colonne « Vérifiée » : ✅ = lue dans le fichier de licence de la source (20
 | Élément | Licence | Note |
 |---|---|---|
 | CutKiller (ce repo) | **Apache-2.0** (fichier `LICENSE`, depuis la phase 1 ; CC0 auparavant) | Compatible avec l'inclusion de code MIT, à condition de conserver les notices ; octroie une licence de brevet |
+| Transitions `presets/gl-transitions.json` | MIT (210 shaders) ; BSD-3 (InvertedPageCurl, Hewlett-Packard) ; BSD-2 (StereoViewer, Ted Schundler) | Collection gl-transitions ; auteur et licence conservés par shader, notice MIT dans `presets/GL_TRANSITIONS_LICENSE` |
+| `gl` (headless-gl, dépendance optionnelle) | BSD-2 | Contexte WebGL sans écran pour les transitions GL |
 
 ## 2. Sources auditées (phase 0)
 

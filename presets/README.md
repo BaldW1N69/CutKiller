@@ -6,6 +6,8 @@ Presets nommés et versionnés, chargés par `PresetRegistry` (`@cutkiller/style
 presets/<kind>/<nom>@<x.y.z>.json      kind ∈ motion | transition | captions | sfx | look
 ```
 
+Les **212 transitions GL** ne sont pas des fichiers : `presets/gl-transitions.json` (collection gl-transitions) donne un preset `gl-<nom>@1.0.0` par shader (450 ms, ease-in-out, paramètres par défaut du shader). `cutkiller transitions [mot]` les liste.
+
 Une EDL référence un preset par `nom@x` (dernière version x.*.*), `nom@x.y` ou `nom@x.y.z`. Une modification incompatible impose une nouvelle version majeure, pour que les EDL existantes se rendent à l'identique.
 
 | Preset | Kind | Rôle | Durée | Courbe |

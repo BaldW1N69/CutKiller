@@ -26,6 +26,11 @@ export interface LayerPlan {
   clip: VideoClip;
   track: number;
   image: LayerImage;
+  /**
+   * During a shader transition, which picture the layer belongs to: the outgoing
+   * (`from`) or the incoming one (`to`). Overlays above the main track have none.
+   */
+  side?: "from" | "to";
   /** Animated state at a fractional timeline frame (for motion-blur sub-samples). */
   state(t: number): AnimState;
 }
@@ -49,10 +54,11 @@ export class MotionTimeline {
     this.fps = edl.output.fps;
     this.main = sortedClips(edl.video[0]?.clips ?? []);
     this.overlays = edl.video.slice(1).map((t, i) => ({ track: i + 1, clips: sortedClips(t.clips) }));
-    // Dissolve handles: the outgoing shot keeps playing after the cut, the incoming one
+    // Dissolve (and shader) handles: the outgoing shot keeps playing after the cut, the incoming one
     // starts before it, when their rushes have the material (else their picture holds).
     for (const tr of transitions) {
-      if (tr.params.type !== "dissolve" || tr.params.via !== "direct") continue;
+      const blends = tr.params.type === "gl" || (tr.params.type === "dissolve" && tr.params.via === "direct");
+      if (!blends) continue;
       const k = this.main.findIndex((c) => c.at === tr.atFrame);
       const outgoing = this.main[k - 1];
       const incoming = this.main[k];
@@ -124,11 +130,13 @@ export class MotionTimeline {
     image: LayerImage,
     offset?: (t: number) => [number, number],
     alpha?: (t: number) => number,
+    side?: "from" | "to",
   ): LayerPlan {
     return {
       clip,
       track,
       image,
+      ...(side ? { side } : {}),
       state: (t) => {
         const s = animStateAt(this.index, clip.id, t, this.fps);
         // Moving framing: the decoded band pans so that the crop centre stays mid-picture.
@@ -159,6 +167,20 @@ export class MotionTimeline {
       const outgoing = this.main[inIdx - 1] as VideoClip;
       const incoming = this.main[inIdx] as VideoClip;
       const before = f < tr.atFrame;
+      if (tr.params.type === "gl") {
+        // Each picture is composed alone; the renderer mixes them with the shader.
+        const out = before || this.handles(outgoing).tail > 0 ? "live" : "last";
+        const inc = !before || this.handles(incoming).head > 0 ? "live" : "first";
+        layers.push(
+          this.layer(outgoing, 0, out, undefined, undefined, "from"),
+          this.layer(incoming, 0, inc, undefined, undefined, "to"),
+        );
+        for (const o of this.overlays) {
+          const clip = o.clips.find((c) => c.at <= f && f < clipEnd(c, this.fps));
+          if (clip) layers.push(this.layer(clip, o.track, "live"));
+        }
+        return layers;
+      }
       if (tr.params.type === "dissolve") {
         if (tr.params.via === "black") {
           // Out to black over the first half, in from black over the second, with a
@@ -223,6 +245,18 @@ export class MotionTimeline {
     for (const layer of this.layersAt(f))
       v = Math.max(v, displacement(W, H, layer.state(f - 0.5), layer.state(f + 0.5)));
     return v;
+  }
+
+  /** Shader transition drawn at frame f: its shader, uniforms and eased progress at time t. */
+  shaderAt(
+    f: number,
+  ):
+    | { shader: string; uniforms: Record<string, number | boolean | number[]>; progress(t: number): number }
+    | undefined {
+    const tr = this.transitionAt(f);
+    if (tr?.params.type !== "gl") return undefined;
+    const { shader, uniforms } = tr.params;
+    return { shader, uniforms, progress: (t) => Math.min(1, Math.max(0, this.progress(tr, t))) };
   }
 
   /** Glitch strength at frame f (peaks on the cut), with a per-frame seed. */

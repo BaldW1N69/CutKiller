@@ -5,7 +5,8 @@
   "type": "module",
   "license": "Apache-2.0",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./preload": "./src/preload.ts"
   },
   "dependencies": {
     "@cutkiller/audio": "workspace:*",
@@ -20,5 +21,8 @@
   "devDependencies": {
     "@cutkiller/fixtures": "workspace:*",
     "@cutkiller/style": "workspace:*"
+  },
+  "optionalDependencies": {
+    "gl": "8.1.6"
   }
 }

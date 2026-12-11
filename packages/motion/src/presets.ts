@@ -38,6 +38,17 @@ export const TransitionParamsSchema = z.discriminatedUnion("type", [
     via: z.enum(["direct", "black"]).default("direct"),
     ease: EaseSchema,
   }),
+  /**
+   * Shader transition (gl-transitions collection): the outgoing and incoming pictures,
+   * each composed alone, are mixed by the shader as progress goes 0 → 1.
+   */
+  z.object({
+    type: z.literal("gl"),
+    shader: z.string().min(1),
+    durationMs: z.number().positive(),
+    ease: EaseSchema,
+    uniforms: z.record(z.string(), z.union([z.number(), z.boolean(), z.array(z.number())])).default({}),
+  }),
   /** RGB split and displaced bands around the cut. */
   z.object({
     type: z.literal("glitch"),

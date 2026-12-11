@@ -19,6 +19,7 @@ RUN ln -s /usr/local/lib/node_modules/corepack/dist/corepack.js /usr/local/bin/c
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg fontconfig ca-certificates \
+    xvfb xauth libgl1 libxi6 \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable
 
@@ -42,7 +43,8 @@ COPY workers ./workers
 RUN cd workers && uv sync --locked --no-dev && rm -rf /root/.cache
 
 COPY . .
-RUN printf '#!/bin/sh\nexec /app/node_modules/.bin/tsx /app/packages/cli/src/main.ts "$@"\n' > /usr/local/bin/cutkiller \
+# Virtual display: shader transitions (headless-gl) need an OpenGL context.
+RUN printf '#!/bin/sh\nexec xvfb-run -a /app/node_modules/.bin/tsx /app/packages/cli/src/main.ts "$@"\n' > /usr/local/bin/cutkiller \
  && chmod +x /usr/local/bin/cutkiller \
  && useradd --create-home --uid 10001 cutkiller \
  && mkdir -p /models /work \

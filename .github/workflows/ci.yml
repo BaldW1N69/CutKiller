@@ -21,7 +21,7 @@ jobs:
           # A third-party repository of the runner image (e.g. packages.microsoft.com, 403 on
           # 2026-12-11) can make `apt-get update` fail; Ubuntu's own lists still refresh.
           sudo apt-get update || echo "::warning::apt-get update failed for some repositories"
-          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng xvfb
           ffmpeg -version | head -1
           espeak-ng --version
 
@@ -66,7 +66,7 @@ jobs:
         run: pnpm run docs:rules && git diff --exit-code docs/rules.md
 
       - name: Tests (unitaires + intégration FFmpeg + bout en bout)
-        run: pnpm test
+        run: xvfb-run -a pnpm test  # écran virtuel : transitions GL (headless-gl)
 
       - name: Démo bout en bout + quality-check
         run: |
