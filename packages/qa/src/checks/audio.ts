@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { runWorker } from "@cutkiller/analyze";
 import { envelopePeak } from "@cutkiller/audio";
 import {
+  counterLandS,
   type Edl,
   framesToSeconds,
   mainAudioSpans,
@@ -276,6 +277,16 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
     if (kind === "transition") expected = edl.transitions.find((t) => t.id === id)?.atFrame;
     else if (kind === "keyframes") expected = edl.keyframes.find((k) => k.target === id)?.keys[0]?.frame;
     else if (kind === "cut") expected = edl.video[0]?.clips.find((v) => v.id === id)?.at;
+    else if (kind === "graphic") {
+      // Same moment as the audio pass: a counter's landing, any other graphic's entry.
+      const g = edl.graphics.find((x) => x.id === id);
+      if (g)
+        expected =
+          g.type === "counter"
+            ? g.fromFrame +
+              Math.round(counterLandS((g.toFrame - g.fromFrame) / edl.output.fps) * edl.output.fps)
+            : g.fromFrame;
+    }
     if (expected === undefined) {
       violations.push({
         message: tr(

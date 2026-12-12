@@ -24,6 +24,7 @@ const ABSTRACT = new Set(
   think thought know knew feel felt want wanted said says saying tell told talk talking look looking
   make made take took come came goes going gone give gave work working being doing getting having
   great good better best pretty little big huge whole different important same other another every
+  start started end ended matter matters folks agree thinks thumbs name names stuff guys
   beyond both before after during while since because enough lucky cool nice fine okay
   course sure certainly obviously probably basically literally especially exactly definitely
   chose choses truc trucs gens personne fois temps moment année années jour jours aujourd'hui semaine
@@ -61,6 +62,8 @@ export function keywordCandidates(
     !blocked.has(w) &&
     !ABSTRACT.has(w) &&
     !/ly$/.test(w) &&
+    // « ten-year-old », « 3-day »: an age or a length, not a thing to show.
+    !/^(\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b-/.test(w) &&
     !w.includes("'");
   const found = new Map<string, KeywordCandidate>();
   const add = (term: string, display: string, score: number, index: number) => {

@@ -54,10 +54,12 @@ interface SteadySample {
 function steadySamples(edl: Edl, subjects: Subjects): SteadySample[] {
   const fps = edl.output.fps;
   const main = new Set((edl.video[0]?.clips ?? []).map((c) => c.id));
-  const busy = edl.transitions.map((t) => {
+  const busy: (readonly [number, number])[] = edl.transitions.map((t) => {
     const half = Math.ceil(t.durationFrames / 2) + 1;
     return [t.atFrame - half, t.atFrame + half] as const;
   });
+  // A picture over the shot (cutaway or card) hides the face on purpose.
+  for (const g of edl.graphics) if (g.type === "image") busy.push([g.fromFrame - 1, g.toFrame + 1] as const);
   const out: SteadySample[] = [];
   for (const s of subjects.samples) {
     const frame = Math.round(s.t * fps);

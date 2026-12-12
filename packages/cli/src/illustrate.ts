@@ -205,7 +205,7 @@ export function namesTerm(title: string, term: string): boolean {
 
 /** Words of a title that say the picture is a detail, a document or a diagram, not the thing. */
 const NOT_THE_THING =
-  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup)s?\b/i;
+  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup|illustration|cutaway|cross-section|blueprint|artwork|rendering|concept|infographic)s?\b/i;
 
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
