@@ -26,6 +26,13 @@ import {
   checkCaptionSync,
   checkSafeZones,
 } from "./checks/captions";
+import {
+  checkEnding,
+  checkIllustrations,
+  checkMetaTalk,
+  checkOpening,
+  checkVisualRhythm,
+} from "./checks/editorial";
 import { checkJlCuts, checkNoLinear, edlErrors } from "./checks/edl";
 import { checkFlashes } from "./checks/flashes";
 import {
@@ -66,6 +73,7 @@ export {
   phaseCorrelations,
 } from "./checks/audio";
 export { contrastRatio, luminance, parseColor } from "./checks/captions";
+export { spokenSentences, visualEvents } from "./checks/editorial";
 export { cellLuminances, flashBursts, luminanceChanges, MAX_FLASHES_PER_SECOND } from "./checks/flashes";
 export { checkSharpness, DUPLICATE_MAD, parseIdet } from "./checks/image";
 export { renderSubjects } from "./checks/subject";
@@ -150,6 +158,8 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     if (hasSpeech) await run(() => checkDucking(video, edl, profile));
     if (hasSpeech) await run(() => checkDialogueBalance(video, edl, profile));
     await run(() => checkStaticShots(edl, profile));
+    await run(() => checkVisualRhythm(edl, profile));
+    await run(() => checkIllustrations(edl, profile));
     await run(() => checkPunchIns(edl, profile));
     await run(() => checkPresets(edl, registry, profile));
     await run(() => checkDurations(edl, profile, registry));
@@ -172,6 +182,9 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
       await run(() => checkHook(video, profile));
       await run(() => checkTail(video, profile));
       await run(() => checkWholeWords(edl, profile, analysis));
+      await run(() => checkEnding(edl, analysis, language));
+      await run(() => checkOpening(edl, analysis, language));
+      await run(() => checkMetaTalk(edl, analysis, language));
       if (truth) await run(() => checkFillersTruth(truth, profile, edl.output.fps));
       else if (input.transcribeOutput !== false)
         await run(() => checkFillers(video, profile, edl.output.fps, undefined, language));

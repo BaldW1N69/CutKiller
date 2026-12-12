@@ -1,0 +1,109 @@
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { downloadPicture, findPicture, illustrate, namesTerm, relevance } from "../src/illustrate";
+
+const publicHost = async () => ["93.184.216.34"];
+const ws = (text: string) => text.split(" ").map((t) => ({ text: t }));
+
+/** Fake network: Commons answers, the picture downloads are tiny JPEG bytes. */
+function fakeFetch(pages: { title: string; license: string; width?: number }[], log: string[] = []) {
+  return (async (input: string | URL | Request) => {
+    const url = String(input);
+    log.push(url);
+    if (url.startsWith("https://commons.wikimedia.org/w/api.php")) {
+      const q = new URL(url).searchParams.get("gsrsearch") ?? "";
+      const hits = pages.filter((p) => q.toLowerCase().includes(p.title.split(" ")[0]?.toLowerCase() ?? "§"));
+      return Response.json({
+        query: {
+          pages: Object.fromEntries(
+            hits.map((p, i) => [
+              String(i),
+              {
+                title: `File:${p.title}.jpg`,
+                index: i,
+                imageinfo: [
+                  {
+                    url: `https://upload.example.org/${i}.jpg`,
+                    thumburl: `https://upload.example.org/${i}-1600.jpg`,
+                    width: p.width ?? 3000,
+                    height: 2000,
+                    extmetadata: { LicenseShortName: { value: p.license }, Artist: { value: "<b>Jane</b>" } },
+                  },
+                ],
+              },
+            ]),
+          ),
+        },
+      });
+    }
+    if (url.startsWith("https://upload.example.org/"))
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), {
+        headers: { "content-type": "image/jpeg" },
+      });
+    return Response.json({ results: [], collection: { items: [] } });
+  }) as typeof fetch;
+}
+
+describe("keyword pictures", () => {
+  it("keeps a picture only when its title names the thing itself", () => {
+    expect(namesTerm("Crew Dragon at the ISS", "crew dragon")).toBe(true);
+    expect(namesTerm("Space Shuttles on the pad", "space shuttle")).toBe(true);
+    expect(namesTerm("Dragon fruit", "crew dragon")).toBe(false);
+    expect(relevance("Space Shuttle Atlantis launch", "space shuttle")).toBeGreaterThan(0);
+    expect(relevance("Space Shuttle IMU unit", "space shuttle")).toBeLessThan(0);
+    expect(relevance("Space Shuttle patch", "space shuttle")).toBeLessThan(0);
+  });
+
+  it("finds a free, relevant picture and skips share-alike and small ones", async () => {
+    const fetchImpl = fakeFetch([
+      { title: "Shuttle bus", license: "CC BY-SA 4.0" },
+      { title: "Shuttle launch small", license: "Public domain", width: 300 },
+      { title: "Shuttle launch STS-1", license: "Public domain" },
+    ]);
+    const pic = await findPicture("shuttle", "shuttle", { fetchImpl, providers: ["commons"] });
+    expect(pic).toMatchObject({ provider: "commons", title: "Shuttle launch STS-1" });
+    expect(pic?.credit).toMatch(/Jane, Public domain, via Wikimedia Commons/);
+  });
+
+  it("downloads pictures for the keywords and writes their credits", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const fetchImpl = fakeFetch([
+      { title: "Crew Dragon docked", license: "Public domain" },
+      { title: "SpaceX headquarters", license: "CC BY 2.0" },
+    ]);
+    const found = await illustrate(ws("and now this Crew Dragon built by SpaceX flies."), join(dir, "img"), {
+      fetchImpl,
+      resolveHost: publicHost,
+      providers: ["commons"],
+      language: "en",
+      credits: join(dir, "credits.txt"),
+    });
+    expect(found.map((f) => f.term)).toEqual(["crew dragon", "spacex"]);
+    expect(await readFile(found[0]?.file as string)).toHaveLength(4);
+    expect(await readFile(join(dir, "credits.txt"), "utf8")).toMatch(
+      /Image « spacex »: "SpaceX headquarters" by Jane, CC BY 2.0/,
+    );
+  });
+
+  it("refuses what is not a picture, and private addresses", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const html = (async () =>
+      new Response("<html>", { headers: { "content-type": "text/html" } })) as typeof fetch;
+    const pic = {
+      provider: "commons" as const,
+      title: "x",
+      url: "https://x.example.org/a.jpg",
+      width: 1,
+      height: 1,
+      credit: "",
+    };
+    await expect(
+      downloadPicture(pic, join(dir, "a.jpg"), { fetchImpl: html, resolveHost: publicHost }),
+    ).rejects.toThrow(/not a picture/);
+    await expect(
+      downloadPicture(pic, join(dir, "a.jpg"), { fetchImpl: html, resolveHost: async () => ["10.0.0.1"] }),
+    ).rejects.toThrow();
+  });
+});

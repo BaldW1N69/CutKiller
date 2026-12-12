@@ -35,7 +35,12 @@ async function profileOf(name: string, look?: string): Promise<StyleProfile> {
 
 /** What an agent needs to decide its next move: the score, then every failed rule with its first violations. */
 export function reportSummary(report: Report, files: Record<string, string> = {}): string {
-  const lines = [`Quality score: ${report.score}/100 (coverage ${report.coverage} %)`];
+  const lines = [
+    `Quality score: ${report.score}/100 (coverage ${report.coverage} %)`,
+    ...(report.technicalScore !== undefined
+      ? [`Technique: ${report.technicalScore}/100 · Editorial: ${report.editorialScore ?? "—"}/100`]
+      : []),
+  ];
   const failed = report.results.filter((r) => r.status === "fail");
   if (failed.length === 0) lines.push("All evaluated rules pass.");
   for (const r of failed) {

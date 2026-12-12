@@ -71,7 +71,7 @@ jobs:
       - name: Démo bout en bout + quality-check
         run: |
           pnpm cutkiller auto .cache/fixtures/speech-fr.mp4 .cache/fixtures/music-120bpm.wav \
-            -p long -o out/demo --draft --min-score 90
+            -p long -o out/demo --draft --no-images --min-technical 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:

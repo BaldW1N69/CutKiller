@@ -15,6 +15,8 @@ montage:
   jlCutFrames: [4, 12]
   beatToleranceFrames: 1
   maxStaticShotS: 4
+  maxVisualGapS: 4.5
+  illustrationsPerMin: 8
   punchInScale: [1.05, 1.15]
 motion:
   microDurationMs: [150, 300]
@@ -63,6 +65,7 @@ audio:
     transitions: { push: whoosh@1, slide: whoosh-soft@1, glitch: glitch-burst@1, gl: whoosh-soft@1 }
     punchIn: punch-tick@1
     graphic: punch-tick@1
+    image: whoosh-soft@1
     sectionChange: [riser@1, impact-boom@1]
     gainDb: -8
 
@@ -71,3 +74,9 @@ audio:
 graphics:
   enabled: true
   y: 0.45
+  images:
+    enabled: true
+    style: mix
+    durationS: 2.2
+    minSpacingS: 3
+    maxPerMin: 12

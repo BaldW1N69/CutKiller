@@ -71,7 +71,13 @@ interface StudioState {
   sources: Record<string, string>;
   keep: number[];
   video?: string;
-  report?: { score: number; coverage: number; failed: { id: string; title: string; first?: string }[] };
+  report?: {
+    score: number;
+    technicalScore?: number;
+    editorialScore?: number;
+    coverage: number;
+    failed: { id: string; title: string; first?: string }[];
+  };
   busy: boolean;
   error?: string;
 }
@@ -132,6 +138,8 @@ export async function studio(inputs: string[], profile: StyleProfile, opts: Stud
     state.video = `final.mp4?v=${Date.now()}`;
     state.report = {
       score: report.score,
+      ...(report.technicalScore !== undefined ? { technicalScore: report.technicalScore } : {}),
+      ...(report.editorialScore !== undefined ? { editorialScore: report.editorialScore } : {}),
       coverage: report.coverage,
       failed: report.results
         .filter((r) => r.status === "fail")

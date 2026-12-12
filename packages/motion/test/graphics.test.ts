@@ -90,3 +90,111 @@ describe("graphics pass", () => {
     expect(edl.graphics.every((g) => g.toFrame <= 300)).toBe(true);
   });
 });
+
+describe("keyword pictures", () => {
+  it("shows each picture on its word, spaced, alternating cutaway and card", async () => {
+    const profile = await loadProfile("short");
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 20, at: 0 }] }],
+      captions: [
+        {
+          id: "k1",
+          style: "karaoke-pop@1",
+          fromFrame: 0,
+          toFrame: 600,
+          words: [
+            { text: "THE", fromFrame: 10, toFrame: 20 },
+            { text: "SPACE", fromFrame: 20, toFrame: 30 },
+            { text: "SHUTTLE,", fromFrame: 30, toFrame: 40 },
+            { text: "DRAGON", fromFrame: 60, toFrame: 70 },
+            { text: "SHUTTLE", fromFrame: 200, toFrame: 210 },
+            { text: "DRAGON", fromFrame: 300, toFrame: 310 },
+          ],
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const { edl } = graphicsPass.run(parsed.edl, {
+      analysis: { sources: {} },
+      profile,
+      illustrations: [
+        { term: "space shuttle", file: "illustrations/01.jpg", credit: "NASA" },
+        { term: "dragon", file: "illustrations/02.jpg" },
+      ],
+    });
+    const pics = edl.graphics.filter((g) => g.type === "image");
+    // « dragon » at frame 60 is too close to the shuttle (3 s spacing): shown at its next mention.
+    expect(
+      pics.map((g) => [g.fromFrame, g.type === "image" && g.src, g.type === "image" && g.style]),
+    ).toEqual([
+      [18, "illustrations/01.jpg", "full"],
+      [298, "illustrations/02.jpg", "card"],
+    ]);
+    expect(pics[0]).toMatchObject({ label: "SPACE SHUTTLE", credit: "NASA", enter: "right" });
+    const off = {
+      ...profile,
+      graphics: { ...profile.graphics, images: { ...profile.graphics.images, enabled: false } },
+    };
+    expect(
+      graphicsPass.run(parsed.edl, { analysis: { sources: {} }, profile: off, illustrations: [] }).edl
+        .graphics,
+    ).toEqual([]);
+  });
+  it("shows a blocked picture a little late, and the main subject under a bare hook", async () => {
+    const profile = await loadProfile("short");
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 20, at: 0 }] }],
+      captions: [
+        {
+          id: "k1",
+          style: "karaoke-pop@1",
+          fromFrame: 0,
+          toFrame: 600,
+          words: [
+            { text: "SHUTTLE", fromFrame: 200, toFrame: 210 },
+            { text: "SLEEK", fromFrame: 250, toFrame: 262 },
+            { text: "FIGHTERS", fromFrame: 262, toFrame: 290 },
+          ],
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const { edl } = graphicsPass.run(parsed.edl, {
+      analysis: { sources: {} },
+      profile,
+      illustrations: [
+        { term: "dragon", file: "illustrations/01.jpg" },
+        { term: "shuttle", file: "illustrations/02.jpg" },
+        { term: "sleek fighters", file: "illustrations/03.jpg" },
+      ],
+    });
+    const pics = edl.graphics.flatMap((g) => (g.type === "image" ? [[g.fromFrame, g.src]] : []));
+    // Nothing concrete before 6.6 s: the best-ranked subject opens; « sleek fighters » waits
+    // for the 3 s spacing after the shuttle (288, still while « fighters » is said).
+    expect(pics).toEqual([
+      [18, "illustrations/01.jpg"],
+      [198, "illustrations/02.jpg"],
+      [288, "illustrations/03.jpg"],
+    ]);
+  });
+});

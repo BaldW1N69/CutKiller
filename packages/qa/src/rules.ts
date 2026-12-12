@@ -3,10 +3,14 @@
  * per category) and the phase that implements its check. A rule without a check
  * yet is reported "non évaluée" and excluded from the score; the report shows the
  * evaluated weight as coverage.
+ *
+ * The editorial category weighs as much as the five technical ones together:
+ * a clean file that nobody watches to the end is not a good edit (training run
+ * no. 1 read 97/100 on the technique and 41/100 on the review grid).
  */
 import { type StyleProfile, tr } from "@cutkiller/core";
 
-export type Category = "montage" | "motion" | "captions" | "audio" | "image";
+export type Category = "montage" | "motion" | "captions" | "audio" | "image" | "editorial";
 
 /**
  * What a check reads: the delivered file (or the stems the render wrote next to
@@ -378,6 +382,51 @@ export const RULES: readonly Rule[] = [
     phase: 9,
     measuredOn: "rendu",
   },
+  {
+    id: "editorial.visual-rhythm",
+    category: "editorial",
+    titleFr: "Une nouvelle image régulièrement (illustration, plan de coupe, graphisme)",
+    titleEn: "A new picture at regular intervals (illustration, B-roll, graphic)",
+    weight: 30,
+    phase: 10,
+    measuredOn: "EDL",
+  },
+  {
+    id: "editorial.illustrations",
+    category: "editorial",
+    titleFr: "On montre ce dont on parle (illustrations par minute)",
+    titleEn: "What is talked about is shown (illustrations per minute)",
+    weight: 25,
+    phase: 10,
+    measuredOn: "EDL",
+  },
+  {
+    id: "editorial.ending",
+    category: "editorial",
+    titleFr: "Fin sur la chute (ni question suivante, ni échange technique)",
+    titleEn: "Ends on the payoff (no next question, no talk about the recording)",
+    weight: 20,
+    phase: 10,
+    measuredOn: "EDL",
+  },
+  {
+    id: "editorial.hook",
+    category: "editorial",
+    titleFr: "Accroche forte (question, chiffre, enjeu)",
+    titleEn: "Strong opening line (question, number, stake)",
+    weight: 15,
+    phase: 10,
+    measuredOn: "EDL",
+  },
+  {
+    id: "editorial.meta-talk",
+    category: "editorial",
+    titleFr: "Aucun échange sur l'enregistrement (« tu m'entends ? »)",
+    titleEn: "No talk about the recording (« can you hear me? »)",
+    weight: 10,
+    phase: 10,
+    measuredOn: "EDL",
+  },
 ];
 
 /** Rule title in the current locale. */
@@ -546,6 +595,22 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return `LRA ≤ ${p.audio.maxLoudnessRangeLu} LU`;
     case "image.duplicate-frames":
       return tr("no frozen picture while the source moves", "aucune image figée quand la source bouge");
+    case "editorial.visual-rhythm":
+      return tr(
+        `new picture at least every ${m.maxVisualGapS} s (punch-ins and captions do not count)`,
+        `nouvelle image au moins toutes les ${m.maxVisualGapS} s (punch-ins et sous-titres exclus)`,
+      );
+    case "editorial.illustrations":
+      return tr(`≥ ${m.illustrationsPerMin} per minute`, `≥ ${m.illustrationsPerMin} par minute`);
+    case "editorial.ending":
+      return tr(
+        "last sentence complete, not a question, no talk about the recording",
+        "dernière phrase complète, pas une question, sans échange technique",
+      );
+    case "editorial.hook":
+      return tr("opening line ≥ 7/10", "première phrase ≥ 7/10");
+    case "editorial.meta-talk":
+      return tr("none", "aucun");
     default:
       return "";
   }

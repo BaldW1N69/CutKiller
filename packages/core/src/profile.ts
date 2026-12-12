@@ -214,6 +214,14 @@ export const StyleProfileSchema = z.object({
     sourceChangeLCutFrames: z.number().int().nonnegative().default(6),
     beatToleranceFrames: z.number().int().nonnegative().default(1),
     maxStaticShotS: z.number().positive(),
+    /**
+     * Retention: longest stretch without a new picture (an illustration, a B-roll,
+     * a graphic, another shot). Punch-ins and captions do not count: a face that
+     * talks with captions for 40 s is a monotonous edit, whatever its zooms.
+     */
+    maxVisualGapS: z.number().positive().default(6),
+    /** Retention: illustrations (images, B-roll, graphics) per minute of edit. */
+    illustrationsPerMin: z.number().nonnegative().default(4),
     punchInScale: Range.default([1.05, 1.15]),
     /** Framings used by zoom cuts, alternated with the wide shot (1.0); consecutive punch-ins never repeat a level. */
     zoomCutLevels: z.array(z.number().min(1)).min(2).default([1.08, 1.12, 1.06, 1.1]),
@@ -336,6 +344,21 @@ export const StyleProfileSchema = z.object({
       minSpacingS: z.number().nonnegative().default(4),
       color: z.string().default("#FFFFFF"),
       accent: z.string().default("#FFE14D"),
+      /**
+       * Pictures of what is talked about (« the shuttle » → a photo of the shuttle),
+       * found by `illustrate` (free licences) and shown on the word.
+       */
+      images: z
+        .object({
+          enabled: z.boolean().default(false),
+          style: z.enum(["full", "card", "mix"]).default("mix"),
+          durationS: z.number().positive().max(10).default(2.2),
+          /** No two pictures closer than this (start to start). */
+          minSpacingS: z.number().nonnegative().default(3),
+          /** Most pictures per minute of edit. */
+          maxPerMin: z.number().positive().default(12),
+        })
+        .default({ enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 }),
     })
     .default({
       enabled: false,
@@ -346,6 +369,7 @@ export const StyleProfileSchema = z.object({
       minSpacingS: 4,
       color: "#FFFFFF",
       accent: "#FFE14D",
+      images: { enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 },
     }),
   audio: z.object({
     integratedLufs: z.number().default(-14),
@@ -415,6 +439,8 @@ export const StyleProfileSchema = z.object({
         punchIn: z.string().optional(),
         /** SFX when a graphic lands (a counter on its final value, a word popping in). */
         graphic: z.string().optional(),
+        /** A picture coming in (`image` graphics); the `graphic` sound when absent. */
+        image: z.string().optional(),
         /**
          * SFX on a change of section: the first cut into each editorial selection
          * after the first (Shorts, --target cut-downs). Several presets play together,

@@ -16,7 +16,7 @@
  * captions, sound, QA — works on it unchanged.
  */
 import type { Edl, Transcript, Word } from "@cutkiller/core";
-import { lexicon } from "@cutkiller/core";
+import { lexicon, metaTalkIn, openingStrength } from "@cutkiller/core";
 
 export interface Sentence {
   id: number;
@@ -86,39 +86,42 @@ export function sentences(transcripts: Readonly<Record<string, Transcript>>): Se
   return out;
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
-const DIRECT = new Set([
-  "you",
-  "your",
-  "vous",
-  "tu",
-  "toi",
-  "votre",
-  "ton",
-  "tú",
-  "usted",
-  "du",
-  "ihr",
-  "voi",
-  "você",
-]);
-
 /** 0–10: how well a sentence opens a Short. */
 export function hookScore(s: Sentence, language?: string): number {
-  const lex = lexicon(language);
-  const words = s.words.map((w) => norm(w.text)).filter(Boolean);
-  if (words.length === 0) return 0;
-  const fillers = new Set(lex.fillerWords);
-  const emphasis = new Set(lex.emphasisWords);
-  let score = 4;
-  if (/\?["»”)]?$/.test(s.text)) score += 2;
-  if (words.some((w) => /\d/.test(w))) score += 1.5;
-  if (words.some((w) => emphasis.has(w))) score += 1.5;
-  if (words.some((w) => DIRECT.has(w))) score += 1;
-  if (TERMINAL.test(s.text)) score += 0.5;
-  if (words.length < 4) score -= 2;
-  if (words.length > 30) score -= 1.5;
-  score -= 3 * (words.filter((w) => fillers.has(w)).length / words.length);
+  return openingStrength(
+    s.text,
+    s.words.map((w) => w.text),
+    language,
+  );
+}
+
+/** Openers of a conclusion: the line that lands. */
+const CONCLUSIVE =
+  /^(and )?(in the end|at the end of the day|that's (all|why|what)|so that's|finally|ultimately|bottom line|au final|à la fin|finalement|c'est (pour ça|ça)|voilà pourquoi|bref)\b/i;
+
+/**
+ * 0–10: how well a sentence ends a Short. 0 for a question (the next one is
+ * coming), for talk about the recording, for an interjection (« Yeah. »).
+ */
+export function payoffScore(s: Sentence, language?: string): number {
+  const text = s.text.trim();
+  const words = s.words.length;
+  if (/\?["»”)]?$/.test(text) || metaTalkIn(text, language) || words < 3) return 0;
+  // Cut mid-thought (« and then of course »): no landing.
+  if (!TERMINAL.test(text)) return 1;
+  let score = 5;
+  if (/!["»”)]?$/.test(text)) score += 1;
+  if (words >= 4 && words <= 16) score += 1;
+  if (words > 25) score -= 2;
+  if (CONCLUSIVE.test(text.replace(/^[«"“\s]+/, ""))) score += 2;
+  if (
+    openingStrength(
+      text,
+      s.words.map((w) => w.text),
+      language,
+    ) >= 6
+  )
+    score += 1;
   return Math.max(0, Math.min(10, score));
 }
 
@@ -161,14 +164,20 @@ const duration = (ss: Sentence[]) => ss.reduce((d, s) => d + (s.end - s.start), 
 export function heuristicShorts(all: readonly Sentence[], opts: ShortsOptions = {}): ShortPlan[] {
   const { count = 5, minS = 15, maxS = 60, language } = opts;
   const hook = all.map((s) => hookScore(s, language));
+  const payoff = all.map((s) => payoffScore(s, language));
+  const meta = all.map((s) => metaTalkIn(s.text, language) !== undefined);
   const candidates: { from: number; to: number; score: number; hook: number; mean: number }[] = [];
   for (let i = 0; i < all.length; i++) {
     for (let j = i; j < all.length; j++) {
       const span = all.slice(i, j + 1);
       if ((all[j] as Sentence).source !== (all[i] as Sentence).source) break;
+      // Talk about the recording is never part of a Short.
+      if (meta[j]) break;
       const d = duration(span);
       if (d > maxS) break;
       if (d < minS) continue;
+      // A Short ends on its payoff, never on a question or an interjection.
+      if ((payoff[j] as number) === 0) continue;
       const mean = span.reduce((m, _, k) => m + (hook[i + k] as number), 0) / span.length;
       const ends = TERMINAL.test((all[j] as Sentence).text) ? 1 : 0;
       candidates.push({
@@ -176,7 +185,7 @@ export function heuristicShorts(all: readonly Sentence[], opts: ShortsOptions = 
         to: j,
         hook: hook[i] as number,
         mean,
-        score: 2 * (hook[i] as number) + mean + ends,
+        score: 2 * (hook[i] as number) + mean + ends + 0.6 * (payoff[j] as number),
       });
     }
   }
@@ -221,7 +230,7 @@ export function heuristicCutdown(
 ): ShortPlan {
   const scored = all
     .map((s) => ({ s, score: hookScore(s, opts.language) }))
-    .filter(({ s }) => s.words.length >= 3);
+    .filter(({ s }) => s.words.length >= 3 && !metaTalkIn(s.text, opts.language));
   const ranked = [...scored].sort((a, b) => b.score - a.score);
   const chosen: Sentence[] = [];
   let total = 0;
@@ -323,3 +332,4 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
 }
 
 export { type ClaudeLike, claudeShorts, hasAnthropicCredentials } from "./claude";
+export { type KeywordCandidate, keywordCandidates } from "./keywords";

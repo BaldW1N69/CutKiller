@@ -32,11 +32,11 @@ const USAGE_FR = `cutkiller <commande> [options]
   validate <edl.json>                       vérifie une EDL (schéma + invariants)
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
-  check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--truth labels.txt]
+  check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
-  auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90]
+  auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (5 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
@@ -55,16 +55,18 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
+Images des mots-clés (profils short et long) : une image libre par mot-clé dit (Pexels, Wikimedia Commons, Openverse, NASA), crédits dans credits.txt ; --no-images pour s'en passer.
+--min-technical : seuil sur la seule note technique (la note globale compte l'éditorial pour moitié).
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
 
-  auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90]
+  auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
-  check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--truth labels.txt]
+  check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
                                             ${RULES.length}-rule quality check
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
   shorts <long video…> -p short -o <dir> [--count 5] [--min 15] [--max 60] [--ai]
@@ -93,14 +95,20 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --look  : image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
+Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
+--min-technical : threshold on the technical score only (the overall score counts the editorial for half).
 API keys: write them once in ./.env or in the user config folder (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).
 Messages in French: CUTKILLER_LANG=fr.`;
 const usage = () => tr(USAGE_EN, USAGE_FR);
 
-function gate(report: Report, minScore: string | undefined): void {
-  if (minScore === undefined) return;
-  if (report.score < Number(minScore)) {
+function gate(report: Report, minScore: string | undefined, minTechnical?: string): void {
+  if (minScore !== undefined && report.score < Number(minScore)) {
     console.error(`✖ score ${report.score} < ${minScore}`);
+    process.exitCode = 1;
+  }
+  const technical = report.technicalScore ?? report.score;
+  if (minTechnical !== undefined && technical < Number(minTechnical)) {
+    console.error(`✖ technical score ${technical} < ${minTechnical}`);
     process.exitCode = 1;
   }
 }
@@ -143,6 +151,8 @@ async function main(argv: string[]): Promise<void> {
       json: { type: "string" },
       md: { type: "string" },
       "min-score": { type: "string" },
+      "min-technical": { type: "string" },
+      "no-images": { type: "boolean" },
       draft: { type: "boolean", default: false },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
@@ -194,6 +204,7 @@ async function main(argv: string[]): Promise<void> {
     return v;
   };
 
+  if (values["no-images"]) process.env.CUTKILLER_NO_IMAGES = "1";
   switch (command) {
     case "probe":
       for (const p of positionals) console.log(JSON.stringify(await probeSource(p), null, 2));
@@ -226,7 +237,7 @@ async function main(argv: string[]): Promise<void> {
     case "check": {
       const video = need(positionals[0], "video");
       const report = await check(video, await profileOf(), values.edl, values);
-      gate(report, values["min-score"]);
+      gate(report, values["min-score"], values["min-technical"]);
       return;
     }
     case "auto": {
@@ -250,7 +261,7 @@ async function main(argv: string[]): Promise<void> {
         json: join(dir, "quality.json"),
         md: join(dir, "quality.md"),
       });
-      gate(report, values["min-score"]);
+      gate(report, values["min-score"], values["min-technical"]);
       return;
     }
     case "annotate": {

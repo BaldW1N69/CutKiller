@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { analyzeSources } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { captionsPass, toSrt } from "@cutkiller/captions";
@@ -10,6 +10,7 @@ import {
   type Diagnostic,
   dominantLanguage,
   type Edl,
+  type Illustration,
   lexicon,
   localizeProfile,
   parseEdl,
@@ -24,6 +25,7 @@ import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render } from "@cutkiller/render";
 import { PresetRegistry } from "@cutkiller/style";
+import { illustrate } from "./illustrate";
 
 export const PASSES = [
   cutPass,
@@ -125,6 +127,8 @@ export async function plan(
             ),
       );
   }
+  const edlDir = dirname(resolve(edlPath));
+  const illustrations = await keywordPictures(analysis, profile, edlDir, ranges, spoken);
   const tPlan = performance.now();
   const full = assembleEdl(analysis, profile, { edlDir: dirname(resolve(edlPath)) });
   const assembled = ranges && ranges.length > 0 ? applySelection(full, ranges) : full;
@@ -132,6 +136,7 @@ export async function plan(
     analysis,
     profile,
     presets: await PresetRegistry.load(),
+    illustrations,
   });
   printDiagnostics(diagnostics);
   timing("planning", tPlan);
@@ -141,6 +146,49 @@ export async function plan(
     `${JSON.stringify({ $schema: "https://cutkiller.dev/schema/edl-1.schema.json", ...edl }, null, 2)}\n`,
   );
   return edl;
+}
+
+/**
+ * Pictures of the keywords said in the edit (`graphics.images` of the profile),
+ * saved in <edl dir>/illustrations with their credits. Off with --no-images or
+ * CUTKILLER_NO_IMAGES=1; a network failure only means fewer pictures.
+ */
+async function keywordPictures(
+  analysis: Analysis,
+  profile: StyleProfile,
+  edlDir: string,
+  ranges: readonly Range[] | undefined,
+  language: string | undefined,
+): Promise<Illustration[]> {
+  const g = profile.graphics;
+  if (!g.enabled || !g.images.enabled || process.env.CUTKILLER_NO_IMAGES === "1") return [];
+  const transcripts = analysis.transcripts ?? {};
+  const spans =
+    ranges && ranges.length > 0
+      ? ranges
+      : Object.entries(transcripts).map(([source, t]) => ({ source, start: 0, end: t.durationS }));
+  const spoken = spans.flatMap(
+    (r) =>
+      transcripts[r.source]?.words.filter((w) => w.start >= r.start - 0.05 && w.end <= r.end + 0.05) ?? [],
+  );
+  if (spoken.length === 0) return [];
+  const minutes = spans.reduce((m, r) => m + (r.end - r.start), 0) / 60;
+  const max = Math.max(1, Math.min(20, Math.ceil(g.images.maxPerMin * minutes)));
+  const t0 = performance.now();
+  const found = await illustrate(spoken, join(edlDir, "illustrations"), {
+    max,
+    credits: join(edlDir, "credits.txt"),
+    log: (m) => console.error(m),
+    ...(language ? { language } : {}),
+  });
+  timing("illustrations", t0);
+  console.error(
+    tr(
+      `ℹ [illustrate] ${found.length} picture(s) for ${max} wanted`,
+      `ℹ [illustrate] ${found.length} image(s) pour ${max} voulues`,
+    ),
+  );
+  return found.map((i) => ({ ...i, file: relative(edlDir, i.file) }));
 }
 
 /** Analysis results are written next to the EDL so `check` can reuse them. */

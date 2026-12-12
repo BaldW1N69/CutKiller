@@ -103,3 +103,56 @@ describe("motion graphics", () => {
     if (!parsed.ok) expect(parsed.diagnostics.map((d) => d.code)).toContain("graphics.range");
   });
 });
+
+describe("keyword pictures", () => {
+  it("draws a cutaway and a card from the picture, skips a missing one", async () => {
+    const { mkdtemp, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "ck-img-"));
+    const red = createCanvas(64, 48);
+    const rc = red.getContext("2d");
+    rc.fillStyle = "#FF0000";
+    rc.fillRect(0, 0, 64, 48);
+    await writeFile(join(dir, "red.png"), red.toBuffer("image/png"));
+    const edl = base([
+      {
+        id: "full",
+        type: "image",
+        src: "red.png",
+        style: "full",
+        fromFrame: 0,
+        toFrame: 60,
+        label: "SHUTTLE",
+      },
+      { id: "card", type: "image", src: "red.png", style: "card", fromFrame: 60, toFrame: 120 },
+      { id: "gone", type: "image", src: "missing.png", fromFrame: 0, toFrame: 120 },
+    ]);
+    const painter = new GraphicsPainter(edl, 108, 192);
+    const warnings: string[] = [];
+    await painter.load(dir, (m) => warnings.push(m));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/missing\.png/);
+    const isRed = (r: number, g: number, b: number) => r > 200 && g < 60 && b < 60;
+    const at = (t: number) => {
+      const c = createCanvas(108, 192);
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, 108, 192);
+      painter.draw(ctx, t);
+      return painted(ctx.getImageData(0, 0, 108, 192).data, isRed);
+    };
+    // Full frame once in: nearly every pixel is the picture.
+    expect(at(30)).toBeGreaterThan(108 * 192 * 0.7);
+    // The card covers a good part of the frame, not all of it.
+    const card = at(90);
+    expect(card).toBeGreaterThan(108 * 192 * 0.15);
+    expect(card).toBeLessThan(108 * 192 * 0.6);
+    // Still entering: mostly off screen.
+    expect(at(1)).toBeLessThan(at(30));
+  });
+
+  it("refuses an image graphic without a picture", () => {
+    expect(parseEdl(input([{ id: "x", type: "image", fromFrame: 0, toFrame: 10 }])).ok).toBe(false);
+  });
+});
