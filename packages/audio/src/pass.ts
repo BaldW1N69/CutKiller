@@ -148,8 +148,10 @@ export const audioPass: Pass = {
           events.push({ ref: a.sfx.punchIn, frame: k.keys[0].frame, syncTo: `keyframes:${k.target}` });
     // Graphics: a counter lands on its final value, a word pops in.
     for (const g of edl.graphics) {
-      // A picture sweeps in: its own sound (a whoosh), else the graphics one.
-      const ref = g.type === "image" ? (a.sfx.image ?? a.sfx.graphic) : a.sfx.graphic;
+      // A picture or a half of an « A vs B » screen sweeps in: its own sound (a whoosh), else
+      // the graphics one; the second half of a versus has its own whoosh, on its word.
+      const sweep = g.type === "image" || g.type === "versus";
+      const ref = sweep ? (a.sfx.image ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {
         const at =
@@ -158,12 +160,17 @@ export const audioPass: Pass = {
             : g.fromFrame;
         if (at < g.toFrame) events.push({ ref, frame: at, syncTo: `graphic:${g.id}` });
       }
+      if (g.type === "versus" && g.rightFrame !== undefined && g.rightFrame > g.fromFrame)
+        events.push({ ref, frame: g.rightFrame, syncTo: `graphic:${g.id}#right` });
     }
-    // Changes of section: the first shot of each editorial selection after the first.
+    // Changes of section: the first shot of each editorial selection after the first. After a
+    // cold open, the rest is the whole edit in order: only the return to the start is one.
+    const mainClips = edl.video[0]?.clips ?? [];
+    const coldOpen = mainClips.some((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"));
     if (a.sfx.sectionChange.length > 0)
-      for (const c of edl.video[0]?.clips ?? []) {
+      for (const c of mainClips) {
         const m = /^s(\d+)-001$/.exec(c.id);
-        if (m && Number(m[1]) > 1)
+        if (m && Number(m[1]) > 1 && (!coldOpen || Number(m[1]) === 2))
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
     events.sort((x, y) => x.frame - y.frame);

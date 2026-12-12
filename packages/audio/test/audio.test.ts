@@ -163,6 +163,45 @@ describe("passe audio", () => {
     }
   });
 
+  it("après un cold open, seul le retour au début est un changement de section", () => {
+    const { edl, analysis } = edlWithSpeech([], {
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "cold-open-001", source: "a", in: 12, out: 14, at: 0 },
+            { id: "s02-001", source: "a", in: 0, out: 3, at: 60 },
+            { id: "s03-001", source: "a", in: 4, out: 6, at: 150 },
+          ],
+        },
+      ],
+    });
+    const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
+    const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
+    expect(fx.map((c) => c.syncTo)).toEqual(["cut:s02-001", "cut:s02-001"]);
+  });
+
+  it("un écran A vs B fait deux whooshs : une moitié, puis l'autre sur son mot", () => {
+    const { edl, analysis } = edlWithSpeech([], {
+      graphics: [
+        { id: "vs", type: "versus", left: "a", right: "b", fromFrame: 30, toFrame: 120, rightFrame: 60 },
+      ],
+    });
+    const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
+    const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
+    expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
+      ["whoosh-soft@1.0.0", "graphic:vs"],
+      ["whoosh-soft@1.0.0", "graphic:vs#right"],
+    ]);
+    for (const [c, frame] of [
+      [fx[0], 30],
+      [fx[1], 60],
+    ] as const) {
+      const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c?.asset as string).params));
+      expect((c?.at as number) + (hitS - (c?.in as number)) * 30).toBeCloseTo(frame, 3);
+    }
+  });
+
   it("refuse un clip audio sans source ni asset", () => {
     const { edl } = edlWithSpeech([]);
     const r = parseEdl({ ...edl, audio: [{ id: "x", clips: [{ id: "x1", in: 0, out: 1, at: 0 }] }] });

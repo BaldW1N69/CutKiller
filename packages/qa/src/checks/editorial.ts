@@ -24,7 +24,8 @@ export function visualEvents(edl: Edl): { frames: number[]; illustrations: numbe
   let illustrations = 0;
   for (const g of edl.graphics) {
     frames.add(g.fromFrame);
-    if (g.type === "image") frames.add(g.toFrame);
+    if (g.type === "image" || g.type === "versus") frames.add(g.toFrame);
+    if (g.type === "versus" && g.rightFrame !== undefined) frames.add(g.rightFrame);
     illustrations++;
   }
   for (const track of edl.video.slice(1))

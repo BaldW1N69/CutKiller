@@ -275,6 +275,19 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `graphics.${k}`,
       );
+    if (
+      g.type === "versus" &&
+      g.rightFrame !== undefined &&
+      (g.rightFrame < g.fromFrame || g.rightFrame >= g.toFrame)
+    )
+      err(
+        "graphics.range",
+        tr(
+          `graphic « ${g.id} »: rightFrame outside the graphic`,
+          `graphique « ${g.id} » : rightFrame hors du graphique`,
+        ),
+        `graphics.${k}.rightFrame`,
+      );
   });
 
   // Captions: in order, never overlapping, words inside their caption and in spoken order.

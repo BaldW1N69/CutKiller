@@ -28,6 +28,8 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
 | Images des mots-clés | auto (profils short/long) : mots-clés concrets → image libre (Pexels si clé, Wikimedia Commons, Openverse, NASA) → plein cadre qui glisse ou carte qui pop, crédits dans `credits.txt` ; `--no-images` pour couper |
+| Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
+| Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
 | Diagnostic | `pnpm cutkiller doctor` |
 | Piloté par Claude | `pnpm cutkiller mcp` (11 outils, dont `find_sound`) |
 
@@ -120,9 +122,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 5. **SFX enregistrés** (Freesound) à la place des SFX synthétisés, calés sur chaque animation.
 6. **Courbe de tension** avant le montage (accroche, relances 3–5 s, fausse résolution, payoff) ; zooms motivés seulement (`emphasis.ts`).
 7. **Qualité de sortie** : source ≥ 1080p (Hurley = 720p agrandi ×2,7), agrandissement IA en option.
-8. **Leçons des 3 références du 2026-12-12** (§ 3), par impact : (a) **cold open** des vidéos longues (la meilleure phrase en
-   tête, puis retour au début) ; (b) **écran « A vs B »** quand l'orateur oppose deux termes (« bits… qubits », « pas X, Y ») ;
-   (c) **shot sequence** d'accroche avec les B-roll, coupée sur le temps ; (d) coupes sur les **creux de la musique**, un morceau
+8. **Leçons des 3 références du 2026-12-12** (§ 3), par impact : (a) cold open et (b) écran « A vs B » **faits** (PR #15) ;
+   reste : (c) **shot sequence** d'accroche avec les B-roll, coupée sur le temps ; (d) coupes sur les **creux de la musique**, un morceau
    par chapitre ; (e) QA : un plan long où la caméra bouge compte comme image nouvelle (visite, vlog) ; (f) typo minimale espacée.
 9. Sécurité : épingler `revision=` des modèles Whisper/wav2vec2 (S7). Puis : transitions GL choisies par l'éditorial, Motion Canvas, pyannote, Blender.
 

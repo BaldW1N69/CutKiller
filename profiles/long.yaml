@@ -16,6 +16,8 @@ montage:
   maxStaticShotS: 8
   maxVisualGapS: 8
   illustrationsPerMin: 3
+  # Cold open : la phrase la plus forte en tête, puis retour au début (cf. référence MKBHD).
+  coldOpen: { enabled: true }
   punchInScale: [1.05, 1.15]
 motion:
   microDurationMs: [150, 300]
@@ -73,3 +75,7 @@ graphics:
     durationS: 2.6
     minSpacingS: 6
     maxPerMin: 5
+  # Écran « A vs B » quand l'orateur oppose deux termes (« pas X, mais Y »).
+  versus:
+    enabled: true
+    maxPerMin: 2

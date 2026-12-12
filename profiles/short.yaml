@@ -80,3 +80,7 @@ graphics:
     durationS: 2.2
     minSpacingS: 3
     maxPerMin: 12
+  # Écran « A vs B » quand l'orateur oppose deux termes (« pas X, mais Y »).
+  versus:
+    enabled: true
+    maxPerMin: 3

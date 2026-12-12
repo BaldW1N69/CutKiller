@@ -32,6 +32,8 @@ export interface Range {
   source: string;
   start: number;
   end: number;
+  /** A teaser played before the edit (its line comes back later in its place). */
+  role?: "cold-open";
 }
 
 export interface ShortPlan {
@@ -261,6 +263,55 @@ export function heuristicCutdown(
   };
 }
 
+/** 0–10: how well a line teases a whole video when played first, out of context. */
+export function teaserScore(s: Sentence, language?: string): number {
+  const text = s.text.trim();
+  const n = s.words.length;
+  // A question asks for its answer (often the interviewer's), an unfinished line
+  // or talk about the recording teases nothing.
+  if (n < 4 || /\?["»”)]?$/.test(text) || !TERMINAL.test(text) || metaTalkIn(text, language)) return 0;
+  const lex = lexicon(language);
+  const emphasis = new Set(lex.emphasisWords.map((w) => w.toLowerCase()));
+  const bare = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}'’-]/gu, "");
+  const fillers = new Set(lex.fillerWords.map((w) => w.toLowerCase()));
+  let score = 4;
+  if (/!["»”)]?$/.test(text)) score += 2;
+  if (s.words.some((w) => emphasis.has(bare(w.text)))) score += 1.5;
+  if (s.words.some((w) => /\d/.test(w.text))) score += 1;
+  if (n >= 5 && n <= 16) score += 1.5;
+  if (n > 22) score -= 2;
+  // A line that starts by pointing back (« And that's why… », « So this is… ») needs no context
+  // only when it is the payoff: kept, but behind self-contained statements.
+  if (/^(and|but|so|because|et|mais|donc|parce)\b/i.test(text)) score -= 1;
+  score -= 4 * (s.words.filter((w) => fillers.has(bare(w.text))).length / n);
+  return Math.max(0, Math.min(10, score));
+}
+
+/**
+ * The cold-open line of a long edit: the best teaser of at least `minScore`, of
+ * `durationS` seconds, taken after `skipS` and after the first 15 % of its source
+ * (a line from the first seconds is already the opening). Ties go to the shorter.
+ */
+export function coldOpenPick(
+  all: readonly Sentence[],
+  opts: { language?: string; durationS: readonly [number, number]; skipS: number; minScore?: number },
+): Sentence | undefined {
+  const minScore = opts.minScore ?? 7;
+  const sourceEnd = new Map<string, number>();
+  for (const s of all) sourceEnd.set(s.source, Math.max(sourceEnd.get(s.source) ?? 0, s.end));
+  let best: { s: Sentence; score: number } | undefined;
+  for (const s of all) {
+    const d = s.end - s.start;
+    if (d < opts.durationS[0] || d > opts.durationS[1]) continue;
+    if (s.start < Math.max(opts.skipS, 0.15 * (sourceEnd.get(s.source) ?? 0))) continue;
+    const score = teaserScore(s, opts.language);
+    if (score < minScore) continue;
+    if (!best || score > best.score || (score === best.score && d < best.s.end - best.s.start))
+      best = { s, score };
+  }
+  return best?.s;
+}
+
 /**
  * A title from the opening sentence: its first clause when that clause is 3–10
  * words long, otherwise its first 8 words without the function words they may
@@ -303,6 +354,9 @@ export function planFromIds(
   };
 }
 
+/** Id of the cold-open clip; the cut pass keeps it as the prefix of its pieces. */
+export const COLD_OPEN_ID = "cold-open";
+
 /**
  * The EDL with its main track replaced by the selected ranges, in order. Each range
  * becomes one clip; the cut pass then removes silences and hesitations inside it.
@@ -318,12 +372,15 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
     const durationS = edl.sources[r.source]?.durationS ?? r.end;
     const clip = {
       ...template,
-      id: `s${String(i + 1).padStart(2, "0")}`,
+      id: r.role === "cold-open" ? COLD_OPEN_ID : `s${String(i + 1).padStart(2, "0")}`,
       source: r.source,
       in: Math.max(0, Math.round(r.start * 1000) / 1000),
       out: Math.min(durationS, Math.round(r.end * 1000) / 1000),
       at,
-      why: { kind: "selection", note: `editorial selection ${i + 1}/${ranges.length}` },
+      why:
+        r.role === "cold-open"
+          ? { kind: "cold-open", note: "teaser line, heard again in its place" }
+          : { kind: "selection", note: `editorial selection ${i + 1}/${ranges.length}` },
     };
     at += Math.round((clip.out - clip.in) * fps);
     return clip;

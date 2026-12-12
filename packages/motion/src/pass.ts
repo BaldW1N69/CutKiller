@@ -13,6 +13,10 @@ import {
   type VideoClip,
 } from "@cutkiller/core";
 import { emphasisScores } from "./emphasis";
+
+/** Id of the cold-open clip (set by @cutkiller/editorial's applySelection, kept as a prefix by the cut pass). */
+const COLD_OPEN_ID = "cold-open";
+
 import { MotionParamsSchema, TransitionParamsSchema } from "./presets";
 
 /** Frames kept free at each end of a clip: a punch that late would land on the next cut. */
@@ -117,9 +121,29 @@ export const motionPass: Pass = {
     let lastTransition = Number.NEGATIVE_INFINITY;
     const used = { same: 0, cross: 0 };
     let placed = 0;
+    // The end of a cold open always gets its transition (a glitch « rewind » back to the start),
+    // whatever the spacing: it tells the viewer that what they just saw comes later.
+    const coldOpen = (c: VideoClip) => c.id === COLD_OPEN_ID || c.id.startsWith(`${COLD_OPEN_ID}-`);
+    const back = clips.findIndex((c, k) => k > 0 && coldOpen(clips[k - 1] as VideoClip) && !coldOpen(c));
+    if (back > 0) {
+      const cur = clips[back] as VideoClip;
+      const preset = presets.resolve(ctx.profile.montage.coldOpen.transition);
+      const params = TransitionParamsSchema.parse(preset.params);
+      const duration = Math.max(2, secondsToFrames(params.durationMs / 1000, fps));
+      transitions.push({
+        id: `t${String(transitions.length + 1).padStart(3, "0")}`,
+        atFrame: cur.at,
+        preset: `${preset.name}@${preset.version}`,
+        durationFrames: duration,
+        why: { kind: "cold-open", note: "back to the start after the teaser" },
+      });
+      lastTransition = cur.at;
+      placed++;
+    }
     for (let k = 1; k < clips.length; k++) {
       const prev = clips[k - 1] as VideoClip;
       const cur = clips[k] as VideoClip;
+      if (k === back) continue;
       const sameSource = prev.source === cur.source;
       const removed = sameSource ? cur.in - prev.out : Number.POSITIVE_INFINITY;
       if (removed < m.transitions.minRemovedS) continue;
