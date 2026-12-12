@@ -51,13 +51,16 @@ void main() { _uv = 0.5 * (p + 1.0); gl_Position = vec4(p, 0.0, 1.0); }`;
  * top first, as canvas ImageData expects.
  */
 export function fragmentSource(glsl: string): string {
+  // GLSL ES 1.0 sources are ASCII: a multi-byte character (an em dash in a comment)
+  // made a shader fail to compile on some drivers.
+  const ascii = glsl.replace(/[^\t\n\r -~]/g, "-");
   return `precision highp float;
 varying vec2 _uv;
 uniform sampler2D from, to;
 uniform float progress, ratio;
 vec4 getFromColor(vec2 uv) { return texture2D(from, vec2(uv.x, 1.0 - uv.y)).bgra; }
 vec4 getToColor(vec2 uv) { return texture2D(to, vec2(uv.x, 1.0 - uv.y)).bgra; }
-${glsl}
+${ascii}
 void main() { gl_FragColor = transition(vec2(_uv.x, 1.0 - _uv.y)); }`;
 }
 

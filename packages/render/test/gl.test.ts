@@ -5,7 +5,7 @@ import { parseEdl } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { loadGlCatalog, PresetRegistry } from "@cutkiller/style";
 import { describe, expect, it } from "vitest";
-import { glUnavailableReason, render, ShaderMixer } from "../src";
+import { fragmentSource, glUnavailableReason, render, ShaderMixer } from "../src";
 
 const noGl = glUnavailableReason();
 
@@ -18,6 +18,12 @@ describe("catalogue de transitions GL", () => {
     const zoom = registry.resolve("gl-cross-zoom@1");
     expect(zoom.kind).toBe("transition");
     expect(zoom.params).toMatchObject({ type: "gl", shader: "CrossZoom", durationMs: 450 });
+  });
+});
+
+describe("source des shaders", () => {
+  it("est en ASCII pur, même quand le catalogue contient des tirets cadratins", async () => {
+    for (const s of await loadGlCatalog()) expect(fragmentSource(s.glsl)).toMatch(/^[\t\n\r -~]*$/);
   });
 });
 
