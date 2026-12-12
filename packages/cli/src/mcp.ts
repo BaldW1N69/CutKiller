@@ -224,7 +224,11 @@ export function createServer(): McpServer {
       description: "Renders the EDL to a video (and a .srt when there are captions).",
       inputSchema: {
         edlPath: z.string(),
-        out: z.string().describe("Output .mp4"),
+        // A video only: a manipulated request cannot overwrite an arbitrary file.
+        out: z
+          .string()
+          .regex(/\.(mp4|mov|mkv|webm)$/i, "ends with .mp4, .mov, .mkv or .webm")
+          .describe("Output .mp4"),
         draft: z.boolean().default(true),
       },
     },

@@ -1074,6 +1074,60 @@
         }
       }
     },
+    "graphics": {
+      "default": {
+        "enabled": false,
+        "numbers": true,
+        "y": 0.45,
+        "sizeRel": 0.075,
+        "durationS": 1.8,
+        "minSpacingS": 4,
+        "color": "#FFFFFF",
+        "accent": "#FFE14D"
+      },
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "numbers": {
+          "default": true,
+          "type": "boolean"
+        },
+        "y": {
+          "default": 0.45,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeRel": {
+          "default": 0.075,
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.5
+        },
+        "durationS": {
+          "default": 1.8,
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        },
+        "minSpacingS": {
+          "default": 4,
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "default": "#FFFFFF",
+          "type": "string"
+        },
+        "accent": {
+          "default": "#FFE14D",
+          "type": "string"
+        }
+      }
+    },
     "audio": {
       "type": "object",
       "properties": {
@@ -1278,6 +1332,9 @@
               }
             },
             "punchIn": {
+              "type": "string"
+            },
+            "graphic": {
               "type": "string"
             },
             "sectionChange": {

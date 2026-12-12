@@ -8,7 +8,7 @@
  * support so the browser can seek in the render.
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, realpathSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
@@ -213,7 +213,9 @@ export async function studio(inputs: string[], profile: StyleProfile, opts: Stud
         // Only the rushes of this session, by id: no arbitrary path from the URL.
         const probe = analysis.sources[decodeURIComponent(url.pathname.slice(8))];
         if (!probe) return send(res, 404, "not found", "text/plain");
-        return serveFile(req, res, dirname(probe.path), basename(probe.path));
+        // The rush itself may be a link: its real folder is the root it is served from.
+        const real = existsSync(probe.path) ? realpathSync(probe.path) : probe.path;
+        return serveFile(req, res, dirname(real), basename(real));
       }
       return send(res, 404, "not found", "text/plain");
     } catch (err) {
@@ -230,7 +232,12 @@ export async function studio(inputs: string[], profile: StyleProfile, opts: Stud
 }
 
 function send(res: ServerResponse, status: number, body: string, type: string): void {
-  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
+  res.writeHead(status, {
+    "Content-Type": type,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  });
   res.end(body);
 }
 
@@ -257,17 +264,21 @@ function readBody(req: IncomingMessage): Promise<string | undefined> {
 
 /** Files of the output folder only (no path traversal), with Range support for video seeking. */
 function serveFile(req: IncomingMessage, res: ServerResponse, root: string, name: string): void {
-  const path = resolve(root, name);
-  if (!path.startsWith(root + sep) || !existsSync(path)) {
+  const lexical = resolve(root, name);
+  // Symlinks resolved: a link inside the folder cannot serve a file from elsewhere.
+  const realRoot = existsSync(root) ? realpathSync(root) : root;
+  const path = existsSync(lexical) ? realpathSync(lexical) : "";
+  if (!path.startsWith(realRoot + sep) || !statSync(path).isFile()) {
     send(res, 404, "not found", "text/plain");
     return;
   }
   const size = statSync(path).size;
   const type = MIME[extname(path)] ?? "application/octet-stream";
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
-  if (range) {
-    const start = range[1] ? Number(range[1]) : 0;
-    const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (range && (range[1] || range[2])) {
+    // `bytes=-N` asks for the last N bytes (RFC 9110).
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
     if (start > end || start >= size) {
       res.writeHead(416, { "Content-Range": `bytes */${size}` });
       res.end();
@@ -278,10 +289,16 @@ function serveFile(req: IncomingMessage, res: ServerResponse, root: string, name
       "Content-Length": end - start + 1,
       "Content-Range": `bytes ${start}-${end}/${size}`,
       "Accept-Ranges": "bytes",
+      "X-Content-Type-Options": "nosniff",
     });
     createReadStream(path, { start, end }).pipe(res);
     return;
   }
-  res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes" });
+  res.writeHead(200, {
+    "Content-Type": type,
+    "Content-Length": size,
+    "Accept-Ranges": "bytes",
+    "X-Content-Type-Options": "nosniff",
+  });
   createReadStream(path).pipe(res);
 }

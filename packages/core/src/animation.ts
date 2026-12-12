@@ -103,3 +103,12 @@ export function displacement(W: number, H: number, a: AnimState, b: AnimState): 
     ),
   );
 }
+
+/**
+ * A counter graphic counts from 0.15 s and lands on its final value 0.6 s before
+ * it ends (at least 0.2 s of counting): shared by the compositor and the SFX.
+ */
+export const COUNTER_START_S = 0.15;
+export function counterLandS(durationS: number): number {
+  return COUNTER_START_S + Math.max(0.2, durationS - COUNTER_START_S - 0.6);
+}

@@ -5,6 +5,7 @@ import { cpus, freemem, homedir, totalmem } from "node:os";
 import { join } from "node:path";
 import { runWorker, workersDir } from "@cutkiller/analyze";
 import { ffmpegVersion } from "@cutkiller/media";
+import { glUnavailableReason } from "@cutkiller/render";
 
 export interface DoctorCheck {
   name: string;
@@ -129,6 +130,7 @@ export async function doctor(): Promise<DoctorCheck[]> {
   });
 
   checks.push(apiKeysCheck());
+  checks.push(glCheck());
   return checks;
 }
 
@@ -150,6 +152,17 @@ export function apiKeysCheck(env: NodeJS.ProcessEnv = process.env): DoctorCheck 
       ? `found: ${set.join(", ")}`
       : "none (Openverse and Wikimedia Commons still work without keys)",
     fix: `missing: ${missing.join(", ")} — write them in .env or %APPDATA%\\cutkiller\\.env / ~/.config/cutkiller/.env`,
+  };
+}
+
+/** Shader transitions (gl-*): headless-gl and an OpenGL context. */
+export function glCheck(reason: string | undefined = glUnavailableReason()): DoctorCheck {
+  return {
+    name: "GL transitions",
+    ok: reason === undefined,
+    optional: true,
+    detail: reason === undefined ? "OpenGL available (gl-* shader transitions)" : reason,
+    fix: "without OpenGL, gl-* transitions render as a cross-dissolve; on a Linux server: xvfb-run -a pnpm cutkiller …",
   };
 }
 

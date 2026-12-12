@@ -190,6 +190,61 @@ export const CaptionSchema = z.object({
   why: ReasonSchema.optional(),
 });
 
+const Unit = z.number().min(0).max(1);
+const GraphicBase = {
+  id: Id,
+  fromFrame: Frame,
+  /** Frame after the graphic is gone (its exit animation ends there). */
+  toFrame: Frame,
+  /** Anchor in the frame, as fractions of width and height (0,0 = top left). */
+  x: Unit.default(0.5),
+  y: Unit.default(0.3),
+  /** Main colour (text, stroke). */
+  color: z.string().min(1).max(64).default("#FFFFFF"),
+  /** Highlight colour (arrow, circle, button). */
+  accent: z.string().min(1).max(64).default("#FFE14D"),
+  /** Size as a fraction of the frame height (text cap height, arrow length…). */
+  sizeRel: z.number().positive().max(0.5).default(0.08),
+  why: ReasonSchema.optional(),
+};
+const GraphicText = z.string().min(1).max(80);
+
+/**
+ * Motion graphics drawn over the pictures (under the captions): a number that
+ * counts up and pops, a word that pops or slides in, an arrow or a hand-drawn
+ * circle pointing at something, a call-to-action button.
+ */
+export const GraphicSchema = z.discriminatedUnion("type", [
+  z.object({
+    ...GraphicBase,
+    type: z.literal("counter"),
+    from: z.number().default(0),
+    to: z.number(),
+    decimals: z.number().int().min(0).max(3).default(0),
+    prefix: z.string().max(12).default(""),
+    suffix: z.string().max(16).default(""),
+  }),
+  z.object({ ...GraphicBase, type: z.literal("pop"), text: GraphicText }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("slide"),
+    text: GraphicText,
+    from: z.enum(["left", "right", "top", "bottom"]).default("left"),
+  }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("arrow"),
+    /** Direction the arrow comes from, in degrees (0 = from the right, 90 = from below). */
+    angle: z.number().min(-360).max(360).default(135),
+  }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("circle"),
+    /** Ellipse aspect (width / height). */ aspect: z.number().positive().max(4).default(1.4),
+  }),
+  z.object({ ...GraphicBase, type: z.literal("cta"), text: GraphicText }),
+]);
+
 /**
  * Upper bounds of what an EDL may ask for: generous for real work (4K UHD in
  * either orientation, 120 fps, 4 h), they keep an EDL from a stranger (shared
@@ -204,6 +259,7 @@ export const LIMITS = {
   clips: 20_000,
   captions: 50_000,
   keyframeTracks: 20_000,
+  graphics: 5_000,
 } as const;
 
 export const OutputSchema = z.object({
@@ -337,6 +393,8 @@ export const EdlSchema = z.object({
   transitions: z.array(TransitionSchema).max(LIMITS.clips).default([]),
   /** Burnt-in captions, in timeline order, never overlapping. */
   captions: z.array(CaptionSchema).max(LIMITS.captions).default([]),
+  /** Motion graphics, drawn over the pictures and under the captions; they may overlap. */
+  graphics: z.array(GraphicSchema).max(LIMITS.graphics).default([]),
   markers: z.object({ beats: z.array(Frame).optional() }).default({}),
 });
 
@@ -351,6 +409,7 @@ export type KeyframeTrack = z.infer<typeof KeyframeTrackSchema>;
 export type Transition = z.infer<typeof TransitionSchema>;
 export type Caption = z.infer<typeof CaptionSchema>;
 export type CaptionWord = z.infer<typeof CaptionWordSchema>;
+export type Graphic = z.infer<typeof GraphicSchema>;
 
 export const SPATIAL_PROPERTIES = new Set(["x", "y", "scale", "opacity"]);
 

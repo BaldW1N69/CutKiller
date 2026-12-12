@@ -24,14 +24,22 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
+| Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
+| Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta` ; posées seules sur les nombres prononcés (profils short/long) |
 | Diagnostic | `pnpm cutkiller doctor` |
 | Piloté par Claude | `pnpm cutkiller mcp` (11 outils, dont `find_sound`) |
 
 Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, noir, clean.
+Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/BSD) rendue par headless-gl (`packages/render/src/gl.ts`).
+Sous Linux sans écran : `xvfb-run -a` (sinon repli en fondu enchaîné, signalé). `gl` doit être chargé avant `canvas` (`render/preload`).
+Docker : affichage lancé par `docker/with-display.sh` (**jamais `xvfb-run` en PID 1 : il bloque**). Sources GLSL passées en ASCII.
+Graphismes : dessin Cairo `packages/render/src/graphics.ts` (sous les sous-titres, dans le flou de mouvement), passe `graphics`
+`packages/motion/src/graphics.ts` (après `captions`, SFX `audio.sfx.graphic` à l'atterrissage du compteur).
 Déjà fait, ne pas refaire : **recadrage 9:16 qui suit le visage** (`packages/reframe`), punch-ins sur l'emphase, sous-titres karaoké, ducking, -14 LUFS, L-cuts, 16 langues, export OTIO/XML, Docker, CI Linux/Windows/macOS.
 Détails : `README.fr.md`, `ROADMAP.md` (§ 9 = file d'ambitions A1–A12), `docs/`.
 
-Tests : `pnpm check && pnpm typecheck && pnpm test` → **251 verts** le 2026-12-11 (installer `espeak-ng` avant : il génère les voix de test).
+Tests : `pnpm check && pnpm typecheck && xvfb-run -a pnpm test` (installer `espeak-ng` et `xvfb` avant : voix de test, contexte OpenGL).
+Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:rules` et versionner `schema/` et `docs/rules.md` (contrôlés en CI).
 
 ## 2. Clés d'API (l'utilisateur les a déjà fournies : ne pas les redemander sans vérifier)
 | Variable | Sert à | Obtenir |
@@ -68,7 +76,19 @@ Tests : `pnpm check && pnpm typecheck && pnpm test` → **251 verts** le 2026-12
 - **Connecteurs** : Filmit (pilote After Effects, Premiere et DaVinci **sur le PC de l'utilisateur, logiciel ouvert**) ; Higgsfield, ViewMax et vidIQ
   (agrandissement vidéo par IA, payant en crédits).
 - **Rétro-ingénierie d'AE, DaVinci ou Premiere : refusée** (interdit par leurs licences et inutile). On passe par leurs interfaces officielles
-  (Filmit) ou par des équivalents libres : Blender (suivi 3D), Remotion (motion design), détourage IA.
+  (Filmit) ou par des équivalents libres : Blender (suivi 3D), Motion Canvas (motion design), détourage IA.
+- **Archives envoyées par l'utilisateur, évaluées le 2026-12-11** (ne pas ré-évaluer) :
+  | Outil | Licence | Verdict |
+  |---|---|---|
+  | **Motion Canvas** | MIT | **Retenu** pour les scènes animées complexes (explainers, schémas, code, maths) rendues avec transparence puis posées en calque. À préférer à Remotion, dont la licence est payante pour les entreprises de plus de 3 personnes. |
+  | **pyannote-audio** | MIT (code) ; modèle `community-1` sur Hugging Face à conditions à accepter | **Retenu** : diarisation (qui parle quand) pour podcasts et interviews : recadrage sur la personne qui parle, sous-titres par locuteur. Demande un `HF_TOKEN` (pas encore fourni) et torch ≥ 2.11. |
+  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non intégré : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
+  | **onetake** | PolyForm Noncommercial | Non intégré (interdit en usage commercial sans licence Pro à 79 $). Méthodes réutilisables en les réécrivant : continuité entre plans, caméra qui « chasse » le sujet, contrôle de lisibilité, carte de la musique. |
+  | **openui** | MIT | Non intégré : framework d'interface générative pour chat, sans usage vidéo direct. |
+  | **PySceneDetect** | BSD-3 | **Retenu (paquet pip `scenedetect`, pas de copie du code)** : découpe des rushs en plans (aujourd'hui seul le filtre `scene` de FFmpeg sert, en QA de référence) pour choisir des B-roll sans couper en plein plan et caler les coupes sur le beat. |
+  | **OpenCV 5** | Apache-2.0 | Déjà dépendance des workers (`opencv-python-headless`, visages YuNet). À exploiter : suivi d'objet et suivi plan (homographie) pour accrocher texte ou écran à un objet filmé (style khan.ayan9). Pas besoin du code source. |
+  | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
+  | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
 
 ## 5. Branches d'avant la consolidation (archives, ne plus développer dessus)
 | Branche | Contenu | Sort |
@@ -76,25 +96,32 @@ Tests : `pnpm check && pnpm typecheck && pnpm test` → **251 verts** le 2026-12
 | `eager-faraday-hwmbir` | Produit consolidé (inclut `lucid-knuth` et `upbeat-hypatia`) | **Base de `main`** |
 | `lucid-knuth-x7govk`, `upbeat-hypatia-kdm3ic` | Ancêtres d'eager-faraday | Inclus |
 | `cool-rubin-n1f0oy` | Grille de review + journal des corrections | Porté → `docs/review/` |
-| `modest-faraday-g7t55z` (inclut `zen-clarke`, `modest-maxwell`, `wonderful-ritchie`) | Python : **287 transitions** (xfade + 214 GL, `cutkiller/transitions/`), moteur d'animation (12 préréglages, scripts Python `frame(t)` et pages HTML), banques de sons | Sons portés en TS. **Transitions et animations : à porter** (§ 6) |
+| `modest-faraday-g7t55z` (inclut `zen-clarke`, `modest-maxwell`, `wonderful-ritchie`) | Python : **287 transitions** (xfade + 214 GL, `cutkiller/transitions/`), moteur d'animation (12 préréglages, scripts Python `frame(t)` et pages HTML), banques de sons | Sons portés en TS. **212 transitions GL portées** (les xfade font doublon ; 2 GL à texture écartées). Animations : à porter (§ 6) |
 | `jolly-dirac-mo7uxs` | Python + **Remotion** (`studio/src/EditorialReel.tsx`, `MotionDesign.tsx`, `BeatCut.tsx`), tri des rushs, générateur de musique | **À porter pour le motion design** (§ 6) |
 | `gifted-darwin-sn0oiy` | Repart de zéro en Python (transcription, retakes, shorts) + 470 fichiers tiers non branchés (`third_party/` : ghost-editor, claude-shorts) | Abandonnée : doublon moins complet. `install.ps1` repris et adapté. Bibliothèque SFX CC0 de ghost-editor : piste si Freesound ne suffit pas |
 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-1. **Moteur de motion design** : partir du Remotion de `jolly-dirac` (`studio/`), le brancher sur l'EDL et les mots horodatés. Bibliothèque
-   d'animations soignées et réutilisables : texte qui pop avec rebond, compteur, objet qui glisse, mot-clé souligné, illustration détourée.
-   Démo jetable de 10–15 s dans le style dan.videoedits, à faire valider par l'utilisateur **avant** d'intégrer.
-2. **SFX enregistrés** (Freesound) dans la passe audio, à la place des SFX synthétisés (`packages/audio/src/sfx.ts`), calés sur chaque animation.
-3. **Courbe de tension** avant le montage : accroche, relances toutes les 3–5 s, fausse résolution puis payoff
+1. **Montage éditorial des Shorts** (leçon de l'entraînement n°1, `docs/review/CORRECTIONS.md`) : finir sur le payoff, couper avant
+   la question suivante de l'intervieweur et les problèmes techniques, couper les « you know », enlever les bandes noires des sources,
+   préférer une source ≥ 1080p (sinon le signaler). La QA technique (97/100) ne mesure pas l'histoire : ajouter une règle « fin sur payoff ».
+2. **Graphismes, suite** : placement qui évite le visage (cadrage connu), mots-clés en `pop`, CTA de fin, flèche/cercle sur un objet
+   détecté, nombres écrits en toutes lettres (« ten »), barre de progression, préréglages restants de `modest-faraday`.
+3. **Détourage IA du sujet** (worker Python, modèle à licence permissive : BiRefNet MIT ou MediaPipe Apache ; **pas** RobustVideoMatting,
+   GPL) : texte derrière le sujet, sujet détouré qui sort du cadre, découpes d'objets animées.
+4. **SFX enregistrés** (Freesound) dans la passe audio, à la place des SFX synthétisés (`packages/audio/src/sfx.ts`), calés sur chaque animation.
+5. **Courbe de tension** avant le montage : accroche, relances toutes les 3–5 s, fausse résolution puis payoff
    (skills `yt-script`, `ig-reel`, grille `docs/review/RUBRIC.md`).
-4. **Zooms motivés seulement** : auditer `packages/motion/src/emphasis.ts` contre la remarque « zooms sans sens ».
-5. **Qualité de sortie** : vérifier qu'aucune étape ne dégrade (débit, ré-encodages), forcer 1080p ; agrandissement IA en option.
-6. Transitions : porter le catalogue de `modest-faraday` (au moins les xfade FFmpeg).
-7. Blender pour le suivi de caméra 3D (style khan.ayan9).
+6. **Zooms motivés seulement** : auditer `packages/motion/src/emphasis.ts` contre la remarque « zooms sans sens ».
+7. **Qualité de sortie** : vérifier qu'aucune étape ne dégrade (débit, ré-encodages), forcer 1080p ; agrandissement IA en option.
+8. Sécurité : épingler `revision=` des modèles Whisper/wav2vec2 (S7 de `docs/review/SECURITY-2026-12-11.md`).
+9. Choix des transitions GL par l'éditorial (aujourd'hui : listes des profils) ; scènes Motion Canvas ; diarisation pyannote ; Blender.
 
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-11 | Consolidation des 11 branches dans `main` (base eager-faraday). Ajouts : Freesound (`sfx`), Jamendo, Pixabay, clés via `.env`, `doctor` liste les clés, outil MCP `find_sound`, `install.ps1` Windows, `docs/review/`, 4 skills de l'utilisateur. Analyse des 4 vidéos de référence (§ 3). 251 tests verts. | voir l'historique de `main` |
+| 2026-12-11 (4) | **Animations graphiques** (compteur qui pop, pop, slide-in, flèche, cercle, CTA) + pose auto sur les nombres prononcés. **Entraînement n°1** (interview NASA, domaine public) : QA 97/100 mais note éditoriale 41/100 (fin ratée), cf. CORRECTIONS. Corrigés : appels réseau sans délai (blocage `--music`), Docker bloqué par `xvfb-run` en PID 1, shader ArrowWipe (source non ASCII). 268 tests. | PR #12 |
+| 2026-12-11 (3) | **Audit de sécurité** (`docs/review/SECURITY-2026-12-11.md`) : faille SSRF IPv6 corrigée, 29 avis de dépendances (via `gl`) et 7 de dev supprimés, sortie MCP `render` restreinte, studio durci. Reste ouvert : épingler les révisions des modèles HF (S7). Workers : 38 tests verts. | PR #12 |
+| 2026-12-11 (2) | **212 transitions GL** portées dans le compositeur TS (headless-gl, repli en fondu si pas d'OpenGL), commande `transitions`, contrôle `doctor`, CI et Docker sous Xvfb. Évaluation de 10 outils envoyés (§ 4). Plan : piste graphismes puis détourage (§ 6). | PR suivante |
+| 2026-12-11 | Consolidation des 11 branches dans `main` (base eager-faraday). Ajouts : Freesound (`sfx`), Jamendo, Pixabay, clés via `.env`, `doctor` liste les clés, outil MCP `find_sound`, `install.ps1` Windows, `docs/review/`, 4 skills de l'utilisateur. Analyse des 4 vidéos de référence (§ 3). 251 tests verts. | [#11](https://github.com/BaldW1N69/CutKiller/pull/11) fusionnée |

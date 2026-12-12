@@ -1,3 +1,4 @@
+import "./preload";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,6 +17,8 @@ export {
   duckEnvelope,
   type StemKind,
 } from "./audio";
+export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
+export { counterValue, formatCount, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
 export { letterboxBar, TexturePainter } from "./texture";
 export {
   type ClipLog,

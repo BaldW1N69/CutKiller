@@ -65,6 +65,8 @@ export class PresetRegistry {
   static async load(dir = PRESETS_DIR): Promise<PresetRegistry> {
     const registry = new PresetRegistry();
     if (!existsSync(dir)) return registry;
+    const glPath = join(dir, GL_CATALOG_FILE);
+    if (existsSync(glPath)) for (const preset of glPresets(await loadGlCatalog(glPath))) registry.add(preset);
     for (const kind of await readdir(dir, { withFileTypes: true })) {
       if (!kind.isDirectory()) continue;
       for (const file of await readdir(join(dir, kind.name))) {
@@ -102,6 +104,60 @@ export class PresetRegistry {
   all(): Preset[] {
     return [...this.byName.values()].flat();
   }
+}
+
+/** Shader transitions (gl-transitions collection, MIT/BSD) in `presets/`; licence beside it. */
+export const GL_CATALOG_FILE = "gl-transitions.json";
+
+const GlUniform = z.union([z.number(), z.boolean(), z.array(z.number())]);
+
+export const GlShaderSchema = z.object({
+  /** Shader name in the gl-transitions collection (`CrossZoom`). */
+  name: z.string().min(1),
+  /** Preset name (`gl-cross-zoom`). */
+  id: z.string().regex(/^gl-[a-z0-9-]+$/),
+  author: z.string().default(""),
+  license: z.string().default(""),
+  description: z.string().default(""),
+  tags: z.array(z.string()).default([]),
+  paramsTypes: z.record(z.string(), z.string()).default({}),
+  defaultParams: z.record(z.string(), GlUniform).default({}),
+  /** GLSL ES 1.0 body defining `vec4 transition(vec2 uv)` with getFromColor/getToColor. */
+  glsl: z.string().min(1),
+});
+
+export type GlShader = z.infer<typeof GlShaderSchema>;
+
+const glCatalogs = new Map<string, Promise<GlShader[]>>();
+
+/** The shader catalog, read once per file. */
+export function loadGlCatalog(path = join(PRESETS_DIR, GL_CATALOG_FILE)): Promise<GlShader[]> {
+  let catalog = glCatalogs.get(path);
+  if (!catalog) {
+    catalog = readFile(path, "utf8").then((raw) => z.array(GlShaderSchema).parse(JSON.parse(raw)));
+    glCatalogs.set(path, catalog);
+  }
+  return catalog;
+}
+
+/** Default length of a shader transition: a move, inside every profile's 200–500 ms. */
+export const GL_DEFAULT_DURATION_MS = 450;
+
+/** One transition preset per shader (`gl-<name>@1.0.0`), with the shader's default uniforms. */
+export function glPresets(catalog: GlShader[]): Preset[] {
+  return catalog.map((s) => ({
+    name: s.id,
+    version: "1.0.0",
+    kind: "transition" as const,
+    description: `${s.description || s.name} (gl-transitions « ${s.name} », ${s.author}, ${s.license})`,
+    params: {
+      type: "gl",
+      shader: s.name,
+      durationMs: GL_DEFAULT_DURATION_MS,
+      ease: "ease-in-out",
+      uniforms: s.defaultParams,
+    },
+  }));
 }
 
 const LookTextureSchema = z

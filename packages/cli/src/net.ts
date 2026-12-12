@@ -12,33 +12,62 @@ export type HostResolver = (host: string) => Promise<string[]>;
 
 const resolveAll: HostResolver = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
 
-/** Loopback, private, link-local, carrier-grade NAT, multicast, unspecified (IPv4 and IPv6). */
-export function isPrivateAddress(ip: string): boolean {
-  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
-  if (isIP(v4) === 4) {
-    const [a = 0, b = 0] = v4.split(".").map(Number);
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    );
+/** The 8 hextets of an IPv6 address (`::` expanded, a dotted IPv4 tail converted), or undefined. */
+function ipv6Hextets(ip: string): number[] | undefined {
+  let text = ip.toLowerCase().split("%")[0] ?? "";
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (dotted) {
+    const [a = 0, b = 0, c = 0, d = 0] = (dotted[1] as string).split(".").map(Number);
+    text = `${text.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
-  const v6 = ip.toLowerCase();
+  const [head = "", tail] = text.split("::");
+  const parse = (part: string) => (part ? part.split(":").map((h) => Number.parseInt(h, 16)) : []);
+  const left = parse(head);
+  const right = tail === undefined ? [] : parse(tail);
+  const fill = 8 - left.length - right.length;
+  if (fill < 0 || (tail === undefined && fill !== 0)) return undefined;
+  const all = [...left, ...new Array<number>(fill).fill(0), ...right];
+  return all.every((h) => Number.isInteger(h) && h >= 0 && h <= 0xffff) ? all : undefined;
+}
+
+function privateV4(ip: string): boolean {
+  const [a = 0, b = 0] = ip.split(".").map(Number);
   return (
-    v6 === "::" ||
-    v6 === "::1" ||
-    v6.startsWith("fc") ||
-    v6.startsWith("fd") ||
-    v6.startsWith("fe8") ||
-    v6.startsWith("fe9") ||
-    v6.startsWith("fea") ||
-    v6.startsWith("feb") ||
-    v6.startsWith("ff")
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  );
+}
+
+const v4From = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+
+/**
+ * Loopback, private, link-local, carrier-grade NAT, multicast, unspecified (IPv4 and
+ * IPv6), and every IPv6 form that embeds an IPv4 address (mapped `::ffff:7f00:1` as
+ * URL parsing writes it, compatible, NAT64, 6to4): the embedded address is judged.
+ */
+export function isPrivateAddress(ip: string): boolean {
+  if (isIP(ip) === 4) return privateV4(ip);
+  const h = ipv6Hextets(ip);
+  if (!h) return true; // unreadable: refuse
+  const [h0 = 0, h1 = 0, , , , h5 = 0, h6 = 0, h7 = 0] = h;
+  const zeroPrefix = h.slice(0, 5).every((x) => x === 0);
+  // ::ffff:a.b.c.d (mapped) and ::a.b.c.d (compatible, deprecated), :: and ::1 included.
+  if (zeroPrefix && (h5 === 0xffff || h5 === 0)) {
+    if (h5 === 0 && h6 === 0 && h7 <= 1) return true;
+    return privateV4(v4From(h6, h7));
+  }
+  if (h0 === 0x64 && h1 === 0xff9b) return privateV4(v4From(h6, h7)); // NAT64
+  if (h0 === 0x2002) return privateV4(v4From(h1, h[2] ?? 0)); // 6to4
+  return (
+    (h0 & 0xfe00) === 0xfc00 || // unique local fc00::/7
+    (h0 & 0xffc0) === 0xfe80 || // link-local fe80::/10
+    (h0 & 0xff00) === 0xff00 // multicast
   );
 }
 
@@ -58,6 +87,37 @@ export async function publicHttpsUrl(url: string, resolveHost: HostResolver = re
 /** FFmpeg reading a remote media: https only, never local files or other protocols. */
 export const REMOTE_INPUT_GUARD = ["-protocol_whitelist", "https,tls,tcp,crypto"];
 
+/** Longest wait for a remote server to answer: past it the request fails instead of hanging. */
+export const NET_TIMEOUT_MS = 30_000;
+
+/**
+ * fetch() that gives up when no response headers arrive within `ms`
+ * (a silent API used to block `auto --music` forever).
+ */
+export async function fetchTimed(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+  ms = NET_TIMEOUT_MS,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(
+    () =>
+      ctrl.abort(
+        new Error(tr(`no answer within ${ms / 1000} s: ${url}`, `pas de réponse en ${ms / 1000} s : ${url}`)),
+      ),
+    ms,
+  );
+  const signal = init.signal ? AbortSignal.any([init.signal, ctrl.signal]) : ctrl.signal;
+  try {
+    return await fetchImpl(url, { ...init, signal });
+  } catch (e) {
+    throw ctrl.signal.aborted ? ctrl.signal.reason : e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** fetch() of a third-party URL, every redirect checked again (at most 5). */
 export async function fetchPublic(
   url: string,
@@ -66,7 +126,7 @@ export async function fetchPublic(
   let current = url;
   for (let hop = 0; hop <= 5; hop++) {
     const target = await publicHttpsUrl(current, opts.resolveHost);
-    const res = await (opts.fetchImpl ?? fetch)(target, { ...opts.init, redirect: "manual" });
+    const res = await fetchTimed(opts.fetchImpl ?? fetch, target, { ...opts.init, redirect: "manual" });
     const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!location) return res;
     current = new URL(location, target).toString();

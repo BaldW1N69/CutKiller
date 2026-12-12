@@ -51,7 +51,7 @@ export interface Pass {
   run(edl: Edl, ctx: PassContext): PassResult;
 }
 
-/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), audio last (SFX follow transitions). */
+/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), graphics after the captions (they read the spoken words), audio last (SFX follow transitions and graphics). */
 export const PASS_ORDER = [
   "cut",
   "broll",
@@ -60,6 +60,7 @@ export const PASS_ORDER = [
   "color",
   "motion",
   "captions",
+  "graphics",
   "audio",
 ] as const;
 export type PassId = (typeof PASS_ORDER)[number];

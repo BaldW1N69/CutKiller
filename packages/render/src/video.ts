@@ -15,9 +15,11 @@ import {
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, filterPath, mediaInput, waitFor } from "@cutkiller/media";
 import { applyGlitch, type LayerPlan, MotionTimeline, resolveTransitions } from "@cutkiller/motion";
-import type { PresetRegistry } from "@cutkiller/style";
+import { loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
+import { ShaderMixer } from "./gl";
+import { GraphicsPainter } from "./graphics";
 import { hashString, TexturePainter } from "./texture";
 
 export interface ClipLog {
@@ -296,6 +298,8 @@ export async function renderVideo(
   const stdin = encoder.stdin;
   if (!stdin) throw new Error("encodeur sans stdin");
 
+  // Before any canvas: it registers the graphics font.
+  const graphics = new GraphicsPainter(edl, W, H);
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
@@ -303,6 +307,26 @@ export async function renderVideo(
   const glitched = ctx.createImageData(W, H);
 
   const texture = edl.output.texture ? new TexturePainter(edl.output.texture, W, H) : undefined;
+  // Shader transitions: two off-screen pictures and an OpenGL mixer (cross-dissolve if none).
+  let gl:
+    | {
+        mixer: ShaderMixer;
+        from: { canvas: Canvas; ctx: CanvasRenderingContext2D };
+        to: { canvas: Canvas; ctx: CanvasRenderingContext2D };
+        mixed: ImageData;
+      }
+    | undefined;
+  if (timeline.transitions.some((t) => t.params.type === "gl")) {
+    const made = ShaderMixer.create(W, H, await loadGlCatalog());
+    if ("error" in made) warnings.push(`transitions GL rendues en fondu enchaîné : ${made.error}`);
+    else {
+      const offscreen = () => {
+        const canvas = createCanvas(W, H);
+        return { canvas, ctx: canvas.getContext("2d") as CanvasRenderingContext2D };
+      };
+      gl = { mixer: made.mixer, from: offscreen(), to: offscreen(), mixed: ctx.createImageData(W, H) };
+    }
+  }
   const decoders = new Map<string, Decoded>();
   const logs: ClipLog[] = [];
   const motion: MotionLog = { frames: [], blurredFrames: 0, glitchFrames: 0, captionFrames: 0 };
@@ -373,24 +397,14 @@ export async function renderVideo(
     decoders.delete(d.clip.id);
   };
 
-  /** Pictures of frame f at time t, captions on top unless they are drawn later (over a glitch). */
-  const draw = (
-    target: CanvasRenderingContext2D,
-    layers: LayerPlan[],
-    f: number,
-    t: number,
-    withCaptions: boolean,
-  ) => {
-    target.setTransform(1, 0, 0, 1, 0, 0);
-    target.globalAlpha = 1;
-    target.fillStyle = "#000";
-    target.fillRect(0, 0, W, H);
+  /** Paints layers (bottom first) at time t, their opacity scaled by `alpha`. */
+  const paint = (target: CanvasRenderingContext2D, layers: LayerPlan[], t: number, alpha = 1) => {
     for (const layer of layers) {
       const d = decoders.get(layer.clip.id);
       if (!d) continue;
       const s = layer.state(t);
       target.setTransform(1, 0, 0, 1, 0, 0);
-      target.globalAlpha = Math.min(1, Math.max(0, s.opacity));
+      target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
       target.translate(W / 2 + s.x * W, H / 2 + s.y * H);
       if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
       const scale = s.scale / d.k;
@@ -399,6 +413,54 @@ export async function renderVideo(
     }
     target.setTransform(1, 0, 0, 1, 0, 0);
     target.globalAlpha = 1;
+  };
+
+  const clear = (target: CanvasRenderingContext2D) => {
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.globalAlpha = 1;
+    target.fillStyle = "#000";
+    target.fillRect(0, 0, W, H);
+  };
+
+  /** Pictures of frame f at time t, captions on top unless they are drawn later (over a glitch). */
+  const draw = (
+    target: CanvasRenderingContext2D,
+    layers: LayerPlan[],
+    f: number,
+    t: number,
+    withCaptions: boolean,
+  ) => {
+    clear(target);
+    const shader = timeline.shaderAt(f);
+    if (shader && layers.some((l) => l.side)) {
+      // Shader transition: each picture composed alone, then mixed; overlays go on top.
+      const from = layers.filter((l) => l.side === "from");
+      const to = layers.filter((l) => l.side === "to");
+      const p = shader.progress(t);
+      if (gl) {
+        clear(gl.from.ctx);
+        paint(gl.from.ctx, from, t);
+        clear(gl.to.ctx);
+        paint(gl.to.ctx, to, t);
+        gl.mixer.mix(
+          shader.shader,
+          gl.from.canvas.toBuffer("raw"),
+          gl.to.canvas.toBuffer("raw"),
+          p,
+          shader.uniforms,
+          gl.mixed.data as unknown as Uint8Array,
+        );
+        target.putImageData(gl.mixed, 0, 0);
+      } else {
+        paint(target, from, t);
+        paint(target, to, t, p);
+      }
+      paint(
+        target,
+        layers.filter((l) => !l.side),
+        t,
+      );
+    } else paint(target, layers, t);
     if (texture?.active) {
       // Same pictures, same grain: a frame held by the decoder still reads as a repeat.
       let seed = 0;
@@ -408,6 +470,7 @@ export async function renderVideo(
       }
       texture.paint(target, seed);
     }
+    graphics.draw(target, t);
     if (withCaptions) captions.draw(target, f, t);
   };
 
@@ -495,6 +558,7 @@ export async function renderVideo(
       if (onProgress && f % fps === 0) onProgress(f, total);
     }
   } finally {
+    gl?.mixer.dispose();
     for (const d of [...decoders.values()]) await close(d);
     stdin.end();
   }

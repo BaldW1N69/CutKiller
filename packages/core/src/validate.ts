@@ -264,6 +264,19 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       }
     }
 
+  // Graphics: a non-empty span inside the timeline.
+  edl.graphics.forEach((g, k) => {
+    if (g.toFrame <= g.fromFrame || g.toFrame > lastFrame)
+      err(
+        "graphics.range",
+        tr(
+          `graphic « ${g.id} » empty or past the end of the timeline`,
+          `graphique « ${g.id} » vide ou au-delà de la fin de la timeline`,
+        ),
+        `graphics.${k}`,
+      );
+  });
+
   // Captions: in order, never overlapping, words inside their caption and in spoken order.
   let captionEnd = 0;
   edl.captions.forEach((c, k) => {

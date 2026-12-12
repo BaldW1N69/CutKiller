@@ -60,7 +60,14 @@ audio:
   musicBedLu: -5
   duck: { depthDb: -15, attackMs: 100, releaseMs: 300, mergeGapMs: 600, holdMs: 120 }
   sfx:
-    transitions: { push: whoosh@1, slide: whoosh-soft@1, glitch: glitch-burst@1 }
+    transitions: { push: whoosh@1, slide: whoosh-soft@1, glitch: glitch-burst@1, gl: whoosh-soft@1 }
     punchIn: punch-tick@1
+    graphic: punch-tick@1
     sectionChange: [riser@1, impact-boom@1]
     gainDb: -8
+
+# Animations graphiques posées depuis la transcription : chaque nombre prononcé avec
+# du poids (montant, pourcentage, 10 et plus) monte en compteur et se pose en jaune.
+graphics:
+  enabled: true
+  y: 0.45

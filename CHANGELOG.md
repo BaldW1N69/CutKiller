@@ -5,6 +5,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Motion graphics track** (`graphics` in the EDL): a number that counts up and lands in the accent colour, a word that pops, text that slides in, a hand-drawn arrow and circle, a call-to-action button. Drawn by the compositor under the captions; the new `graphics` pass puts a counter on every number said with weight (amount, percentage, 10 and up), with a sound effect when it lands (profiles `short` and `long`).
+- **212 shader transitions** (gl-transitions collection, ported from the Python line): presets `gl-*@1`, rendered by headless-gl in the compositor (each picture composed alone, then mixed). `cutkiller transitions [word]` lists them; `doctor` checks OpenGL. Without an OpenGL context (Linux server without `xvfb-run`) they fall back to a cross-dissolve, with a warning.
 - **Consolidation**: `main` now holds the whole product (base: the TypeScript line); the older branches are listed in `MEMOIRE.md` with what was ported and what is still to port.
 - **Recorded sound effects from Freesound**: `cutkiller sfx "<query>"` and the MCP tool `find_sound` (CC0 / CC BY only, credit in credits.txt; `FREESOUND_API_KEY`). Ported from the Python line.
 - **Jamendo music** searched before Openverse when `JAMENDO_CLIENT_ID` is set (CC BY and public domain only); **Pixabay B-roll** between Pexels and Wikimedia Commons with `PIXABAY_API_KEY`.
@@ -28,6 +30,9 @@ Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2
 - **Final renders 21 % faster** (54 s Short: 155 s → 122 s): delivery encodes use x264 `faster` instead of `medium`. At the delivery bitrate they measured the same: PSNR 37.04 vs 37.01 dB and SSIM 0.896 vs 0.893 on dense film grain (the hardest case), transparent on screen text, -0.9 dB at 54 dB on a soft interview. `veryfast` was rejected (-0.9 dB on grain). The upscale sharpening was kept: it multiplies fine detail by 5.4 (Laplacian variance), a visible effect, though it costs most of the decoding time.
 
 ### Fixed
+- Third-party requests (music, SFX, B-roll searches and downloads) give up after 30 s without an answer: `auto --music` could hang forever.
+- Docker image: the virtual display is started by `docker/with-display.sh`; `xvfb-run` as the container's PID 1 never returned.
+- Shader sources are sent to OpenGL as ASCII: a multi-byte character in a comment made `ArrowWipe` fail to compile on CI.
 - **Test fixtures corrupted by parallel workers**: two test files generating the same talking head at once left an AAC track that decoded for 9.5 of its 14.6 s; generation now runs under a cross-process lock.
 - **Invalid EDL on some rushes**: clip points rounded to the µs could overlap the next clip by a frame (crashed the cut pass on a Dutch reading).
 - **Greek never force-aligned** (upper-case Greek aligner vocabulary), and `captions.sync` no longer passes when under half the words are measured.

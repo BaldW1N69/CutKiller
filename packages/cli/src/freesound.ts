@@ -12,7 +12,7 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
-import { fetchPublic, type HostResolver } from "./net";
+import { fetchPublic, fetchTimed, type HostResolver } from "./net";
 
 const API = "https://freesound.org/apiv2/search/text/";
 const MAX_SFX_BYTES = 20 * 1024 * 1024;
@@ -75,7 +75,7 @@ export async function searchSfx(query: string, opts: SfxOptions = {}): Promise<S
     filter: filters.join(" "),
     sort: "score",
   });
-  const res = await (opts.fetchImpl ?? fetch)(`${API}?${params}`, {
+  const res = await fetchTimed(opts.fetchImpl ?? fetch, `${API}?${params}`, {
     headers: { ...UA, Authorization: `Token ${key}` },
   });
   if (!res.ok) throw new Error(tr(`Freesound: HTTP ${res.status}`, `Freesound : HTTP ${res.status}`));

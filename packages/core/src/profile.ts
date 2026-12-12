@@ -322,6 +322,31 @@ export const StyleProfileSchema = z.object({
     }),
     minContrast: z.number().positive().default(4.5),
   }),
+  /** Motion graphics placed from the transcript (`graphics` track of the EDL). */
+  graphics: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Every number said with weight (10 and up, an amount, a percentage) counts up on screen. */
+      numbers: z.boolean().default(true),
+      /** Centre of the graphic, as a fraction of the frame height (between the face and the captions). */
+      y: z.number().min(0).max(1).default(0.45),
+      sizeRel: z.number().positive().max(0.5).default(0.075),
+      durationS: z.number().positive().max(10).default(1.8),
+      /** No two graphics closer than this. */
+      minSpacingS: z.number().nonnegative().default(4),
+      color: z.string().default("#FFFFFF"),
+      accent: z.string().default("#FFE14D"),
+    })
+    .default({
+      enabled: false,
+      numbers: true,
+      y: 0.45,
+      sizeRel: 0.075,
+      durationS: 1.8,
+      minSpacingS: 4,
+      color: "#FFFFFF",
+      accent: "#FFE14D",
+    }),
   audio: z.object({
     integratedLufs: z.number().default(-14),
     lufsTolerance: z.number().nonnegative().default(1),
@@ -388,6 +413,8 @@ export const StyleProfileSchema = z.object({
         transitions: z.record(z.string(), z.string()).default({}),
         /** SFX on animated punch-ins (none if unset). */
         punchIn: z.string().optional(),
+        /** SFX when a graphic lands (a counter on its final value, a word popping in). */
+        graphic: z.string().optional(),
         /**
          * SFX on a change of section: the first cut into each editorial selection
          * after the first (Shorts, --target cut-downs). Several presets play together,

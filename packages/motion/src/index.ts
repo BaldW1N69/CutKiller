@@ -1,5 +1,6 @@
 export { emphasisScores } from "./emphasis";
 export { applyGlitch, rng } from "./glitch";
+export { graphicsPass, parseAmount, type SpokenNumber, spokenNumbers } from "./graphics";
 export { motionPass } from "./pass";
 export {
   directionVector,
