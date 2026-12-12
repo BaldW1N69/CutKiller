@@ -28,12 +28,12 @@ describe("cutkiller CLI (bout en bout)", () => {
       dir,
       "--draft",
       "--fast",
-      "--min-score",
+      "--min-technical",
       "90",
     );
     expect(run.status, run.stderr).toBe(0);
     const report = JSON.parse(await readFile(join(dir, "quality.json"), "utf8"));
-    expect(report.score).toBeGreaterThanOrEqual(90);
+    expect(report.technicalScore ?? report.score).toBeGreaterThanOrEqual(90);
     const edl = JSON.parse(await readFile(join(dir, "edit.edl.json"), "utf8"));
     // 4 s + 5 s + 3 s of footage without speech: the 5 s VFR rush gets a zoom cut (limit 4 s).
     expect(edl.video[0].clips.map((c: { source: string }) => c.source)).toEqual([
@@ -59,7 +59,7 @@ describe("cutkiller CLI (bout en bout)", () => {
       "-o",
       dir,
       "--draft",
-      "--min-score",
+      "--min-technical",
       "90",
     );
     expect(run.status, run.stderr).toBe(0);
@@ -95,7 +95,7 @@ describe("cutkiller CLI (bout en bout)", () => {
       "-o",
       dir,
       "--draft",
-      "--min-score",
+      "--min-technical",
       "90",
     );
     expect(run.status, run.stderr).toBe(0);

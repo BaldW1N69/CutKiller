@@ -62,7 +62,7 @@ describe("Studio (edit by transcript)", () => {
       sentences: { id: number; text: string }[];
       busy: boolean;
       video?: string;
-      report?: { score: number };
+      report?: { score: number; technicalScore?: number };
       error?: string;
     };
     const state = await waitFor(async () => {
@@ -105,7 +105,7 @@ describe("Studio (edit by transcript)", () => {
       return s.busy ? undefined : s;
     }, 600_000);
     expect(done.error).toBeUndefined();
-    expect(done.report?.score).toBeGreaterThanOrEqual(85);
+    expect(done.report?.technicalScore ?? done.report?.score).toBeGreaterThanOrEqual(85);
 
     const video = await fetch(`${base}/files/final.mp4`, { headers: { ...auth, Range: "bytes=0-99" } });
     expect(video.status).toBe(206);

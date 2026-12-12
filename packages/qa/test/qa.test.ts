@@ -54,11 +54,11 @@ function twoClipEdl(fx: Fixtures, cutFadeMs: number): Edl {
 }
 
 describe("score", () => {
-  it("weights 37 rules to 100 points, 20 per category", () => {
-    expect(RULES).toHaveLength(39);
-    expect(RULES.reduce((s, r) => s + r.weight, 0)).toBe(100);
-    for (const cat of ["montage", "motion", "captions", "audio", "image"])
-      expect(RULES.filter((r) => r.category === cat).reduce((s, r) => s + r.weight, 0)).toBe(20);
+  it("weights the technique 100 points (20 per category) and the editorial as much", () => {
+    expect(RULES).toHaveLength(44);
+    const weight = (cat: string) => RULES.filter((r) => r.category === cat).reduce((s, r) => s + r.weight, 0);
+    for (const cat of ["montage", "motion", "captions", "audio", "image"]) expect(weight(cat)).toBe(20);
+    expect(weight("editorial")).toBe(100);
   });
 
   it("scores only evaluated rules and reports coverage", () => {
@@ -69,7 +69,7 @@ describe("score", () => {
       notEvaluated("motion.no-linear", "aucune animation"),
     ];
     const report = buildReport({ video: "v.mp4", profile: "short@1.0.0" }, results);
-    expect(report.coverage).toBe(6);
+    expect(report.coverage).toBe(3);
     expect(report.score).toBe(58.3); // 100 × (2 + 0 + 2 × 0.75) / 6
     expect(report.categories.image.score).toBe(50);
     expect(report.categories.motion.score).toBeNull();
@@ -166,7 +166,9 @@ describe("quality-check sur des rendus réels", () => {
 
   it("passes a clean render on every applicable rule", async () => {
     const report = await qualityCheck({ video: good, edl, profile, baseDir: fx.dir });
-    const evaluated = report.results.filter((r) => r.status !== "not-evaluated");
+    const evaluated = report.results.filter(
+      (r) => r.status !== "not-evaluated" && r.category !== "editorial",
+    );
     expect(evaluated.map((r) => r.ruleId).sort()).toEqual(
       [
         "audio.channel-balance",
@@ -189,7 +191,10 @@ describe("quality-check sur des rendus réels", () => {
       ].sort(),
     );
     expect(evaluated.filter((r) => r.status === "fail")).toEqual([]);
-    expect(report.score).toBe(100);
+    expect(report.technicalScore).toBe(100);
+    // A clean file of a still picture with nothing shown is not a good edit: the overall score says so.
+    expect(report.results.find((r) => r.ruleId === "editorial.visual-rhythm")?.status).toBe("fail");
+    expect(report.score).toBeLessThan(report.technicalScore as number);
   });
 
   it("finds black and frozen frames the source does not have", async () => {

@@ -59,7 +59,7 @@ describe("MCP server (stdio, real client)", () => {
       { timeout: 600_000 },
     );
     const summary = textOf(result);
-    expect(summary, summary).toMatch(/Quality score: (9\d|100)(\.\d)?\/100/);
+    expect(summary, summary).toMatch(/Technique: (9\d|100)(\.\d)?\/100/);
     expect(summary).toContain(join(dir, "final.mp4"));
 
     const edlPath = join(dir, "edit.edl.json");
