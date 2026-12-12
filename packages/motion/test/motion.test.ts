@@ -243,4 +243,25 @@ describe("motionPass", () => {
       [420, "smooth-slide@1.0.0"],
     ]);
   });
+  it("cold open : glitch de retour au début après la phrase d'accroche, même sans rush retiré", async () => {
+    const long = await loadProfile("long");
+    const edl = edlOf({
+      ...base(),
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "cold-open-001", source: "a", in: 6, out: 8, at: 0 },
+            // Back to second 0 of the same rush: no « removed » material, too close for a section break.
+            { id: "s02-001", source: "a", in: 0, out: 4, at: 60 },
+            { id: "s02-002", source: "a", in: 4.5, out: 8, at: 180 },
+          ],
+        },
+      ],
+    });
+    const { edl: out } = motionPass.run(edl, { analysis: { sources: {} }, profile: long, presets: registry });
+    expect(out.transitions.map((t) => [t.atFrame, t.preset, t.why?.kind])).toEqual([
+      [60, "glitch-cut@1.0.0", "cold-open"],
+    ]);
+  });
 });

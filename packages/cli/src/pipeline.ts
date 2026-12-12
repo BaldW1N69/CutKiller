@@ -19,7 +19,7 @@ import {
   tr,
 } from "@cutkiller/core";
 import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
-import { applySelection, type Range } from "@cutkiller/editorial";
+import { applySelection, coldOpenPick, type Range, sentences, toRanges } from "@cutkiller/editorial";
 import { graphicsPass, motionPass } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
@@ -128,10 +128,11 @@ export async function plan(
       );
   }
   const edlDir = dirname(resolve(edlPath));
-  const illustrations = await keywordPictures(analysis, profile, edlDir, ranges, spoken);
-  const tPlan = performance.now();
   const full = assembleEdl(analysis, profile, { edlDir: dirname(resolve(edlPath)) });
-  const assembled = ranges && ranges.length > 0 ? applySelection(full, ranges) : full;
+  const selection = ranges && ranges.length > 0 ? ranges : coldOpen(full, analysis, profile, spoken);
+  const illustrations = await keywordPictures(analysis, profile, edlDir, selection, spoken);
+  const tPlan = performance.now();
+  const assembled = selection && selection.length > 0 ? applySelection(full, selection) : full;
   const { edl, diagnostics } = runPasses(assembled, PASSES, {
     analysis,
     profile,
@@ -146,6 +147,44 @@ export async function plan(
     `${JSON.stringify({ $schema: "https://cutkiller.dev/schema/edl-1.schema.json", ...edl }, null, 2)}\n`,
   );
   return edl;
+}
+
+/**
+ * Cold open (`montage.coldOpen` of the profile): the strongest line of a long edit
+ * first, then the whole edit from the start. Undefined when off, when the edit is
+ * too short or when no line is strong enough out of context.
+ */
+export function coldOpen(
+  full: Edl,
+  analysis: Analysis,
+  profile: StyleProfile,
+  language: string | undefined,
+): Range[] | undefined {
+  const cfg = profile.montage.coldOpen;
+  const main = full.video[0];
+  if (!cfg.enabled || !main || !analysis.transcripts) return undefined;
+  const whole: Range[] = [...main.clips]
+    .sort((a, b) => a.at - b.at)
+    .map((c) => ({ source: c.source, start: c.in, end: c.out }));
+  if (whole.reduce((d, r) => d + (r.end - r.start), 0) < cfg.minVideoS) return undefined;
+  const onMain = new Set(whole.map((r) => r.source));
+  const all = sentences(analysis.transcripts).filter((s) => onMain.has(s.source));
+  const line = coldOpenPick(all, {
+    ...(language ? { language } : {}),
+    durationS: cfg.durationS,
+    skipS: cfg.skipS,
+  });
+  const teaser = line ? toRanges([line], all)[0] : undefined;
+  if (!line || !teaser) return undefined;
+  const m = Math.floor(line.start / 60);
+  const sec = Math.floor(line.start % 60);
+  console.error(
+    tr(
+      `ℹ [editorial.cold-open] « ${line.text} » (${m}:${String(sec).padStart(2, "0")}) opens the edit, then back to the start`,
+      `ℹ [editorial.cold-open] « ${line.text} » (${m}:${String(sec).padStart(2, "0")}) ouvre le montage, puis retour au début`,
+    ),
+  );
+  return [{ ...teaser, role: "cold-open" }, ...whole];
 }
 
 /**

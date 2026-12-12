@@ -72,6 +72,21 @@ function inkOn(color: string): string {
 }
 
 type ImageGraphic = Extract<Graphic, { type: "image" }>;
+type VersusGraphic = Extract<Graphic, { type: "versus" }>;
+
+/** A half of a versus screen slides in over this long (s). */
+const VS_IN_S = 0.35;
+/** The side the speaker settles on lights up this long after the second half comes in (s). */
+const VS_VERDICT_S = 0.35;
+const VS_PANEL = "#14161D";
+const VS_STRIKE = "#FF4D4D";
+
+/** Picture paths a graphic draws (image: one; versus: up to two). */
+function sourcesOf(g: Graphic): string[] {
+  if (g.type === "image") return [g.src];
+  if (g.type === "versus") return [g.leftSrc, g.rightSrc].filter((x): x is string => x !== undefined);
+  return [];
+}
 
 export class GraphicsPainter {
   readonly active: boolean;
@@ -100,12 +115,11 @@ export class GraphicsPainter {
    * the edit renders without it rather than failing.
    */
   async load(baseDir: string, warn: (m: string) => void = () => {}): Promise<void> {
-    for (const g of this.graphics) {
-      if (g.type !== "image" || this.images.has(g.src)) continue;
+    for (const src of new Set(this.graphics.flatMap(sourcesOf))) {
       try {
-        this.images.set(g.src, await loadImage(confinePath(resolve(baseDir, g.src))));
+        this.images.set(src, await loadImage(confinePath(resolve(baseDir, src))));
       } catch (e) {
-        warn(`image « ${g.src} » illisible : ${(e as Error).message}`);
+        warn(`image « ${src} » illisible : ${(e as Error).message}`);
       }
     }
   }
@@ -143,6 +157,9 @@ export class GraphicsPainter {
         case "image":
           this.image(ctx, g, ph);
           break;
+        case "versus":
+          this.versus(ctx, g, ph);
+          break;
       }
       ctx.restore();
     }
@@ -169,7 +186,7 @@ export class GraphicsPainter {
     y: number,
     px: number,
     fill: string,
-    o: { alpha?: number; scale?: number; rotation?: number; width?: number } = {},
+    o: { alpha?: number; scale?: number; rotation?: number; width?: number; outline?: boolean } = {},
   ): void {
     const scale = o.scale ?? 1;
     if (scale <= 0.01 || (o.alpha ?? 1) <= 0) return;
@@ -184,13 +201,16 @@ export class GraphicsPainter {
     const x0 = o.width === undefined ? 0 : -o.width / 2;
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = px * 0.12;
-    ctx.shadowOffsetY = px * 0.06;
-    ctx.strokeStyle = "#000000";
-    ctx.lineWidth = px * 0.16;
-    ctx.strokeText(text, x0, 0);
-    ctx.shadowColor = "transparent";
+    // Without outline: dark ink on a bright fill, where a black outline would only blur it.
+    if (o.outline !== false) {
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = px * 0.12;
+      ctx.shadowOffsetY = px * 0.06;
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = px * 0.16;
+      ctx.strokeText(text, x0, 0);
+      ctx.shadowColor = "transparent";
+    }
     ctx.fillStyle = fill;
     ctx.fillText(text, x0, 0);
     ctx.restore();
@@ -459,6 +479,118 @@ export class GraphicsPainter {
     }
     if (g.credit)
       this.credit(ctx, g.credit, cw / 2 - border * 0.5, ch / 2 - border * 1.6, "right", cw - border);
+  }
+
+  /**
+   * « A vs B »: the first half slides in on its word, the second on its own, a
+   * « VS » badge pops on the seam; side by side in a wide frame, stacked in a
+   * vertical one. With a winner, its half lights up in the accent colour and
+   * the other dims and is struck through. Both halves leave by their own edge.
+   */
+  private versus(ctx: CanvasRenderingContext2D, g: VersusGraphic, ph: GraphicPhase) {
+    const { W, H } = this;
+    const wide = W >= H;
+    const rightS = ph.s - ((g.rightFrame ?? g.fromFrame) - g.fromFrame) / this.fps;
+    const verdict = g.winner ? ease("ease-out-cubic", (rightS - VS_VERDICT_S) / 0.3) : 0;
+    const out = ease("ease-in-cubic", ph.exit);
+    const base = Math.min(W, H) * (wide ? 0.12 : 0.13);
+    const halves = [
+      { side: "left" as const, text: g.left, src: g.leftSrc, s: ph.s, dir: -1 },
+      { side: "right" as const, text: g.right, src: g.rightSrc, s: rightS, dir: 1 },
+    ];
+    for (const h of halves) {
+      if (h.s < 0) continue;
+      const inP = ease("ease-out-expo", h.s / VS_IN_S);
+      const travel = (1 - inP + out) * h.dir;
+      const [pw, ph2] = wide ? [W / 2, H] : [W, H / 2];
+      const x0 = wide ? (h.side === "left" ? 0 : W / 2) + travel * pw : 0;
+      const y0 = wide ? 0 : (h.side === "left" ? 0 : H / 2) + travel * ph2;
+      const won = g.winner === h.side;
+      const lost = g.winner !== undefined && !won;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, pw, ph2);
+      ctx.clip();
+      const img = h.src ? this.images.get(h.src) : undefined;
+      ctx.fillStyle = VS_PANEL;
+      ctx.fillRect(x0, y0, pw, ph2);
+      if (img) {
+        this.cover(ctx, img, x0, y0, pw, ph2, 1.04 + 0.06 * clamp01(ph.s / ph.d));
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(x0, y0, pw, ph2);
+      }
+      if (won && verdict > 0) {
+        ctx.globalAlpha = 0.88 * verdict;
+        ctx.fillStyle = g.accent;
+        ctx.fillRect(x0, y0, pw, ph2);
+        ctx.globalAlpha = 1;
+      }
+      if (lost && verdict > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${(0.4 * verdict).toFixed(3)})`;
+        ctx.fillRect(x0, y0, pw, ph2);
+      }
+      // Label: in the middle of its half; in a vertical frame, clear of the captions (≈ 2/3 down).
+      const label = h.text.toUpperCase();
+      let px = base;
+      ctx.font = this.font(px);
+      const tw = ctx.measureText(label).width;
+      // Side by side, the « VS » badge on the seam takes room from each label.
+      const room = wide ? Math.min(0.82 * pw, pw - 2.8 * Math.min(W, H) * 0.075) : 0.82 * pw;
+      if (tw > room) px *= room / tw;
+      const lx = x0 + pw / 2;
+      const ly = wide ? H * 0.5 : h.side === "left" ? y0 + ph2 * 0.5 : y0 + ph2 * 0.62;
+      const pop = 0.5 + 0.5 * ease("ease-out-back", (h.s - 0.08) / 0.3);
+      const bump = won ? 1 + 0.12 * Math.sin(Math.PI * verdict) : 1;
+      const lit = won && verdict > 0.5;
+      this.text(ctx, label, lx, ly, px, lit ? inkOn(g.accent) : g.color, {
+        alpha: (lost ? 1 - 0.45 * verdict : 1) * clamp01((h.s - 0.05) / 0.12),
+        scale: pop * bump,
+        outline: !lit || inkOn(g.accent) === "#FFFFFF",
+      });
+      if (lost && verdict > 0) {
+        ctx.font = this.font(px);
+        const half = ctx.measureText(label).width / 2 + px * 0.15;
+        ctx.strokeStyle = VS_STRIKE;
+        ctx.lineCap = "round";
+        ctx.lineWidth = px * 0.13;
+        ctx.beginPath();
+        ctx.moveTo(lx - half, ly + px * 0.04);
+        ctx.lineTo(lx - half + 2 * half * verdict, ly - px * 0.04);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (rightS < 0) return;
+    // Seam and badge, with the second half.
+    const badgeIn = ease("ease-out-back", (rightS - 0.12) / 0.3);
+    if (badgeIn <= 0) return;
+    const cx = W / 2;
+    const cy = H / 2;
+    ctx.save();
+    ctx.globalAlpha = 1 - out;
+    ctx.fillStyle = g.accent;
+    const seam = Math.max(3, Math.min(W, H) * 0.006);
+    if (wide) ctx.fillRect(cx - seam / 2, 0, seam, H * badgeIn);
+    else ctx.fillRect(0, cy - seam / 2, W * badgeIn, seam);
+    const r = Math.min(W, H) * 0.075;
+    ctx.translate(cx, cy);
+    ctx.rotate((-25 * (1 - badgeIn) * Math.PI) / 180);
+    ctx.scale(badgeIn, badgeIn);
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = r * 0.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = r * 0.1;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.stroke();
+    ctx.fillStyle = inkOn(g.accent);
+    ctx.font = this.font(r * 0.8);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("VS", 0, r * 0.04);
+    ctx.restore();
   }
 
   /** Keyword in an accent pill, popping in (`p` 0 → 1). */

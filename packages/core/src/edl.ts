@@ -260,6 +260,24 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** Author and licence of the picture. */
     credit: z.string().max(300).optional(),
   }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("versus"),
+    /**
+     * « A vs B » screen when the speaker sets two things against each other
+     * (« not a faster car, a boat »): two halves that slide in, side by side in a
+     * wide frame and stacked in a vertical one, with a « VS » badge between them.
+     */
+    left: z.string().min(1).max(32),
+    right: z.string().min(1).max(32),
+    /** Frame the second half comes in, when its word is said (default: with the first). */
+    rightFrame: Frame.optional(),
+    /** The side the speaker settles on: lit up, while the other is struck through. */
+    winner: z.enum(["left", "right"]).optional(),
+    /** Optional pictures behind each half (path relative to the EDL, or absolute). */
+    leftSrc: z.string().min(1).max(1024).optional(),
+    rightSrc: z.string().min(1).max(1024).optional(),
+  }),
 ]);
 
 /**

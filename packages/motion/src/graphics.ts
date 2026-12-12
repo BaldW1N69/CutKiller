@@ -1,5 +1,6 @@
 import {
   type Diagnostic,
+  dominantLanguage,
   type Edl,
   EdlSchema,
   edlDurationFrames,
@@ -10,6 +11,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
+import { oppositions, type SpokenWord } from "./versus";
 
 /** A number said aloud, ready to count up on screen. */
 export interface SpokenNumber {
@@ -168,19 +170,77 @@ export const graphicsPass: Pass = {
         });
         lastEnd = to;
       }
+    const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
+    graphics.push(...versus);
     const pictures = g.images.enabled ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g) : [];
     graphics.push(...pictures);
     diagnostics.push({
       level: "info",
       code: "graphics.summary",
       message: tr(
-        `${n} counter(s) on spoken numbers, ${pictures.length} picture(s) on keywords`,
-        `${n} compteur(s) sur des nombres prononcés, ${pictures.length} image(s) sur des mots-clés`,
+        `${n} counter(s) on spoken numbers, ${versus.length} A-vs-B screen(s), ${pictures.length} picture(s) on keywords`,
+        `${n} compteur(s) sur des nombres prononcés, ${versus.length} écran(s) A vs B, ${pictures.length} image(s) sur des mots-clés`,
       ),
     });
     return { edl: EdlSchema.parse({ ...edl, graphics }), diagnostics };
   },
 };
+
+type CaptionWord = Edl["captions"][number]["words"][number];
+
+/**
+ * « A vs B » screens where the speaker sets two things against each other
+ * (`oppositions`): the left half comes in on the first side, the right half on
+ * the second, and the screen stays a beat after it. Never over another graphic,
+ * at most `maxPerMin`. Captions are styled for display (no punctuation), so the
+ * words are read back from the transcript when the caption says where from.
+ */
+export function placeVersus(
+  edl: Edl,
+  ctx: PassContext,
+  words: readonly CaptionWord[],
+  taken: readonly Graphic[],
+  g: StyleProfile["graphics"],
+): Graphic[] {
+  const fps = edl.output.fps;
+  const total = edlDurationFrames(edl);
+  const v = g.versus;
+  const transcripts = ctx.analysis.transcripts;
+  const spoken: SpokenWord[] = words.map((w) => {
+    const t =
+      w.source !== undefined && w.wordId !== undefined ? transcripts?.[w.source]?.words[w.wordId] : undefined;
+    return { text: t?.text ?? w.text, fromFrame: w.fromFrame, toFrame: w.toFrame };
+  });
+  const language = dominantLanguage(transcripts);
+  const max = Math.max(1, Math.floor((v.maxPerMin * total) / fps / 60));
+  const minSpan = Math.round(v.minDurationS * fps);
+  const maxSpan = Math.round(v.maxDurationS * fps);
+  const out: Graphic[] = [];
+  for (const o of oppositions(spoken, language, fps)) {
+    if (out.length >= max) break;
+    const from = Math.max(0, o.leftFrame - 2);
+    const to = Math.min(total, from + maxSpan, Math.max(from + minSpan, o.endFrame + Math.round(1.2 * fps)));
+    if (to - from < minSpan || o.rightFrame >= to) continue;
+    if ([...taken, ...out].some((x) => from < x.toFrame && x.fromFrame < to)) continue;
+    out.push({
+      id: `auto-versus-${String(out.length + 1).padStart(3, "0")}`,
+      type: "versus",
+      fromFrame: from,
+      toFrame: to,
+      x: 0.5,
+      y: 0.5,
+      color: g.color,
+      accent: g.accent,
+      sizeRel: g.sizeRel,
+      left: o.left.slice(0, 32),
+      right: o.right.slice(0, 32),
+      rightFrame: Math.max(from, o.rightFrame),
+      ...(o.winner ? { winner: o.winner } : {}),
+      why: { kind: "opposition", note: `${o.left} vs ${o.right}` },
+    });
+  }
+  return out;
+}
 
 const bare = (t: string) =>
   t

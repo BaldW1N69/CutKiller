@@ -279,8 +279,11 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
     else if (kind === "cut") expected = edl.video[0]?.clips.find((v) => v.id === id)?.at;
     else if (kind === "graphic") {
       // Same moment as the audio pass: a counter's landing, any other graphic's entry.
-      const g = edl.graphics.find((x) => x.id === id);
-      if (g)
+      // « id#right »: the second half of an « A vs B » screen, on its word.
+      const [gid, part] = (id ?? "").split("#");
+      const g = edl.graphics.find((x) => x.id === gid);
+      if (g && part === "right") expected = g.type === "versus" ? g.rightFrame : undefined;
+      else if (g)
         expected =
           g.type === "counter"
             ? g.fromFrame +

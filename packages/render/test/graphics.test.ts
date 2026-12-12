@@ -155,4 +155,44 @@ describe("keyword pictures", () => {
   it("refuses an image graphic without a picture", () => {
     expect(parseEdl(input([{ id: "x", type: "image", fromFrame: 0, toFrame: 10 }])).ok).toBe(false);
   });
+  it("draws an « A vs B » screen: one half, then the other with the winner lit up", () => {
+    const edl = base([
+      {
+        id: "vs",
+        type: "versus",
+        left: "cars",
+        right: "boats",
+        winner: "right",
+        accent: "#00FF00",
+        fromFrame: 0,
+        toFrame: 120,
+        rightFrame: 30,
+      },
+    ]);
+    const painter = new GraphicsPainter(edl, 108, 192);
+    const at = (t: number, y0: number, y1: number, pred?: (r: number, g: number, b: number) => boolean) => {
+      const c = createCanvas(108, 192);
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, 108, 192);
+      painter.draw(ctx, t);
+      return painted(ctx.getImageData(0, y0, 108, y1 - y0).data, pred);
+    };
+    const half = 108 * 96;
+    // Vertical frame: the first side fills the top half, the bottom is still the shot.
+    expect(at(20, 0, 90)).toBeGreaterThan(half * 0.8);
+    expect(at(20, 100, 192)).toBeLessThan(half * 0.05);
+    // After the verdict, the second half is in the accent colour.
+    const green = (r: number, g: number, b: number) => g > 180 && r < 80 && b < 80;
+    expect(at(80, 100, 192, green)).toBeGreaterThan(half * 0.5);
+    expect(at(80, 0, 90, green)).toBeLessThan(half * 0.05);
+  });
+
+  it("refuses a versus whose second half comes after it ends", () => {
+    const parsed = parseEdl(
+      input([{ id: "vs", type: "versus", left: "a", right: "b", fromFrame: 0, toFrame: 30, rightFrame: 40 }]),
+    );
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.diagnostics.map((d) => d.code)).toContain("graphics.range");
+  });
 });

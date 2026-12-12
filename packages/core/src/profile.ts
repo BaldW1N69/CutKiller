@@ -222,6 +222,31 @@ export const StyleProfileSchema = z.object({
     maxVisualGapS: z.number().positive().default(6),
     /** Retention: illustrations (images, B-roll, graphics) per minute of edit. */
     illustrationsPerMin: z.number().nonnegative().default(4),
+    /**
+     * Cold open of a long video: its strongest line, taken from further in, plays
+     * first, then a glitch « rewinds » to the start (the line is heard again in its
+     * place). Only on full edits, never on a Short or a cut-down (they already open
+     * on their hook).
+     */
+    coldOpen: z
+      .object({
+        enabled: z.boolean().default(false),
+        /** Only for edits at least this long. */
+        minVideoS: z.number().positive().default(60),
+        /** Length of the teaser line. */
+        durationS: Range.default([2.5, 8]),
+        /** The line is taken after this many seconds (and after the first 15 % of the video). */
+        skipS: z.number().nonnegative().default(20),
+        /** Transition back to the start. */
+        transition: z.string().default("glitch-cut@1"),
+      })
+      .default({
+        enabled: false,
+        minVideoS: 60,
+        durationS: [2.5, 8],
+        skipS: 20,
+        transition: "glitch-cut@1",
+      }),
     punchInScale: Range.default([1.05, 1.15]),
     /** Framings used by zoom cuts, alternated with the wide shot (1.0); consecutive punch-ins never repeat a level. */
     zoomCutLevels: z.array(z.number().min(1)).min(2).default([1.08, 1.12, 1.06, 1.1]),
@@ -359,6 +384,19 @@ export const StyleProfileSchema = z.object({
           maxPerMin: z.number().positive().default(12),
         })
         .default({ enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 }),
+      /**
+       * « A vs B » screen when the speaker sets two things against each other
+       * (« not X but Y », « X versus Y », « pas X, mais Y »).
+       */
+      versus: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** Shortest time on screen; it stays until the second term has been heard for 1.2 s. */
+          minDurationS: z.number().positive().max(10).default(2.4),
+          maxDurationS: z.number().positive().max(10).default(4),
+          maxPerMin: z.number().positive().default(2),
+        })
+        .default({ enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 }),
     })
     .default({
       enabled: false,
@@ -370,6 +408,7 @@ export const StyleProfileSchema = z.object({
       color: "#FFFFFF",
       accent: "#FFE14D",
       images: { enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 },
+      versus: { enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 },
     }),
   audio: z.object({
     integratedLufs: z.number().default(-14),

@@ -549,6 +549,57 @@
           "type": "number",
           "minimum": 0
         },
+        "coldOpen": {
+          "default": {
+            "enabled": false,
+            "minVideoS": 60,
+            "durationS": [
+              2.5,
+              8
+            ],
+            "skipS": 20,
+            "transition": "glitch-cut@1"
+          },
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "minVideoS": {
+              "default": 60,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "durationS": {
+              "default": [
+                2.5,
+                8
+              ],
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "skipS": {
+              "default": 20,
+              "type": "number",
+              "minimum": 0
+            },
+            "transition": {
+              "default": "glitch-cut@1",
+              "type": "string"
+            }
+          }
+        },
         "punchInScale": {
           "default": [
             1.05,
@@ -1100,6 +1151,12 @@
           "durationS": 2.2,
           "minSpacingS": 3,
           "maxPerMin": 12
+        },
+        "versus": {
+          "enabled": false,
+          "minDurationS": 2.4,
+          "maxDurationS": 4,
+          "maxPerMin": 2
         }
       },
       "type": "object",
@@ -1179,6 +1236,38 @@
             },
             "maxPerMin": {
               "default": 12,
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "versus": {
+          "default": {
+            "enabled": false,
+            "minDurationS": 2.4,
+            "maxDurationS": 4,
+            "maxPerMin": 2
+          },
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "minDurationS": {
+              "default": 2.4,
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "maxDurationS": {
+              "default": 4,
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "maxPerMin": {
+              "default": 2,
               "type": "number",
               "exclusiveMinimum": 0
             }

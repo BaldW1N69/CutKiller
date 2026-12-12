@@ -1,6 +1,6 @@
 export { emphasisScores } from "./emphasis";
 export { applyGlitch, rng } from "./glitch";
-export { graphicsPass, parseAmount, type SpokenNumber, spokenNumbers } from "./graphics";
+export { graphicsPass, parseAmount, placeVersus, type SpokenNumber, spokenNumbers } from "./graphics";
 export { motionPass } from "./pass";
 export {
   directionVector,
@@ -15,3 +15,4 @@ export {
   transitionWindow,
 } from "./presets";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
+export { type Opposition, oppositions, type SpokenWord } from "./versus";
