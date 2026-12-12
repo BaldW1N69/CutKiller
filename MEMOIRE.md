@@ -112,6 +112,9 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
+0. **Profil long, sélection éditoriale** (entraînement n°5 : éditorial 58,5/100) : couper le bavardage technique
+   (« can you hear me », « mic check » : 6 passages gardés) et l'ouverture faible (« great. ») comme le fait déjà le profil short ;
+   images des mots-clés hors sujet (« Trump administration » → une lettre à Columbia) : filtrer les noms propres et les mots vides.
 1. **Images, suite** (retour de l'utilisateur sur l'entraînement n°2) : pertinence (aujourd'hui filtre sur le titre ; envisager un contrôle
    par vision), plans de coupe vidéo (pas seulement des photos) sur les mots-clés, image détourée qui sort du cadre (avec le détourage).
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
@@ -130,6 +133,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |
 | 2026-12-12 (2) | PR #13 fusionnée. Analyse de 3 vidéos de référence envoyées (SIMPLE Editing, MKBHD quantique, visite du studio MKBHQ) : rythmes de 3,5 à 26 coupes/min selon le genre, leçons rangées au § 6.8. | PR #14 |
 | 2026-12-12 | Retour utilisateur Short n°1 : **70/100** (« un mec face cam, il se passe rien »). Ajouts : **images animées sur les mots-clés** (Commons, Openverse, NASA, Pexels ; plein cadre ou carte, whoosh), **QA éditoriale** = moitié de la note (rythme visuel, illustrations, fin, accroche, bavardage technique), note technique séparée (`--min-technical`), Shorts qui finissent sur la chute. Entraînements n°2–4 sur Hurley : 92,8 → **96,1** (technique 97,2 · éditorial 95,1) ; image du sujet sous l’accroche, images trop proches décalées au lieu d’être perdues, cartes sous les sous-titres (le visage reste visible). | PR #13 |
 | 2026-12-11 (4) | **Animations graphiques** (compteur qui pop, pop, slide-in, flèche, cercle, CTA) + pose auto sur les nombres prononcés. **Entraînement n°1** (interview NASA, domaine public) : QA 97/100 mais note éditoriale 41/100 (fin ratée), cf. CORRECTIONS. Corrigés : appels réseau sans délai (blocage `--music`), Docker bloqué par `xvfb-run` en PID 1, shader ArrowWipe (source non ASCII). 268 tests. | PR #12 |
