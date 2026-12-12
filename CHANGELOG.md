@@ -14,11 +14,6 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **`install.ps1`**: Windows installer (Node 22, FFmpeg, uv via winget; dependencies; key file; doctor).
 - `MEMOIRE.md` + `CLAUDE.md`: the short project memory read at the start of every session; `docs/review/`: video review grid and corrections log.
 
-### Fixed
-- Third-party requests (music, SFX, B-roll searches and downloads) give up after 30 s without an answer: `auto --music` could hang forever.
-- Docker image: the virtual display is started by `docker/with-display.sh`; `xvfb-run` as the container's PID 1 never returned.
-- Shader sources are sent to OpenGL as ASCII: a multi-byte character in a comment made `ArrowWipe` fail to compile on CI.
-
 ### Security
 Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2026-11-20.md), [SECURITY.md](SECURITY.md)):
 - **FFmpeg inputs restricted to local files of self-contained media formats**: a `.m3u8` playlist sent as a rush made FFmpeg read another file of the machine into the render (reproduced, now refused; TS and Python tests).
@@ -35,6 +30,9 @@ Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2
 - **Final renders 21 % faster** (54 s Short: 155 s → 122 s): delivery encodes use x264 `faster` instead of `medium`. At the delivery bitrate they measured the same: PSNR 37.04 vs 37.01 dB and SSIM 0.896 vs 0.893 on dense film grain (the hardest case), transparent on screen text, -0.9 dB at 54 dB on a soft interview. `veryfast` was rejected (-0.9 dB on grain). The upscale sharpening was kept: it multiplies fine detail by 5.4 (Laplacian variance), a visible effect, though it costs most of the decoding time.
 
 ### Fixed
+- Third-party requests (music, SFX, B-roll searches and downloads) give up after 30 s without an answer: `auto --music` could hang forever.
+- Docker image: the virtual display is started by `docker/with-display.sh`; `xvfb-run` as the container's PID 1 never returned.
+- Shader sources are sent to OpenGL as ASCII: a multi-byte character in a comment made `ArrowWipe` fail to compile on CI.
 - **Test fixtures corrupted by parallel workers**: two test files generating the same talking head at once left an AAC track that decoded for 9.5 of its 14.6 s; generation now runs under a cross-process lock.
 - **Invalid EDL on some rushes**: clip points rounded to the µs could overlap the next clip by a frame (crashed the cut pass on a Dutch reading).
 - **Greek never force-aligned** (upper-case Greek aligner vocabulary), and `captions.sync` no longer passes when under half the words are measured.
