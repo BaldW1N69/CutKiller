@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-11.
+> Dernière mise à jour : 2026-12-12.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -14,7 +14,8 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 39 règles** (score /100).
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 44 règles** (score /100 :
+**moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
 |---|---|
@@ -25,7 +26,8 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
-| Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta` ; posées seules sur les nombres prononcés (profils short/long) |
+| Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
+| Images des mots-clés | auto (profils short/long) : mots-clés concrets → image libre (Pexels si clé, Wikimedia Commons, Openverse, NASA) → plein cadre qui glisse ou carte qui pop, crédits dans `credits.txt` ; `--no-images` pour couper |
 | Diagnostic | `pnpm cutkiller doctor` |
 | Piloté par Claude | `pnpm cutkiller mcp` (11 outils, dont `find_sound`) |
 
@@ -34,7 +36,9 @@ Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/B
 Sous Linux sans écran : `xvfb-run -a` (sinon repli en fondu enchaîné, signalé). `gl` doit être chargé avant `canvas` (`render/preload`).
 Docker : affichage lancé par `docker/with-display.sh` (**jamais `xvfb-run` en PID 1 : il bloque**). Sources GLSL passées en ASCII.
 Graphismes : dessin Cairo `packages/render/src/graphics.ts` (sous les sous-titres, dans le flou de mouvement), passe `graphics`
-`packages/motion/src/graphics.ts` (après `captions`, SFX `audio.sfx.graphic` à l'atterrissage du compteur).
+`packages/motion/src/graphics.ts` (après `captions`, SFX `audio.sfx.graphic` à l'atterrissage du compteur, `audio.sfx.image` à l'entrée d'une image).
+Images : mots-clés `packages/editorial/src/keywords.ts`, recherche/téléchargement `packages/cli/src/illustrate.ts` (avant les passes, `PassContext.illustrations`),
+placement `placeImages` (motion), dessin `image` (render). QA éditoriale : `packages/qa/src/checks/editorial.ts`. Fin des Shorts : `payoffScore` + `metaTalk` du lexique (en, fr).
 Déjà fait, ne pas refaire : **recadrage 9:16 qui suit le visage** (`packages/reframe`), punch-ins sur l'emphase, sous-titres karaoké, ducking, -14 LUFS, L-cuts, 16 langues, export OTIO/XML, Docker, CI Linux/Windows/macOS.
 Détails : `README.fr.md`, `ROADMAP.md` (§ 9 = file d'ambitions A1–A12), `docs/`.
 
@@ -103,20 +107,17 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-1. **Montage éditorial des Shorts** (leçon de l'entraînement n°1, `docs/review/CORRECTIONS.md`) : finir sur le payoff, couper avant
-   la question suivante de l'intervieweur et les problèmes techniques, couper les « you know », enlever les bandes noires des sources,
-   préférer une source ≥ 1080p (sinon le signaler). La QA technique (97/100) ne mesure pas l'histoire : ajouter une règle « fin sur payoff ».
-2. **Graphismes, suite** : placement qui évite le visage (cadrage connu), mots-clés en `pop`, CTA de fin, flèche/cercle sur un objet
-   détecté, nombres écrits en toutes lettres (« ten »), barre de progression, préréglages restants de `modest-faraday`.
-3. **Détourage IA du sujet** (worker Python, modèle à licence permissive : BiRefNet MIT ou MediaPipe Apache ; **pas** RobustVideoMatting,
-   GPL) : texte derrière le sujet, sujet détouré qui sort du cadre, découpes d'objets animées.
-4. **SFX enregistrés** (Freesound) dans la passe audio, à la place des SFX synthétisés (`packages/audio/src/sfx.ts`), calés sur chaque animation.
-5. **Courbe de tension** avant le montage : accroche, relances toutes les 3–5 s, fausse résolution puis payoff
-   (skills `yt-script`, `ig-reel`, grille `docs/review/RUBRIC.md`).
-6. **Zooms motivés seulement** : auditer `packages/motion/src/emphasis.ts` contre la remarque « zooms sans sens ».
-7. **Qualité de sortie** : vérifier qu'aucune étape ne dégrade (débit, ré-encodages), forcer 1080p ; agrandissement IA en option.
-8. Sécurité : épingler `revision=` des modèles Whisper/wav2vec2 (S7 de `docs/review/SECURITY-2026-12-11.md`).
-9. Choix des transitions GL par l'éditorial (aujourd'hui : listes des profils) ; scènes Motion Canvas ; diarisation pyannote ; Blender.
+1. **Images, suite** (retour de l'utilisateur sur l'entraînement n°2) : pertinence (aujourd'hui filtre sur le titre ; envisager un contrôle
+   par vision), plans de coupe vidéo (pas seulement des photos) sur les mots-clés, image détourée qui sort du cadre (avec le détourage).
+2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
+   ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
+3. **Bandes noires des sources** : `cropdetect` à l'analyse (Hurley : 6 px en haut) puis `crop` en tête de `decoderChain` (render/video.ts).
+   « you know » en milieu de phrase encore gardés (8 dans l'entraînement n°1).
+4. **Graphismes, suite** : placement qui évite le visage, mots-clés en `pop`, CTA de fin, nombres en toutes lettres, barre de progression.
+5. **SFX enregistrés** (Freesound) à la place des SFX synthétisés, calés sur chaque animation.
+6. **Courbe de tension** avant le montage (accroche, relances 3–5 s, fausse résolution, payoff) ; zooms motivés seulement (`emphasis.ts`).
+7. **Qualité de sortie** : source ≥ 1080p (Hurley = 720p agrandi ×2,7), agrandissement IA en option.
+8. Sécurité : épingler `revision=` des modèles Whisper/wav2vec2 (S7). Puis : transitions GL choisies par l'éditorial, Motion Canvas, pyannote, Blender.
 
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |

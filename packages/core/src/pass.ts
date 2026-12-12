@@ -33,11 +33,23 @@ export interface PresetResolver {
   resolve(ref: string): { name: string; version: string; kind: string; params: Record<string, unknown> };
 }
 
+/** A picture of something said (« shuttle » → a photo of the shuttle), found before planning. */
+export interface Illustration {
+  /** Keyword as said, lower case: one word or two (« space station »). */
+  term: string;
+  /** Picture file (absolute, or relative to the EDL). */
+  file: string;
+  /** Author and licence. */
+  credit?: string;
+}
+
 export interface PassContext {
   analysis: Analysis;
   profile: StyleProfile;
   /** Needed by passes that place presets (motion, captions, audio). */
   presets?: PresetResolver;
+  /** Pictures of the keywords, for the graphics pass (`graphics.images`). */
+  illustrations?: readonly Illustration[];
 }
 
 export interface PassResult {

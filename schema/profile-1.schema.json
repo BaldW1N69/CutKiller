@@ -539,6 +539,16 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "maxVisualGapS": {
+          "default": 6,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "illustrationsPerMin": {
+          "default": 4,
+          "type": "number",
+          "minimum": 0
+        },
         "punchInScale": {
           "default": [
             1.05,
@@ -1083,7 +1093,14 @@
         "durationS": 1.8,
         "minSpacingS": 4,
         "color": "#FFFFFF",
-        "accent": "#FFE14D"
+        "accent": "#FFE14D",
+        "images": {
+          "enabled": false,
+          "style": "mix",
+          "durationS": 2.2,
+          "minSpacingS": 3,
+          "maxPerMin": 12
+        }
       },
       "type": "object",
       "properties": {
@@ -1125,6 +1142,47 @@
         "accent": {
           "default": "#FFE14D",
           "type": "string"
+        },
+        "images": {
+          "default": {
+            "enabled": false,
+            "style": "mix",
+            "durationS": 2.2,
+            "minSpacingS": 3,
+            "maxPerMin": 12
+          },
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "style": {
+              "default": "mix",
+              "type": "string",
+              "enum": [
+                "full",
+                "card",
+                "mix"
+              ]
+            },
+            "durationS": {
+              "default": 2.2,
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "minSpacingS": {
+              "default": 3,
+              "type": "number",
+              "minimum": 0
+            },
+            "maxPerMin": {
+              "default": 12,
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
       }
     },
@@ -1335,6 +1393,9 @@
               "type": "string"
             },
             "graphic": {
+              "type": "string"
+            },
+            "image": {
               "type": "string"
             },
             "sectionChange": {

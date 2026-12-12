@@ -29,6 +29,16 @@
       "minimum": 0,
       "maximum": 100
     },
+    "technicalScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "editorialScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
     "coverage": {
       "type": "number",
       "minimum": 0,
@@ -47,7 +57,8 @@
           "motion",
           "captions",
           "audio",
-          "image"
+          "image",
+          "editorial"
         ]
       },
       "additionalProperties": {
@@ -78,7 +89,8 @@
         "motion",
         "captions",
         "audio",
-        "image"
+        "image",
+        "editorial"
       ]
     },
     "results": {
@@ -152,7 +164,8 @@
               "motion",
               "captions",
               "audio",
-              "image"
+              "image",
+              "editorial"
             ]
           },
           "threshold": {

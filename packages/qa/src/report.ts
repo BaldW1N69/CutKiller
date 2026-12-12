@@ -27,7 +27,7 @@ const CheckResultSchema = z.object({
   ms: z.number().nonnegative().optional(),
 });
 
-const CategorySchema = z.enum(["montage", "motion", "captions", "audio", "image"]);
+const CategorySchema = z.enum(["montage", "motion", "captions", "audio", "image", "editorial"]);
 
 export const ReportSchema = z.object({
   reportVersion: z.string(),
@@ -39,6 +39,10 @@ export const ReportSchema = z.object({
   fps: z.number().positive().optional(),
   /** Weighted score over evaluated rules, /100. */
   score: z.number().min(0).max(100),
+  /** The same over the technical categories only (file, sound, picture, captions, motion). */
+  technicalScore: z.number().min(0).max(100).optional(),
+  /** The same over the editorial rules only (what a viewer feels); absent when none was evaluated. */
+  editorialScore: z.number().min(0).max(100).optional(),
   /** Share of the total rule weight actually evaluated, /100. */
   coverage: z.number().min(0).max(100),
   /** Wall time of the whole check, seconds. */
@@ -140,7 +144,7 @@ export function buildReport(
   const score =
     evaluatedWeight === 0 ? 0 : evaluated.reduce((s, r) => s + r.weight * r.score, 0) / evaluatedWeight;
   const categories = {} as Report["categories"];
-  for (const cat of ["montage", "motion", "captions", "audio", "image"] as Category[]) {
+  for (const cat of ["montage", "motion", "captions", "audio", "image", "editorial"] as Category[]) {
     const inCat = full.filter((r) => r.category === cat);
     const ev = inCat.filter((r) => r.status !== "not-evaluated");
     const w = ev.reduce((s, r) => s + r.weight, 0);
@@ -150,6 +154,15 @@ export function buildReport(
       totalWeight: inCat.reduce((s, r) => s + r.weight, 0),
     };
   }
+  const partial = (keep: (r: (typeof evaluated)[number]) => boolean) => {
+    const rs = evaluated.filter(keep);
+    const w = rs.reduce((s, r) => s + r.weight, 0);
+    return w === 0
+      ? undefined
+      : Math.floor((1000 * rs.reduce((s, r) => s + r.weight * r.score, 0)) / w + 1e-9) / 10;
+  };
+  const technicalScore = partial((r) => r.category !== "editorial");
+  const editorialScore = partial((r) => r.category === "editorial");
   return {
     reportVersion: REPORT_VERSION,
     generatedAt: new Date().toISOString(),
@@ -158,6 +171,8 @@ export function buildReport(
     ...(fps ? { fps } : {}),
     // Floor: the score only reads 100 when every evaluated rule passes.
     score: Math.floor(score * 1000 + 1e-9) / 10,
+    ...(technicalScore !== undefined ? { technicalScore } : {}),
+    ...(editorialScore !== undefined ? { editorialScore } : {}),
     coverage: round1((100 * evaluatedWeight) / totalWeight),
     ...(opts.seconds !== undefined ? { seconds: Math.round(opts.seconds) } : {}),
     categories,
@@ -173,6 +188,7 @@ const categoryTitle = (c: Category) =>
     captions: tr("Captions", "Sous-titres"),
     audio: "Audio",
     image: "Image",
+    editorial: tr("Editorial", "Éditorial"),
   })[c];
 
 /** A few measured values, compact (numbers rounded). */
@@ -200,6 +216,14 @@ export function reportMarkdown(report: Report): string {
   const lines = [
     `# Quality check — ${report.score}/100`,
     "",
+    ...(report.technicalScore !== undefined || report.editorialScore !== undefined
+      ? [
+          tr(
+            `- Technique: ${report.technicalScore ?? "—"}/100 · Editorial: ${report.editorialScore ?? "—"}/100 (half of the score: a clean file nobody watches is not a good edit)`,
+            `- Technique : ${report.technicalScore ?? "—"}/100 · Éditorial : ${report.editorialScore ?? "—"}/100 (la moitié de la note : un fichier propre que personne ne regarde n'est pas un bon montage)`,
+          ),
+        ]
+      : []),
     tr(`- Video: \`${report.video}\``, `- Vidéo : \`${report.video}\``),
     ...(report.edl ? [`- EDL : \`${report.edl}\``] : []),
     tr(`- Profile: ${report.profile}`, `- Profil : ${report.profile}`),

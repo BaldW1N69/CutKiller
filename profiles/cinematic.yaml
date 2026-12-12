@@ -40,6 +40,8 @@ montage:
   beatToleranceFrames: 1
   # Durée moyenne de plan d'un film : 4–6 s ; un plan fixe tient jusqu'à 10 s.
   maxStaticShotS: 10
+  maxVisualGapS: 12
+  illustrationsPerMin: 0
   minShotS: 2
   punchInScale: [1.04, 1.12]
   zoomCutLevels: [1.06, 1.1, 1.05, 1.08]

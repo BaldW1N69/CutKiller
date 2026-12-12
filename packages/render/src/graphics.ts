@@ -12,7 +12,8 @@ import {
   type Graphic,
   type NamedEase,
 } from "@cutkiller/core";
-import { type CanvasRenderingContext2D, registerFont } from "canvas";
+import { confinePath } from "@cutkiller/media";
+import { type CanvasRenderingContext2D, type Image, loadImage, registerFont } from "canvas";
 
 const FONT_FILE = resolve(import.meta.dirname, "../../../assets/fonts/poppins/Poppins-ExtraBold.ttf");
 const FAMILY = "CK Graphics";
@@ -70,10 +71,13 @@ function inkOn(color: string): string {
   return lum > 140 ? "#111111" : "#FFFFFF";
 }
 
+type ImageGraphic = Extract<Graphic, { type: "image" }>;
+
 export class GraphicsPainter {
   readonly active: boolean;
   private readonly graphics: Graphic[];
   private readonly fps: number;
+  private readonly images = new Map<string, Image>();
 
   /** Build before the first canvas: the font must be registered before any canvas exists. */
   constructor(
@@ -87,6 +91,22 @@ export class GraphicsPainter {
     if (this.active && !fontRegistered) {
       registerFont(FONT_FILE, { family: FAMILY, weight: "800" });
       fontRegistered = true;
+    }
+  }
+
+  /**
+   * Loads the pictures of `image` graphics (paths relative to the EDL, confined
+   * to the workspace). A picture that cannot be read is skipped with a warning:
+   * the edit renders without it rather than failing.
+   */
+  async load(baseDir: string, warn: (m: string) => void = () => {}): Promise<void> {
+    for (const g of this.graphics) {
+      if (g.type !== "image" || this.images.has(g.src)) continue;
+      try {
+        this.images.set(g.src, await loadImage(confinePath(resolve(baseDir, g.src))));
+      } catch (e) {
+        warn(`image « ${g.src} » illisible : ${(e as Error).message}`);
+      }
     }
   }
 
@@ -119,6 +139,9 @@ export class GraphicsPainter {
           break;
         case "cta":
           this.cta(ctx, g, ph);
+          break;
+        case "image":
+          this.image(ctx, g, ph);
           break;
       }
       ctx.restore();
@@ -312,6 +335,161 @@ export class GraphicsPainter {
     ctx.strokeStyle = g.accent;
     ctx.lineWidth = width;
     ctx.stroke();
+  }
+
+  /** Offset (px) of an image graphic sliding in from / out to its edge. */
+  private slideOffset(g: ImageGraphic, ph: GraphicPhase, span: number): [number, number] {
+    const inP = 1 - ease("ease-out-expo", ph.enter);
+    const outP = ease("ease-in-cubic", ph.exit);
+    const dir = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }[g.enter] as [number, number];
+    // Comes in from its edge, leaves by the opposite one.
+    return [(dir[0] * inP - dir[0] * outP) * span, (dir[1] * inP - dir[1] * outP) * span];
+  }
+
+  /** A picture of what is said: full-frame cutaway or tilted card. */
+  private image(ctx: CanvasRenderingContext2D, g: ImageGraphic, ph: GraphicPhase) {
+    const img = this.images.get(g.src);
+    if (!img) return;
+    // Motion trail while it moves fast: earlier positions, fainter.
+    const moving = ph.enter < 1 || ph.exit > 0;
+    const ghosts = moving ? 4 : 0;
+    for (let k = ghosts; k >= 0; k--) {
+      const back = (k * 0.018) / Math.max(0.1, ph.d);
+      const at: GraphicPhase = {
+        ...ph,
+        enter: clamp01(ph.enter - (ph.enter < 1 ? back * 3 : 0)),
+        exit: clamp01(ph.exit - (ph.exit > 0 ? back * 4 : 0)),
+      };
+      ctx.save();
+      ctx.globalAlpha = k === 0 ? 1 : 0.22 / k;
+      if (g.style === "full") this.fullImage(ctx, g, img, at);
+      else this.cardImage(ctx, g, img, at);
+      ctx.restore();
+    }
+    if (g.style === "full") this.fullOverlay(ctx, g, ph);
+  }
+
+  /** Cover-fit draw of `img` into a box, zoomed by `zoom` around its centre. */
+  private cover(
+    ctx: CanvasRenderingContext2D,
+    img: Image,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    zoom: number,
+    panX = 0,
+  ) {
+    const scale = Math.max(w / img.width, h / img.height) * zoom;
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = Math.min(img.width - sw, Math.max(0, (img.width - sw) / 2 + panX * (img.width - sw)));
+    const sy = (img.height - sh) / 2;
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  private fullImage(ctx: CanvasRenderingContext2D, g: ImageGraphic, img: Image, ph: GraphicPhase) {
+    const [dx, dy] = this.slideOffset(g, ph, g.enter === "top" || g.enter === "bottom" ? this.H : this.W);
+    // Slow push-in over the whole cutaway, a little pan toward where it came from.
+    const zoom = 1.06 + 0.08 * clamp01(ph.s / ph.d);
+    const pan = (g.enter === "left" ? -0.15 : 0.15) * (1 - clamp01(ph.s / ph.d));
+    this.cover(ctx, img, dx, dy, this.W, this.H, zoom, pan);
+  }
+
+  /** Keyword tag and credit over a cutaway, plus a shade at the bottom for the captions. */
+  private fullOverlay(ctx: CanvasRenderingContext2D, g: ImageGraphic, ph: GraphicPhase) {
+    const [dx, dy] = this.slideOffset(g, ph, g.enter === "top" || g.enter === "bottom" ? this.H : this.W);
+    const shade = ctx.createLinearGradient(0, this.H * 0.55, 0, this.H);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, this.H * 0.55, this.W, this.H * 0.45);
+    if (g.label) {
+      const tagIn = ease("ease-out-back", clamp01((ph.s - 0.12) / 0.3));
+      if (tagIn > 0) this.tag(ctx, g, g.label, this.W / 2, this.H * 0.16, tagIn);
+    }
+    if (g.credit) this.credit(ctx, g.credit, this.W - this.W * 0.03, this.H * 0.03, "right");
+    ctx.restore();
+  }
+
+  private cardImage(ctx: CanvasRenderingContext2D, g: ImageGraphic, img: Image, ph: GraphicPhase) {
+    const aspect = Math.min(1.4, Math.max(0.75, img.width / img.height));
+    let cw = this.W * 0.76;
+    let ch = cw / aspect;
+    if (ch > this.H * 0.42) {
+      ch = this.H * 0.42;
+      cw = ch * aspect;
+    }
+    const [dx, dy] = this.slideOffset(g, ph, this.W * 0.7);
+    const side = g.enter === "left" ? -1 : 1;
+    const pop = 0.6 + 0.4 * ease("ease-out-back", ph.enter);
+    const shrink = 1 - 0.15 * ease("ease-in-cubic", ph.exit);
+    const bob = Math.sin(ph.s * 2.4) * this.H * 0.005;
+    const tilt =
+      ((side * (8 * (1 - ease("ease-out-cubic", ph.enter)) + 3) + Math.sin(ph.s * 1.7) * 0.6) * Math.PI) /
+      180;
+    const border = this.W * 0.014;
+    ctx.translate(g.x * this.W + dx, g.y * this.H + dy + bob);
+    ctx.rotate(tilt);
+    ctx.scale(pop * shrink, pop * shrink);
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = this.W * 0.04;
+    ctx.shadowOffsetY = this.W * 0.015;
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(ctx, -cw / 2 - border, -ch / 2 - border, cw + 2 * border, ch + 2 * border, this.W * 0.025);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.save();
+    roundRect(ctx, -cw / 2, -ch / 2, cw, ch, this.W * 0.016);
+    ctx.clip();
+    this.cover(ctx, img, -cw / 2, -ch / 2, cw, ch, 1 + 0.08 * clamp01(ph.s / ph.d));
+    ctx.restore();
+    if (g.label) {
+      const tagIn = ease("ease-out-back", clamp01((ph.s - 0.15) / 0.3));
+      if (tagIn > 0) this.tag(ctx, g, g.label, 0, ch / 2 + border, tagIn);
+    }
+    if (g.credit) this.credit(ctx, g.credit, cw / 2 - border * 0.5, ch / 2 - border * 1.6, "right");
+  }
+
+  /** Keyword in an accent pill, popping in (`p` 0 → 1). */
+  private tag(ctx: CanvasRenderingContext2D, g: ImageGraphic, text: string, x: number, y: number, p: number) {
+    const px = this.H * 0.034;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(p, p);
+    ctx.rotate((-2 * Math.PI) / 180);
+    ctx.font = this.font(px);
+    const w = ctx.measureText(text).width + px * 1.2;
+    const h = px * 1.55;
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = px * 0.5;
+    ctx.fillStyle = g.accent;
+    roundRect(ctx, -w / 2, -h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = inkOn(g.accent);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 0, px * 0.06);
+    ctx.restore();
+  }
+
+  /** Author and licence, small, legible on any picture. */
+  private credit(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: "left" | "right") {
+    const px = Math.max(10, this.H * 0.0105);
+    ctx.save();
+    ctx.font = `500 ${px.toFixed(1)}px sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = "top";
+    ctx.lineWidth = px * 0.25;
+    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    const t = text.length > 90 ? `${text.slice(0, 87)}…` : text;
+    ctx.strokeText(t, x, y);
+    ctx.fillText(t, x, y);
+    ctx.restore();
   }
 
   /** Call-to-action button: pops in, breathes, gets "pressed" once with a ripple. */

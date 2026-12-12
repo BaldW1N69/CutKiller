@@ -300,6 +300,7 @@ export async function renderVideo(
 
   // Before any canvas: it registers the graphics font.
   const graphics = new GraphicsPainter(edl, W, H);
+  await graphics.load(baseDir, (m) => console.error(`⚠ [graphics.image] ${m}`));
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";

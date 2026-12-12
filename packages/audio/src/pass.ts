@@ -147,14 +147,18 @@ export const audioPass: Pass = {
         if (k.role === "micro" && k.why?.kind === "emphasis" && k.keys[0])
           events.push({ ref: a.sfx.punchIn, frame: k.keys[0].frame, syncTo: `keyframes:${k.target}` });
     // Graphics: a counter lands on its final value, a word pops in.
-    if (a.sfx.graphic)
-      for (const g of edl.graphics) {
+    for (const g of edl.graphics) {
+      // A picture sweeps in: its own sound (a whoosh), else the graphics one.
+      const ref = g.type === "image" ? (a.sfx.image ?? a.sfx.graphic) : a.sfx.graphic;
+      if (!ref) continue;
+      {
         const at =
           g.type === "counter"
             ? g.fromFrame + Math.round(counterLandS((g.toFrame - g.fromFrame) / fps) * fps)
             : g.fromFrame;
-        if (at < g.toFrame) events.push({ ref: a.sfx.graphic, frame: at, syncTo: `graphic:${g.id}` });
+        if (at < g.toFrame) events.push({ ref, frame: at, syncTo: `graphic:${g.id}` });
       }
+    }
     // Changes of section: the first shot of each editorial selection after the first.
     if (a.sfx.sectionChange.length > 0)
       for (const c of edl.video[0]?.clips ?? []) {

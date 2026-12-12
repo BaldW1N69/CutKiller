@@ -14,9 +14,29 @@ export interface Lexicon {
   contextualFillers: readonly string[];
   emphasisWords: readonly string[];
   stopWords: readonly string[];
+  /**
+   * Talk about the recording itself (« can you hear me », « le micro »): never
+   * kept in an edit, and an edit must not end on it.
+   */
+  metaTalk?: readonly string[];
 }
 
 export const FRENCH: Lexicon = {
+  metaTalk: [
+    "tu m'entends",
+    "vous m'entendez",
+    "on m'entend",
+    "le micro",
+    "le son marche",
+    "le son ne marche",
+    "ça tourne",
+    "ça enregistre",
+    "on recommence",
+    "je recommence",
+    "on la refait",
+    "c'est bon là",
+    "on coupe",
+  ],
   fillerWords: ["euh", "heu", "euhm", "hum", "hmm", "mmh", "bah", "ben", "beh"],
   contextualFillers: ["donc", "bon", "alors", "voilà", "enfin", "genre", "en fait", "du coup"],
   emphasisWords: [
@@ -151,6 +171,27 @@ export const FRENCH: Lexicon = {
 export const LEXICONS: Readonly<Record<string, Lexicon>> = {
   fr: FRENCH,
   en: {
+    metaTalk: [
+      "can you hear",
+      "hear me",
+      "volume is not",
+      "volume isn't",
+      "volume's not",
+      "is this on",
+      "is it on",
+      "is it recording",
+      "are we recording",
+      "are we live",
+      "mic check",
+      "the mic",
+      "my mic",
+      "sound check",
+      "audio is",
+      "let me start over",
+      "start over",
+      "can you repeat",
+      "say that again",
+    ],
     fillerWords: ["um", "uh", "uhm", "umm", "uhh", "erm", "er", "hmm", "mm", "mmm", "ah"],
     contextualFillers: [
       "so",
@@ -1178,4 +1219,60 @@ export function dominantLanguage(
     if (!best || n > (count.get(best) ?? 0)) best = t.language;
   }
   return best;
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+const DIRECT = new Set([
+  "you",
+  "your",
+  "vous",
+  "tu",
+  "toi",
+  "votre",
+  "ton",
+  "tú",
+  "usted",
+  "du",
+  "ihr",
+  "voi",
+  "você",
+]);
+
+/**
+ * 0–10: how well a sentence opens a video (a question or a number up front,
+ * direct address, intensifiers, a complete thought, no hesitation).
+ */
+export function openingStrength(text: string, wordTexts: readonly string[], language?: string): number {
+  const lex = lexicon(language);
+  const words = wordTexts.map((w) => norm(w)).filter(Boolean);
+  if (words.length === 0) return 0;
+  const fillers = new Set(lex.fillerWords);
+  const emphasis = new Set(lex.emphasisWords);
+  let score = 4;
+  if (/\?["»”)]?$/.test(text)) score += 2;
+  if (words.some((w) => /\d/.test(w))) score += 1.5;
+  if (words.some((w) => emphasis.has(w))) score += 1.5;
+  if (words.some((w) => DIRECT.has(w))) score += 1;
+  if (/[.!?…]["»”)]?$/.test(text)) score += 0.5;
+  if (words.length < 4) score -= 2;
+  // A greeting is not a hook (« Hey, Kristen, how are you? »).
+  if (
+    /^(hey|hi|hello|good (morning|afternoon|evening)|bonjour|salut|coucou|hola|hallo|ciao|olá)\b/i.test(
+      text.trim(),
+    )
+  )
+    score -= 3;
+  if (words.length > 30) score -= 1.5;
+  score -= 3 * (words.filter((w) => fillers.has(w)).length / words.length);
+  return Math.max(0, Math.min(10, score));
+}
+
+/** The first meta-talk phrase (« can you hear me ») found in a text, if any. */
+export function metaTalkIn(text: string, language?: string): string | undefined {
+  const t = ` ${text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
+    .replace(/\s+/g, " ")} `;
+  return (lexicon(language).metaTalk ?? []).find((m) => t.includes(` ${m} `));
 }

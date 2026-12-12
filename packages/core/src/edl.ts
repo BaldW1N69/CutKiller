@@ -243,6 +243,23 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** Ellipse aspect (width / height). */ aspect: z.number().positive().max(4).default(1.4),
   }),
   z.object({ ...GraphicBase, type: z.literal("cta"), text: GraphicText }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("image"),
+    /** Still picture (JPEG, PNG, WebP): path relative to the EDL, or absolute. */
+    src: z.string().min(1).max(1024),
+    /**
+     * "full": cutaway over the whole frame, with a slow push-in (the voice goes on);
+     * "card": a framed photo that pops in over the shot, tilted, and floats.
+     */
+    style: z.enum(["full", "card"]).default("full"),
+    /** Edge the picture comes in from (it leaves by the opposite one). */
+    enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
+    /** The keyword shown with it (a tag under the card, a title on a cutaway). */
+    label: z.string().min(1).max(40).optional(),
+    /** Author and licence of the picture. */
+    credit: z.string().max(300).optional(),
+  }),
 ]);
 
 /**

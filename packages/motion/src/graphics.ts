@@ -4,8 +4,10 @@ import {
   EdlSchema,
   edlDurationFrames,
   type Graphic,
+  type Illustration,
   type Pass,
   type PassContext,
+  type StyleProfile,
   tr,
 } from "@cutkiller/core";
 
@@ -166,11 +168,82 @@ export const graphicsPass: Pass = {
         });
         lastEnd = to;
       }
+    const pictures = g.images.enabled ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g) : [];
+    graphics.push(...pictures);
     diagnostics.push({
       level: "info",
       code: "graphics.summary",
-      message: tr(`${n} counter(s) on spoken numbers`, `${n} compteur(s) sur des nombres prononcés`),
+      message: tr(
+        `${n} counter(s) on spoken numbers, ${pictures.length} picture(s) on keywords`,
+        `${n} compteur(s) sur des nombres prononcés, ${pictures.length} image(s) sur des mots-clés`,
+      ),
     });
     return { edl: EdlSchema.parse({ ...edl, graphics }), diagnostics };
   },
 };
+
+const bare = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[^\p{L}\p{N}' -]+/gu, "")
+    .trim();
+
+/**
+ * Pictures on their keyword: the first time a term with a picture is said, the
+ * picture comes in two frames before the word. Never over another graphic,
+ * never closer than `minSpacingS`, at most `maxPerMin`; with style "mix",
+ * cutaways (full frame) and cards alternate, and entries alternate sides.
+ */
+export function placeImages(
+  edl: Edl,
+  words: readonly { text: string; fromFrame: number; toFrame: number }[],
+  taken: readonly Graphic[],
+  illustrations: readonly Illustration[],
+  g: StyleProfile["graphics"],
+): Graphic[] {
+  const fps = edl.output.fps;
+  const total = edlDurationFrames(edl);
+  const span = Math.round(g.images.durationS * fps);
+  const spacing = Math.round(g.images.minSpacingS * fps);
+  const max = Math.max(1, Math.floor((g.images.maxPerMin * total) / fps / 60));
+  const byTerm = new Map(illustrations.map((i) => [bare(i.term), i]));
+  const used = new Set<string>();
+  const out: Graphic[] = [];
+  let lastStart = Number.NEGATIVE_INFINITY;
+  const busy = (from: number, to: number) =>
+    [...taken, ...out].some((o) => from < o.toFrame && o.fromFrame < to);
+  for (let k = 0; k < words.length && out.length < max; k++) {
+    const w = words[k] as (typeof words)[number];
+    const one = bare(w.text);
+    const two = words[k + 1] ? `${one} ${bare((words[k + 1] as (typeof words)[number]).text)}` : "";
+    const term = byTerm.has(two) && !used.has(two) ? two : byTerm.has(one) && !used.has(one) ? one : "";
+    const pic = term ? byTerm.get(term) : undefined;
+    if (!pic) continue;
+    const from = Math.max(0, w.fromFrame - 2);
+    const to = Math.min(total, from + span);
+    if (from < lastStart + spacing || to - from < Math.round(1 * fps) || busy(from, to)) continue;
+    used.add(term);
+    const n = out.length;
+    const style = g.images.style === "mix" ? (n % 2 === 0 ? "full" : "card") : g.images.style;
+    out.push({
+      id: `auto-image-${String(n + 1).padStart(3, "0")}`,
+      type: "image",
+      fromFrame: from,
+      toFrame: to,
+      x: 0.5,
+      y: style === "card" ? 0.3 : 0.5,
+      color: g.color,
+      accent: g.accent,
+      sizeRel: 0.08,
+      src: pic.file,
+      style,
+      enter: n % 2 === 0 ? "right" : "left",
+      label: term.toUpperCase().slice(0, 40),
+      ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
+      why: { kind: "keyword-image", note: term },
+    });
+    lastStart = from;
+  }
+  return out;
+}

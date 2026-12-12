@@ -36,6 +36,8 @@ montage:
   jlCutFrames: [4, 12]
   beatToleranceFrames: 1
   maxStaticShotS: 6
+  maxVisualGapS: 6
+  illustrationsPerMin: 0
   minShotS: 1.5
   punchInScale: [1.04, 1.12]
   zoomCutLevels: [1.06, 1.1, 1.05, 1.08]

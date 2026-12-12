@@ -14,6 +14,8 @@ montage:
   jlCutFrames: [4, 12]
   beatToleranceFrames: 1
   maxStaticShotS: 12
+  maxVisualGapS: 15
+  illustrationsPerMin: 1
   punchInScale: [1.05, 1.15]
   # Pas de zoom-cut statique : le zoom d'écran gère le cadrage.
   zoomCutLevels: [1, 1]
