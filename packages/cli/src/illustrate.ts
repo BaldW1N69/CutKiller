@@ -310,8 +310,10 @@ export async function illustrate(
   const tried = new Set<string>();
   while (queue.length > 0 && out.length < max) {
     const c = queue.shift() as { term: string; display: string };
-    if (tried.has(c.term) || out.some((o) => o.term.split(" ").includes(c.term))) continue;
-    tried.add(c.term);
+    // « spacecraft » and « spacecrafts » are one picture.
+    const key = c.term.replace(/s\b/g, "");
+    if (tried.has(key) || out.some((o) => o.term.split(" ").includes(c.term))) continue;
+    tried.add(key);
     const parts = c.display.split(" ");
     const named = parts.some((d) => /^\p{Lu}/u.test(d));
     const queries =

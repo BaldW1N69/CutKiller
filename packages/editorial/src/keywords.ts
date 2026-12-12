@@ -31,7 +31,8 @@ const ABSTRACT = new Set(
   area areas region place places process opinion wait counterparts ever yeah down level side sides
   hear heard listen weeks months tight news some many much most more less three four five seven eight
   nine hundred thousand million billion partnership partnerships administration relationship opportunity
-  experience challenge support business company program programs questions
+  experience challenge support business company program programs questions away mean means believe imagine
+  appreciate
   long short humble sleek tough real true full high hard easy fast slow quick
   course sure certainly obviously probably basically literally especially exactly definitely
   chose choses truc trucs gens personne fois temps moment année années jour jours aujourd'hui semaine
