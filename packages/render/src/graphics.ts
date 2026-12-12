@@ -416,10 +416,15 @@ export class GraphicsPainter {
 
   private cardImage(ctx: CanvasRenderingContext2D, g: ImageGraphic, img: Image, ph: GraphicPhase) {
     const aspect = Math.min(1.4, Math.max(0.75, img.width / img.height));
-    let cw = this.W * 0.76;
+    // The card stays inside the frame around its centre (x, y), with a margin for its border
+    // and its tag: placed under the captions, it is smaller rather than off the edge.
+    const margin = this.H * 0.035;
+    const maxW = Math.min(this.W * 0.76, 2 * Math.min(g.x, 1 - g.x) * this.W - 2 * margin);
+    const maxH = Math.min(this.H * 0.42, 2 * Math.min(g.y, 1 - g.y) * this.H - 2 * margin);
+    let cw = Math.max(this.W * 0.2, maxW);
     let ch = cw / aspect;
-    if (ch > this.H * 0.42) {
-      ch = this.H * 0.42;
+    if (ch > maxH) {
+      ch = Math.max(this.H * 0.1, maxH);
       cw = ch * aspect;
     }
     const [dx, dy] = this.slideOffset(g, ph, this.W * 0.7);
@@ -448,9 +453,12 @@ export class GraphicsPainter {
     ctx.restore();
     if (g.label) {
       const tagIn = ease("ease-out-back", clamp01((ph.s - 0.15) / 0.3));
-      if (tagIn > 0) this.tag(ctx, g, g.label, 0, ch / 2 + border, tagIn);
+      // Under the card, or on its top edge when the card sits in the lower half of the frame.
+      const tagY = g.y > 0.5 ? -(ch / 2 + border) : ch / 2 + border;
+      if (tagIn > 0) this.tag(ctx, g, g.label, 0, tagY, tagIn);
     }
-    if (g.credit) this.credit(ctx, g.credit, cw / 2 - border * 0.5, ch / 2 - border * 1.6, "right");
+    if (g.credit)
+      this.credit(ctx, g.credit, cw / 2 - border * 0.5, ch / 2 - border * 1.6, "right", cw - border);
   }
 
   /** Keyword in an accent pill, popping in (`p` 0 → 1). */
@@ -477,7 +485,14 @@ export class GraphicsPainter {
   }
 
   /** Author and licence, small, legible on any picture. */
-  private credit(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: "left" | "right") {
+  private credit(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    align: "left" | "right",
+    maxWidth = this.W * 0.94,
+  ) {
     const px = Math.max(10, this.H * 0.0105);
     ctx.save();
     ctx.font = `500 ${px.toFixed(1)}px sans-serif`;
@@ -486,7 +501,9 @@ export class GraphicsPainter {
     ctx.lineWidth = px * 0.25;
     ctx.strokeStyle = "rgba(0,0,0,0.6)";
     ctx.fillStyle = "rgba(255,255,255,0.85)";
-    const t = text.length > 90 ? `${text.slice(0, 87)}…` : text;
+    // Cut with an ellipsis to the room it has (the card's width), not drawn past it.
+    let t = text.length > 90 ? `${text.slice(0, 87)}…` : text;
+    while (t.length > 8 && ctx.measureText(t).width > maxWidth) t = `${t.slice(0, -2)}…`;
     ctx.strokeText(t, x, y);
     ctx.fillText(t, x, y);
     ctx.restore();

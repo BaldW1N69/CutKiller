@@ -150,4 +150,51 @@ describe("keyword pictures", () => {
         .graphics,
     ).toEqual([]);
   });
+  it("shows a blocked picture a little late, and the main subject under a bare hook", async () => {
+    const profile = await loadProfile("short");
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 20, at: 0 }] }],
+      captions: [
+        {
+          id: "k1",
+          style: "karaoke-pop@1",
+          fromFrame: 0,
+          toFrame: 600,
+          words: [
+            { text: "SHUTTLE", fromFrame: 200, toFrame: 210 },
+            { text: "SLEEK", fromFrame: 250, toFrame: 262 },
+            { text: "FIGHTERS", fromFrame: 262, toFrame: 290 },
+          ],
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const { edl } = graphicsPass.run(parsed.edl, {
+      analysis: { sources: {} },
+      profile,
+      illustrations: [
+        { term: "dragon", file: "illustrations/01.jpg" },
+        { term: "shuttle", file: "illustrations/02.jpg" },
+        { term: "sleek fighters", file: "illustrations/03.jpg" },
+      ],
+    });
+    const pics = edl.graphics.flatMap((g) => (g.type === "image" ? [[g.fromFrame, g.src]] : []));
+    // Nothing concrete before 6.6 s: the best-ranked subject opens; « sleek fighters » waits
+    // for the 3 s spacing after the shuttle (288, still while « fighters » is said).
+    expect(pics).toEqual([
+      [18, "illustrations/01.jpg"],
+      [198, "illustrations/02.jpg"],
+      [288, "illustrations/03.jpg"],
+    ]);
+  });
 });

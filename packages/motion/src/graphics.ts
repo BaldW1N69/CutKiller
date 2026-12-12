@@ -195,6 +195,13 @@ const bare = (t: string) =>
  * never closer than `minSpacingS`, at most `maxPerMin`; with style "mix",
  * cutaways (full frame) and cards alternate, and entries alternate sides.
  */
+/** A blocked picture may come this long after its word, no later. */
+const LATE_S = 1.2;
+/** The hook picture starts here… */
+const HOOK_AT_S = 0.6;
+/** …when no keyword picture would come before this. */
+const HOOK_LATE_S = 4;
+
 export function placeImages(
   edl: Edl,
   words: readonly { text: string; fromFrame: number; toFrame: number }[],
@@ -208,42 +215,70 @@ export function placeImages(
   const spacing = Math.round(g.images.minSpacingS * fps);
   const max = Math.max(1, Math.floor((g.images.maxPerMin * total) / fps / 60));
   const byTerm = new Map(illustrations.map((i) => [bare(i.term), i]));
-  const used = new Set<string>();
-  const out: Graphic[] = [];
-  let lastStart = Number.NEGATIVE_INFINITY;
-  const busy = (from: number, to: number) =>
-    [...taken, ...out].some((o) => from < o.toFrame && o.fromFrame < to);
-  for (let k = 0; k < words.length && out.length < max; k++) {
-    const w = words[k] as (typeof words)[number];
-    const one = bare(w.text);
-    const two = words[k + 1] ? `${one} ${bare((words[k + 1] as (typeof words)[number]).text)}` : "";
-    const term = byTerm.has(two) && !used.has(two) ? two : byTerm.has(one) && !used.has(one) ? one : "";
-    const pic = term ? byTerm.get(term) : undefined;
-    if (!pic) continue;
-    const from = Math.max(0, w.fromFrame - 2);
-    const to = Math.min(total, from + span);
-    if (from < lastStart + spacing || to - from < Math.round(1 * fps) || busy(from, to)) continue;
-    used.add(term);
-    const n = out.length;
-    const style = g.images.style === "mix" ? (n % 2 === 0 ? "full" : "card") : g.images.style;
-    out.push({
-      id: `auto-image-${String(n + 1).padStart(3, "0")}`,
-      type: "image",
-      fromFrame: from,
-      toFrame: to,
-      x: 0.5,
-      y: style === "card" ? 0.3 : 0.5,
-      color: g.color,
-      accent: g.accent,
-      sizeRel: 0.08,
-      src: pic.file,
-      style,
-      enter: n % 2 === 0 ? "right" : "left",
-      label: term.toUpperCase().slice(0, 40),
-      ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
-      why: { kind: "keyword-image", note: term },
-    });
-    lastStart = from;
-  }
+  const late = Math.round(LATE_S * fps);
+  // A card never hides the face: in a vertical frame the face fills the upper half and the
+  // captions sit around 2/3, so the card goes under them; in a wide frame, to the right.
+  const cardSpot = edl.output.height > edl.output.width ? { x: 0.5, y: 0.85 } : { x: 0.76, y: 0.4 };
+  const place = (hook: Illustration | undefined): Graphic[] => {
+    const used = new Set<string>();
+    const out: Graphic[] = [];
+    let lastStart = Number.NEGATIVE_INFINITY;
+    const busyUntil = (from: number, to: number) =>
+      [...taken, ...out]
+        .filter((o) => from < o.toFrame && o.fromFrame < to)
+        .reduce((m, o) => Math.max(m, o.toFrame), -1);
+    const push = (pic: Illustration, term: string, from: number) => {
+      const n = out.length;
+      const style = g.images.style === "mix" ? (n % 2 === 0 ? "full" : "card") : g.images.style;
+      used.add(term);
+      lastStart = from;
+      out.push({
+        id: `auto-image-${String(n + 1).padStart(3, "0")}`,
+        type: "image",
+        fromFrame: from,
+        toFrame: Math.min(total, from + span),
+        ...(style === "card" ? cardSpot : { x: 0.5, y: 0.5 }),
+        color: g.color,
+        accent: g.accent,
+        sizeRel: 0.08,
+        src: pic.file,
+        style,
+        enter: n % 2 === 0 ? "right" : "left",
+        label: term.toUpperCase().slice(0, 40),
+        ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
+        why: { kind: "keyword-image", note: hook && n === 0 ? `${term} (hook)` : term },
+      });
+    };
+    if (hook) {
+      const from = Math.round(HOOK_AT_S * fps);
+      if (busyUntil(from, from + span) < 0 && total - from >= span) push(hook, bare(hook.term), from);
+    }
+    for (let k = 0; k < words.length && out.length < max; k++) {
+      const w = words[k] as (typeof words)[number];
+      const one = bare(w.text);
+      const two = words[k + 1] ? `${one} ${bare((words[k + 1] as (typeof words)[number]).text)}` : "";
+      const term = byTerm.has(two) && !used.has(two) ? two : byTerm.has(one) && !used.has(one) ? one : "";
+      const pic = term ? byTerm.get(term) : undefined;
+      if (!pic) continue;
+      // On the word; if the previous picture is still too close, a little later, while the
+      // sentence is still about it (at most LATE_S after the word ends), never skipped outright.
+      const said = (term === two ? (words[k + 1] as (typeof words)[number]) : w).toFrame;
+      let from = Math.max(0, w.fromFrame - 2, lastStart + spacing);
+      for (let guard = 0; guard < 4; guard++) {
+        const until = busyUntil(from, from + span);
+        if (until < 0) break;
+        from = until + 1;
+      }
+      if (from > said + late || total - from < Math.round(1 * fps) || busyUntil(from, from + span) >= 0)
+        continue;
+      push(pic, term, from);
+    }
+    return out;
+  };
+  const out = place(undefined);
+  // A Short that opens on a talking head for seconds loses the viewer: when the first picture
+  // comes late, the main subject (the best-ranked term) is shown under the hook instead.
+  const first = out[0]?.fromFrame ?? total;
+  if (first > Math.round(HOOK_LATE_S * fps) && illustrations[0]) return place(illustrations[0]);
   return out;
 }
