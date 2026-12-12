@@ -90,6 +90,31 @@ describe("keyword pictures", () => {
     expect(credits).toMatch(/Vehicle of SpaceX on the pad/);
   });
 
+  it("gives no picture to a word said in passing, and a label only to a name", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      [
+        { title: "Road SpaceX expansion", license: "Public domain" },
+        { title: "Vehicle of SpaceX on the pad", license: "Public domain" },
+        { title: "Boeing SpaceX contract", license: "Public domain" },
+      ],
+      calls,
+    );
+    const found = await illustrate(
+      ws(
+        "The vehicle left the road. SpaceX tested the vehicle with Boeing. Then SpaceX tested the vehicle. It is from SpaceX.",
+      ),
+      join(dir, "img"),
+      { fetchImpl, resolveHost: publicHost, providers: ["commons"], language: "en", max: 4 },
+    );
+    expect(found.map((f) => f.term)).toEqual(expect.arrayContaining(["vehicle", "boeing"]));
+    expect(found.map((f) => f.term)).not.toContain("road");
+    expect(calls.some((u) => /road/i.test(decodeURIComponent(u)))).toBe(false);
+    expect(found.find((f) => f.term === "vehicle")?.label).toBeUndefined();
+    expect(found.find((f) => f.term === "boeing")?.label).toBe("Boeing");
+  });
+
   it("finds a free, relevant picture and skips share-alike and small ones", async () => {
     const fetchImpl = fakeFetch([
       { title: "Shuttle bus", license: "CC BY-SA 4.0" },

@@ -274,6 +274,14 @@ export async function downloadPicture(pic: Picture, path: string, opts: Illustra
   await writeFile(path, bytes);
 }
 
+/** A word as counted: lower case, bare, singular. */
+const stem = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
+    .replace(/'s$/, "")
+    .replace(/s$/, "");
+
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -294,7 +302,22 @@ export async function illustrate(
 ): Promise<Illustration[]> {
   const log = opts.log ?? (() => {});
   const max = opts.max ?? 6;
-  const candidates = keywordCandidates(spoken, opts.language, max * 2);
+  // A common word alone is worth a picture only when the edit is about it: said again
+  // and again (« vehicle »), or long and rare (« spacecraft »). « away », « road »,
+  // « decade », « post-flight » said in passing get none: their picture adds nothing.
+  const said = new Map<string, number>();
+  for (const w of spoken) {
+    const k = stem(w.text);
+    said.set(k, (said.get(k) ?? 0) + 1);
+  }
+  const worth = (c: { term: string; proper: boolean }) =>
+    c.proper ||
+    c.term.includes(" ") ||
+    (said.get(stem(c.term)) ?? 0) >= 3 ||
+    (c.term.length >= 8 && !c.term.includes("-"));
+  const candidates = keywordCandidates(spoken, opts.language, max * 3)
+    .filter(worth)
+    .slice(0, max * 2);
   if (candidates.length === 0) return [];
   const topics = topicWords(spoken, opts.language);
   const topicNames = opts.topics ?? topics.map((t) => t.word);
@@ -307,6 +330,9 @@ export async function illustrate(
   await mkdir(dir, { recursive: true });
   const out: Illustration[] = [];
   const queue = [...candidates.map((c) => ({ term: c.term, display: c.display }))];
+  // Said with the picture only when it says more than the picture: a name or a two-word thing.
+  const labelOf = (c: { term: string; display: string }) =>
+    /\p{Lu}/u.test(c.display) || c.term.includes(" ") ? c.display : undefined;
   const tried = new Set<string>();
   while (queue.length > 0 && out.length < max) {
     const c = queue.shift() as { term: string; display: string };
@@ -328,10 +354,13 @@ export async function illustrate(
       log(tr(`no free picture for « ${c.display} »`, `aucune image libre pour « ${c.display} »`));
       // « SpaceX flies » found nothing: the name alone may (« flies » alone would be
       // insects). A full name (« Kristen Fisher ») stays whole: « Kristen » alone is anyone.
+      // « vehicle left » found nothing: « vehicle », the thing the edit is about, may.
       const mixed = parts.length > 1 && parts.some((d) => !/^\p{Lu}/u.test(d));
-      for (const d of [...parts].reverse())
-        if (mixed && d.length >= 4 && /^\p{Lu}/u.test(d))
+      for (const d of [...parts].reverse()) {
+        const name = /^\p{Lu}/u.test(d);
+        if (mixed && d.length >= 4 && (name || worth({ term: d.toLowerCase(), proper: false })))
           queue.unshift({ term: d.toLowerCase(), display: d });
+      }
       continue;
     }
     const ext = pic.url.match(/\.(png|webp)(?:$|\?)/i)?.[1]?.toLowerCase() ?? "jpg";
@@ -339,7 +368,8 @@ export async function illustrate(
     try {
       const done = await stat(file).catch(() => undefined);
       if (!done) await downloadPicture(pic, file, opts);
-      out.push({ term: c.term, file, credit: pic.credit });
+      const label = labelOf(c);
+      out.push({ term: c.term, file, credit: pic.credit, ...(label ? { label } : {}) });
       if (opts.credits) await appendFile(opts.credits, `Image « ${c.term} »: ${pic.credit}\n`);
       log(`▣ « ${c.display} » → ${pic.title} (${pic.provider})`);
     } catch (e) {

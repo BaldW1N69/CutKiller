@@ -147,11 +147,14 @@ export const audioPass: Pass = {
         if (k.role === "micro" && k.why?.kind === "emphasis" && k.keys[0])
           events.push({ ref: a.sfx.punchIn, frame: k.keys[0].frame, syncTo: `keyframes:${k.target}` });
     // Graphics: a counter lands on its final value, a word pops in.
+    // Pictures take turns over the image sounds: the same whoosh every time wears the ear out.
+    const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
+    let sweepN = 0;
     for (const g of edl.graphics) {
       // A picture or a half of an « A vs B » screen sweeps in: its own sound (a whoosh), else
       // the graphics one; the second half of a versus has its own whoosh, on its word.
       const sweep = g.type === "image" || g.type === "versus";
-      const ref = sweep ? (a.sfx.image ?? a.sfx.graphic) : a.sfx.graphic;
+      const ref = sweep ? (sweeps[sweepN++ % Math.max(1, sweeps.length)] ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {
         const at =

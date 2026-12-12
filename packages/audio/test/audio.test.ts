@@ -19,7 +19,16 @@ describe("effets sonores procéduraux", () => {
       sfx()
         .map((p) => p.name)
         .sort(),
-    ).toEqual(["glitch-burst", "impact-boom", "punch-tick", "riser", "whoosh", "whoosh-soft"]);
+    ).toEqual([
+      "glitch-burst",
+      "impact-boom",
+      "punch-tick",
+      "riser",
+      "whoosh",
+      "whoosh-deep",
+      "whoosh-soft",
+      "whoosh-swipe",
+    ]);
     for (const preset of sfx()) {
       const params = SfxParamsSchema.parse(preset.params);
       const a = synthesize(params, rate);
@@ -208,6 +217,28 @@ describe("passe audio", () => {
     expect(fx(teased)).toEqual(["cut:t01-001", "cut:t01-001"]);
   });
 
+  it("les images entrent sur des sons qui changent, jamais deux fois le même à la suite", () => {
+    const pic = (id: string, from: number) => ({
+      id,
+      type: "image" as const,
+      src: "p.jpg",
+      fromFrame: from,
+      toFrame: from + 40,
+    });
+    const { edl, analysis } = edlWithSpeech([], {
+      graphics: [pic("i1", 10), pic("i2", 60), pic("i3", 110), pic("i4", 160)],
+    });
+    const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
+    const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
+    const sounds = [...fx].sort((x, y) => x.at - y.at).map((c) => c.asset);
+    expect(sounds).toEqual([
+      "whoosh-swipe@1.0.0",
+      "whoosh-soft@1.0.0",
+      "whoosh-deep@1.0.0",
+      "whoosh-swipe@1.0.0",
+    ]);
+  });
+
   it("un écran A vs B fait deux whooshs : une moitié, puis l'autre sur son mot", () => {
     const { edl, analysis } = edlWithSpeech([], {
       graphics: [
@@ -217,8 +248,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh-soft@1.0.0", "graphic:vs"],
-      ["whoosh-soft@1.0.0", "graphic:vs#right"],
+      ["whoosh-swipe@1.0.0", "graphic:vs"],
+      ["whoosh-swipe@1.0.0", "graphic:vs#right"],
     ]);
     for (const [c, frame] of [
       [fx[0], 30],

@@ -62,7 +62,7 @@ audio:
   sfx:
     transitions: { push: whoosh-soft@1, slide: whoosh-soft@1, glitch: glitch-burst@1, gl: whoosh-soft@1 }
     graphic: punch-tick@1
-    image: whoosh-soft@1
+    image: [whoosh-soft@1, whoosh-swipe@1, whoosh-deep@1]
     sectionChange: [riser@1, impact-boom@1]
     gainDb: -12
 
@@ -73,7 +73,8 @@ graphics:
   y: 0.3
   images:
     enabled: true
-    style: card
+    # Plein cadre et carte en alternance : une image sur deux remplace l'orateur.
+    style: mix
     durationS: 2.6
     minSpacingS: 6
     maxPerMin: 5

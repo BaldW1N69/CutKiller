@@ -289,6 +289,7 @@ export function placeImages(
         .reduce((m, o) => Math.max(m, o.toFrame), -1);
     const push = (pic: Illustration, term: string, from: number) => {
       const n = out.length;
+      const label = pic.label ?? (term.includes(" ") ? term : undefined);
       const style = g.images.style === "mix" ? (n % 2 === 0 ? "full" : "card") : g.images.style;
       used.add(term);
       lastStart = from;
@@ -304,7 +305,7 @@ export function placeImages(
         src: pic.file,
         style,
         enter: n % 2 === 0 ? "right" : "left",
-        label: term.toUpperCase().slice(0, 40),
+        ...(label ? { label: label.toUpperCase().slice(0, 40) } : {}),
         ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
         why: { kind: "keyword-image", note: hook && n === 0 ? `${term} (hook)` : term },
       });

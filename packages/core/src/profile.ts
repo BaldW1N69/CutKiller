@@ -496,8 +496,11 @@ export const StyleProfileSchema = z.object({
         punchIn: z.string().optional(),
         /** SFX when a graphic lands (a counter on its final value, a word popping in). */
         graphic: z.string().optional(),
-        /** A picture coming in (`image` graphics); the `graphic` sound when absent. */
-        image: z.string().optional(),
+        /**
+         * A picture coming in (`image` graphics); the `graphic` sound when absent.
+         * Several presets take turns, so the same sound never plays twice in a row.
+         */
+        image: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
         /**
          * SFX on a change of section: the first cut into each editorial selection
          * after the first (Shorts, --target cut-downs). Several presets play together,

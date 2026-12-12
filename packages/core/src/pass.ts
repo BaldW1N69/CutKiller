@@ -41,6 +41,11 @@ export interface Illustration {
   file: string;
   /** Author and licence. */
   credit?: string;
+  /**
+   * Text shown with the picture, when it adds something (a name, « Crew Dragon »,
+   * or a two-word thing); none for a common word (« vehicle »): the picture says it.
+   */
+  label?: string;
 }
 
 export interface PassContext {
