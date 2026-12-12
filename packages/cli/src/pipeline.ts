@@ -19,7 +19,7 @@ import {
 } from "@cutkiller/core";
 import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
 import { applySelection, type Range } from "@cutkiller/editorial";
-import { motionPass } from "@cutkiller/motion";
+import { graphicsPass, motionPass } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render } from "@cutkiller/render";
@@ -33,6 +33,7 @@ export const PASSES = [
   colorPass,
   motionPass,
   captionsPass,
+  graphicsPass,
   audioPass,
 ];
 

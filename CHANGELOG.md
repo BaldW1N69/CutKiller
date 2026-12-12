@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Motion graphics track** (`graphics` in the EDL): a number that counts up and lands in the accent colour, a word that pops, text that slides in, a hand-drawn arrow and circle, a call-to-action button. Drawn by the compositor under the captions; the new `graphics` pass puts a counter on every number said with weight (amount, percentage, 10 and up), with a sound effect when it lands (profiles `short` and `long`).
 - **212 shader transitions** (gl-transitions collection, ported from the Python line): presets `gl-*@1`, rendered by headless-gl in the compositor (each picture composed alone, then mixed). `cutkiller transitions [word]` lists them; `doctor` checks OpenGL. Without an OpenGL context (Linux server without `xvfb-run`) they fall back to a cross-dissolve, with a warning.
 - **Consolidation**: `main` now holds the whole product (base: the TypeScript line); the older branches are listed in `MEMOIRE.md` with what was ported and what is still to port.
 - **Recorded sound effects from Freesound**: `cutkiller sfx "<query>"` and the MCP tool `find_sound` (CC0 / CC BY only, credit in credits.txt; `FREESOUND_API_KEY`). Ported from the Python line.
@@ -12,6 +13,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **API keys in a `.env` file** read at every run (`./.env`, then `%APPDATA%\cutkiller\.env` or `~/.config/cutkiller/.env`); `doctor` lists the keys found, never their values.
 - **`install.ps1`**: Windows installer (Node 22, FFmpeg, uv via winget; dependencies; key file; doctor).
 - `MEMOIRE.md` + `CLAUDE.md`: the short project memory read at the start of every session; `docs/review/`: video review grid and corrections log.
+
+### Fixed
+- Third-party requests (music, SFX, B-roll searches and downloads) give up after 30 s without an answer: `auto --music` could hang forever.
+- Docker image: the virtual display is started by `docker/with-display.sh`; `xvfb-run` as the container's PID 1 never returned.
+- Shader sources are sent to OpenGL as ASCII: a multi-byte character in a comment made `ArrowWipe` fail to compile on CI.
 
 ### Security
 Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2026-11-20.md), [SECURITY.md](SECURITY.md)):

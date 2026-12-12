@@ -19,6 +19,7 @@ import { loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
+import { GraphicsPainter } from "./graphics";
 import { hashString, TexturePainter } from "./texture";
 
 export interface ClipLog {
@@ -297,6 +298,8 @@ export async function renderVideo(
   const stdin = encoder.stdin;
   if (!stdin) throw new Error("encodeur sans stdin");
 
+  // Before any canvas: it registers the graphics font.
+  const graphics = new GraphicsPainter(edl, W, H);
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
@@ -467,6 +470,7 @@ export async function renderVideo(
       }
       texture.paint(target, seed);
     }
+    graphics.draw(target, t);
     if (withCaptions) captions.draw(target, f, t);
   };
 

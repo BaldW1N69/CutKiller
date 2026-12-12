@@ -1,5 +1,6 @@
 import { timelineWords } from "@cutkiller/captions";
 import {
+  counterLandS,
   type Diagnostic,
   type Duck,
   type Edl,
@@ -145,6 +146,15 @@ export const audioPass: Pass = {
       for (const k of edl.keyframes)
         if (k.role === "micro" && k.why?.kind === "emphasis" && k.keys[0])
           events.push({ ref: a.sfx.punchIn, frame: k.keys[0].frame, syncTo: `keyframes:${k.target}` });
+    // Graphics: a counter lands on its final value, a word pops in.
+    if (a.sfx.graphic)
+      for (const g of edl.graphics) {
+        const at =
+          g.type === "counter"
+            ? g.fromFrame + Math.round(counterLandS((g.toFrame - g.fromFrame) / fps) * fps)
+            : g.fromFrame;
+        if (at < g.toFrame) events.push({ ref: a.sfx.graphic, frame: at, syncTo: `graphic:${g.id}` });
+      }
     // Changes of section: the first shot of each editorial selection after the first.
     if (a.sfx.sectionChange.length > 0)
       for (const c of edl.video[0]?.clips ?? []) {
