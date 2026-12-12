@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keywordCandidates, payoffScore, type Sentence } from "../src";
+import { keywordCandidates, payoffScore, type Sentence, topicWords, vocatives } from "../src";
 
 const ws = (text: string) =>
   text.split(" ").map((t, i) => ({ text: t, start: i, end: i + 0.5, timing: "forced" as const }));
@@ -27,6 +27,37 @@ describe("keywords", () => {
       expect(terms).not.toContain(abstract);
     // « dragon » alone is the same picture as « crew dragon ».
     expect(terms).not.toContain("dragon");
+  });
+
+  it("leaves out the host's name, idioms and generic words", () => {
+    const words = ws(
+      "Hey, Kristen, how are you? Hi, this is Kristen Fisher with Fox News. It was a long road. In my humble opinion the Crew Dragon flew. We live in the Los Angeles area. The post-flight process takes short weeks. Kristen Kristen can you hear me?",
+    );
+    expect([...vocatives(words)].sort()).toEqual(["fisher", "kristen"]);
+    const found = keywordCandidates(words, "en", 30);
+    const terms = found.map((c) => c.term);
+    for (const t of [
+      "kristen fisher",
+      "kristen",
+      "fisher",
+      "long road",
+      "humble opinion",
+      "angeles area",
+      "short weeks",
+    ])
+      expect(terms).not.toContain(t);
+    expect(terms.filter((t) => /process|news|opinion/.test(t))).toEqual([]);
+    expect(found.find((c) => c.term === "crew dragon")?.proper).toBe(true);
+    expect(found.find((c) => c.term === "angeles")?.proper).toBe(true);
+  });
+
+  it("finds what the edit is about", () => {
+    const words = ws(
+      "Hey, Kristen, thanks. The SpaceX vehicle is great. SpaceX built the vehicle, and the vehicle flew. Kristen asked about NASA and SpaceX.",
+    );
+    const topics = topicWords(words, "en");
+    expect(topics.map((t) => t.word)).toEqual(["spacex", "vehicle"]);
+    expect(topics[0]).toMatchObject({ count: 3, proper: true });
   });
 });
 

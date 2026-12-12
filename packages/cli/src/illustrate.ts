@@ -11,7 +11,7 @@
 import { appendFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
-import { keywordCandidates } from "@cutkiller/editorial";
+import { keywordCandidates, topicWords } from "@cutkiller/editorial";
 import { fetchPublic, fetchTimed, type HostResolver } from "./net";
 
 export interface Picture {
@@ -30,6 +30,11 @@ export interface IllustrateOptions {
   log?: (m: string) => void;
   /** Providers to ask, in order (default: all that are usable). */
   providers?: readonly Picture["provider"][];
+  /**
+   * What the edit is about (« spacex », « dragon »): a picture of a common word
+   * must name one of them too, and a picture that does is preferred.
+   */
+  topics?: readonly string[];
 }
 
 const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
@@ -209,33 +214,43 @@ const NOT_THE_THING =
 
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
- * diagram): 1, else -1 and the picture is left out.
+ * diagram), in the subject of the edit: -1 and the picture is left out, else 1,
+ * or 2 when it also names a topic word. A single common word (« vehicle ») needs
+ * a topic word: in a SpaceX talk it is a spacecraft, not any car.
  */
-export function relevance(title: string, term: string): number {
+export function relevance(title: string, term: string, topics: readonly string[] = [], name = false): number {
   if (!namesTerm(title, term) || NOT_THE_THING.test(title)) return -1;
+  const own = new Set(words(term).map((w) => w.replace(/s$/, "")));
+  const others = topics.filter((t) => !own.has(t.replace(/s$/, "")));
+  const onTopic = others.some((t) => namesTerm(title, t));
+  if (!onTopic && others.length > 0 && !term.includes(" ") && !name) return -1;
   // Otherwise the provider's own ranking decides: it reads more than the title.
-  return 1;
+  return onTopic ? 2 : 1;
 }
 
 /** The most relevant, large enough picture for a term, provider after provider. */
 export async function findPicture(
   term: string,
   query: string,
-  opts: IllustrateOptions,
+  opts: IllustrateOptions & { name?: boolean },
 ): Promise<Picture | undefined> {
   const providers = opts.providers ?? (["pexels", "commons", "openverse", "nasa"] as const);
+  let best: { pic: Picture; r: number } | undefined;
   for (const p of providers) {
     try {
       const found = (await SEARCH[p](query, opts))
         .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE)
-        .map((pic) => ({ pic, r: relevance(pic.title, term) }))
-        .filter(({ r }) => r >= 0)[0];
-      if (found) return found.pic;
+        .map((pic) => ({ pic, r: relevance(pic.title, term, opts.topics, opts.name) }))
+        .filter(({ r }) => r >= 0)
+        .sort((a, b) => b.r - a.r)[0];
+      if (found && (!best || found.r > best.r)) best = found;
+      // On topic: no need to ask the next provider.
+      if (best && best.r >= 2) break;
     } catch (e) {
       opts.log?.(`⚠ [illustrate] ${p} « ${query} » : ${(e as Error).message}`);
     }
   }
-  return undefined;
+  return best?.pic;
 }
 
 /** Downloads a picture (an image, at most 12 MB) to `path`. */
@@ -281,8 +296,14 @@ export async function illustrate(
   const max = opts.max ?? 6;
   const candidates = keywordCandidates(spoken, opts.language, max * 2);
   if (candidates.length === 0) return [];
-  // A proper name gives the context of a common word (« vehicle » → « vehicle SpaceX »).
-  const context = candidates.find((c) => /^\p{Lu}/u.test(c.display) && !c.term.includes(" "))?.display;
+  const topics = topicWords(spoken, opts.language);
+  const topicNames = opts.topics ?? topics.map((t) => t.word);
+  const pictureOpts = { ...opts, topics: topicNames };
+  // The name said most gives the context of a common word (« vehicle » → « vehicle SpaceX »).
+  const main = topics.find((t) => t.proper)?.word;
+  const context = main
+    ? spoken.map((w) => w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).find((w) => w.toLowerCase() === main)
+    : undefined;
   await mkdir(dir, { recursive: true });
   const out: Illustration[] = [];
   const queue = [...candidates.map((c) => ({ term: c.term, display: c.display }))];
@@ -291,20 +312,23 @@ export async function illustrate(
     const c = queue.shift() as { term: string; display: string };
     if (tried.has(c.term) || out.some((o) => o.term.split(" ").includes(c.term))) continue;
     tried.add(c.term);
-    const proper = /^\p{Lu}/u.test(c.display);
+    const parts = c.display.split(" ");
+    const named = parts.some((d) => /^\p{Lu}/u.test(d));
     const queries =
-      !proper && context && !c.term.includes(context.toLowerCase()) ? [`${c.display} ${context}`] : [];
+      !named && context && !c.term.includes(context.toLowerCase()) ? [`${c.display} ${context}`] : [];
     queries.push(c.display);
     let pic: Picture | undefined;
     for (const q of queries) {
-      pic = await findPicture(c.term, q, opts);
+      pic = await findPicture(c.term, q, { ...pictureOpts, name: named });
       if (pic) break;
     }
     if (!pic) {
       log(tr(`no free picture for « ${c.display} »`, `aucune image libre pour « ${c.display} »`));
-      // « SpaceX flies » found nothing: the name alone may (« flies » alone would be insects).
-      for (const d of c.display.split(" ").reverse())
-        if (c.display.includes(" ") && d.length >= 4 && /^\p{Lu}/u.test(d))
+      // « SpaceX flies » found nothing: the name alone may (« flies » alone would be
+      // insects). A full name (« Kristen Fisher ») stays whole: « Kristen » alone is anyone.
+      const mixed = parts.length > 1 && parts.some((d) => !/^\p{Lu}/u.test(d));
+      for (const d of [...parts].reverse())
+        if (mixed && d.length >= 4 && /^\p{Lu}/u.test(d))
           queue.unshift({ term: d.toLowerCase(), display: d });
       continue;
     }

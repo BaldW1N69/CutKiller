@@ -14,6 +14,8 @@ export interface KeywordCandidate {
   score: number;
   /** Index of the word where it is first said. */
   firstIndex: number;
+  /** A name: every word capitalized (« Crew Dragon », « SpaceX »). */
+  proper: boolean;
 }
 
 /** Common words that name no picture (English and French). */
@@ -26,6 +28,11 @@ const ABSTRACT = new Set(
   great good better best pretty little big huge whole different important same other another every
   start started end ended matter matters folks agree thinks thumbs name names stuff guys
   beyond both before after during while since because enough lucky cool nice fine okay
+  area areas region place places process opinion wait counterparts ever yeah down level side sides
+  hear heard listen weeks months tight news some many much most more less three four five seven eight
+  nine hundred thousand million billion partnership partnerships administration relationship opportunity
+  experience challenge support business company program programs questions
+  long short humble sleek tough real true full high hard easy fast slow quick
   course sure certainly obviously probably basically literally especially exactly definitely
   chose choses truc trucs gens personne fois temps moment année années jour jours aujourd'hui semaine
   question réponse raison idée façon manière vraiment toujours jamais peut-être aussi encore déjà
@@ -41,6 +48,86 @@ const norm = (s: string) =>
 
 const SENTENCE_END = /[.!?…]["»”)]?$/;
 
+/** Words before a name said to someone (« Hey, Kristen, »). */
+const CALL = new Set("hey hi hello thanks thank yeah yes okay ok alright bonjour salut merci oui".split(" "));
+
+/**
+ * Names of people the speaker talks to (« Hey, Kristen, how are you? », « Kristen
+ * Kristen can you hear me »): the host, not the subject, so no picture of them.
+ */
+export function vocatives(words: readonly { text: string }[]): Set<string> {
+  const out = new Set<string>();
+  words.forEach((w, i) => {
+    const raw = w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (!/^\p{Lu}\p{Ll}/u.test(raw)) return;
+    const t = norm(w.text);
+    const prev = words[i - 1]?.text ?? "";
+    const next = words[i + 1]?.text ?? "";
+    const called = CALL.has(norm(prev));
+    const pause = /[,?!.]$/.test(w.text);
+    if (!CALL.has(t) && !/ing$/.test(t) && ((called && pause) || (!pause && norm(next) === t))) out.add(t);
+  });
+  // Their last name too (« Kristen Fisher »).
+  words.forEach((w, i) => {
+    const next = words[i + 1]?.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "") ?? "";
+    if (out.has(norm(w.text)) && !/[,?!.]$/.test(w.text) && /^\p{Lu}\p{Ll}/u.test(next)) out.add(norm(next));
+  });
+  return out;
+}
+
+export interface TopicWord {
+  word: string;
+  count: number;
+  proper: boolean;
+}
+
+/**
+ * What the edit is about: names said at least twice and things said at least
+ * three times (« spacex », « dragon », « vehicle »), most said first. A picture of
+ * a common word must show one of them: « vehicle » in a SpaceX talk is a
+ * spacecraft, not a car.
+ */
+export function topicWords(words: readonly { text: string }[], language?: string, max = 15): TopicWord[] {
+  const usable = usableWord(language);
+  const called = vocatives(words);
+  const seen = new Map<string, TopicWord>();
+  words.forEach((w, i) => {
+    const t = norm(w.text).replace(/'s$/, "");
+    if (!usable(t) || called.has(t)) return;
+    const raw = w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    const sentenceStart = i === 0 || SENTENCE_END.test(words[i - 1]?.text ?? "");
+    const proper = !sentenceStart && /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase();
+    const c = seen.get(t) ?? { word: t, count: 0, proper: false };
+    c.count++;
+    c.proper ||= proper;
+    seen.set(t, c);
+  });
+  return [...seen.values()]
+    .filter((c) => c.count >= (c.proper ? 2 : 3))
+    .sort((a, b) => b.count - a.count || Number(b.proper) - Number(a.proper))
+    .slice(0, max);
+}
+
+function usableWord(language?: string): (w: string) => boolean {
+  const lex = lexicon(language);
+  const blocked = new Set(
+    [...lex.stopWords, ...lex.fillerWords, ...lex.emphasisWords, ...lex.contextualFillers].map((w) =>
+      w.toLowerCase(),
+    ),
+  );
+  return (w) =>
+    w.length >= 4 &&
+    /^\p{L}[\p{L}'-]*$/u.test(w) &&
+    !blocked.has(w) &&
+    !ABSTRACT.has(w) &&
+    !/ly$/.test(w) &&
+    // « decade-long », « hour-long »: a length, not a thing.
+    !/-(long|old|day|year|week|time)$/.test(w) &&
+    // « ten-year-old », « 3-day »: an age or a length, not a thing to show.
+    !/^(\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b-/.test(w) &&
+    !w.includes("'");
+}
+
 /**
  * Ranked candidates from the words of an edit, in the order they are said for
  * equal scores. `max` caps the list.
@@ -50,30 +137,18 @@ export function keywordCandidates(
   language?: string,
   max = 12,
 ): KeywordCandidate[] {
-  const lex = lexicon(language);
-  const blocked = new Set(
-    [...lex.stopWords, ...lex.fillerWords, ...lex.emphasisWords, ...lex.contextualFillers].map((w) =>
-      w.toLowerCase(),
-    ),
-  );
-  const usable = (w: string) =>
-    w.length >= 4 &&
-    /^\p{L}[\p{L}'-]*$/u.test(w) &&
-    !blocked.has(w) &&
-    !ABSTRACT.has(w) &&
-    !/ly$/.test(w) &&
-    // « ten-year-old », « 3-day »: an age or a length, not a thing to show.
-    !/^(\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b-/.test(w) &&
-    !w.includes("'");
+  const usable = usableWord(language);
+  const called = vocatives(words);
   const found = new Map<string, KeywordCandidate>();
-  const add = (term: string, display: string, score: number, index: number) => {
+  const add = (term: string, display: string, score: number, index: number, proper: boolean) => {
     const c = found.get(term);
     if (c) c.score += 0.75;
-    else found.set(term, { term, display, score, firstIndex: index });
+    else found.set(term, { term, display, score, firstIndex: index, proper });
   };
+  const isName = (raw: string) => /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase();
   words.forEach((w, i) => {
     const t = norm(w.text);
-    if (!usable(t)) return;
+    if (!usable(t) || called.has(t)) return;
     const raw = w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
     const sentenceStart = i === 0 || SENTENCE_END.test(words[i - 1]?.text ?? "");
     const proper = !sentenceStart && /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase();
@@ -82,11 +157,24 @@ export function keywordCandidates(
     const score = 1 + (t.length >= 7 ? 1 : 0) + (proper ? 2.5 : 0);
     const next = words[i + 1];
     const t2 = next ? norm(next.text) : "";
-    if (next && t2 !== t && !SENTENCE_END.test(w.text) && usable(t2) && !/(ing|ly|ed)$/.test(t2)) {
+    if (
+      next &&
+      t2 !== t &&
+      !SENTENCE_END.test(w.text) &&
+      usable(t2) &&
+      !called.has(t2) &&
+      !/(ing|ly|ed)$/.test(t2)
+    ) {
       const raw2 = next.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
-      add(`${t} ${t2}`, `${raw} ${raw2}`, score + 2, i);
+      add(
+        `${t} ${t2}`,
+        `${raw} ${raw2}`,
+        score + 2,
+        i,
+        (proper || (sentenceStart && isName(raw))) && isName(raw2),
+      );
     }
-    add(t, raw, score, i);
+    add(t, raw, score, i, proper);
   });
   // A word inside a kept two-word term is that term, not a second picture.
   const all = [...found.values()];

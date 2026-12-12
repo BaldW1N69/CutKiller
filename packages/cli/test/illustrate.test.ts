@@ -56,6 +56,40 @@ describe("keyword pictures", () => {
     expect(relevance("Space Shuttle patch", "space shuttle")).toBeLessThan(0);
   });
 
+  it("wants a common word in the subject of the edit", () => {
+    const topics = ["spacex", "dragon", "vehicle"];
+    expect(relevance("Vehicle parked on a street", "vehicle", topics)).toBeLessThan(0);
+    expect(relevance("SpaceX vehicle on the pad", "vehicle", topics)).toBe(2);
+    // A name or a two-word term is precise enough on its own.
+    expect(relevance("Space Shuttle Atlantis launch", "space shuttle", topics)).toBe(1);
+    expect(relevance("Boeing 747 in flight", "boeing", topics, true)).toBe(1);
+    expect(relevance("Vehicle parked on a street", "vehicle")).toBe(1);
+  });
+
+  it("skips the host's name and pictures off the subject", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      [
+        { title: "Kristen portrait", license: "Public domain" },
+        { title: "Vehicle parked on a street", license: "Public domain" },
+        { title: "Vehicle of SpaceX on the pad", license: "Public domain" },
+      ],
+      calls,
+    );
+    const found = await illustrate(
+      ws(
+        "Hey, Kristen, look at the vehicle. It was made by SpaceX. SpaceX tested the vehicle. Then SpaceX tested the vehicle.",
+      ),
+      join(dir, "img"),
+      { fetchImpl, resolveHost: publicHost, providers: ["commons"], language: "en", max: 3 },
+    );
+    expect(found.map((f) => f.term)).toContain("vehicle");
+    expect(calls.some((u) => /kristen/i.test(decodeURIComponent(u)))).toBe(false);
+    const credits = found.find((f) => f.term === "vehicle")?.credit;
+    expect(credits).toMatch(/Vehicle of SpaceX on the pad/);
+  });
+
   it("finds a free, relevant picture and skips share-alike and small ones", async () => {
     const fetchImpl = fakeFetch([
       { title: "Shuttle bus", license: "CC BY-SA 4.0" },
