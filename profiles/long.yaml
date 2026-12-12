@@ -18,6 +18,8 @@ montage:
   illustrationsPerMin: 3
   # Cold open : la phrase la plus forte en tête, puis retour au début (cf. référence MKBHD).
   coldOpen: { enabled: true }
+  # Ménage : pannes de son (« can you hear me », « mic check ») coupées en entier, politesses d'ouverture sautées, fin sur la chute.
+  cleanup: { enabled: true }
   punchInScale: [1.05, 1.15]
 motion:
   microDurationMs: [150, 300]

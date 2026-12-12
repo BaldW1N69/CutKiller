@@ -247,6 +247,24 @@ export const StyleProfileSchema = z.object({
         skipS: 20,
         transition: "glitch-cut@1",
       }),
+    /**
+     * Clean-up of a full edit (no editorial selection): the stretches where the
+     * speakers talk about the recording (« can you hear me? », « mic check »,
+     * « testing ») are cut whole, the opening skips the small talk (greetings,
+     * thanks) up to the first line that hooks, and the end lands on the last line
+     * that concludes when only filler follows it.
+     */
+    cleanup: z
+      .object({
+        enabled: z.boolean().default(false),
+        /** The opening line is looked for within this many seconds (and the first 20 % of the video). */
+        openingS: z.number().nonnegative().default(60),
+        /** Talk about the recording this close together is one breakdown, cut whole. */
+        breakdownGapS: z.number().nonnegative().default(20),
+        /** The ending may move back this far to land on a conclusion. */
+        endingS: z.number().nonnegative().default(30),
+      })
+      .default({ enabled: false, openingS: 60, breakdownGapS: 20, endingS: 30 }),
     punchInScale: Range.default([1.05, 1.15]),
     /** Framings used by zoom cuts, alternated with the wide shot (1.0); consecutive punch-ins never repeat a level. */
     zoomCutLevels: z.array(z.number().min(1)).min(2).default([1.08, 1.12, 1.06, 1.1]),

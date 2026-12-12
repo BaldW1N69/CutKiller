@@ -181,6 +181,33 @@ describe("passe audio", () => {
     expect(fx.map((c) => c.syncTo)).toEqual(["cut:s02-001", "cut:s02-001"]);
   });
 
+  it("les passages gardés par le ménage se raccordent sans SFX de section, sauf le retour du cold open", () => {
+    const clips = [
+      { id: "t01-001", source: "a", in: 2, out: 5, at: 0 },
+      { id: "t02-001", source: "a", in: 9, out: 12, at: 90 },
+    ];
+    const plain = edlWithSpeech([], { video: [{ id: "main", clips }] });
+    const fx = (e: typeof plain) =>
+      audioPass
+        .run(e.edl, { analysis: e.analysis, profile: short, presets: registry })
+        .edl.audio.filter((t) => t.id.startsWith("sfx"))
+        .flatMap((t) => t.clips.map((c) => c.syncTo));
+    expect(fx(plain)).toEqual([]);
+    const teased = edlWithSpeech([], {
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "cold-open-001", source: "a", in: 12, out: 14, at: 0 },
+            { id: "t01-001", source: "a", in: 2, out: 5, at: 60 },
+            { id: "t02-001", source: "a", in: 9, out: 12, at: 150 },
+          ],
+        },
+      ],
+    });
+    expect(fx(teased)).toEqual(["cut:t01-001", "cut:t01-001"]);
+  });
+
   it("un écran A vs B fait deux whooshs : une moitié, puis l'autre sur son mot", () => {
     const { edl, analysis } = edlWithSpeech([], {
       graphics: [

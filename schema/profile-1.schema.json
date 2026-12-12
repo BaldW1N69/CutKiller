@@ -600,6 +600,36 @@
             }
           }
         },
+        "cleanup": {
+          "default": {
+            "enabled": false,
+            "openingS": 60,
+            "breakdownGapS": 20,
+            "endingS": 30
+          },
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "openingS": {
+              "default": 60,
+              "type": "number",
+              "minimum": 0
+            },
+            "breakdownGapS": {
+              "default": 20,
+              "type": "number",
+              "minimum": 0
+            },
+            "endingS": {
+              "default": 30,
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
         "punchInScale": {
           "default": [
             1.05,

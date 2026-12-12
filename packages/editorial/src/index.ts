@@ -32,8 +32,12 @@ export interface Range {
   source: string;
   start: number;
   end: number;
-  /** A teaser played before the edit (its line comes back later in its place). */
-  role?: "cold-open";
+  /**
+   * « cold-open »: a teaser played before the edit (its line comes back later in its
+   * place). « trim »: a passage of a full edit kept by `cleanupRanges`; the joins
+   * between them are plain cuts, not changes of section.
+   */
+  role?: "cold-open" | "trim";
 }
 
 export interface ShortPlan {
@@ -354,6 +358,160 @@ export function planFromIds(
   };
 }
 
+/** Talk around a breakdown of the recording, cut with it (« louder », « testing », « hang tight »). */
+const TROUBLE =
+  /\b(testing|one,? two,? three|audible|louder|volume|mic|microphone|equipment|hang tight|keep talking|hold on|perfect now|that's better|connection|frozen|echo|lag|un,? deux,? trois|micro|on t'entend|on vous entend|connexion|coupé|plus fort)\b/i;
+/** Small talk that opens an interview: greetings, thanks, « how are you ». */
+const SMALL_TALK =
+  /\b(hi|hey|hello|good (morning|afternoon|evening)|thanks?|thank you|appreciate|how are you|doing (great|good|well|fine)|nice to (meet|see)|bonjour|salut|coucou|merci|ça va|comment (vas-tu|allez-vous))\b/i;
+
+export interface CleanupCut {
+  source: string;
+  start: number;
+  end: number;
+  reason: "opening" | "meta-talk" | "ending";
+  /** The first words cut, for the log. */
+  text: string;
+}
+
+export interface CleanupOptions {
+  language?: string;
+  /** The opening line is looked for within this many seconds (and the first 20 % of the source). */
+  openingS?: number;
+  /** Talk about the recording this close together is one breakdown. */
+  breakdownGapS?: number;
+  /** The ending may move back this far to land on a conclusion. */
+  endingS?: number;
+}
+
+/**
+ * Clean-up of a full edit, before the cut pass: the sentences to drop, as cuts of
+ * the source, and the passages kept (`trim` ranges, in order).
+ *
+ * - **Breakdowns**: sentences that talk about the recording (`metaTalkIn`) less
+ *   than `breakdownGapS` apart are one breakdown; it is cut whole, with the talk
+ *   around it (« louder », « testing », « that's perfect now », short replies).
+ * - **Opening**: in the first `openingS` (and 20 %) of the first source, the edit
+ *   starts on the first line that hooks (≥ 6/10) and is not small talk; without
+ *   one, only the leading small talk goes.
+ * - **Ending**: when the last line kept lands poorly and a line that concludes
+ *   (payoff ≥ 7, two points better) was said in the last `endingS`, the edit ends on it.
+ *
+ * `undefined` when there is nothing to cut.
+ */
+export function cleanupRanges(
+  whole: readonly Range[],
+  all: readonly Sentence[],
+  opts: CleanupOptions = {},
+): { ranges: Range[]; cuts: CleanupCut[] } | undefined {
+  const { language } = opts;
+  const gapS = opts.breakdownGapS ?? 20;
+  const inside = (s: Sentence) =>
+    whole.some((r) => r.source === s.source && s.start >= r.start - 0.05 && s.end <= r.end + 0.05);
+  const cuts: CleanupCut[] = [];
+  const sources = [...new Set(whole.map((r) => r.source))];
+  for (const [k, source] of sources.entries()) {
+    const ss = all.filter((s) => s.source === source && inside(s)).sort((a, b) => a.start - b.start);
+    if (ss.length === 0) continue;
+    const reason = new Map<number, CleanupCut["reason"]>();
+    const short = (s: Sentence) => s.words.length < 4;
+    // Breakdowns of the recording.
+    const meta = ss.map((s, i) => (metaTalkIn(s.text, language) ? i : -1)).filter((i) => i >= 0);
+    for (let m = 0; m < meta.length; ) {
+      let a = meta[m] as number;
+      let b = a;
+      while (
+        m + 1 < meta.length &&
+        (ss[meta[m + 1] as number] as Sentence).start - (ss[b] as Sentence).end <= gapS
+      ) {
+        b = meta[++m] as number;
+      }
+      m++;
+      const near = (i: number, j: number) =>
+        Math.abs((ss[i] as Sentence).start - (ss[j] as Sentence).end) <= 5;
+      while (
+        b + 1 < ss.length &&
+        near(b + 1, b) &&
+        (TROUBLE.test((ss[b + 1] as Sentence).text) || short(ss[b + 1] as Sentence))
+      )
+        b++;
+      while (
+        a > 0 &&
+        near(a, a - 1) &&
+        (TROUBLE.test((ss[a - 1] as Sentence).text) || short(ss[a - 1] as Sentence))
+      )
+        a--;
+      for (let i = a; i <= b; i++) reason.set(i, "meta-talk");
+    }
+    // Ending: on the last line that concludes, when only weaker talk follows it.
+    const kept = ss.map((_, i) => i).filter((i) => !reason.has(i));
+    const lastI = kept.at(-1);
+    if (lastI !== undefined && k === sources.length - 1) {
+      const last = ss[lastI] as Sentence;
+      const lastScore = payoffScore(last, language);
+      const landing = kept
+        .filter((i) => i !== lastI && (ss[i] as Sentence).end >= last.end - (opts.endingS ?? 30))
+        .reverse()
+        .find((i) => {
+          const p = payoffScore(ss[i] as Sentence, language);
+          return p >= 7 && p >= lastScore + 2;
+        });
+      if (landing !== undefined) for (const i of kept) if (i > landing) reason.set(i, "ending");
+    }
+    // Opening: skip the small talk up to the first line that hooks (first source only).
+    if (k === 0) {
+      const first = ss[0] as Sentence;
+      const until =
+        first.start + Math.min(opts.openingS ?? 60, 0.2 * ((ss.at(-1) as Sentence).end - first.start));
+      const smallTalk = (s: Sentence) =>
+        short(s) || SMALL_TALK.test(s.text) || metaTalkIn(s.text, language) !== undefined;
+      const open = ss.findIndex(
+        (s, i) => !reason.has(i) && s.start <= until && !smallTalk(s) && hookScore(s, language) >= 6,
+      );
+      let skip = open > 0 ? open : 0;
+      if (open < 0) while (skip < ss.length && smallTalk(ss[skip] as Sentence)) skip++;
+      for (let i = 0; i < skip; i++) if (!reason.has(i)) reason.set(i, "opening");
+    }
+    // Groups of dropped sentences → cuts of the source, the air around kept speech preserved.
+    for (let i = 0; i < ss.length; i++) {
+      const why = reason.get(i);
+      if (!why) continue;
+      let j = i;
+      while (j + 1 < ss.length && reason.get(j + 1) === why) j++;
+      const prev = ss[i - 1];
+      const next = ss[j + 1];
+      const a = ss[i] as Sentence;
+      const b = ss[j] as Sentence;
+      cuts.push({
+        source,
+        start: prev ? prev.end + Math.min(TAIL_S, (a.start - prev.end) / 2) : Number.NEGATIVE_INFINITY,
+        end: next ? next.start - Math.min(LEAD_S, (next.start - b.end) / 2) : Number.POSITIVE_INFINITY,
+        reason: why,
+        text: a.text.slice(0, 60),
+      });
+      i = j;
+    }
+  }
+  if (cuts.length === 0) return undefined;
+  const ranges: Range[] = [];
+  for (const r of whole) {
+    let pieces: [number, number][] = [[r.start, r.end]];
+    for (const c of cuts.filter((x) => x.source === r.source))
+      pieces = pieces.flatMap(([a, b]) =>
+        c.end <= a || c.start >= b
+          ? [[a, b] as [number, number]]
+          : (
+              [
+                [a, Math.max(a, c.start)],
+                [Math.min(b, c.end), b],
+              ] as [number, number][]
+            ).filter(([x, y]) => y - x > 0.3),
+      );
+    for (const [start, end] of pieces) ranges.push({ source: r.source, start, end, role: "trim" });
+  }
+  return { ranges, cuts };
+}
+
 /** Id of the cold-open clip; the cut pass keeps it as the prefix of its pieces. */
 export const COLD_OPEN_ID = "cold-open";
 
@@ -372,7 +530,10 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
     const durationS = edl.sources[r.source]?.durationS ?? r.end;
     const clip = {
       ...template,
-      id: r.role === "cold-open" ? COLD_OPEN_ID : `s${String(i + 1).padStart(2, "0")}`,
+      id:
+        r.role === "cold-open"
+          ? COLD_OPEN_ID
+          : `${r.role === "trim" ? "t" : "s"}${String(i + 1).padStart(2, "0")}`,
       source: r.source,
       in: Math.max(0, Math.round(r.start * 1000) / 1000),
       out: Math.min(durationS, Math.round(r.end * 1000) / 1000),
@@ -380,7 +541,9 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
       why:
         r.role === "cold-open"
           ? { kind: "cold-open", note: "teaser line, heard again in its place" }
-          : { kind: "selection", note: `editorial selection ${i + 1}/${ranges.length}` },
+          : r.role === "trim"
+            ? { kind: "cleanup", note: `passage ${i + 1}/${ranges.length} kept by the clean-up` }
+            : { kind: "selection", note: `editorial selection ${i + 1}/${ranges.length}` },
     };
     at += Math.round((clip.out - clip.in) * fps);
     return clip;
