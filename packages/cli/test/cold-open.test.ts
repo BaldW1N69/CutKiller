@@ -1,7 +1,7 @@
 import { type Analysis, EdlSchema, type Transcript } from "@cutkiller/core";
 import { loadProfile } from "@cutkiller/style";
 import { describe, expect, it } from "vitest";
-import { coldOpen } from "../src/pipeline";
+import { cleanup, coldOpen } from "../src/pipeline";
 
 function transcript(lines: string[]): Transcript {
   const words: Transcript["words"] = [];
@@ -57,5 +57,35 @@ describe("cold open in the pipeline", () => {
       montage: { ...long.montage, coldOpen: { ...long.montage.coldOpen, minVideoS: 600 } },
     };
     expect(coldOpen(edlFor(T.durationS), analysis, brief, "en")).toBeUndefined();
+  });
+
+  it("after the clean-up, opens on a line the edit keeps", async () => {
+    const long = await loadProfile("long");
+    const lines = [
+      "Hi, thank you so much for having me.",
+      ...Array.from({ length: 10 }, () => WALK),
+      "Nothing on Earth is colder than this machine!",
+      ...Array.from({ length: 4 }, () => WALK),
+      "Can you hear me okay?",
+      "This is louder than anything we have ever heard!",
+      ...Array.from({ length: 6 }, () => WALK),
+    ];
+    const t = transcript(lines);
+    const analysis: Analysis = { sources: {}, transcripts: { talk: t } };
+    const base = cleanup(edlFor(t.durationS), analysis, long, "en");
+    expect(base?.map((r) => r.role)).toEqual(["trim", "trim"]);
+    // « louder » goes with the breakdown, so it cannot be the teaser even though it scores high.
+    const ranges = coldOpen(edlFor(t.durationS), analysis, long, "en", base);
+    expect(ranges?.map((r) => r.role)).toEqual(["cold-open", "trim", "trim"]);
+    const said = (x: string) => t.words.find((w) => w.text === x)?.start ?? -1;
+    expect(ranges?.[0]?.start).toBeLessThan(said("Nothing"));
+    expect(ranges?.[0]?.end).toBeGreaterThan(said("machine!"));
+    expect(base?.[0]?.start).toBeGreaterThan(said("me.")); // the greeting is skipped
+    // Off in the profile: nothing.
+    const off = {
+      ...long,
+      montage: { ...long.montage, cleanup: { ...long.montage.cleanup, enabled: false } },
+    };
+    expect(cleanup(edlFor(t.durationS), analysis, off, "en")).toBeUndefined();
   });
 });

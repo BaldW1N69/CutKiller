@@ -165,12 +165,15 @@ export const audioPass: Pass = {
     }
     // Changes of section: the first shot of each editorial selection after the first. After a
     // cold open, the rest is the whole edit in order: only the return to the start is one.
-    const mainClips = edl.video[0]?.clips ?? [];
-    const coldOpen = mainClips.some((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"));
+    // Passages kept by the clean-up (`tNN`) join with plain cuts.
+    const mainClips = [...(edl.video[0]?.clips ?? [])].sort((x, y) => x.at - y.at);
+    const teaser = (id: string) => id === "cold-open" || id.startsWith("cold-open-");
+    const back = mainClips.findIndex((c, k) => k > 0 && teaser(mainClips[k - 1]?.id ?? "") && !teaser(c.id));
     if (a.sfx.sectionChange.length > 0)
-      for (const c of mainClips) {
+      for (const [k, c] of mainClips.entries()) {
         const m = /^s(\d+)-001$/.exec(c.id);
-        if (m && Number(m[1]) > 1 && (!coldOpen || Number(m[1]) === 2))
+        const section = back >= 0 ? k === back : m !== null && Number(m[1]) > 1;
+        if (section)
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
     events.sort((x, y) => x.frame - y.frame);

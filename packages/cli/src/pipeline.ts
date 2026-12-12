@@ -19,7 +19,14 @@ import {
   tr,
 } from "@cutkiller/core";
 import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
-import { applySelection, coldOpenPick, type Range, sentences, toRanges } from "@cutkiller/editorial";
+import {
+  applySelection,
+  cleanupRanges,
+  coldOpenPick,
+  type Range,
+  sentences,
+  toRanges,
+} from "@cutkiller/editorial";
 import { graphicsPass, motionPass } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
@@ -129,7 +136,9 @@ export async function plan(
   }
   const edlDir = dirname(resolve(edlPath));
   const full = assembleEdl(analysis, profile, { edlDir: dirname(resolve(edlPath)) });
-  const selection = ranges && ranges.length > 0 ? ranges : coldOpen(full, analysis, profile, spoken);
+  const cleaned = ranges && ranges.length > 0 ? undefined : cleanup(full, analysis, profile, spoken);
+  const selection =
+    ranges && ranges.length > 0 ? ranges : (coldOpen(full, analysis, profile, spoken, cleaned) ?? cleaned);
   const illustrations = await keywordPictures(analysis, profile, edlDir, selection, spoken);
   const tPlan = performance.now();
   const assembled = selection && selection.length > 0 ? applySelection(full, selection) : full;
@@ -154,21 +163,61 @@ export async function plan(
  * first, then the whole edit from the start. Undefined when off, when the edit is
  * too short or when no line is strong enough out of context.
  */
-export function coldOpen(
+const wholeRanges = (full: Edl): Range[] =>
+  [...(full.video[0]?.clips ?? [])]
+    .sort((a, b) => a.at - b.at)
+    .map((c) => ({ source: c.source, start: c.in, end: c.out }));
+
+/**
+ * Clean-up of a full edit (`montage.cleanup` of the profile): breakdowns of the
+ * recording cut whole, small talk skipped at the opening, the end on the line that
+ * concludes. Undefined when off or when there is nothing to cut.
+ */
+export function cleanup(
   full: Edl,
   analysis: Analysis,
   profile: StyleProfile,
   language: string | undefined,
 ): Range[] | undefined {
+  const cfg = profile.montage.cleanup;
+  if (!cfg.enabled || !analysis.transcripts || !full.video[0]) return undefined;
+  const plan = cleanupRanges(wholeRanges(full), sentences(analysis.transcripts), {
+    ...(language ? { language } : {}),
+    openingS: cfg.openingS,
+    breakdownGapS: cfg.breakdownGapS,
+    endingS: cfg.endingS,
+  });
+  if (!plan) return undefined;
+  const clock = (t: number) =>
+    Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "…";
+  const label = {
+    opening: tr("small talk at the opening", "politesses d'ouverture"),
+    "meta-talk": tr("talk about the recording", "échange technique"),
+    ending: tr("after the conclusion", "après la conclusion"),
+  };
+  for (const c of plan.cuts)
+    console.error(
+      `ℹ [editorial.cleanup] ${clock(c.start)}–${clock(c.end)} ${label[c.reason]} : « ${c.text}${c.text.length >= 60 ? "…" : ""} »`,
+    );
+  return plan.ranges;
+}
+
+export function coldOpen(
+  full: Edl,
+  analysis: Analysis,
+  profile: StyleProfile,
+  language: string | undefined,
+  base?: readonly Range[],
+): Range[] | undefined {
   const cfg = profile.montage.coldOpen;
   const main = full.video[0];
   if (!cfg.enabled || !main || !analysis.transcripts) return undefined;
-  const whole: Range[] = [...main.clips]
-    .sort((a, b) => a.at - b.at)
-    .map((c) => ({ source: c.source, start: c.in, end: c.out }));
+  const whole: Range[] = base ? [...base] : wholeRanges(full);
   if (whole.reduce((d, r) => d + (r.end - r.start), 0) < cfg.minVideoS) return undefined;
-  const onMain = new Set(whole.map((r) => r.source));
-  const all = sentences(analysis.transcripts).filter((s) => onMain.has(s.source));
+  // Only a line the edit keeps (not one cut by the clean-up).
+  const kept = (s: { source: string; start: number; end: number }) =>
+    whole.some((r) => r.source === s.source && s.start >= r.start && s.end <= r.end);
+  const all = sentences(analysis.transcripts).filter(kept);
   const line = coldOpenPick(all, {
     ...(language ? { language } : {}),
     durationS: cfg.durationS,
