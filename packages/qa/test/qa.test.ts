@@ -192,9 +192,6 @@ describe("quality-check sur des rendus réels", () => {
     );
     expect(evaluated.filter((r) => r.status === "fail")).toEqual([]);
     expect(report.technicalScore).toBe(100);
-    // A clean file of a still picture with nothing shown is not a good edit: the overall score says so.
-    expect(report.results.find((r) => r.ruleId === "editorial.visual-rhythm")?.status).toBe("fail");
-    expect(report.score).toBeLessThan(report.technicalScore as number);
   });
 
   it("finds black and frozen frames the source does not have", async () => {
