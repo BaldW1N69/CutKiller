@@ -3,6 +3,8 @@ import type { Box } from "@cutkiller/core";
 import { hashString } from "../texture";
 import { clipHighlight, extents, inkOn, marker, sizeForXHeight, type TextBlock, withAlpha } from "./kit";
 import {
+  asideScale,
+  asideSize,
   balanced,
   capsHeight,
   capsTop,
@@ -102,21 +104,33 @@ function layout(sc: SceneOf<"quote">): Layout {
     shade,
   };
   const by: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade };
-  const as: Style = { font: theme.accentFont, tracking: 0, fill: withAlpha(theme.text, 0.75), shade };
+  const as: Style = { font: theme.accentFont, tracking: 0, fill: withAlpha(theme.text, 0.85), shade };
   const text = plain(c.quote);
+  // In a wide box the mark hangs in the margin: the height it took goes to the words.
+  const wide = area.w > 1.3 * area.h;
   for (let k = 1; ; ) {
     const px = k * scale * base;
     // What signs it shrinks less than what is said: it must still be read.
-    const small = Math.sqrt(k) * scale * base;
-    const pad = over ? 0.055 * k * base : 0;
-    const room = area.w - 2 * pad;
+    const small = asideScale(k) * scale * base;
+    const pad = over ? 0.05 * k * base : 0;
+    const mark = lineSprite(ctx, "“", (wide ? 0.27 : 0.3) * px, {
+      font: theme.display,
+      tracking: 0,
+      fill: theme.accent,
+      shade,
+    });
+    const [markTop, markFoot] = inkOf(ctx, mark.block, theme.display);
+    // Its ink, not the room around it, stands on the margin.
+    const edge = extents(ctx, ["“"], theme.display, mark.block.fontPx).left;
+    const hang = wide ? mark.block.w + 0.03 * px : 0;
+    const room = area.w - 2 * pad - hang;
     const quote = balanced(
       ctx,
       text,
       voice,
       { w: room, h: area.h },
       {
-        maxPx: sizeForXHeight(ctx, voice.font, (own ? 0.046 : 0.042) * px),
+        maxPx: sizeForXHeight(ctx, voice.font, (own ? 0.052 : 0.046) * px),
         maxLines: 7,
         leading: own ? 1.08 : 1.18,
         worth: 1.08,
@@ -127,7 +141,7 @@ function layout(sc: SceneOf<"quote">): Layout {
       c.name,
       by,
       { w: room, h: area.h },
-      { maxPx: Math.max(0.05 * small, sizeForXHeight(ctx, by.font, 0.027 * small)), maxLines: 1 },
+      { maxPx: Math.max(0.056 * small, sizeForXHeight(ctx, by.font, 0.03 * small)), maxLines: 1 },
     );
     const role = c.role
       ? balanced(
@@ -136,20 +150,13 @@ function layout(sc: SceneOf<"quote">): Layout {
           as,
           { w: room, h: area.h },
           {
-            maxPx: sizeForXHeight(ctx, as.font, 0.024 * small),
+            maxPx: 0.94 * asideSize(ctx, as.font, small),
             maxLines: 1,
           },
         )
       : undefined;
-    const mark = lineSprite(ctx, "“", 0.3 * px, {
-      font: theme.display,
-      tracking: 0,
-      fill: theme.accent,
-      shade,
-    });
-    const [markTop, markFoot] = inkOf(ctx, mark.block, theme.display);
     const heights = {
-      mark: markFoot - markTop + 0.045 * small,
+      mark: wide ? 0 : markFoot - markTop + 0.045 * small,
       quote: capsHeight(ctx, quote, voice),
       rule: 0.066 * small,
       name: 0.034 * small + capsHeight(ctx, name, by),
@@ -162,16 +169,16 @@ function layout(sc: SceneOf<"quote">): Layout {
       k = smaller(k, h, area.h);
       continue;
     }
-    const w = Math.max(quote.w, name.w, role?.w ?? 0, 0.3 * base) + 2 * pad;
+    const w = Math.max(quote.w, name.w, role?.w ?? 0, 0.3 * base) + hang + 2 * pad;
     const card = centred(area, w, h);
-    const x = card.x + pad;
+    const x = card.x + pad + hang;
     let y = card.y + pad;
     const at = (s: Placed["sprite"], top: number): Placed => ({
       sprite: s,
       x: Math.round(x),
       y: Math.round(top),
     });
-    const markPlace = at(mark, y - markTop);
+    const markPlace = { ...at(mark, y - markTop), x: Math.round(card.x + pad + edge) };
     y += heights.mark;
     const top = Math.round(y - capsTop(ctx, quote, voice));
     y += heights.quote;

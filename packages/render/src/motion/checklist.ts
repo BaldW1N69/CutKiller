@@ -77,7 +77,7 @@ function layout(sc: SceneOf<"checklist">): Layout {
   for (let k = 1; ; ) {
     const px = k * scale * base;
     const pad = over ? 0.052 * k * base : 0;
-    const size = 0.06 * px;
+    const size = 0.069 * px;
     const lead = 1.5 * size;
     const room = area.w - 2 * pad;
     const f = { maxPx: size, maxLines: 2, leading: 1.12 };
@@ -91,10 +91,16 @@ function layout(sc: SceneOf<"checklist">): Layout {
       continue;
     }
     const title = c.title
-      ? balanced(ctx, c.title, head, { w: room, h: area.h }, { maxPx: 0.08 * px, maxLines: 2, leading: 1.02 })
+      ? balanced(
+          ctx,
+          c.title,
+          head,
+          { w: room, h: area.h },
+          { maxPx: 0.086 * px, maxLines: 2, leading: 1.02 },
+        )
       : undefined;
-    const gap = 0.78 * size;
-    const under = title ? 1.05 * size : 0;
+    const gap = 0.7 * size;
+    const under = title ? 0.95 * size : 0;
     const heights = blocks.map((b) => capsHeight(ctx, b, item));
     const h =
       2 * pad +
@@ -105,7 +111,8 @@ function layout(sc: SceneOf<"checklist">): Layout {
       k = smaller(k, h, area.h);
       continue;
     }
-    const w = Math.max(title?.w ?? 0, ...blocks.map((b) => lead + step + b.w)) + 2 * pad;
+    // A card fills the width it is given.
+    const w = over ? area.w : Math.max(title?.w ?? 0, ...blocks.map((b) => lead + step + b.w));
     const card = centred(area, w, h);
     const x = card.x + pad;
     let y = card.y + pad;

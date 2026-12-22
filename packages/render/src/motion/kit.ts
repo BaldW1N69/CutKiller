@@ -157,12 +157,14 @@ export function extents(
   texts: readonly string[],
   font: FontRef,
   px: number,
-): { up: number; down: number } {
+): { up: number; down: number; left: number } {
   return measuring(ctx, font, px, (measure) => {
     const all = texts.map(measure);
     return {
       up: Math.max(...all.map((m) => m.actualBoundingBoxAscent)),
       down: Math.max(...all.map((m) => m.actualBoundingBoxDescent)),
+      // Past the point they start from, to the left; negative when the ink starts after it.
+      left: Math.max(...all.map((m) => m.actualBoundingBoxLeft)),
     };
   });
 }

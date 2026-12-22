@@ -1,8 +1,10 @@
 /** A sentence already there; its key words get circled by hand at the cue, and a note explains them. */
 import type { Box } from "@cutkiller/core";
 import { hashString } from "../texture";
-import { extents, sizeForXHeight, strokeReveal } from "./kit";
+import { extents, strokeReveal } from "./kit";
 import {
+  asideScale,
+  asideSize,
   balanced,
   draws,
   inkOf,
@@ -73,7 +75,7 @@ function layout(sc: SceneOf<"annotate">): Layout {
   const note = plain(c.note);
   for (let k = 1; ; ) {
     const px = k * scale * base;
-    const small = Math.sqrt(k) * scale * base;
+    const small = asideScale(k) * scale * base;
     const maxPx = 0.088 * px;
     // Room for the ellipse, should it stand at the end of a line.
     const side = 0.42 * maxPx;
@@ -107,9 +109,9 @@ function layout(sc: SceneOf<"annotate">): Layout {
           ctx,
           note,
           aside,
-          { w: Math.min(area.w, 0.78 * base * scale) - 2.4 * pad, h: area.h },
+          { w: area.w - 2.4 * pad, h: area.h },
           {
-            maxPx: sizeForXHeight(ctx, aside.font, 0.029 * small),
+            maxPx: asideSize(ctx, aside.font, small),
             maxLines: 2,
             leading: 1.06,
           },
@@ -127,7 +129,8 @@ function layout(sc: SceneOf<"annotate">): Layout {
     const up = words !== undefined && block.lines.length > 1 && piece.line === 0;
     const y0 = area.y + (area.h - h) / 2 + (up ? cardH + reach : 0) - top;
     const [x, y] = [Math.round(area.x + (area.w - block.w) / 2), Math.round(y0)];
-    const box = { x: x + piece.x, y: y + keyTop, w: piece.w, h: h0 };
+    // The ellipse stays close: it must not touch the words next to it.
+    const box = { x: x + piece.x + 0.14 * h0, y: y + keyTop, w: piece.w - 0.28 * h0, h: h0 };
     const made: Layout = { text: { sprite: sprite(block, said), x, y }, key: box };
     if (!words) return made;
     const cardW = words.w + 2.4 * pad;

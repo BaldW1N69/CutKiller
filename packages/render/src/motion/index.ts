@@ -45,7 +45,7 @@ export function drawMotion(d: MotionDraw): void {
   const base = Math.min(W, H);
   const over = g.zone === "over";
   const box = { x: g.box.x * W, y: g.box.y * H, w: g.box.w * W, h: g.box.h * H };
-  const area = over ? inset(box, 0.022 * base) : clearOf(box, W, H);
+  const area = over ? inset(box, 0.028 * base) : clearOf(box, W, H);
   const scene: Scene = {
     ctx,
     g,

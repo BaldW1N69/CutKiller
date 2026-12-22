@@ -1,6 +1,17 @@
 /** Who is speaking: an upright stroke, then the name and the role coming out from behind it. */
 import { capHeight, sizeForXHeight } from "./kit";
-import { balanced, climbs, fade, lay, type Placed, type SceneOf, type Style, settle, sprite } from "./scene";
+import {
+  asideSize,
+  balanced,
+  climbs,
+  fade,
+  lay,
+  type Placed,
+  type SceneOf,
+  type Style,
+  settle,
+  sprite,
+} from "./scene";
 
 export function drawLowerThird(sc: SceneOf<"lower-third">): void {
   const { ctx, c, theme, area, base, over, s } = sc;
@@ -15,9 +26,9 @@ export function drawLowerThird(sc: SceneOf<"lower-third">): void {
       ctx,
       c.name,
       first,
-      { w, h: (c.role ? 0.6 : 1) * area.h },
+      { w, h: (c.role ? 0.54 : 1) * area.h },
       {
-        maxPx: Math.max(0.07 * k * base, sizeForXHeight(ctx, first.font, 0.036 * k * base)),
+        maxPx: Math.max(0.08 * k * base, sizeForXHeight(ctx, first.font, 0.043 * k * base)),
         maxLines: 2,
         leading: 1.04,
       },
@@ -27,8 +38,8 @@ export function drawLowerThird(sc: SceneOf<"lower-third">): void {
           ctx,
           c.role,
           second,
-          { w, h: 0.4 * area.h },
-          { maxPx: sizeForXHeight(ctx, second.font, 0.027 * k * base), maxLines: 2, leading: 1.08 },
+          { w, h: 0.46 * area.h },
+          { maxPx: asideSize(ctx, second.font, k * base), maxLines: 2, leading: 1.08 },
         )
       : undefined;
     const x = Math.round(area.x + bar + gap);

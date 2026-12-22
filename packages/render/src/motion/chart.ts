@@ -1,8 +1,9 @@
 /** A few values side by side: bars from a common zero, or a line; each one comes in at its cue. */
 import type { Box } from "@cutkiller/core";
 import type { CanvasRenderingContext2D } from "canvas";
-import { capHeight, drawText, sizeForXHeight, type TextBlock, textWidth, withAlpha } from "./kit";
+import { capHeight, drawText, type TextBlock, textWidth, withAlpha } from "./kit";
 import {
+  asideSize,
   balanced,
   capsHeight,
   capsTop,
@@ -133,9 +134,11 @@ function figure(
   const { display: font, tracking } = theme;
   const width = textWidth(ctx, text, font, col.px, tracking);
   const gap = 0.016 * base;
+  const pitch = (made.right - made.left) / made.columns.length;
+  const shift = Math.min(0.45 * width, Math.max(0, pitch - width - gap));
   const baseline = side === "over" ? y - gap : y + gap + capHeight(ctx, font, col.px);
-  // Never past the edges of the chart, for the first and last points of a line.
-  const x = Math.min(Math.max(col.x + (0.45 * lean - 0.5) * width, made.left), made.right - width);
+  // Not into the next column. Never past the edges of the chart either, for the first and last points of a line.
+  const x = Math.min(Math.max(col.x + lean * shift - 0.5 * width, made.left), made.right - width);
   if (p > 0) drawText(ctx, text, x, baseline, { font, px: col.px, tracking, fill: col.color });
 }
 
@@ -260,8 +263,9 @@ function layout(sc: SceneOf<"chart">): Layout {
   const unit = c.unit.trim();
   const suffix = unit.length <= SHORT_UNIT ? unit : "";
   const small: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade };
-  const pad = over ? Math.min(0.055 * base, 0.09 * area.w) : 0;
-  const w = Math.min(area.w, 2 * pad + n * (n > 3 ? 0.17 : 0.25) * base * scale);
+  const pad = over ? Math.min(0.045 * base, 0.08 * area.w) : 0;
+  // A card fills the width it is given.
+  const w = over ? area.w : Math.min(area.w, n * (n > 3 ? 0.17 : 0.25) * base * scale);
   const inner = w - 2 * pad;
   const pitch = inner / n;
 
@@ -270,24 +274,30 @@ function layout(sc: SceneOf<"chart">): Layout {
   const fits = (text: string, max: number, room: number) =>
     Math.min(max, (max * room) / Math.max(1, textWidth(ctx, text, font, max, tracking)));
   const isStrong = (i: number) => c.emphasize === undefined || c.emphasize === i;
-  const usual = Math.min(...finals.map((t) => fits(t, 0.058 * base * scale, 0.9 * pitch)));
+  const usual = Math.min(
+    ...finals.map((t) => fits(t, 0.068 * base * scale, (c.kind === "line" ? 0.8 : 0.9) * pitch)),
+  );
   // The one that matters is also the largest.
   const sizes = finals.map((t, i) => (c.emphasize === i ? fits(t, 1.32 * usual, 0.98 * pitch) : usual));
 
-  const xMax = sizeForXHeight(ctx, small.font, 0.026 * base * scale);
-  const labelsAt = (maxPx: number) =>
+  const xMax = asideSize(ctx, small.font, base * scale);
+  const labelsAt = (maxPx: number, room = 0.88 * pitch) =>
     c.items.map((i) =>
       fitted(
         ctx,
         i.label,
         small,
-        { w: 0.94 * pitch, h: area.h },
+        { w: room, h: area.h },
         { maxPx, maxLines: 2, leading: 1, align: "center" },
       ),
     );
   let labels: TextBlock[] = labelsAt(xMax);
   // All at the size of the one that needs the smallest.
-  labels = labelsAt(Math.min(...labels.map((l) => l.fontPx)));
+  let least = Math.min(...labels.map((l) => l.fontPx));
+  // Many columns: every other label goes a line lower, and each has twice the width.
+  const stepped = n > 3 && least < 0.55 * xMax;
+  if (stepped) least = Math.min(...labelsAt(0.64 * xMax, 1.8 * pitch).map((l) => l.fontPx));
+  labels = labelsAt(least, stepped ? 1.8 * pitch : undefined);
 
   const caption =
     suffix === unit
@@ -299,10 +309,11 @@ function layout(sc: SceneOf<"chart">): Layout {
   const beside = tall + (c.kind === "line" ? 0.034 : 0.018) * base;
   const above = max > 0 || min === 0 ? beside : 0;
   const below = min < 0 ? beside : c.kind === "line" ? 0.02 * base : 0;
-  const foot = Math.max(...labels.map((l) => l.h));
+  const lower = stepped ? 0.88 * Math.max(...labels.map((l) => l.h)) : 0;
+  const foot = Math.max(...labels.map((l) => l.h)) + lower;
   const top = caption ? capsHeight(ctx, caption, small) + 0.035 * base : 0;
   const fixed = 2 * pad + top + above + below + 0.022 * base + foot - 0.2 * (labels[0]?.fontPx ?? 0);
-  const plot = Math.max(0.04 * base, Math.min(area.h - fixed, (over ? 0.36 : 0.62) * base, 0.95 * inner));
+  const plot = Math.max(0.04 * base, Math.min(area.h - fixed, (over ? 0.4 : 0.62) * base, 0.95 * inner));
   const card = centred(area, w, fixed + plot);
   const y0 = card.y + pad + top + above;
   const span = max - min || 1;
@@ -333,7 +344,11 @@ function layout(sc: SceneOf<"chart">): Layout {
         strong: isStrong(i),
         decimals: decimals[i] ?? 0,
         px: sizes[i] ?? usual,
-        label: { sprite: sprite(label, small), x: Math.round(x - label.w / 2), y: Math.round(labelTop) },
+        label: {
+          sprite: sprite(label, small),
+          x: Math.round(Math.min(Math.max(x - label.w / 2, x0), x0 + inner - label.w)),
+          y: Math.round(labelTop + (i % 2) * lower),
+        },
       };
     }),
   };

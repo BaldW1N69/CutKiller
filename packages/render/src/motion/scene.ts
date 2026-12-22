@@ -27,6 +27,7 @@ import {
   roundRect,
   SHADOW_PAD,
   shadowOf,
+  sizeForXHeight,
   type TextBlock,
   textWidth,
   withAlpha,
@@ -112,9 +113,11 @@ export function sprite(block: TextBlock, o: Style): Sprite {
   drawBlock(ink.getContext("2d"), block, pad, pad, o);
   const made: Sprite = { block, ink, pad, shadePad: Math.ceil(SHADOW_PAD * px) };
   if (o.shade > 0) {
+    // The thin strokes of an italic hold less well on a bright picture.
+    const times = o.font.italic ? 2 * o.shade : o.shade;
     const once = shadowOf(block, o.font, o.tracking);
     const shade = createCanvas(once.width, once.height);
-    for (let i = 0; i < o.shade; i++) shade.getContext("2d").drawImage(once, 0, 0);
+    for (let i = 0; i < times; i++) shade.getContext("2d").drawImage(once, 0, 0);
     made.shade = shade;
   }
   return made;
@@ -210,6 +213,16 @@ export function evened(
 /** Next scale to try for a layout `h` tall in `room`: never past the largest that fits, or nearly. */
 export const smaller = (k: number, h: number, room: number) =>
   k * Math.min(0.97, Math.max(0.5, Math.sqrt(Math.max(0, room) / h)));
+
+/**
+ * Size of what goes with the main text (a role, a caption, a label): read on a phone in vertical,
+ * where thin italics need more.
+ */
+export const asideSize = (ctx: CanvasRenderingContext2D, font: FontRef, px: number) =>
+  sizeForXHeight(ctx, font, (font.italic ? 0.036 : 0.03) * px);
+
+/** Its scale when the main text is at `k`: it shrinks less, and hardly past what a phone shows. */
+export const asideScale = (k: number) => Math.min(Math.max(Math.sqrt(k), 0.76), 1.9 * k);
 
 /** The ink of a block from its top: how far down it starts and ends, whatever room it keeps. */
 export function inkOf(ctx: CanvasRenderingContext2D, block: TextBlock, font: FontRef): [number, number] {

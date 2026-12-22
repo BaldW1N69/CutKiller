@@ -2,6 +2,8 @@
 import type { CanvasRenderingContext2D } from "canvas";
 import { capHeight, sizeForXHeight } from "./kit";
 import {
+  asideScale,
+  asideSize,
   balanced,
   climbs,
   fade,
@@ -72,7 +74,7 @@ function layout(sc: SceneOf<"headline">): Layout {
   const kickerText = c.kicker?.toLocaleUpperCase(sc.language ?? "fr");
   for (let k = 1; ; ) {
     const px = k * scale * base;
-    const small = Math.sqrt(k) * scale * base;
+    const small = asideScale(k) * scale * base;
     const blocks = c.lines.map((l, i) =>
       balanced(ctx, l.text, styles[i] as Style, area, {
         maxPx: 0.135 * px * (l.voice === "display" ? 1 : eye),
@@ -87,19 +89,20 @@ function layout(sc: SceneOf<"headline">): Layout {
           kickerText,
           kick,
           { w: area.w - (centre ? 2 : 1) * (rule.w + rule.gap), h: area.h },
-          { maxPx: 0.034 * small, maxLines: 1 },
+          { maxPx: 0.038 * small, maxLines: 1 },
         )
       : undefined;
     const caption = c.caption
       ? balanced(ctx, c.caption, foot, area, {
-          maxPx: sizeForXHeight(ctx, foot.font, 0.0265 * small),
+          maxPx: asideSize(ctx, foot.font, small),
           maxLines: 2,
           leading: 1.1,
           align,
         })
       : undefined;
     const inks = blocks.map((b, i) => inkOf(ctx, b, (styles[i] as Style).font));
-    const gap = 0.026 * px;
+    // Capitals fill their line: they need more air under them.
+    const gap = (low > 0.95 * high ? 0.044 : 0.026) * px;
     const heights = inks.map(([a, b]) => b - a);
     const middle = heights.reduce((sum, h) => sum + h, 0) + gap * (blocks.length - 1);
     const head = kicker ? kicker.h + 1.2 * gap : 0;

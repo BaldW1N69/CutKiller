@@ -1,7 +1,8 @@
 /** A share of a whole: an arc and its number going up together, landed at the cue. */
 import { type Box, easeProgress } from "@cutkiller/core";
-import { clamp01, drawLive, extents, sizeForXHeight, textWidth, withAlpha } from "./kit";
+import { clamp01, drawLive, extents, textWidth, withAlpha } from "./kit";
 import {
+  asideSize,
   balanced,
   centred,
   decimalsOf,
@@ -23,12 +24,15 @@ const CLIMB = { cubicBezier: [0.45, 0, 0.15, 1] as [number, number, number, numb
 export function drawRing(sc: SceneOf<"ring">): void {
   const { ctx, c, theme, s, language, over } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
-  const { disc, x, y, r, thick, number } = made;
+  const { disc, card, x, y, r, thick, number } = made;
   const said = s - sc.since(0);
   const length = Math.max(0.3, Math.min(CLIMB_S, said));
   const p = easeProgress(CLIMB, clamp01((s - Math.max(0, said - length)) / length), length);
-  onCard({ ...sc, over: false }, disc, () => {
-    if (over) {
+  // Late enough to be seen coming in after the ring.
+  const label = made.label && [rising(sc, made.label, s - (theme.pace === "still" ? 0 : 0.15))];
+  onCard({ ...sc, over: card !== undefined }, card ?? disc, () => {
+    if (label && card) lay(ctx, label);
+    if (over && !card) {
       ctx.beginPath();
       ctx.arc(x, y, disc.w / 2, 0, 2 * Math.PI);
       ctx.fillStyle = withAlpha(theme.background, 0.94);
@@ -61,16 +65,19 @@ export function drawRing(sc: SceneOf<"ring">): void {
     const width = textWidth(ctx, text, theme.display, number.px, theme.tracking);
     // Against its unit, in the middle all along: both glide as digits are added.
     const digits = (v: number) => Math.log10(Math.max(1, v));
-    const missing = digits(c.percent) - digits(c.percent * p);
+    const added = Math.floor(digits(c.percent));
+    const missing = added > 0 ? added * (1 - digits(c.percent * p) / digits(c.percent)) : 0;
     const right = number.right - (missing * textWidth(ctx, "0", theme.display, number.px, 0)) / 2;
     drawLive(ctx, text, right - width, number.baseline, { ...style, px: number.px });
     drawLive(ctx, number.unit, right + number.gap, number.baseline, { ...style, px: number.unitPx });
   });
-  if (made.label) lay(ctx, [rising(sc, made.label, s - (theme.pace === "still" ? 0 : 0.15))]);
+  if (label && !card) lay(ctx, label);
 }
 
 interface Layout {
   disc: Box;
+  /** Over the shot: what holds the ring and what it measures, side by side in a wide box. */
+  card?: Box;
   x: number;
   y: number;
   r: number;
@@ -90,27 +97,45 @@ interface Layout {
 
 function layout(sc: SceneOf<"ring">): Layout {
   const { ctx, c, theme, area, base, over, shade, language } = sc;
-  const under: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade };
+  const wide = c.label !== undefined && area.w > 1.3 * area.h;
+  const under: Style = {
+    font: theme.accentFont,
+    tracking: 0,
+    fill: theme.text,
+    // On the card, no shadow is needed.
+    shade: over ? 0 : shade,
+  };
+  const pad = c.label !== undefined && over ? 0.05 * base : 0;
+  const between = 0.05 * base;
+  const inner = area.w - 2 * pad;
+  const beside = Math.min(area.h - 2 * pad, (over ? 0.5 : 0.42) * inner, 0.62 * base);
   const label = c.label
     ? balanced(
         ctx,
         c.label,
         under,
-        { w: area.w, h: 0.3 * area.h },
+        wide ? { w: inner - beside - between, h: beside } : { w: inner, h: 0.3 * area.h },
         {
-          maxPx: sizeForXHeight(ctx, under.font, (over ? 0.032 : 0.04) * base),
-          maxLines: 2,
+          maxPx: (wide ? 1.4 : over ? 1 : 1.2) * asideSize(ctx, under.font, base),
+          maxLines: wide ? 4 : 2,
           leading: 1.08,
-          align: "center",
+          worth: 1.12,
+          align: wide ? "left" : "center",
         },
       )
     : undefined;
-  const gap = label ? 0.02 * base : 0;
-  const d = Math.min(area.w, area.h - (label?.h ?? 0) - gap, (over ? 0.46 : 0.62) * base);
-  const group = centred(area, d, d + gap + (label?.h ?? 0));
-  const [x, y] = [area.x + area.w / 2, group.y + d / 2];
-  const thick = 0.078 * d;
-  const r = d / 2 - (over ? 0.055 * d : 0) - thick / 2;
+  const gap = label && !wide ? 0.035 * base : 0;
+  const d = wide
+    ? beside
+    : Math.min(inner, area.h - 2 * pad - (label?.h ?? 0) - gap, (over ? 0.56 : 0.66) * base);
+  const group = wide
+    ? centred(area, d + between + (label?.w ?? 0), d)
+    : centred(area, d, d + gap + (label?.h ?? 0));
+  const x = wide ? group.x + d / 2 : area.x + area.w / 2;
+  const y = group.y + d / 2;
+  const card = pad > 0 ? centred(area, area.w, (wide ? d : d + gap + (label?.h ?? 0)) + 2 * pad) : undefined;
+  const thick = 0.085 * d;
+  const r = d / 2 - (over && !card ? 0.055 * d : 0) - thick / 2;
 
   const { display: font, tracking } = theme;
   const decimals = decimalsOf(c.percent);
@@ -124,11 +149,12 @@ function layout(sc: SceneOf<"ring">): Layout {
     return { px, unitPx, between, w, u, total: w + between + u };
   };
   let n = sizes(0.36 * d);
-  const room = 1.62 * (r - thick / 2);
+  const room = 1.5 * (r - thick / 2);
   if (n.total > room) n = sizes((n.px * room) / n.total);
   const ink = extents(ctx, [final], font, n.px);
   return {
     disc: { x: x - d / 2, y: y - d / 2, w: d, h: d },
+    ...(card && { card }),
     x,
     y,
     r,
@@ -145,8 +171,8 @@ function layout(sc: SceneOf<"ring">): Layout {
     ...(label && {
       label: {
         sprite: sprite(label, under),
-        x: Math.round(x - label.w / 2),
-        y: Math.round(group.y + d + gap),
+        x: Math.round(wide ? group.x + d + between : x - label.w / 2),
+        y: Math.round(wide ? y - label.h / 2 : group.y + d + gap),
       },
     }),
   };
