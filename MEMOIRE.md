@@ -86,6 +86,18 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 | minhmigoi « The art of Color Grading » (17,5 s, 5:3, 24 i/s) | Titre serif + gras en bas à gauche, 2e ligne sur le temps ; image plate → tracés de masques → **étalonnage par zones** (feuilles orange, néons cyan et rose, ciel chaud), coupes surtout sur le temps | Titre : chantier 1 (`title`). Étalonnage : chantier 5 |
 | shotbysob « 5 Cinematic Fonts » (11,8 s, 16:9, 24 i/s) | **Titre immobile centré** crème `#F4ECD2`, lettres très serrées, petite légende en bas ; plan toutes les 1,4 s environ ; coupe en **négatif noir et blanc de 2 images**, texte compris ; franges de couleur sur les bords ; fin « Save this for later » | Thème `cinema`, `title`, `flash-invert` (chantier 1, à valider) ; franges : chantier 5 |
 
+### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
+Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
+la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : coupes/min, mouvements et graphismes non mesurés.**
+- **Deux mondes de couleur** : plateau blanc froid (saturation ~10 %) contre décors chauds ou sombres (~40 %), noirs profonds partout : on sait où on est sans texte.
+- **L'épreuve et la réaction** : les autres regardent et commentent ; écran partagé à **séparation oblique** (un visage à gauche, la scène à droite).
+- **Variété d'angles** : plongée verticale, grand-angle embarqué, large en hauteur, gros plan, amorce floue ; teinte rouge sur tout un plan.
+- **Son** : -11,8 LUFS, écart 4,6 LU (serré), parole détectée 85 % du temps, 37 trous de plus de 3 s ; hors parole, le niveau reste le même (-12) :
+  musique, rires ou effets occupent le vide. Environ **75 creux brefs** (0,1 à 2,6 s sous -30 LUFS), ex. 35:54, 48:09 : cause à vérifier à l'image.
+- **Récit** : règles en moins d'une minute, enjeu compté (4 vies par porte), essais ratés puis revanche, boucles laissées ouvertes, réussite finale.
+- **Manque à CutKiller** : caler plusieurs caméras sur le son et choisir l'angle, repérer rires et réactions, écran partagé scène + réaction,
+  silence gardé avant une chute. Pas dans les 7 chantiers : à proposer à l'utilisateur (§ 6).
+
 ## 4. Outils disponibles
 - **Skills du dépôt** (`.claude/skills/`, chargés automatiquement) : `yt-script` (accroches notées), `yt-retention` (courbe de rétention),
   `yt-shorts`, `ig-reel` (beat sheet minuté). Fournis par l'utilisateur, MIT. Les autres skills de ses packs (DM, commentaires, SEO…) n'ont pas été gardés.
@@ -140,6 +152,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > (`docs/superpowers/plans/2026-12-22-motion-design-mixte.md`) et **validé** avec ses 3 ajouts
 > (thème `cinema`, modèle `title`, transition `flash-invert`) ; exécution par sous-agents, arrêt vers l'utilisateur si la tâche 1 échoue.
 > Il enverra d'autres vidéos de référence.
+> **Proposé, pas validé : chantier 8 « émission et réactions »** (plusieurs caméras, rires, écran partagé oblique ; § 3, référence Squeezie).
+> Extrait vidéo de 1 à 2 min demandé pour mesurer le rythme et les graphismes.
 > **Chantier 5, cible donnée par sa référence minhmigoi** : feuillage vert → orange sans toucher au sujet, masques (ellipse, dégradé, contour,
 > personne), avant/après calé sur le temps ; aujourd'hui CutKiller n'a que des looks globaux. Dépend en partie du détourage (2).
 
@@ -162,7 +176,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-22 (2) | Design du motion design mixte validé ; 2 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents. | voir la PR de `claude/charming-feynman-fy2440` |
+| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents. | voir la PR de `claude/charming-feynman-fy2440` |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi. CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
