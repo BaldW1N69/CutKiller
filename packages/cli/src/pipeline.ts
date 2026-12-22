@@ -269,7 +269,7 @@ async function keywordPictures(
     credits: join(edlDir, "credits.txt"),
     log: (m) => console.error(m),
     look: (images, terms) => runWorker("look", { images, terms }),
-    translate: (texts) => runWorker<string[]>("translate", { texts, language }),
+    translate: (texts) => runWorker<string[][]>("translate", { texts, language }),
     videos: g.images.videos ? Math.ceil(max / 2) : 0,
     videoS: g.images.videoS,
     wide: profile.format.width > profile.format.height,

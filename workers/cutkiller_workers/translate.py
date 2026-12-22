@@ -13,6 +13,10 @@ from typing import Any
 # Language spoken -> pinned model.
 MODELS = {"fr": ("Helsinki-NLP/opus-mt-fr-en", "c4aed37b318c763fd177aa449b44e3b783cc6c02")}
 
+# Translations kept for a word, among those the model hesitates between.
+WORDS = 3
+BEAMS = 6
+
 
 @cache
 def _model(language: str):
@@ -28,25 +32,46 @@ def _model(language: str):
 
 def clean(text: str) -> str:
     """« The vessels. » -> « vessels » : ni article ni point, un mot commun sans majuscule initiale."""
-    text = text.strip().strip(".!?;:,\"'«» ").strip()
+    # « Beirut (United States of America) »: an aside the model adds.
+    text = text.split("(")[0].strip().strip(".!?;:,\"'«» ").strip()
     for article in ("the ", "a ", "an "):
         if text.lower().startswith(article):
             text = text[len(article) :]
     return text
 
 
-def translate(request: dict[str, Any]) -> list[str]:
-    """`{texts, language}` -> les textes en anglais, dans l'ordre (inchangés si la langue n'est pas prévue)."""
+def distinct(options: list[str]) -> list[str]:
+    """Au plus `WORDS` traductions différentes, la meilleure d'abord (« ship » et « ships » n'en font qu'une)."""
+    out: dict[str, str] = {}
+    for o in options:
+        # « - home », « and children »: a scrap of the sentences the model learnt.
+        if o and o[0].isalnum() and not o.lower().startswith("and "):
+            out.setdefault(o.lower().rstrip("s"), o)
+    return list(out.values())[:WORDS]
+
+
+def translate(request: dict[str, Any]) -> list[list[str]]:
+    """`{texts, language}` -> pour chaque texte, ses traductions en anglais, la meilleure d'abord.
+
+    Plusieurs, parce que les titres choisissent : « bateaux » est « vessels » pour le modèle,
+    « ships » ou « boats » pour les photographes. Langue sans modèle : le texte lui-même.
+    """
     texts = [str(t) for t in request["texts"]]
     language = str(request.get("language") or "")[:2].lower()
     if not texts or language not in MODELS:
-        return texts
+        return [[t] for t in texts]
     import torch
 
     model, tokenizer = _model(language)
     batch = tokenizer(texts, return_tensors="pt", padding=True, truncation=True, max_length=64)
     with torch.inference_mode():
-        out = model.generate(**batch, num_beams=4, max_length=32)
+        out = model.generate(**batch, num_beams=8, num_return_sequences=BEAMS, max_length=32)
     done = [clean(t) for t in tokenizer.batch_decode(out, skip_special_tokens=True)]
-    # A common word stays one: « journaux » gives « Newspapers ».
-    return [(d.lower() if t == t.lower() else d) if d else t for t, d in zip(texts, done, strict=True)]
+    result = []
+    for i, t in enumerate(texts):
+        options = done[i * BEAMS : (i + 1) * BEAMS]
+        # A common word stays one: « journaux » gives « Newspapers ».
+        if t == t.lower():
+            options = [o.lower() for o in options]
+        result.append(distinct(options) or [t])
+    return result

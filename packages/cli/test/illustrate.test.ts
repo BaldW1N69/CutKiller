@@ -151,12 +151,15 @@ describe("keyword pictures", () => {
     const calls: string[] = [];
     const fetchImpl = fakeFetch(
       [
-        { title: "Vessels at anchor", license: "Public domain" },
+        { title: "Ships at anchor", license: "Public domain" },
         { title: "Satellite phone in use", license: "Public domain" },
       ],
       calls,
     );
-    const en: Record<string, string> = { bateaux: "vessels", "téléphone satellite": "satellite phone" };
+    const en: Record<string, string[]> = {
+      bateaux: ["vessels", "ships"],
+      "téléphone satellite": ["satellite phone"],
+    };
     const asked: string[][] = [];
     const base = { fetchImpl, resolveHost: publicHost, providers: ["commons"] as const, language: "fr" };
     const text = ws(
@@ -164,7 +167,7 @@ describe("keyword pictures", () => {
     );
     const found = await illustrate(text, join(dir, "a"), {
       ...base,
-      translate: async (terms) => terms.map((t) => en[t] ?? t),
+      translate: async (terms) => terms.map((t) => en[t] ?? [t]),
       look: async (images, terms) => {
         asked.push([...terms]);
         return images.map(() => ({ matches: terms.map(() => 0.3), other: 0.2, otherLabel: "a car" }));

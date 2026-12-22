@@ -42,10 +42,10 @@ export interface IllustrateOptions {
   /** Looks at the pictures themselves; without it, titles alone decide and there is no footage. */
   look?: LookFn;
   /**
-   * Terms in English, in order (same length). The libraries are titled in English and the
-   * `look` model learnt English: « bateau » finds nothing there, « vessel » does.
+   * Each term in English, in order: its translations, the best first. The libraries are titled
+   * in English and the `look` model learnt English: « bateau » finds nothing there, « ship » does.
    */
-  translate?: (terms: readonly string[]) => Promise<readonly string[]>;
+  translate?: (terms: readonly string[]) => Promise<readonly (readonly string[])[]>;
   /** Most pieces of footage (default 0). */
   videos?: number;
   /** Longest time a piece of footage is shown, in seconds. */
@@ -112,7 +112,8 @@ export async function searchCommonsImages(query: string, opts: IllustrateOptions
     generator: "search",
     gsrsearch: `filetype:bitmap ${query}`,
     gsrnamespace: "6",
-    gsrlimit: "15",
+    // Most are share-alike and left out: with 15, « Beirut » had none left.
+    gsrlimit: "50",
     prop: "imageinfo",
     iiprop: "url|size|extmetadata",
     iiurlwidth: "1600",
@@ -345,6 +346,7 @@ const slug = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40) || "image";
@@ -389,17 +391,17 @@ export async function illustrate(
     ? spoken.map((w) => w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).find((w) => w.toLowerCase() === main)
     : undefined;
   /** What each term is called in English, when the edit speaks another language. */
-  const english = new Map<string, string>();
+  const english = new Map<string, readonly string[]>();
   const translateAll = async (terms: readonly string[]) => {
     const missing = [...new Set(terms)].filter((t) => !english.has(t));
     if (!opts.translate || missing.length === 0 || /^en/i.test(opts.language ?? "")) return;
     try {
       const done = await opts.translate(missing);
       missing.forEach((t, k) => {
-        english.set(t, done[k] || t);
+        english.set(t, done[k]?.length ? done[k] : [t]);
       });
     } catch (e) {
-      for (const t of missing) english.set(t, t);
+      for (const t of missing) english.set(t, [t]);
       log(
         tr(
           `⚠ [illustrate] keywords not translated, searched as said: ${(e as Error).message.split("\n")[0]}`,
@@ -408,18 +410,15 @@ export async function illustrate(
       );
     }
   };
-  const inEnglish = (display: string) => english.get(display) ?? display;
+  const allEnglish = (display: string) => english.get(display) ?? [display];
+  const inEnglish = (display: string) => allEnglish(display)[0] ?? display;
   await translateAll([...candidates.map((c) => c.display), ...topicList, ...(context ? [context] : [])]);
   const topicNames = [...new Set([...topicList, ...topicList.map((t) => inEnglish(t).toLowerCase())])];
   const pictureOpts = { ...opts, topics: topicNames };
   /** A title may name the thing as it is said, or in English. */
   const titled = (c: { term: string; display: string }, name: boolean) => {
-    const en = inEnglish(c.display).toLowerCase();
-    return (title: string) =>
-      Math.max(
-        relevance(title, c.term, topicNames, name),
-        en === c.term ? -1 : relevance(title, en, topicNames, name),
-      );
+    const names = new Set([c.term, ...allEnglish(c.display).map((t) => t.toLowerCase())]);
+    return (title: string) => Math.max(...[...names].map((t) => relevance(title, t, topicNames, name)));
   };
   await mkdir(dir, { recursive: true });
   const out: Illustration[] = [];
@@ -465,7 +464,7 @@ export async function illustrate(
     const about = context ? inEnglish(context) : undefined;
     const alone = !about || c.term.includes((context ?? "").toLowerCase());
     const inContext = !named && !alone ? [`${seen} ${about}`] : [];
-    const queries = [...new Set([...inContext, seen, c.display])];
+    const queries = [...new Set([...inContext, ...allEnglish(c.display).slice(0, 2), c.display])];
     // What the picture must look like: the thing, or the thing as the edit speaks of it.
     // A lone common word is only that: « vehicle » alone would accept any lorry.
     const inEdit = alone ? undefined : `${about} ${seen}`;

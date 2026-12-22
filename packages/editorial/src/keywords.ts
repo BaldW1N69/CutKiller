@@ -71,7 +71,10 @@ const FRENCH_OTHER = new Set(
   deux trois quatre cinq sept huit neuf onze douze treize quatorze quinze seize vingt trente quarante
   cinquante soixante cent cents mille million millions milliard milliards dizaine dizaines centaine centaines
   profession carrière métier métiers responsabilité responsabilités personnalité personnalités personnes
-  curiosité pression intérêt avenir souvenir plaisir espoir`.split(/\s+/),
+  cours connexion connexions communication communications description interaction interactions session
+  sessions différent différente différents différentes grandement ressenti travail curiosité pression intérêt avenir souvenir plaisir espoir`.split(
+    /\s+/,
+  ),
 );
 /** Nouns that look like an infinitive (« hiver ») or a participle (« marché »). */
 const FRENCH_NOUNS = new Set(

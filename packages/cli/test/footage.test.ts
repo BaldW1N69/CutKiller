@@ -58,7 +58,9 @@ describe("footage of what is said", () => {
       urls.push(String(url));
       if (String(url).startsWith("https://images-api.nasa.gov/"))
         return Response.json({
-          collection: { items: [item("Dragon News Conference"), item("Dragon Update")] },
+          collection: {
+            items: [item("Dragon News Conference"), item("Dragon Update"), item("Dragon seen by VOA")],
+          },
         });
       return Response.json([]);
     }) as typeof fetch;

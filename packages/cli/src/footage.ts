@@ -69,6 +69,8 @@ const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" 
 /** People talking about the thing, not the thing. */
 const TALK =
   /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|tutorial)\b/i;
+/** A news channel: its logo, its captions, and the news of the day instead of the thing. */
+const NEWS_CHANNEL = /\b(news|voa|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
 const CLIPS = 4;
 const SAMPLES = 6;
 const MIN_SHOT_S = 2;
@@ -251,7 +253,7 @@ export async function findFootage(
   // Each source in turn, so that one of them never takes every place.
   const ranked = lists.map((l) =>
     (l ?? [])
-      .filter((c) => !TALK.test(c.title) && c.durationS <= MAX_CLIP_S)
+      .filter((c) => !TALK.test(c.title) && !NEWS_CHANNEL.test(c.credit) && c.durationS <= MAX_CLIP_S)
       .filter((c) => !opts.wide || c.width >= c.height * WIDE)
       .map((clip) => ({ clip, r: rank(clip.title) }))
       .filter(({ r }) => r >= 0)
