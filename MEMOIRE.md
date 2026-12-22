@@ -113,12 +113,11 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-0. **Pertinence des images des mots-clés** (entraînement n°6 : « long road » → bus de Hong Kong, « public-private partnership »
-   → Gavin Newsom, « short weeks », « heads down », « humble opinion », image d'accroche « Angeles area ») : rejeter les
-   expressions figées et les termes abstraits, préférer noms propres et objets concrets du sujet, contrôle par vision si possible.
-   Puis le rythme visuel (un trou de 28 s sans image nouvelle) et l'ouverture encore à 6/10.
-1. **Images, suite** (retour de l'utilisateur sur l'entraînement n°2) : pertinence (aujourd'hui filtre sur le titre ; envisager un contrôle
-   par vision), plans de coupe vidéo (pas seulement des photos) sur les mots-clés, image détourée qui sort du cadre (avec le détourage).
+0. **Rythme visuel** (entraînement n°7, Hurley long : trous de 10 à 36 s sans image nouvelle, la règle veut ≤ 8 s) : remplir
+   les trous avec plans de coupe, graphismes ou images du sujet (`topicWords`) quand aucun mot-clé ne tombe dedans ; puis
+   l'ouverture encore à 6/10 et les hésitations gardées (« I mean », « you know »).
+1. **Images, suite** (retour de l'utilisateur sur l'entraînement n°2) : pertinence faite au titre + sujet (PR #17 ; contrôle par vision
+   possible ensuite), plans de coupe vidéo (pas seulement des photos) sur les mots-clés, image détourée qui sort du cadre (avec le détourage).
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
    ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
 3. **Bandes noires des sources** : `cropdetect` à l'analyse (Hurley : 6 px en haut) puis `crop` en tête de `decoderChain` (render/video.ts).
@@ -135,6 +134,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
 | 2026-12-12 (4) | **Ménage du profil long** (`montage.cleanup`) : pannes de son coupées en entier (« can you hear me » + « louder », « testing », « mic check » autour), politesses d'ouverture sautées jusqu'à la 1re phrase qui accroche, fin sur la conclusion ; passages `tNN` raccordés sans SFX de section. Entraînement n°6 (Hurley, long) : éditorial **58,5 → 89**, QA 94,1 ; reste les images hors sujet (§ 6 point 0). | PR #16 |
 | 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |
 | 2026-12-12 (2) | PR #13 fusionnée. Analyse de 3 vidéos de référence envoyées (SIMPLE Editing, MKBHD quantique, visite du studio MKBHQ) : rythmes de 3,5 à 26 coupes/min selon le genre, leçons rangées au § 6.8. | PR #14 |
