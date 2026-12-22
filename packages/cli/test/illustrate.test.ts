@@ -228,6 +228,26 @@ describe("keyword pictures", () => {
     expect(found).toEqual([]);
   });
 
+  it("searches the subject by every name it has, the same picture only once", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(ws(Array.from({ length: 6 }, () => "Les bateaux.").join(" ")), dir, {
+      fetchImpl: fakeFetch([
+        { title: "Vessels in port", license: "Public domain" },
+        { title: "Ships at sea", license: "Public domain" },
+        { title: "Boats ashore", license: "Public domain" },
+      ]),
+      resolveHost: publicHost,
+      providers: ["commons"],
+      language: "fr",
+      translate: async (texts) => texts.map(() => ["vessels", "ships", "boats"]),
+    });
+    expect(found.map((f) => f.credit?.split('"')[1])).toEqual([
+      "Vessels in port",
+      "Ships at sea",
+      "Boats ashore",
+    ]);
+  });
+
   it("asks NASA only when the edit is about space", async () => {
     expect(aboutSpace(ws("The shuttle left, and the astronauts waved."))).toBe(true);
     expect(aboutSpace(ws("Les bateaux ont un téléphone satellite, une place dans la cale."))).toBe(false);

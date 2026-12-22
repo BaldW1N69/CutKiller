@@ -300,6 +300,9 @@ const FRENCH_QUALITY = /(ente|elle|ive|ique|ime|aire|euse|able|ible|(?<!\bsta)ti
 
 /** Terms whose footage is searched ahead. */
 const AHEAD = 2;
+/** Times a topic is said to be the subject of the edit, and the pictures it then gets. */
+const SUBJECT_MENTIONS = 5;
+const SUBJECT_PICTURES = 6;
 /** Pictures looked at for one term. */
 const LOOKED_AT = 5;
 
@@ -499,6 +502,9 @@ export async function illustrate(
     const w = term.split(" ").reduce((sum, x) => sum + (weight.get(stem(x)) ?? 0), 0);
     return w > 0 ? { topic: w } : {};
   };
+  /** What the edit is about, said again and again: it fills the stretches where nothing else is named. */
+  const isSubject = (term: string) => (topicOf(term).topic ?? 0) >= SUBJECT_MENTIONS;
+  const shownTitles = new Set<string>();
   type Term = { term: string; display: string };
   /** What to search for a term, and what its pictures must look like. */
   const plan = (c: Term) => {
@@ -508,7 +514,13 @@ export async function illustrate(
     const about = context ? inEnglish(context) : undefined;
     const alone = !about || c.term.includes((context ?? "").toLowerCase());
     const inContext = !named && !alone ? [`${seen} ${about}`] : [];
-    const queries = [...new Set([...inContext, ...allEnglish(c.display).slice(0, named ? 1 : 2), c.display])];
+    const queries = [
+      ...new Set([
+        ...inContext,
+        ...allEnglish(c.display).slice(0, named ? 1 : isSubject(c.term) ? 3 : 2),
+        c.display,
+      ]),
+    ];
     // What the picture must look like: the thing, or the thing as the edit speaks of it.
     // A lone common word is only that: « vehicle » alone would accept any lorry.
     const inEdit = alone ? undefined : `${about} ${seen}`;
@@ -561,19 +573,48 @@ export async function illustrate(
         out.push({ term: c.term, file, credit: found.clip.credit, ...topicOf(c.term), video: found.video });
         await credit(`Video « ${c.term} »: ${found.clip.credit}`);
         log(`▶ « ${c.display} » → ${found.clip.title} (${found.clip.provider})`);
+        // The subject of the edit is worth a second shot, from another clip.
+        if (isSubject(c.term) && videos > 0) {
+          const again = join(dir, ".footage-again.mp4");
+          const rank = titled(c, named);
+          const other = (title: string) => (title === found.clip.title ? -1 : rank(title));
+          for (const q of [...queries].reverse()) {
+            const more = await findFootage(q, shown, again, other, safeLook, {
+              ...opts,
+              videoProviders,
+              seconds: opts.videoS ?? 3.5,
+            }).catch(() => undefined);
+            if (!more) continue;
+            const second = name(c.term, "mp4");
+            await rename(again, second);
+            videos--;
+            spare.push({
+              term: c.term,
+              file: second,
+              credit: more.clip.credit,
+              ...topicOf(c.term),
+              video: more.video,
+            });
+            await credit(`Video « ${c.term} »: ${more.clip.credit}`);
+            log(`▶ « ${c.display} » → ${more.clip.title} (${more.clip.provider})`);
+            break;
+          }
+        }
       }
     }
     // Said again and again: a second picture for a later mention.
     const mentions = Math.min(...c.term.split(" ").map((w) => said.get(stem(w)) ?? 0));
     // The subject itself gets more: it may come back between two mentions.
-    const want = (mentions >= 3 ? 2 : 1) + (topicOf(c.term).topic ? 1 : 0);
+    const subject = isSubject(c.term);
+    const want = subject ? SUBJECT_PICTURES : (mentions >= 3 ? 2 : 1) + (topicOf(c.term).topic ? 1 : 0);
     let kept = 0;
     for (const q of queries) {
-      if (kept > 0) break;
+      // The subject is searched by every name it has (« vessels », « ships »), others by the first that answers.
+      if (kept >= (subject ? want : 1)) break;
       const pics = await findPictures(
         c.term,
         q,
-        { ...pictureOpts, relevant: titled(c, named) },
+        { ...pictureOpts, relevant: (title) => (shownTitles.has(title) ? -1 : titled(c, named)(title)) },
         look ? LOOKED_AT : 1,
       );
       const files = await Promise.all(
@@ -610,7 +651,8 @@ export async function illustrate(
             `« ${q} » : ${got.length} image(s) au bon titre montrent autre chose (${looks.find((l) => l)?.otherLabel ?? "?"}), écartées`,
           ),
         );
-      for (const f of good.slice(0, want)) {
+      for (const f of good.slice(0, want - kept)) {
+        shownTitles.add(f.pic.title);
         const file = name(c.term, f.ext);
         await rename(f.tmp, file);
         const item = {
