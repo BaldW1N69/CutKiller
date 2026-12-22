@@ -8,10 +8,12 @@ import { hashString } from "../texture";
 import {
   type BlockCache,
   blockAt,
+  clipHighlight,
   drawBlock,
   drawLive,
   ease,
   entrance,
+  extents,
   formatNumber,
   inkOn,
   MARK_ROOM,
@@ -52,7 +54,8 @@ export function wordText(w: TitleWord, s: number, language: string | undefined):
 export function drawWord(
   ctx: CanvasRenderingContext2D,
   stage: Stage,
-  id: string,
+  /** The title it belongs to: what is made for it is kept with that. */
+  owner: TitleGraphic,
   w: TitleWord,
   s: number,
   at: { x: number; baseline: number; width: number; px: number },
@@ -64,14 +67,14 @@ export function drawWord(
   if (e.opacity * o.alpha <= 0) return;
   const font = theme.display;
   const { tracking } = theme;
-  const style = { font, px, tracking, fill: o.fill, ...(o.shadow && { shadow: { cache, id } }) };
+  const style = { font, px, tracking, fill: o.fill, ...(o.shadow && { shadow: { cache, owner } }) };
   const mid = baseline - 0.35 * px;
   ctx.save();
   ctx.globalAlpha = o.alpha * e.opacity;
   ctx.translate(x + width / 2, mid + e.dy * px);
   ctx.scale(e.scale, e.scale);
   if (w.count === undefined) {
-    const block = cache.get(id, `word|${px}|${w.text}`, () => blockAt(ctx, w.text, font, px, tracking));
+    const block = cache.get(owner, `word|${px}|${w.text}`, () => blockAt(ctx, w.text, font, px, tracking));
     drawBlock(ctx, block, -width / 2, baseline - mid - (block.lines[0]?.baseline ?? 0), style);
   } else {
     // Set to the right: the units stay put while the figure grows.
@@ -109,8 +112,8 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
         let px = Math.min(k * base * (accent ? ACCENT_REL : PLAIN_REL), accent ? Infinity : largest * 0.8);
         const measure = () => {
           const width = textWidth(ctx, text, font, px, tracking);
-          const m = ctx.measureText(text);
-          const [up, down] = [m.actualBoundingBoxAscent, Math.max(0, m.actualBoundingBoxDescent)];
+          const ink = extents(ctx, [text], font, px);
+          const [up, down] = [ink.up, Math.max(0, ink.down)];
           return { width, up, down, full: width + 2 * roomOf(accent).side * (up + down) };
         };
         let m = measure();
@@ -164,7 +167,7 @@ export function drawTitleOver(
   const { theme, cache, fps } = stage;
   // A theme without a marker says it with size and colour, unless the edit asks for a mark.
   const mark = g.mark ?? (theme.marker ? TITLE_MARK : undefined);
-  const rows = cache.get(g.id, "rows", () => layout(ctx, g, stage, mark));
+  const rows = cache.get(g, "rows", () => layout(ctx, g, stage, mark));
   const since = (w: TitleWord) => s - (w.fromFrame - g.fromFrame) / fps;
   const grow = (elapsed: number, lengthS: number) =>
     theme.pace === "still" ? Number(elapsed >= 0) : ease("ease-out-cubic", elapsed / lengthS);
@@ -183,20 +186,23 @@ export function drawTitleOver(
   };
   for (const row of rows) {
     const lit = row.accent && mark === "highlight";
-    // The highlighter goes under the words and runs along with them, never ahead.
-    if (lit)
-      drawMark(
-        row,
-        row.words.reduce((p, w, i) => {
-          const next = row.words[i + 1]?.x ?? row.box.x + row.box.w;
-          return p + (grow(since(w.word), 0.22) * (next - w.x)) / row.box.w;
-        }, 0),
-      );
+    ctx.save();
+    if (lit) {
+      // The highlighter goes under the words and runs along with them. Their dark ink shows
+      // on it alone: it is uncovered as the stroke goes.
+      const swept = row.words.reduce((p, w, i) => {
+        const next = row.words[i + 1]?.x ?? row.box.x + row.box.w;
+        return p + (grow(since(w.word), 0.22) * (next - w.x)) / row.box.w;
+      }, 0);
+      drawMark(row, swept);
+      clipHighlight(ctx, row.box, swept, seed);
+    }
     const fill = lit ? inkOn(g.accent) : row.accent ? g.accent : g.color;
     for (const w of row.words) {
       const at = { x: w.x, baseline: row.baseline, width: w.width, px: row.px };
-      drawWord(ctx, stage, g.id, w.word, since(w.word), at, { fill, alpha, shadow: !lit });
+      drawWord(ctx, stage, g, w.word, since(w.word), at, { fill, alpha, shadow: !lit });
     }
+    ctx.restore();
     // A stroke comes over them, once the whole line has been said.
     if (row.accent && !lit) {
       const last = Math.min(...row.words.map((w) => since(w.word)));

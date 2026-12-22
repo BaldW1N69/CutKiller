@@ -14,6 +14,7 @@ import {
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
+import { drawCounterLabel } from "./motion/counter-label";
 import {
   BlockCache,
   blockAt,
@@ -24,13 +25,12 @@ import {
   drawText,
   ease,
   entrance,
-  fitText,
+  extents,
   fontCss,
   formatNumber,
   inkOn,
   registerFonts,
   roundRect,
-  sizeForXHeight,
   textWidth,
 } from "./motion/kit";
 import {
@@ -134,8 +134,8 @@ export class GraphicsPainter {
   private readonly language: string | undefined;
   /** Whether things spring and breathe: always in the plain style, only « lively » in a theme. */
   private readonly springy: boolean;
-  /** Id of the graphic being drawn, which what is kept in the cache belongs to. */
-  private id = "";
+  /** The graphic being drawn, which what is kept in the cache belongs to. */
+  private current: object = {};
 
   /**
    * Build before the first canvas: the fonts must be registered before any canvas exists.
@@ -185,10 +185,10 @@ export class GraphicsPainter {
     for (const g of this.graphics) {
       const ph = graphicPhase(g, t, this.fps);
       if (!ph) {
-        this.cache.forget(g.id);
+        this.cache.forget(g);
         continue;
       }
-      this.id = g.id;
+      this.current = g;
       ctx.save();
       switch (g.type) {
         case "counter":
@@ -280,7 +280,7 @@ export class GraphicsPainter {
     ctx.scale(scale, scale);
     if (this.theme) {
       const { display: font, tracking } = this.theme;
-      const shadow = o.outline === false ? {} : { shadow: { cache: this.cache, id: this.id } };
+      const shadow = o.outline === false ? {} : { shadow: { cache: this.cache, owner: this.current } };
       const style = { font, tracking, fill, ...shadow };
       const baseline = capHeight(ctx, font, px) / 2;
       if (o.width !== undefined) drawLive(ctx, text, -o.width / 2, baseline, { ...style, px });
@@ -344,35 +344,7 @@ export class GraphicsPainter {
       alpha: paced?.alpha ?? 1 - ph.exit,
       width,
     });
-    if (g.label) this.counterLabel(ctx, g, g.label, ph, px);
-  }
-
-  /** What a number counts, under it, in the supporting font. */
-  private counterLabel(
-    ctx: CanvasRenderingContext2D,
-    g: Extract<Graphic, { type: "counter" }>,
-    text: string,
-    ph: GraphicPhase,
-    /** Size of the number above it. */
-    numberPx: number,
-  ) {
-    const { accentFont: font, pace } = this.stage.theme;
-    const e = entrance(pace, pace === "still" ? ph.s : ph.s - 0.12);
-    const alpha = e.opacity * (1 - ph.exit);
-    if (alpha <= 0) return;
-    const block = this.cache.get(g.id, "label", () => {
-      // Within the frame around the number, and small beside it.
-      const w = Math.max(0.3, 2 * Math.min(g.x, 1 - g.x) - 0.08) * this.W;
-      const maxPx = sizeForXHeight(ctx, font, Math.max(0.24 * numberPx, 0.012 * this.H));
-      const o = { maxPx, tracking: 0, leading: 1.05, maxLines: 2, align: "center" as const };
-      return fitText(ctx, text, font, { w, h: 3 * maxPx }, o);
-    });
-    const top = g.y * this.H + 0.62 * numberPx + e.dy * block.fontPx;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    const shadow = { cache: this.cache, id: g.id };
-    drawBlock(ctx, block, g.x * this.W - block.w / 2, top, { font, tracking: 0, fill: g.color, shadow });
-    ctx.restore();
+    if (g.label) drawCounterLabel(ctx, g, g.label, ph, px, this.stage);
   }
 
   /** Word that pops with an overshoot, slightly tilted, and shrinks away. */
@@ -822,9 +794,17 @@ export class GraphicsPainter {
       const figure = l.accent && l.words.length === 1 && /^\d/.test(l.words[0]?.text ?? "");
       const cap = base * (l.accent ? (side ? 0.2 : 0.3) * (figure ? 1.4 : 1) : side ? 0.095 : 0.14);
       const blocks = l.words.find((w) => w.count !== undefined && w.count <= TITLE_BLOCKS);
-      return { line: l, px: Math.min(cap, blockW / Math.max(unit, 0.01)), unit, blocks };
+      const px = Math.min(cap, blockW / Math.max(unit, 0.01));
+      let drop = 0;
+      if (this.theme && blocks) {
+        // The blocks go lower than the line when the figure does (a comma, in most fonts).
+        const { display } = this.theme;
+        const low = capHeight(ctx, display, px) / 2 + extents(ctx, [text], display, px).down;
+        drop = Math.max(0, low + 0.07 * px - (px * lead) / 2);
+      }
+      return { line: l, px, unit, blocks, drop };
     });
-    const rowH = (r: (typeof rows)[number]) => r.px * (lead + (r.blocks ? 0.3 : 0));
+    const rowH = (r: (typeof rows)[number]) => r.px * (lead + (r.blocks ? 0.3 : 0)) + r.drop;
     const height = rows.reduce((s, r) => s + rowH(r), 0);
     const fit = Math.min(1, blockH / height);
     const cx = side ? (right ? 0.755 : 0.245) * W : 0.5 * W;
@@ -841,8 +821,7 @@ export class GraphicsPainter {
       const mid = y + lineH / 2;
       const w0 = r.unit * r.px;
       const left = side ? -blockW / 2 : -w0 / 2;
-      ctx.font = this.font(r.px);
-      const space = ctx.measureText(" ").width + 2 * (this.theme?.tracking ?? 0) * r.px;
+      const space = this.width(ctx, " ", r.px) + 2 * (this.theme?.tracking ?? 0) * r.px;
       let x = left;
       let lastS = 0;
       for (const w of r.line.words) {
@@ -852,15 +831,7 @@ export class GraphicsPainter {
         if (this.theme) {
           const fill = r.line.accent ? g.accent : g.color;
           const baseline = mid + capHeight(ctx, this.theme.display, r.px) / 2;
-          drawWord(
-            ctx,
-            this.stage,
-            g.id,
-            w,
-            s,
-            { x, baseline, width, px: r.px },
-            { fill, alpha, shadow: side },
-          );
+          drawWord(ctx, this.stage, g, w, s, { x, baseline, width, px: r.px }, { fill, alpha, shadow: side });
         } else if (s > 0) {
           const p = s / TITLE_WORD_S;
           const label = wordText(w, s, this.language);
@@ -890,7 +861,8 @@ export class GraphicsPainter {
       }
       if (r.blocks) {
         const bw = Math.max(w0, blockW * 0.8);
-        this.titleBlocks(ctx, g, r.blocks, ph, side ? left : -bw / 2, y + lineH, bw, r.px * 0.16, alpha);
+        const top = y + lineH + r.drop;
+        this.titleBlocks(ctx, g, r.blocks, ph, side ? left : -bw / 2, top, bw, r.px * 0.16, alpha);
       } else if (r.line.accent && r.line === g.lines.findLast((l) => l.accent)) {
         // The accent is underlined in one stroke once it has been said.
         const bar = ease("ease-out-cubic", (ph.s - lastS - TITLE_WORD_S * 0.7) / 0.3);

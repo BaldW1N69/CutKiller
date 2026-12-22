@@ -5,8 +5,9 @@ import { parseEdl, TITLE_OVER_BOX } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { createCanvas } from "canvas";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { counterValue, formatCount, GraphicsPainter, graphicPhase } from "../src";
+import { BlockCache } from "../src/motion/kit";
 import { renderVideo } from "../src/video";
 import { legacyFrames, rasterizer } from "./legacy-frames";
 import reference from "./legacy-frames.json" with { type: "json" };
@@ -277,14 +278,14 @@ describe("an EDL without theme nor language", () => {
 
 const registry = await PresetRegistry.load();
 
-/** Pixels of one graphic over a plain picture, with an output theme and language. */
+/** Pixels of one graphic, or several, over a plain picture, with an output theme and language. */
 const shot = (
-  graphic: object,
+  graphic: object | object[],
   t: number,
   o: { theme?: string; language?: string; W?: number; H?: number; bg?: string } = {},
 ) => {
   const { W = 270, H = 480, bg = "#48607A" } = o;
-  const raw = input([{ id: "g", fromFrame: 0, toFrame: 90, ...graphic }]);
+  const raw = input([graphic].flat().map((g) => ({ id: "g", fromFrame: 0, toFrame: 90, ...g })));
   const parsed = parseEdl({
     ...raw,
     output: {
@@ -306,6 +307,21 @@ const shot = (
 };
 const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
   Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+
+/** Bounds and count of the pixels a test picks, in a picture `W` wide. */
+const boundsOf = (data: Uint8ClampedArray, W: number, pred: (r: number, g: number, b: number) => boolean) => {
+  const b = { x0: W, y0: data.length / 4 / W, x1: -1, y1: -1, n: 0 };
+  for (let i = 0; i < data.length; i += 4) {
+    if (!pred(data[i] as number, data[i + 1] as number, data[i + 2] as number)) continue;
+    const [x, y] = [(i / 4) % W, Math.floor(i / 4 / W)];
+    b.x0 = Math.min(b.x0, x);
+    b.x1 = Math.max(b.x1, x);
+    b.y0 = Math.min(b.y0, y);
+    b.y1 = Math.max(b.y1, y);
+    b.n++;
+  }
+  return b;
+};
 
 const THEMES = ["magazine@1", "minimal@1", "cinema@1", "cinema-bold@1"];
 const yellow = (r: number, g: number, b: number) => r > 200 && g > 170 && b < 130;
@@ -349,6 +365,138 @@ describe("graphics in a theme", () => {
       expect(painted(labelled(0, 0, 270, 192), green), theme).toBe(0);
       expect(painted(shot(g, 80, o)(0, 192, 270, 480), green), theme).toBe(0);
     }
+  });
+
+  it("keeps that label in the frame when the number stands near an edge", () => {
+    const g = { type: "counter", to: 8, y: 0.4, color: "#00FF00", accent: "#FFE14D" };
+    const green = (r: number, gg: number, b: number) => gg > 150 && r < 120 && b < 120;
+    for (const [W, H] of [
+      [270, 480],
+      [480, 270],
+    ] as const)
+      for (const theme of [undefined, ...THEMES])
+        for (const label of ["élèves par an", "kilomètres parcourus en un an par jour"]) {
+          const at = (x: number) =>
+            boundsOf(
+              shot({ ...g, x, label }, 80, { W, H, bg: "#000000", ...(theme && { theme }) })(),
+              W,
+              green,
+            );
+          const centre = at(0.5);
+          expect(centre.n).toBeGreaterThan(60);
+          for (const x of [0, 0.05, 0.2, 0.8, 0.95, 1]) {
+            const b = at(x);
+            const name = `${theme} ${W}x${H} x=${x}`;
+            expect(b.x0, name).toBeGreaterThanOrEqual(0.02 * W);
+            expect(b.x1, name).toBeLessThanOrEqual(0.98 * W);
+          }
+          // Under the number, and not at the middle of the frame, as long as there is room.
+          expect(at(0.05).x0).toBeLessThanOrEqual(centre.x0);
+        }
+  });
+
+  it("writes that label at half the size of the number at least", () => {
+    const g = { type: "counter", to: 8, y: 0.4, sizeRel: 0.075, color: "#00FF00", accent: "#FF00FF" };
+    const [W, H] = [540, 960];
+    const green = (r: number, gg: number, b: number) => gg > 150 && r < 100 && b < 100;
+    const pink = (r: number, gg: number, b: number) => r > 150 && b > 150 && gg < 100;
+    for (const theme of [undefined, ...THEMES]) {
+      const o = { W, H, bg: "#000000", ...(theme && { theme }) };
+      const px = shot({ ...g, label: "HE" }, 80, o)();
+      const [number, label] = [boundsOf(px, W, pink), boundsOf(px, W, green)];
+      const ratio = (label.y1 - label.y0) / (number.y1 - number.y0);
+      expect(ratio, theme).toBeGreaterThan(0.45);
+      expect(ratio, theme).toBeLessThan(0.7);
+      expect(label.y0, theme).toBeGreaterThan(number.y1);
+    }
+  });
+
+  it("centres the words of a title on their line, over the whole shot and beside the speaker", () => {
+    const lines = [{ words: [{ text: "HEURE", fromFrame: 0 }] }];
+    const green = (r: number, gg: number, b: number) => gg > 180 && r < 120 && b < 120;
+    const [W, H] = [960, 540];
+    for (const theme of THEMES)
+      for (const [style, y] of [
+        ["full", 0.5],
+        ["side", 0.4],
+      ] as const) {
+        const g = { type: "title", style, y, x: 0.76, color: "#00FF00", accent: "#FF00FF", lines };
+        const b = boundsOf(shot(g, 45, { W, H, theme })(), W, green);
+        expect(b.n).toBeGreaterThan(300);
+        // Capitals and nothing else: their middle is that of the line.
+        expect(Math.abs((b.y0 + b.y1 + 1) / 2 - y * H), `${theme} ${style}`).toBeLessThanOrEqual(1.5);
+      }
+  });
+
+  it("keeps the blocks of a quantity clear of its figure, comma included", () => {
+    const lines = [{ accent: true, words: [{ text: "8,5", fromFrame: 0, count: 8.5 }] }];
+    const [W, H] = [960, 540];
+    for (const theme of THEMES)
+      for (const style of ["full", "side"]) {
+        const g = { type: "title", style, x: 0.76, y: 0.5, accent: "#FFE14D", lines };
+        const px = shot(g, 60, { W, H, theme })();
+        const rows = Array.from(
+          { length: H },
+          (_, y) => painted(px.subarray(y * W * 4, (y + 1) * W * 4), yellow) > 0,
+        );
+        // The figure, then the blocks: two bands of the accent colour, a gap between them.
+        expect(rows.filter((on, y) => on && !rows[y - 1]).length, `${theme} ${style}`).toBe(2);
+      }
+  });
+
+  describe("two graphics with the same id", () => {
+    const over = (text: string, y: number, extra: object = {}) => ({
+      type: "title",
+      style: "over",
+      box: { x: 0.1, y, w: 0.8, h: 0.2 },
+      lines: [{ accent: true, words: [{ text, fromFrame: 0 }] }],
+      ...extra,
+    });
+    const counter = (label: string, y: number) => ({ type: "counter", to: 8, label, y });
+
+    it("each draw their own words", () => {
+      for (const [a, b] of [
+        [over("Oui", 0.1), over("Jamais", 0.6)],
+        [counter("ans", 0.2), counter("kilomètres", 0.7)],
+      ] as const) {
+        const o = { theme: "cinema@1" };
+        const twins = shot([a, b], 45, o)();
+        const apart = shot([a, { ...b, id: "h" }], 45, o)();
+        expect(same(twins, apart), a.type).toBe(true);
+      }
+    });
+
+    it("keep what each has made while the other is off screen", () => {
+      const later = { fromFrame: 90, toFrame: 119, lines: [{ words: [{ text: "Non", fromFrame: 90 }] }] };
+      const parsed = base([
+        { id: "g", fromFrame: 0, toFrame: 60, ...over("Oui", 0.1) },
+        { id: "g", ...over("Non", 0.6, later) },
+      ]);
+      const get = BlockCache.prototype.get;
+      let made = 0;
+      const spy = vi.spyOn(BlockCache.prototype, "get").mockImplementation(function (
+        this: BlockCache,
+        owner,
+        key,
+        make,
+      ) {
+        return get.call(this, owner, key, () => {
+          made++;
+          return make();
+        });
+      });
+      try {
+        const painter = new GraphicsPainter(parsed, 108, 192, themeOf(registry, "cinema@1"));
+        const ctx = createCanvas(108, 192).getContext("2d");
+        painter.draw(ctx, 30);
+        const first = made;
+        expect(first).toBeGreaterThan(0);
+        painter.draw(ctx, 31);
+        expect(made).toBe(first);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   it("writes numbers in the language spoken: counters, and titles that count", () => {
@@ -477,6 +625,35 @@ describe("a title over the shot", () => {
     // Wider than tall, and past the word on both sides.
     expect(circle.x1 - circle.x0).toBeGreaterThan(line.x1 - line.x0);
     expect(circle.y1 - circle.y0).toBeGreaterThan(line.y1 - line.y0);
+  });
+
+  it("never writes in dark ink where the highlighter has not been yet", () => {
+    const words = [
+      { text: "Trois", fromFrame: 0 },
+      { text: "jours", fromFrame: 3 },
+      { text: "gagnés", fromFrame: 12 },
+    ];
+    const g = {
+      ...over({ mark: "highlight", accent: "#FFE14D", box: { x: 0.1, y: 0.3, w: 0.8, h: 0.3 } }),
+      lines: [{ accent: true, words }],
+    };
+    const [W, H] = [480, 270];
+    const dark = (r: number, gg: number, b: number) => r < 0x50 && gg < 0x50 && b < 0x50;
+    for (const theme of [undefined, ...THEMES]) {
+      let most = 0;
+      for (let t = 0; t <= 30; t++) {
+        const px = shot(g, t, { W, H, bg: "#909090", ...(theme && { theme }) })();
+        const [ink, mark] = [boundsOf(px, W, dark), boundsOf(px, W, yellow)];
+        most = Math.max(most, ink.n);
+        if (ink.n === 0) continue;
+        const name = `${theme} t=${t}`;
+        expect(ink.x0, name).toBeGreaterThan(mark.x0);
+        expect(ink.x1, name).toBeLessThanOrEqual(mark.x1 + 1);
+        expect(ink.y0, name).toBeGreaterThan(mark.y0);
+        expect(ink.y1, name).toBeLessThan(mark.y1);
+      }
+      expect(most, theme).toBeGreaterThan(500);
+    }
   });
 
   it("only marks the accent by default in a theme that has a marker", () => {

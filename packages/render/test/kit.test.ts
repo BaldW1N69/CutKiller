@@ -6,15 +6,20 @@ import { formatCount } from "../src";
 import {
   BlockCache,
   blockAt,
+  capHeight,
+  drawBlock,
+  drawLive,
   drawText,
   entrance,
   fitText,
+  fontCss,
   formatNumber,
   marker,
   panel,
   registerFonts,
   SHADOW_PAD,
   shadowOf,
+  sizeForXHeight,
   strokeReveal,
   textWidth,
 } from "../src/motion/kit";
@@ -192,14 +197,144 @@ describe("text", () => {
   });
 });
 
+describe("a context somebody else has used", () => {
+  /** Everything a drawing before may have left behind. */
+  const used = (ctx: CanvasRenderingContext2D) => {
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+    ctx.font = "italic 7px serif";
+    ctx.fillStyle = "#123456";
+    return ctx;
+  };
+  const o = { maxPx: 60, tracking: 0.02, leading: 1.1, maxLines: 3 };
+
+  it("measures the same, whatever its baseline, alignment, font, opacity and transform", () => {
+    const measures: Record<string, (ctx: CanvasRenderingContext2D) => unknown> = {
+      capHeight: (ctx) => capHeight(ctx, inter, 61),
+      sizeForXHeight: (ctx) => sizeForXHeight(ctx, inter, 30),
+      textWidth: (ctx) => textWidth(ctx, "Été gâché", inter, 61, 0.02),
+      blockAt: (ctx) => blockAt(ctx, "Été gâché", inter, 61, 0.02),
+      fitText: (ctx) => fitText(ctx, "Été gâché jamais", inter, { w: 200, h: 200 }, o),
+    };
+    for (const [name, measure] of Object.entries(measures)) {
+      const fresh = measure(canvas(10, 10));
+      const ctx = used(canvas(10, 10));
+      ctx.globalAlpha = 0.3;
+      ctx.scale(0.37, 0.37);
+      ctx.rotate(0.2);
+      expect(measure(ctx), name).toEqual(fresh);
+      expect([ctx.textBaseline, ctx.textAlign, ctx.font], name).toEqual([
+        "middle",
+        "right",
+        "italic 7px serif",
+      ]);
+    }
+    // A capital stands on its baseline: about 0.73 of the size in Inter.
+    expect(capHeight(used(canvas(10, 10)), inter, 100)).toBeCloseTo(73, -0.5);
+  });
+
+  it("draws the same, and is left as it was", () => {
+    const style = { font: inter, tracking: 0.02, fill: "#ffffff" };
+    const block = blockAt(canvas(1, 1), "Été", inter, 40, 0.02);
+    const draws: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
+      drawText: (ctx) => drawText(ctx, "Été", 40, 60, { ...style, px: 40 }),
+      drawBlock: (ctx) =>
+        drawBlock(ctx, block, 40, 30, { ...style, shadow: { cache: new BlockCache(), owner: {} } }),
+      drawLive: (ctx) =>
+        drawLive(ctx, "12", 40, 60, { ...style, px: 40, shadow: { cache: new BlockCache(), owner: {} } }),
+    };
+    for (const [name, draw] of Object.entries(draws)) {
+      const after = pixels((ctx) => {
+        draw(used(ctx));
+        expect([ctx.textBaseline, ctx.textAlign, ctx.font, ctx.fillStyle], name).toEqual([
+          "middle",
+          "right",
+          "italic 7px serif",
+          "#123456",
+        ]);
+      });
+      expect(after.equals(pixels(draw)), name).toBe(true);
+    }
+  });
+});
+
+describe("a text without room", () => {
+  const o = { maxPx: 40, tracking: 0.02, leading: 1, maxLines: 2 };
+
+  it("comes back whole at the smallest size, never huge nor in a font that does not exist", () => {
+    const ctx = canvas(10, 10);
+    for (const area of [
+      { w: 0, h: 100 },
+      { w: -50, h: 100 },
+      { w: 100, h: 0 },
+      { w: 100, h: -50 },
+      { w: 0, h: 0 },
+      { w: Number.NaN, h: 100 },
+    ]) {
+      const block = fitText(ctx, "trois petits mots", inter, area, o);
+      const name = JSON.stringify(area);
+      expect(block.fontPx, name).toBe(1);
+      expect(block.lines.map((l) => l.text).join(" "), name).toBe("trois petits mots");
+      expect(block.w, name).toBeLessThan(20);
+      expect(block.h, name).toBeLessThan(10);
+    }
+  });
+
+  it("holds a size of zero or less at the smallest one", () => {
+    const ctx = canvas(10, 10);
+    for (const maxPx of [0, -40, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const block = fitText(ctx, "mot", inter, { w: 100, h: 100 }, { ...o, maxPx });
+      expect(block.fontPx, `${maxPx}`).toBe(1);
+      expect(blockAt(ctx, "mot", inter, maxPx, 0).fontPx, `${maxPx}`).toBe(1);
+      expect(fontCss(inter, maxPx), `${maxPx}`).toMatch(/ [\d.]*[1-9][\d.]*px /);
+    }
+    expect(shadowOf(blockAt(ctx, "mot", inter, -40, 0), inter).width).toBeLessThan(20);
+  });
+});
+
+describe("fonts", () => {
+  it("knows a file by its path, whatever name a theme gives it", () => {
+    const renamed = { ...inter, family: "Autre nom", weight: 400 };
+    const width = textWidth(canvas(1, 1), "Mesure", inter, 60, 0);
+    registerFonts([renamed]);
+    expect(fontCss(renamed, 60)).toBe(fontCss(inter, 60));
+    expect(textWidth(canvas(1, 1), "Mesure", renamed, 60, 0)).toBe(width);
+    expect(textWidth(canvas(1, 1), "Mesure", inter, 60, 0)).toBe(width);
+  });
+
+  it("tells two files of the same name apart", () => {
+    const [a, b] = [inter, fonts.find((f) => f.family !== inter.family)] as [FontRef, FontRef];
+    expect(fontCss({ ...b, family: a.family, weight: a.weight, italic: a.italic }, 60)).not.toBe(
+      fontCss(a, 60),
+    );
+  });
+});
+
 describe("what is kept between frames", () => {
   it("is made once per graphic, until the graphic leaves", () => {
     const cache = new BlockCache();
     let made = 0;
-    const get = (id: string) => cache.get(id, "shadow", () => ++made);
-    expect([get("a"), get("a"), get("b")]).toEqual([1, 1, 2]);
-    cache.forget("a");
-    expect([get("b"), get("a")]).toEqual([2, 3]);
+    // Two graphics may bear the same id: they are told apart all the same.
+    const [a, b] = [{ id: "g" }, { id: "g" }];
+    const get = (owner: object) => cache.get(owner, "shadow", () => ++made);
+    expect([get(a), get(a), get(b)]).toEqual([1, 1, 2]);
+    cache.forget(a);
+    expect([get(b), get(a)]).toEqual([2, 3]);
+  });
+
+  it("tells apart two blocks of the same words set otherwise", () => {
+    const o = { maxPx: 30, tracking: 0, leading: 1, maxLines: 2 };
+    const area = { w: 130, h: 90 };
+    const set = (align: "left" | "center", leading: number) =>
+      fitText(canvas(1, 1), "Longue ligne ici", inter, area, { ...o, align, leading });
+    const shadow = { cache: new BlockCache(), owner: {} };
+    const draw = (block: ReturnType<typeof set>, s: typeof shadow) =>
+      pixels((ctx) => drawBlock(ctx, block, 30, 5, { font: inter, tracking: 0, fill: "#fff", shadow: s }));
+    draw(set("left", 1), shadow);
+    for (const block of [set("center", 1), set("left", 1.3)]) {
+      expect(block.lines.length).toBe(2);
+      expect(draw(block, shadow).equals(draw(block, { cache: new BlockCache(), owner: {} }))).toBe(true);
+    }
   });
 });
 

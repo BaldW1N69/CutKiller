@@ -16,10 +16,18 @@ export const ease = (name: NamedEase, p: number) => easeProgress(name, clamp01(p
 
 // ---------------------------------------------------------------- fonts
 
-const registered = new Set<string>();
+/** Smallest size (px) a text is set at: too small to read, but still a size. */
+export const MIN_PX = 1;
+/** A size a font can be set at, whatever was computed. */
+const sound = (px: number, min = MIN_PX) => (px > min && Number.isFinite(px) ? px : min);
+
+/** Fonts the canvas knows, by file: the first description of a file is the one it goes by. */
+const registered = new Map<string, FontRef>();
+const pathOf = (f: FontRef) => resolve(ROOT, f.file);
+const faceOf = (f: FontRef) => registered.get(pathOf(f)) ?? f;
 
 /** A name of its own per file, so that no system font or other weight answers in its place. */
-const familyOf = (f: FontRef) => `CK ${f.family} ${f.weight}${f.italic ? " Italic" : ""} Graphics`;
+const familyOf = (f: FontRef) => `CK ${f.file.replace(/[^a-z0-9]+/gi, " ")} Graphics`;
 const styleOf = (f: FontRef) => (f.italic ? "italic" : "normal");
 
 /**
@@ -28,17 +36,18 @@ const styleOf = (f: FontRef) => (f.italic ? "italic" : "normal");
  */
 export function registerFonts(fonts: readonly FontRef[]): void {
   for (const f of fonts) {
-    const family = familyOf(f);
-    if (registered.has(family)) continue;
-    const path = resolve(ROOT, f.file);
+    const path = pathOf(f);
+    if (registered.has(path)) continue;
     if (!existsSync(path)) throw new Error(tr(`font not found: ${f.file}`, `police introuvable : ${f.file}`));
-    registerFont(path, { family, weight: String(f.weight), style: styleOf(f) });
-    registered.add(family);
+    registerFont(path, { family: familyOf(f), weight: String(f.weight), style: styleOf(f) });
+    registered.set(path, f);
   }
 }
 
-export const fontCss = (f: FontRef, px: number, decimals = 2) =>
-  `${styleOf(f)} ${f.weight} ${px.toFixed(decimals)}px "${familyOf(f)}"`;
+export function fontCss(font: FontRef, px: number, decimals = 2): string {
+  const f = faceOf(font);
+  return `${styleOf(f)} ${f.weight} ${sound(px, 10 ** -decimals).toFixed(decimals)}px "${familyOf(f)}"`;
+}
 
 // ---------------------------------------------------------------- text
 
@@ -47,7 +56,27 @@ const SEGMENTS = new Intl.Segmenter("und", { granularity: "grapheme" });
 const SPACED =
   /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Common}\p{Script=Inherited}]*$/u;
 
-/** Each grapheme and its x from the start of the text, kerning kept. Sets the context's font. */
+/**
+ * Measures with a font whatever the context was left with. A baseline moves the ascents, a
+ * transform rounds them otherwise: neither may reach a layout, which is kept between frames.
+ */
+function measuring<T>(
+  ctx: CanvasRenderingContext2D,
+  font: FontRef,
+  px: number,
+  read: (measure: (text: string) => ReturnType<CanvasRenderingContext2D["measureText"]>) => T,
+): T {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.font = fontCss(font, px);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const result = read((text) => ctx.measureText(text));
+  ctx.restore();
+  return result;
+}
+
+/** Each grapheme and its x from the start of the text, kerning kept. */
 function graphemes(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -55,13 +84,14 @@ function graphemes(
   px: number,
   tracking: number,
 ): { text: string; x: number }[] {
-  ctx.font = fontCss(font, px);
-  let prefix = "";
-  return [...SEGMENTS.segment(text)].map(({ segment }, i) => {
-    prefix += segment;
-    // Measured with its prefix: the pair it forms with the letter before it is in.
-    const x = ctx.measureText(prefix).width - ctx.measureText(segment).width;
-    return { text: segment, x: x + i * tracking * px };
+  return measuring(ctx, font, px, (measure) => {
+    let prefix = "";
+    return [...SEGMENTS.segment(text)].map(({ segment }, i) => {
+      prefix += segment;
+      // Measured with its prefix: the pair it forms with the letter before it is in.
+      const x = measure(prefix).width - measure(segment).width;
+      return { text: segment, x: x + i * tracking * px };
+    });
   });
 }
 
@@ -73,13 +103,15 @@ export function textWidth(
   px: number,
   tracking: number,
 ): number {
-  ctx.font = fontCss(font, px);
-  const natural = ctx.measureText(text).width;
+  const natural = measuring(ctx, font, px, (measure) => measure(text).width);
   if (tracking === 0 || !SPACED.test(text)) return natural;
   return natural + Math.max(0, [...SEGMENTS.segment(text)].length - 1) * tracking * px;
 }
 
-/** Text from x, on its baseline. */
+/**
+ * Text from x, on its baseline. The transform, opacity and shadow of the context apply, as to
+ * any drawing; its font, alignment, baseline and fill neither count nor change.
+ */
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -87,6 +119,7 @@ export function drawText(
   baseline: number,
   o: { font: FontRef; px: number; tracking: number; fill: string },
 ): void {
+  ctx.save();
   ctx.font = fontCss(o.font, o.px);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -94,18 +127,17 @@ export function drawText(
   if (o.tracking === 0 || !SPACED.test(text)) ctx.fillText(text, x, baseline);
   else
     for (const g of graphemes(ctx, text, o.font, o.px, o.tracking)) ctx.fillText(g.text, x + g.x, baseline);
+  ctx.restore();
 }
 
 /** Height of the capitals of a font at a size. */
 export function capHeight(ctx: CanvasRenderingContext2D, font: FontRef, px: number): number {
-  ctx.font = fontCss(font, px);
-  return ctx.measureText("H").actualBoundingBoxAscent;
+  return extents(ctx, ["H"], font, px).up;
 }
 
 /** Size at which a font's small letters are `height` tall: two fonts side by side look as large. */
 export function sizeForXHeight(ctx: CanvasRenderingContext2D, font: FontRef, height: number): number {
-  ctx.font = fontCss(font, 100);
-  return (height * 100) / ctx.measureText("x").actualBoundingBoxAscent;
+  return sound((height * 100) / extents(ctx, ["x"], font, 100).up);
 }
 
 /** Laid out lines, from the block's top left corner. */
@@ -116,29 +148,39 @@ export interface TextBlock {
   h: number;
 }
 
-/** Room above and below the baseline: that of accented capitals and descenders at least. */
-function extents(ctx: CanvasRenderingContext2D, lines: string[], font: FontRef, px: number) {
-  ctx.font = fontCss(font, px);
-  const all = ["ÉÂÇgjpq", ...lines].map((l) => ctx.measureText(l));
-  return {
-    up: Math.max(...all.map((m) => m.actualBoundingBoxAscent)),
-    down: Math.max(...all.map((m) => m.actualBoundingBoxDescent)),
-  };
+/** How far the ink of texts goes above and below their baseline, together. */
+export function extents(
+  ctx: CanvasRenderingContext2D,
+  texts: readonly string[],
+  font: FontRef,
+  px: number,
+): { up: number; down: number } {
+  return measuring(ctx, font, px, (measure) => {
+    const all = texts.map(measure);
+    return {
+      up: Math.max(...all.map((m) => m.actualBoundingBoxAscent)),
+      down: Math.max(...all.map((m) => m.actualBoundingBoxDescent)),
+    };
+  });
 }
+
+/** Room every block keeps around its lines, whatever they say: accented capitals and descenders. */
+const TALLEST = "ÉÂÇgjpq";
 
 function blockOf(
   ctx: CanvasRenderingContext2D,
   lines: string[],
   font: FontRef,
-  px: number,
+  size: number,
   tracking: number,
   leading: number,
   align: "left" | "center",
 ): TextBlock {
+  const px = sound(size);
   if (lines.length === 0) return { fontPx: px, lines: [], w: 0, h: 0 };
   const widths = lines.map((l) => textWidth(ctx, l, font, px, tracking));
   const w = Math.max(...widths);
-  const { up, down } = extents(ctx, lines, font, px);
+  const { up, down } = extents(ctx, [TALLEST, ...lines], font, px);
   return {
     fontPx: px,
     lines: lines.map((text, i) => {
@@ -164,6 +206,8 @@ export function blockAt(
 /**
  * Text wrapped at the largest size, `maxPx` at most, that fits the area in `maxLines`.
  * Words are never cut: a long one makes the whole text smaller. A no-break space holds.
+ * What cannot fit, or has no area at all, comes back whole at `MIN_PX`, past `maxLines` and
+ * the area if need be: unreadable, never over the picture.
  */
 export function fitText(
   ctx: CanvasRenderingContext2D,
@@ -175,22 +219,20 @@ export function fitText(
   const words = text.split(/[ \t\r\n]+/).filter(Boolean);
   const align = o.align ?? "left";
   if (words.length === 0) return blockOf(ctx, [], font, o.maxPx, o.tracking, o.leading, align);
-  for (let px = o.maxPx; ; ) {
+  const room = area.w > 0 ? area.w : 0;
+  for (let px = sound(o.maxPx); ; ) {
     const width = (s: string) => textWidth(ctx, s, font, px, o.tracking);
     const longest = Math.max(...words.map(width));
-    if (longest <= area.w) {
-      const lines: string[] = [];
-      for (const word of words) {
-        const last = lines.at(-1);
-        if (last !== undefined && width(`${last} ${word}`) <= area.w)
-          lines[lines.length - 1] = `${last} ${word}`;
-        else lines.push(word);
-      }
-      const block = blockOf(ctx, lines, font, px, o.tracking, o.leading, align);
-      if ((lines.length <= o.maxLines && block.h <= area.h) || px <= 1) return block;
-      px *= 0.96;
-    } else if (px <= 1) return blockOf(ctx, words, font, px, o.tracking, o.leading, align);
-    else px *= Math.min(0.99, area.w / longest);
+    const lines: string[] = [];
+    for (const word of words) {
+      const last = lines.at(-1);
+      if (last !== undefined && width(`${last} ${word}`) <= room) lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    const block = blockOf(ctx, lines, font, px, o.tracking, o.leading, align);
+    const fits = longest <= room && lines.length <= o.maxLines && block.h <= area.h;
+    if (fits || px <= MIN_PX) return block;
+    px = sound(px * (longest > room ? Math.min(0.99, room / longest) : 0.96));
   }
 }
 
@@ -223,30 +265,51 @@ export function shadowOf(block: TextBlock, font: FontRef, tracking = 0): Canvas 
   return canvas;
 }
 
-/** What is made once for a graphic (layouts, blurred shadows) and kept while it is on screen. */
+/**
+ * What is made once for a graphic (layouts, blurred shadows) and kept while it is on screen.
+ * It belongs to the graphic itself, not to its id: two graphics may bear the same one.
+ */
 export class BlockCache {
-  private readonly kept = new Map<string, Map<string, unknown>>();
+  private readonly kept = new Map<object, Map<string, unknown>>();
 
-  get<T>(id: string, key: string, make: () => T): T {
-    let own = this.kept.get(id);
+  get<T>(owner: object, key: string, make: () => T): T {
+    let own = this.kept.get(owner);
     if (!own) {
       own = new Map();
-      this.kept.set(id, own);
+      this.kept.set(owner, own);
     }
     if (!own.has(key)) own.set(key, make());
     return own.get(key) as T;
   }
 
   /** Drops what was kept for a graphic that has left the screen. */
-  forget(id: string): void {
-    this.kept.delete(id);
+  forget(owner: object): void {
+    this.kept.delete(owner);
   }
 }
 
 /** Where a text gets its shadow from: the cache, and the graphic it belongs to. */
 export interface Shadowed {
   cache: BlockCache;
-  id: string;
+  owner: object;
+  /** Laid this many times (1): twice holds thin letters on a light picture. */
+  times?: number;
+}
+
+/** Lays the shadow of a block whose top left corner is at (x, y). */
+function castShadow(
+  ctx: CanvasRenderingContext2D,
+  block: TextBlock,
+  x: number,
+  y: number,
+  o: { font: FontRef; tracking: number; shadow: Shadowed },
+): void {
+  // All that the picture depends on: the same words centred or further apart are another one.
+  const lines = block.lines.map((l) => [l.text, l.x, l.baseline]);
+  const key = JSON.stringify(["shadow", o.font.file, block.fontPx, o.tracking, block.w, block.h, lines]);
+  const canvas = o.shadow.cache.get(o.shadow.owner, key, () => shadowOf(block, o.font, o.tracking));
+  const pad = Math.ceil(SHADOW_PAD * block.fontPx);
+  for (let i = 0; i < (o.shadow.times ?? 1); i++) ctx.drawImage(canvas, x - pad, y - pad);
 }
 
 /** A block at (x, y), its top left corner, over its soft shadow when one is asked for. */
@@ -257,17 +320,9 @@ export function drawBlock(
   y: number,
   o: { font: FontRef; tracking: number; fill: string; shadow?: Shadowed },
 ): void {
-  const px = block.fontPx;
-  if (o.shadow) {
-    const key = [o.font.file, px, o.tracking, ...block.lines.map((l) => l.text)].join("|");
-    const pad = Math.ceil(SHADOW_PAD * px);
-    ctx.drawImage(
-      o.shadow.cache.get(o.shadow.id, key, () => shadowOf(block, o.font, o.tracking)),
-      x - pad,
-      y - pad,
-    );
-  }
-  for (const l of block.lines) drawText(ctx, l.text, x + l.x, y + l.baseline, { ...o, px });
+  const { shadow } = o;
+  if (shadow) castShadow(ctx, block, x, y, { ...o, shadow });
+  for (const l of block.lines) drawText(ctx, l.text, x + l.x, y + l.baseline, { ...o, px: block.fontPx });
 }
 
 /**
@@ -286,13 +341,8 @@ export function drawLive(
     for (const g of graphemes(ctx, text, o.font, o.px, o.tracking)) {
       if (!g.text.trim()) continue;
       const block = blockAt(ctx, g.text, o.font, o.px, 0);
-      const pad = Math.ceil(SHADOW_PAD * o.px);
-      const key = [o.font.file, o.px, "live", g.text].join("|");
-      ctx.drawImage(
-        shadow.cache.get(shadow.id, key, () => shadowOf(block, o.font)),
-        x + g.x - pad,
-        baseline - (block.lines[0]?.baseline ?? 0) - pad,
-      );
+      const top = baseline - (block.lines[0]?.baseline ?? 0);
+      castShadow(ctx, block, x + g.x, top, { font: o.font, tracking: 0, shadow });
     }
   drawText(ctx, text, x, baseline, o);
 }
@@ -380,6 +430,29 @@ export const MARK_ROOM: Record<MarkKind, { side: number; up: number; down: numbe
   circle: { side: 0.45, up: 0.36, down: 0.36 },
 };
 
+/**
+ * Restricts drawing to what the first `p` of a highlighter covers: the shape of its stroke,
+ * and that of the ink on it, which must never stand on the bare picture.
+ */
+export function clipHighlight(ctx: CanvasRenderingContext2D, box: Box, p: number, seed: number): void {
+  const random = rng(seed);
+  const off = (amount: number) => (random() * 2 - 1) * amount * box.h;
+  const { x, y, w, h } = box;
+  const [x0, x1] = [x - 0.13 * h + off(0.02), x + w + 0.13 * h + off(0.02)];
+  const [top, bottom] = [y - 0.09 * h, y + h + 0.09 * h];
+  const corners = [off(0.03), off(0.03), off(0.03), off(0.03)] as [number, number, number, number];
+  ctx.beginPath();
+  ctx.rect(x0 - h, top - h, h + (x1 - x0) * clamp01(p) + (p > 0.999 ? h : 0), bottom - top + 2 * h);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(x0, top + corners[0]);
+  ctx.lineTo(x1 + 0.05 * h, top + corners[1]);
+  ctx.lineTo(x1 - 0.05 * h, bottom + corners[2]);
+  ctx.lineTo(x0 - 0.05 * h, bottom + corners[3]);
+  ctx.closePath();
+  ctx.clip();
+}
+
 /** Hand-drawn mark on a box, drawn from left to right (`p` 0 → 1); a seed, a hand. */
 export function marker(
   ctx: CanvasRenderingContext2D,
@@ -390,29 +463,18 @@ export function marker(
   color: string,
 ): void {
   if (p <= 0) return;
-  const random = rng(seed);
-  /** A small gap either way, in box heights. */
-  const off = (amount: number) => (random() * 2 - 1) * amount * box.h;
   const { x, y, w, h } = box;
   if (kind === "highlight") {
-    const [x0, x1] = [x - 0.13 * h + off(0.02), x + w + 0.13 * h + off(0.02)];
-    const [top, bottom] = [y - 0.09 * h, y + h + 0.09 * h];
-    const corners = [off(0.03), off(0.03), off(0.03), off(0.03)] as [number, number, number, number];
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(x0 - h, top - h, h + (x1 - x0) * clamp01(p) + (p >= 1 ? h : 0), bottom - top + 2 * h);
-    ctx.clip();
+    clipHighlight(ctx, box, p, seed);
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x0, top + corners[0]);
-    ctx.lineTo(x1 + 0.05 * h, top + corners[1]);
-    ctx.lineTo(x1 - 0.05 * h, bottom + corners[2]);
-    ctx.lineTo(x0 - 0.05 * h, bottom + corners[3]);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(x - h, y - h, w + 2 * h, 3 * h);
     ctx.restore();
     return;
   }
+  const random = rng(seed);
+  /** A small gap either way, in box heights. */
+  const off = (amount: number) => (random() * 2 - 1) * amount * h;
   const n = 72;
   const at = Array.from({ length: n + 1 }, (_, i) => i / n);
   if (kind === "underline") {
