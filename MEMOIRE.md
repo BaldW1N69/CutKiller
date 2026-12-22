@@ -111,18 +111,20 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
   |---|---|---|
   | **Motion Canvas** | MIT | **Retenu** pour les scènes animées complexes (explainers, schémas, code, maths) rendues avec transparence puis posées en calque. À préférer à Remotion, dont la licence est payante pour les entreprises de plus de 3 personnes. |
   | **pyannote-audio** | MIT (code) ; modèle `community-1` sur Hugging Face à conditions à accepter | **Retenu** : diarisation (qui parle quand) pour podcasts et interviews : recadrage sur la personne qui parle, sous-titres par locuteur. Demande un `HF_TOKEN` (pas encore fourni) et torch ≥ 2.11. |
-  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non copié dans le dépôt (en discussion via HyperFrames, voir plus bas) : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
+  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non copié dans le dépôt : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
   | **onetake** | PolyForm Noncommercial | Non intégré (interdit en usage commercial sans licence Pro à 79 $). Méthodes réutilisables en les réécrivant : continuité entre plans, caméra qui « chasse » le sujet, contrôle de lisibilité, carte de la musique. |
   | **openui** | MIT | Non intégré : framework d'interface générative pour chat, sans usage vidéo direct. |
   | **PySceneDetect** | BSD-3 | **Retenu (paquet pip `scenedetect`, pas de copie du code)** : découpe des rushs en plans (aujourd'hui seul le filtre `scene` de FFmpeg sert, en QA de référence) pour choisir des B-roll sans couper en plein plan et caler les coupes sur le beat. |
   | **OpenCV 5** | Apache-2.0 | Déjà dépendance des workers (`opencv-python-headless`, visages YuNet). À exploiter : suivi d'objet et suivi plan (homographie) pour accrocher texte ou écran à un objet filmé (style khan.ayan9). Pas besoin du code source. |
   | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
   | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
+  | **Theatre.js** (reçu le 2026-12-22) | cœur Apache-2.0, éditeur visuel **AGPL-3.0** | Écarté : son intérêt est l'éditeur ; le cœur double nos courbes et ressorts. |
+  | **awesome-motion-animation** (reçu le 2026-12-22) | liste CC BY 4.0 | 47 liens, pas de code. En ressort **Lottie** via `@lottiefiles/dotlottie-web` (MIT, 5,7 Mo) : essayé dans Node, transparent, mêmes images à chaque rendu, 2,7 ms/image en 600×600, sans navigateur. Proposé en option ; licence de chaque animation à vérifier. |
 
 - **Briques open source évaluées le 2026-12-22** (licences lues à la source ; rien n'est encore installé ni mesuré) :
   | Besoin | À utiliser | Écarté |
   |---|---|---|
-  | Motion design | **HyperFrames** (Apache-2.0, `npx hyperframes`, Node 22.19+) : 452 blocs et composants HTML, dont **142 seulement** à contenu modifiable en format libre ou vertical, rendu transparent (`webm`, `mov` ProRes 4444). **415 des 452 utilisent GSAP** : gratuit, usage commercial compris, mais pas open source et interdit dans un éditeur visuel d'animations sans code concurrent de Webflow. Donc ne jamais copier GSAP ni ces blocs dans le dépôt. Télémétrie active par défaut : la couper (`DO_NOT_TRACK`) | Remotion (payant au-delà de 3 personnes), `lottie` Python (AGPL) |
+  | Motion design | **Notre moteur (décidé, § 6).** Abandonné : HyperFrames (Apache-2.0, `npx hyperframes`, Node 22.19+) : 452 blocs et composants HTML, dont **142 seulement** à contenu modifiable en format libre ou vertical, rendu transparent (`webm`, `mov` ProRes 4444). **415 des 452 utilisent GSAP** : gratuit, usage commercial compris, mais pas open source et interdit dans un éditeur visuel d'animations sans code concurrent de Webflow. Donc ne jamais copier GSAP ni ces blocs dans le dépôt. Télémétrie active par défaut : la couper (`DO_NOT_TRACK`) | Remotion (payant au-delà de 3 personnes), `lottie` Python (AGPL) |
   | Détourage | **BiRefNet_lite** (MIT, 178 Mo), **BEN2** base (MIT, 381 Mo), **SAM 2** (Apache-2.0) pour suivre le même sujet d'une image à l'autre | MatAnyone (licence S-Lab), SAM 3 (licence Meta), CorridorKey (CC BY-NC-SA + conditions) |
   | Suivi de points | OpenCV (déjà là), puis **TAPIR / TAPNext** (Apache-2.0, poids compris) | CoTracker (CC BY-NC) |
   | Ralenti fluide | **Practical-RIFE** ou `rife-ncnn-vulkan` (MIT) | — |
@@ -150,13 +152,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
 > fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
 > (8) émission et réactions.
-> **Chantier 1 : design validé** (`docs/superpowers/specs/2026-12-22-motion-design-mixte-design.md`), **plan écrit**
-> (`docs/superpowers/plans/2026-12-22-motion-design-mixte.md`) et **validé** avec ses 3 ajouts
-> (thème `cinema`, modèle `title`, transition `flash-invert`) ; exécution par sous-agents, arrêt vers l'utilisateur si la tâche 1 échoue.
-> **Tâche 1 faite (mesures : `docs/research/hyperframes-mesures.md`), chantier ARRÊTÉ en attente de la décision de l'utilisateur** : HyperFrames passe
-> la transparence, Windows et le temps (1,03 à 1,13 fois), mais les 10 animations perdent leur durée (correctif d'une ligne vérifié) et 3 sont à réécrire.
-> Les titres natifs de la PR #21 recoupent une partie du plan ; sans équivalent natif : mot qui change, anneau de pourcentage, citation, mot annoté.
-> Choix posé : tout en natif (recommandé), HyperFrames pour ces 4 seulement, ou moteur mixte comme prévu. Le plan est à réviser dans tous les cas.
+> **Chantier 1 : « tout en maison », décidé par l'utilisateur le 2026-12-22** (plus d'HyperFrames ni de moteur externe ; mesures et raisons :
+> `docs/research/hyperframes-mesures.md`). Design révisé `docs/superpowers/specs/2026-12-22-motion-design-maison-design.md`, plan révisé
+> `docs/superpowers/plans/2026-12-22-motion-design-maison.md` (12 tâches). **En attente de son accord sur le plan, et sur l'option Lottie (tâche 11) ;
+> aucun code avant.** Exécution par sous-agents déjà choisie. Les 2 fichiers « mixte » sont remplacés. Gardés : thèmes, choix par Claude, sons, `flash-invert`.
 > Il enverra d'autres vidéos de référence.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
@@ -185,7 +184,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents ; tâche 1 (preuve HyperFrames) mesurée, relue, décision demandée. | voir la PR de `claude/charming-feynman-fy2440` |
+| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents ; tâche 1 (preuve HyperFrames) mesurée, relue, décision demandée. | voir la PR de `claude/charming-feynman-fy2440` ; puis « tout en maison » choisi, design et plan révisés, Theatre.js et liste de 47 outils évalués |
 | 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi. CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |

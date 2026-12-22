@@ -1,5 +1,7 @@
 # Motion design, moteur mixte — Implementation Plan
 
+> **REMPLACÉ le 2026-12-22, ne plus exécuter** : voir `2026-12-22-motion-design-maison.md`. Seule la tâche 1 a été faite.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** poser dans chaque montage des animations professionnelles, choisies par Claude ou par des règles sûres, calées sur les mots dits.

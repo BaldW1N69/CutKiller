@@ -1,5 +1,7 @@
 # Motion design, moteur mixte — design
 
+> **REMPLACÉ le 2026-12-22** par `2026-12-22-motion-design-maison-design.md` (décision de l'utilisateur : « tout en maison »). Gardé comme trace.
+
 > Chantier 1 sur 7 du plan « niveau DaVinci » (`MEMOIRE.md` § 6). Statut : **validé par l'utilisateur le 2026-12-22**.
 > Plan : `docs/superpowers/plans/2026-12-22-motion-design-mixte.md`. Il propose 3 ajouts tirés de ses 2 premières références (thème `cinema`, modèle `title`,
 > transition `flash-invert`), **validés avec le plan le 2026-12-22** ; le texte ci-dessous est celui qu'il a approuvé, inchangé.
