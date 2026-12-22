@@ -1,5 +1,6 @@
 import { keysValue } from "./animation";
 import type { Edl, VideoClip } from "./edl";
+import type { StyleProfile } from "./profile";
 
 /**
  * Geometry of a moving (reframed) crop: the band of the source the decoder keeps
@@ -81,4 +82,30 @@ export function clipUpscale(edl: Edl, clip: VideoClip, maxScale = 1): number | u
   if (framing) return framing.outPerSrc * maxScale;
   const fit = clip.fit === "contain" ? Math.min : Math.max;
   return fit(W / source.width, H / source.height) * clip.transform.scale * maxScale;
+}
+
+/** Fractions of the frame left on each side. */
+export interface Margins {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * Intersection of every platform's safe area listed in the profile (fractions
+ * hidden on each side), and the picture left between letterbox bars, with a 2 %
+ * margin: captions and graphics stay on the picture, not on the bars.
+ */
+export function profileSafeArea(profile: StyleProfile): Margins {
+  const zones = Object.values(profile.captions.safeZones);
+  const { width, height } = profile.format;
+  const ratio = profile.texture.letterbox;
+  const bar = ratio && width / ratio < height ? (1 - width / ratio / height) / 2 + 0.02 : 0;
+  return {
+    top: Math.max(bar, ...zones.map((z) => z.top)),
+    bottom: Math.max(bar, ...zones.map((z) => z.bottom)),
+    left: Math.max(0, ...zones.map((z) => z.left)),
+    right: Math.max(0, ...zones.map((z) => z.right)),
+  };
 }

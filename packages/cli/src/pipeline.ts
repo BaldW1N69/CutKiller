@@ -135,9 +135,11 @@ export async function plan(
       );
   }
   const edlDir = dirname(resolve(edlPath));
+  const noMotion = process.env.CUTKILLER_NO_MOTION === "1";
   const full = assembleEdl(analysis, profile, {
     edlDir: dirname(resolve(edlPath)),
     ...(spoken ? { language: spoken } : {}),
+    noMotion,
   });
   const cleaned = ranges && ranges.length > 0 ? undefined : cleanup(full, analysis, profile, spoken);
   const selection =
@@ -150,6 +152,7 @@ export async function plan(
     profile,
     presets: await PresetRegistry.load(),
     illustrations,
+    noMotion,
   });
   printDiagnostics(diagnostics);
   timing("planning", tPlan);

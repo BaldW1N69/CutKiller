@@ -1,3 +1,4 @@
+export { choreograph, modelOf, readingS } from "./choreograph";
 export { emphasisScores } from "./emphasis";
 export { applyGlitch, rng } from "./glitch";
 export {
@@ -27,3 +28,4 @@ export {
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord } from "./versus";
+export { captionZone, faceBoxes, freeBox } from "./zone";

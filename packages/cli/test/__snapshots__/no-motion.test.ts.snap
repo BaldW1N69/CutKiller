@@ -1,0 +1,5660 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`an edit without animations > cinematic: the same as before, with --no-motion or without graphics.motion 1`] = `
+"{
+ "meta": {
+  "generator": "cutkiller@0.1.0",
+  "profile": "cinematic@1.0.0"
+ },
+ "output": {
+  "format": "long",
+  "language": "en",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "video": {
+   "codec": "h264",
+   "bitrateMbps": 24,
+   "preset": "faster"
+  },
+  "motionBlur": {
+   "thresholdPxPerFrame": 12,
+   "shutterAngle": 180,
+   "stepPx": 3,
+   "maxSamples": 32
+  },
+  "texture": {
+   "grain": 0.07,
+   "vignette": 0.35,
+   "halation": 0.35,
+   "bloom": 0,
+   "letterbox": 2.39
+  },
+  "captions": {
+   "safeArea": {
+    "top": 0.14807996280799626,
+    "bottom": 0.14807996280799626,
+    "left": 0.05,
+    "right": 0.05
+   },
+   "placement": {
+    "anchor": "bottom",
+    "y": 0.9
+   }
+  },
+  "audio": {
+   "sampleRate": 48000,
+   "targetLufs": -14,
+   "truePeakDbtp": -1.5,
+   "musicBedLu": -6,
+   "voiceCompression": {
+    "thresholdLu": 4,
+    "ratio": 3,
+    "attackMs": 10,
+    "releaseMs": 150
+   },
+   "voiceCleanup": {
+    "highpassHz": 80,
+    "denoiseDb": 0
+   },
+   "bitrateKbps": 192,
+   "cutFadeMs": 7.5
+  }
+ },
+ "sources": {
+  "s": {
+   "path": "s.mp4",
+   "durationS": 45,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": true
+  }
+ },
+ "video": [
+  {
+   "id": "main",
+   "clips": [
+    {
+     "id": "c001-001",
+     "source": "s",
+     "in": 0.37,
+     "out": 3.37,
+     "at": 0,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "wordIds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ]
+     }
+    },
+    {
+     "id": "c001-002",
+     "source": "s",
+     "in": 6.17,
+     "out": 8.61,
+     "at": 90,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.06,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    },
+    {
+     "id": "c001-003",
+     "source": "s",
+     "in": 11.41,
+     "out": 14.41,
+     "at": 163,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ]
+     }
+    },
+    {
+     "id": "c001-004",
+     "source": "s",
+     "in": 17.21,
+     "out": 19.65,
+     "at": 253,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35
+      ]
+     }
+    },
+    {
+     "id": "c001-005",
+     "source": "s",
+     "in": 22.45,
+     "out": 25.17,
+     "at": 326,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44
+      ]
+     }
+    },
+    {
+     "id": "c001-006",
+     "source": "s",
+     "in": 27.97,
+     "out": 31.25,
+     "at": 408,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.05,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       45,
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55
+      ]
+     }
+    },
+    {
+     "id": "c001-007",
+     "source": "s",
+     "in": 34.05,
+     "out": 35.65,
+     "at": 506,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       56,
+       57,
+       58,
+       59,
+       60
+      ]
+     }
+    },
+    {
+     "id": "c001-008",
+     "source": "s",
+     "in": 38.45,
+     "out": 41.17,
+     "at": 554,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "film-print@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "audio": [],
+ "keyframes": [],
+ "transitions": [
+  {
+   "id": "t001",
+   "atFrame": 90,
+   "preset": "dip-to-black@1.0.0",
+   "durationFrames": 36,
+   "why": {
+    "kind": "section-break",
+    "note": "2.8 s de rush retirées"
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "k001",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 4,
+   "toFrame": 94,
+   "words": [
+    {
+     "text": "You're",
+     "fromFrame": 4,
+     "toFrame": 11,
+     "line": 0,
+     "source": "s",
+     "wordId": 0
+    },
+    {
+     "text": "now",
+     "fromFrame": 12,
+     "toFrame": 19,
+     "line": 0,
+     "source": "s",
+     "wordId": 1
+    },
+    {
+     "text": "less",
+     "fromFrame": 21,
+     "toFrame": 27,
+     "line": 0,
+     "source": "s",
+     "wordId": 2
+    },
+    {
+     "text": "than",
+     "fromFrame": 29,
+     "toFrame": 36,
+     "line": 0,
+     "source": "s",
+     "wordId": 3
+    },
+    {
+     "text": "a",
+     "fromFrame": 38,
+     "toFrame": 44,
+     "line": 0,
+     "source": "s",
+     "wordId": 4
+    },
+    {
+     "text": "month",
+     "fromFrame": 46,
+     "toFrame": 53,
+     "line": 0,
+     "source": "s",
+     "wordId": 5
+    },
+    {
+     "text": "away",
+     "fromFrame": 54,
+     "toFrame": 61,
+     "line": 1,
+     "source": "s",
+     "wordId": 6
+    },
+    {
+     "text": "from",
+     "fromFrame": 63,
+     "toFrame": 69,
+     "line": 1,
+     "source": "s",
+     "wordId": 7
+    },
+    {
+     "text": "this",
+     "fromFrame": 71,
+     "toFrame": 78,
+     "line": 1,
+     "source": "s",
+     "wordId": 8
+    },
+    {
+     "text": "launch.",
+     "fromFrame": 80,
+     "toFrame": 86,
+     "line": 1,
+     "source": "s",
+     "wordId": 9
+    }
+   ]
+  },
+  {
+   "id": "k002",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 94,
+   "toFrame": 144,
+   "words": [
+    {
+     "text": "Quantum",
+     "fromFrame": 94,
+     "toFrame": 101,
+     "line": 0,
+     "source": "s",
+     "wordId": 10
+    },
+    {
+     "text": "computers",
+     "fromFrame": 102,
+     "toFrame": 109,
+     "line": 0,
+     "source": "s",
+     "wordId": 11
+    },
+    {
+     "text": "are",
+     "fromFrame": 111,
+     "toFrame": 117,
+     "line": 0,
+     "source": "s",
+     "wordId": 12
+    },
+    {
+     "text": "not",
+     "fromFrame": 119,
+     "toFrame": 126,
+     "line": 0,
+     "source": "s",
+     "wordId": 13
+    },
+    {
+     "text": "faster",
+     "fromFrame": 128,
+     "toFrame": 134,
+     "line": 0,
+     "source": "s",
+     "wordId": 14
+    },
+    {
+     "text": "cars.",
+     "fromFrame": 136,
+     "toFrame": 143,
+     "line": 0,
+     "source": "s",
+     "wordId": 15
+    }
+   ]
+  },
+  {
+   "id": "k003",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 144,
+   "toFrame": 167,
+   "words": [
+    {
+     "text": "They're",
+     "fromFrame": 144,
+     "toFrame": 151,
+     "line": 0,
+     "source": "s",
+     "wordId": 16
+    },
+    {
+     "text": "boats.",
+     "fromFrame": 153,
+     "toFrame": 159,
+     "line": 0,
+     "source": "s",
+     "wordId": 17
+    }
+   ]
+  },
+  {
+   "id": "k004",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 167,
+   "toFrame": 257,
+   "words": [
+    {
+     "text": "I",
+     "fromFrame": 167,
+     "toFrame": 174,
+     "line": 0,
+     "source": "s",
+     "wordId": 18
+    },
+    {
+     "text": "came",
+     "fromFrame": 175,
+     "toFrame": 182,
+     "line": 0,
+     "source": "s",
+     "wordId": 19
+    },
+    {
+     "text": "home",
+     "fromFrame": 184,
+     "toFrame": 190,
+     "line": 0,
+     "source": "s",
+     "wordId": 20
+    },
+    {
+     "text": "in",
+     "fromFrame": 192,
+     "toFrame": 199,
+     "line": 0,
+     "source": "s",
+     "wordId": 21
+    },
+    {
+     "text": "July",
+     "fromFrame": 201,
+     "toFrame": 207,
+     "line": 0,
+     "source": "s",
+     "wordId": 22
+    },
+    {
+     "text": "of",
+     "fromFrame": 209,
+     "toFrame": 216,
+     "line": 1,
+     "source": "s",
+     "wordId": 23
+    },
+    {
+     "text": "2011",
+     "fromFrame": 217,
+     "toFrame": 224,
+     "line": 1,
+     "source": "s",
+     "wordId": 24
+    },
+    {
+     "text": "after",
+     "fromFrame": 226,
+     "toFrame": 232,
+     "line": 1,
+     "source": "s",
+     "wordId": 25
+    },
+    {
+     "text": "8.5",
+     "fromFrame": 234,
+     "toFrame": 241,
+     "line": 1,
+     "source": "s",
+     "wordId": 26
+    },
+    {
+     "text": "years.",
+     "fromFrame": 243,
+     "toFrame": 249,
+     "line": 1,
+     "source": "s",
+     "wordId": 27
+    }
+   ]
+  },
+  {
+   "id": "k005",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 257,
+   "toFrame": 330,
+   "words": [
+    {
+     "text": "We",
+     "fromFrame": 257,
+     "toFrame": 264,
+     "line": 0,
+     "source": "s",
+     "wordId": 28
+    },
+    {
+     "text": "raised",
+     "fromFrame": 265,
+     "toFrame": 272,
+     "line": 0,
+     "source": "s",
+     "wordId": 29
+    },
+    {
+     "text": "5",
+     "fromFrame": 274,
+     "toFrame": 280,
+     "line": 0,
+     "source": "s",
+     "wordId": 30
+    },
+    {
+     "text": "million",
+     "fromFrame": 282,
+     "toFrame": 289,
+     "line": 0,
+     "source": "s",
+     "wordId": 31
+    },
+    {
+     "text": "dollars",
+     "fromFrame": 291,
+     "toFrame": 297,
+     "line": 1,
+     "source": "s",
+     "wordId": 32
+    },
+    {
+     "text": "for",
+     "fromFrame": 299,
+     "toFrame": 306,
+     "line": 1,
+     "source": "s",
+     "wordId": 33
+    },
+    {
+     "text": "the",
+     "fromFrame": 307,
+     "toFrame": 314,
+     "line": 1,
+     "source": "s",
+     "wordId": 34
+    },
+    {
+     "text": "shuttle.",
+     "fromFrame": 316,
+     "toFrame": 322,
+     "line": 1,
+     "source": "s",
+     "wordId": 35
+    }
+   ]
+  },
+  {
+   "id": "k006",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 330,
+   "toFrame": 412,
+   "words": [
+    {
+     "text": "It's",
+     "fromFrame": 330,
+     "toFrame": 337,
+     "line": 0,
+     "source": "s",
+     "wordId": 36
+    },
+    {
+     "text": "been",
+     "fromFrame": 338,
+     "toFrame": 345,
+     "line": 0,
+     "source": "s",
+     "wordId": 37
+    },
+    {
+     "text": "a",
+     "fromFrame": 347,
+     "toFrame": 353,
+     "line": 0,
+     "source": "s",
+     "wordId": 38
+    },
+    {
+     "text": "long",
+     "fromFrame": 355,
+     "toFrame": 362,
+     "line": 0,
+     "source": "s",
+     "wordId": 39
+    },
+    {
+     "text": "road",
+     "fromFrame": 364,
+     "toFrame": 370,
+     "line": 0,
+     "source": "s",
+     "wordId": 40
+    },
+    {
+     "text": "for",
+     "fromFrame": 372,
+     "toFrame": 379,
+     "line": 0,
+     "source": "s",
+     "wordId": 41
+    },
+    {
+     "text": "all",
+     "fromFrame": 380,
+     "toFrame": 387,
+     "line": 0,
+     "source": "s",
+     "wordId": 42
+    },
+    {
+     "text": "of",
+     "fromFrame": 389,
+     "toFrame": 395,
+     "line": 0,
+     "source": "s",
+     "wordId": 43
+    },
+    {
+     "text": "us.",
+     "fromFrame": 397,
+     "toFrame": 404,
+     "line": 0,
+     "source": "s",
+     "wordId": 44
+    }
+   ]
+  },
+  {
+   "id": "k007",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 412,
+   "toFrame": 510,
+   "words": [
+    {
+     "text": "The",
+     "fromFrame": 412,
+     "toFrame": 419,
+     "line": 0,
+     "source": "s",
+     "wordId": 45
+    },
+    {
+     "text": "shuttle",
+     "fromFrame": 420,
+     "toFrame": 427,
+     "line": 0,
+     "source": "s",
+     "wordId": 46
+    },
+    {
+     "text": "is",
+     "fromFrame": 429,
+     "toFrame": 435,
+     "line": 0,
+     "source": "s",
+     "wordId": 47
+    },
+    {
+     "text": "ready",
+     "fromFrame": 437,
+     "toFrame": 444,
+     "line": 0,
+     "source": "s",
+     "wordId": 48
+    },
+    {
+     "text": "and",
+     "fromFrame": 446,
+     "toFrame": 452,
+     "line": 0,
+     "source": "s",
+     "wordId": 49
+    },
+    {
+     "text": "80",
+     "fromFrame": 454,
+     "toFrame": 461,
+     "line": 0,
+     "source": "s",
+     "wordId": 50
+    },
+    {
+     "text": "percent",
+     "fromFrame": 462,
+     "toFrame": 469,
+     "line": 1,
+     "source": "s",
+     "wordId": 51
+    },
+    {
+     "text": "of",
+     "fromFrame": 471,
+     "toFrame": 477,
+     "line": 1,
+     "source": "s",
+     "wordId": 52
+    },
+    {
+     "text": "people",
+     "fromFrame": 479,
+     "toFrame": 486,
+     "line": 1,
+     "source": "s",
+     "wordId": 53
+    },
+    {
+     "text": "love",
+     "fromFrame": 488,
+     "toFrame": 494,
+     "line": 1,
+     "source": "s",
+     "wordId": 54
+    },
+    {
+     "text": "it.",
+     "fromFrame": 496,
+     "toFrame": 503,
+     "line": 1,
+     "source": "s",
+     "wordId": 55
+    }
+   ]
+  },
+  {
+   "id": "k008",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 510,
+   "toFrame": 558,
+   "words": [
+    {
+     "text": "We're",
+     "fromFrame": 510,
+     "toFrame": 517,
+     "line": 0,
+     "source": "s",
+     "wordId": 56
+    },
+    {
+     "text": "beyond",
+     "fromFrame": 518,
+     "toFrame": 525,
+     "line": 0,
+     "source": "s",
+     "wordId": 57
+    },
+    {
+     "text": "excited",
+     "fromFrame": 527,
+     "toFrame": 533,
+     "line": 0,
+     "source": "s",
+     "wordId": 58
+    },
+    {
+     "text": "about",
+     "fromFrame": 535,
+     "toFrame": 542,
+     "line": 0,
+     "source": "s",
+     "wordId": 59
+    },
+    {
+     "text": "this.",
+     "fromFrame": 544,
+     "toFrame": 550,
+     "line": 0,
+     "source": "s",
+     "wordId": 60
+    }
+   ]
+  },
+  {
+   "id": "k009",
+   "style": "cinema-subtitle@1.0.0",
+   "fromFrame": 558,
+   "toFrame": 636,
+   "words": [
+    {
+     "text": "First",
+     "fromFrame": 558,
+     "toFrame": 565,
+     "line": 0,
+     "source": "s",
+     "wordId": 61
+    },
+    {
+     "text": "you",
+     "fromFrame": 566,
+     "toFrame": 573,
+     "line": 0,
+     "source": "s",
+     "wordId": 62
+    },
+    {
+     "text": "film,",
+     "fromFrame": 575,
+     "toFrame": 581,
+     "line": 0,
+     "source": "s",
+     "wordId": 63
+    },
+    {
+     "text": "then",
+     "fromFrame": 583,
+     "toFrame": 590,
+     "line": 0,
+     "source": "s",
+     "wordId": 64
+    },
+    {
+     "text": "you",
+     "fromFrame": 592,
+     "toFrame": 598,
+     "line": 0,
+     "source": "s",
+     "wordId": 65
+    },
+    {
+     "text": "edit,",
+     "fromFrame": 600,
+     "toFrame": 607,
+     "line": 0,
+     "source": "s",
+     "wordId": 66
+    },
+    {
+     "text": "finally",
+     "fromFrame": 608,
+     "toFrame": 615,
+     "line": 1,
+     "source": "s",
+     "wordId": 67
+    },
+    {
+     "text": "you",
+     "fromFrame": 617,
+     "toFrame": 623,
+     "line": 1,
+     "source": "s",
+     "wordId": 68
+    },
+    {
+     "text": "publish.",
+     "fromFrame": 625,
+     "toFrame": 632,
+     "line": 1,
+     "source": "s",
+     "wordId": 69
+    }
+   ]
+  }
+ ],
+ "graphics": [],
+ "markers": {}
+}"
+`;
+
+exports[`an edit without animations > long without pictures: the same as before, with --no-motion or without graphics.motion 1`] = `
+"{
+ "meta": {
+  "generator": "cutkiller@0.1.0",
+  "profile": "long@1.0.0"
+ },
+ "output": {
+  "format": "long",
+  "language": "en",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "video": {
+   "codec": "h264",
+   "bitrateMbps": 20,
+   "preset": "faster"
+  },
+  "motionBlur": {
+   "thresholdPxPerFrame": 12,
+   "shutterAngle": 180,
+   "stepPx": 3,
+   "maxSamples": 32
+  },
+  "captions": {
+   "safeArea": {
+    "top": 0.05,
+    "bottom": 0.05,
+    "left": 0.05,
+    "right": 0.05
+   },
+   "placement": {
+    "anchor": "bottom",
+    "y": 0.92
+   }
+  },
+  "audio": {
+   "sampleRate": 48000,
+   "targetLufs": -14,
+   "truePeakDbtp": -1.5,
+   "musicBedLu": -7,
+   "voiceCompression": {
+    "thresholdLu": 4,
+    "ratio": 3,
+    "attackMs": 10,
+    "releaseMs": 150
+   },
+   "voiceCleanup": {
+    "highpassHz": 80,
+    "denoiseDb": 0
+   },
+   "bitrateKbps": 192,
+   "cutFadeMs": 7.5
+  }
+ },
+ "sources": {
+  "s": {
+   "path": "s.mp4",
+   "durationS": 47,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": true
+  }
+ },
+ "video": [
+  {
+   "id": "main",
+   "clips": [
+    {
+     "id": "c001-001",
+     "source": "s",
+     "in": 0.4,
+     "out": 3.34,
+     "at": 0,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "wordIds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ]
+     }
+    },
+    {
+     "id": "c001-002",
+     "source": "s",
+     "in": 6.2,
+     "out": 11.38,
+     "at": 88,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ]
+     }
+    },
+    {
+     "id": "c001-003",
+     "source": "s",
+     "in": 14.24,
+     "out": 19.14,
+     "at": 243,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44
+      ]
+     }
+    },
+    {
+     "id": "c001-004",
+     "source": "s",
+     "in": 22,
+     "out": 23.54,
+     "at": 390,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.12,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       45,
+       46,
+       47,
+       48,
+       49
+      ]
+     }
+    },
+    {
+     "id": "c001-005",
+     "source": "s",
+     "in": 26.4,
+     "out": 31.3,
+     "at": 436,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "id": "c001-006",
+     "source": "s",
+     "in": 34.16,
+     "out": 39.34,
+     "at": 583,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.06,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73,
+       74,
+       75,
+       76,
+       77,
+       78,
+       79,
+       80,
+       81,
+       82,
+       83,
+       84
+      ]
+     }
+    },
+    {
+     "id": "c001-007",
+     "source": "s",
+     "in": 42.2,
+     "out": 43.18,
+     "at": 738,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       85,
+       86,
+       87
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "audio": [
+  {
+   "id": "sfx1",
+   "clips": [
+    {
+     "id": "fx001",
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 79,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 88"
+     }
+    },
+    {
+     "id": "fx002",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 310,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-title-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 316"
+     }
+    },
+    {
+     "id": "fx003",
+     "asset": "whoosh-deep@1.0.0",
+     "in": 0.003333,
+     "out": 0.77,
+     "at": 569,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 583"
+     }
+    }
+   ]
+  }
+ ],
+ "keyframes": [],
+ "transitions": [
+  {
+   "id": "t001",
+   "atFrame": 88,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "2.9 s de rush retirées"
+   }
+  },
+  {
+   "id": "t002",
+   "atFrame": 583,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "2.9 s de rush retirées"
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "k001",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 3,
+   "toFrame": 91,
+   "words": [
+    {
+     "text": "You're",
+     "fromFrame": 3,
+     "toFrame": 10,
+     "line": 0,
+     "source": "s",
+     "wordId": 0
+    },
+    {
+     "text": "now",
+     "fromFrame": 11,
+     "toFrame": 18,
+     "line": 0,
+     "source": "s",
+     "wordId": 1
+    },
+    {
+     "text": "less",
+     "fromFrame": 20,
+     "toFrame": 26,
+     "line": 0,
+     "source": "s",
+     "wordId": 2
+    },
+    {
+     "text": "than",
+     "fromFrame": 28,
+     "toFrame": 35,
+     "line": 0,
+     "source": "s",
+     "wordId": 3
+    },
+    {
+     "text": "a",
+     "fromFrame": 37,
+     "toFrame": 43,
+     "line": 0,
+     "source": "s",
+     "wordId": 4
+    },
+    {
+     "text": "month",
+     "fromFrame": 45,
+     "toFrame": 52,
+     "line": 0,
+     "source": "s",
+     "wordId": 5
+    },
+    {
+     "text": "away",
+     "fromFrame": 53,
+     "toFrame": 60,
+     "line": 1,
+     "source": "s",
+     "wordId": 6
+    },
+    {
+     "text": "from",
+     "fromFrame": 62,
+     "toFrame": 68,
+     "line": 1,
+     "source": "s",
+     "wordId": 7
+    },
+    {
+     "text": "this",
+     "fromFrame": 70,
+     "toFrame": 77,
+     "line": 1,
+     "source": "s",
+     "wordId": 8
+    },
+    {
+     "text": "launch.",
+     "fromFrame": 79,
+     "toFrame": 85,
+     "line": 1,
+     "source": "s",
+     "wordId": 9
+    }
+   ]
+  },
+  {
+   "id": "k002",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 91,
+   "toFrame": 175,
+   "words": [
+    {
+     "text": "So",
+     "fromFrame": 91,
+     "toFrame": 98,
+     "line": 0,
+     "source": "s",
+     "wordId": 10
+    },
+    {
+     "text": "I",
+     "fromFrame": 99,
+     "toFrame": 106,
+     "line": 0,
+     "source": "s",
+     "wordId": 11
+    },
+    {
+     "text": "was",
+     "fromFrame": 108,
+     "toFrame": 114,
+     "line": 0,
+     "source": "s",
+     "wordId": 12
+    },
+    {
+     "text": "thinking",
+     "fromFrame": 116,
+     "toFrame": 123,
+     "line": 0,
+     "source": "s",
+     "wordId": 13
+    },
+    {
+     "text": "about",
+     "fromFrame": 125,
+     "toFrame": 131,
+     "line": 1,
+     "source": "s",
+     "wordId": 14
+    },
+    {
+     "text": "that",
+     "fromFrame": 133,
+     "toFrame": 140,
+     "line": 1,
+     "source": "s",
+     "wordId": 15
+    },
+    {
+     "text": "with",
+     "fromFrame": 141,
+     "toFrame": 148,
+     "line": 1,
+     "source": "s",
+     "wordId": 16
+    },
+    {
+     "text": "them",
+     "fromFrame": 150,
+     "toFrame": 156,
+     "line": 1,
+     "source": "s",
+     "wordId": 17
+    },
+    {
+     "text": "and",
+     "fromFrame": 158,
+     "toFrame": 165,
+     "line": 1,
+     "source": "s",
+     "wordId": 18
+    },
+    {
+     "text": "then",
+     "fromFrame": 167,
+     "toFrame": 173,
+     "line": 1,
+     "source": "s",
+     "wordId": 19
+    }
+   ]
+  },
+  {
+   "id": "k003",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 175,
+   "toFrame": 246,
+   "words": [
+    {
+     "text": "we",
+     "fromFrame": 175,
+     "toFrame": 182,
+     "line": 0,
+     "source": "s",
+     "wordId": 20
+    },
+    {
+     "text": "went",
+     "fromFrame": 183,
+     "toFrame": 190,
+     "line": 0,
+     "source": "s",
+     "wordId": 21
+    },
+    {
+     "text": "over",
+     "fromFrame": 192,
+     "toFrame": 198,
+     "line": 0,
+     "source": "s",
+     "wordId": 22
+    },
+    {
+     "text": "there",
+     "fromFrame": 200,
+     "toFrame": 207,
+     "line": 0,
+     "source": "s",
+     "wordId": 23
+    },
+    {
+     "text": "again",
+     "fromFrame": 209,
+     "toFrame": 215,
+     "line": 0,
+     "source": "s",
+     "wordId": 24
+    },
+    {
+     "text": "to",
+     "fromFrame": 217,
+     "toFrame": 224,
+     "line": 1,
+     "source": "s",
+     "wordId": 25
+    },
+    {
+     "text": "see",
+     "fromFrame": 225,
+     "toFrame": 232,
+     "line": 1,
+     "source": "s",
+     "wordId": 26
+    },
+    {
+     "text": "it.",
+     "fromFrame": 234,
+     "toFrame": 240,
+     "line": 1,
+     "source": "s",
+     "wordId": 27
+    }
+   ]
+  },
+  {
+   "id": "k004",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 246,
+   "toFrame": 347,
+   "words": [
+    {
+     "text": "And",
+     "fromFrame": 246,
+     "toFrame": 253,
+     "line": 0,
+     "source": "s",
+     "wordId": 28
+    },
+    {
+     "text": "there",
+     "fromFrame": 254,
+     "toFrame": 261,
+     "line": 0,
+     "source": "s",
+     "wordId": 29
+    },
+    {
+     "text": "it",
+     "fromFrame": 263,
+     "toFrame": 269,
+     "line": 0,
+     "source": "s",
+     "wordId": 30
+    },
+    {
+     "text": "was",
+     "fromFrame": 271,
+     "toFrame": 278,
+     "line": 0,
+     "source": "s",
+     "wordId": 31
+    },
+    {
+     "text": "in",
+     "fromFrame": 280,
+     "toFrame": 286,
+     "line": 0,
+     "source": "s",
+     "wordId": 32
+    },
+    {
+     "text": "front",
+     "fromFrame": 288,
+     "toFrame": 295,
+     "line": 0,
+     "source": "s",
+     "wordId": 33
+    },
+    {
+     "text": "of",
+     "fromFrame": 296,
+     "toFrame": 303,
+     "line": 1,
+     "source": "s",
+     "wordId": 34
+    },
+    {
+     "text": "us",
+     "fromFrame": 305,
+     "toFrame": 311,
+     "line": 1,
+     "source": "s",
+     "wordId": 35
+    },
+    {
+     "text": "and",
+     "fromFrame": 313,
+     "toFrame": 320,
+     "line": 1,
+     "source": "s",
+     "wordId": 36
+    },
+    {
+     "text": "nobody",
+     "fromFrame": 322,
+     "toFrame": 328,
+     "line": 1,
+     "source": "s",
+     "wordId": 37
+    },
+    {
+     "text": "really",
+     "fromFrame": 330,
+     "toFrame": 337,
+     "line": 1,
+     "source": "s",
+     "wordId": 38
+    },
+    {
+     "text": "knew",
+     "fromFrame": 338,
+     "toFrame": 345,
+     "line": 1,
+     "source": "s",
+     "wordId": 39
+    }
+   ]
+  },
+  {
+   "id": "k005",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 347,
+   "toFrame": 393,
+   "words": [
+    {
+     "text": "what",
+     "fromFrame": 347,
+     "toFrame": 353,
+     "line": 0,
+     "source": "s",
+     "wordId": 40
+    },
+    {
+     "text": "to",
+     "fromFrame": 355,
+     "toFrame": 362,
+     "line": 0,
+     "source": "s",
+     "wordId": 41
+    },
+    {
+     "text": "do",
+     "fromFrame": 364,
+     "toFrame": 370,
+     "line": 0,
+     "source": "s",
+     "wordId": 42
+    },
+    {
+     "text": "with",
+     "fromFrame": 372,
+     "toFrame": 379,
+     "line": 0,
+     "source": "s",
+     "wordId": 43
+    },
+    {
+     "text": "it.",
+     "fromFrame": 380,
+     "toFrame": 387,
+     "line": 0,
+     "source": "s",
+     "wordId": 44
+    }
+   ]
+  },
+  {
+   "id": "k006",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 393,
+   "toFrame": 439,
+   "words": [
+    {
+     "text": "It's",
+     "fromFrame": 393,
+     "toFrame": 400,
+     "line": 0,
+     "source": "s",
+     "wordId": 45
+    },
+    {
+     "text": "been",
+     "fromFrame": 401,
+     "toFrame": 408,
+     "line": 0,
+     "source": "s",
+     "wordId": 46
+    },
+    {
+     "text": "a",
+     "fromFrame": 410,
+     "toFrame": 416,
+     "line": 0,
+     "source": "s",
+     "wordId": 47
+    },
+    {
+     "text": "long",
+     "fromFrame": 418,
+     "toFrame": 425,
+     "line": 0,
+     "source": "s",
+     "wordId": 48
+    },
+    {
+     "text": "road.",
+     "fromFrame": 427,
+     "toFrame": 433,
+     "line": 0,
+     "source": "s",
+     "wordId": 49
+    }
+   ]
+  },
+  {
+   "id": "k007",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 439,
+   "toFrame": 515,
+   "words": [
+    {
+     "text": "So",
+     "fromFrame": 439,
+     "toFrame": 446,
+     "line": 0,
+     "source": "s",
+     "wordId": 50
+    },
+    {
+     "text": "they",
+     "fromFrame": 447,
+     "toFrame": 454,
+     "line": 0,
+     "source": "s",
+     "wordId": 51
+    },
+    {
+     "text": "came",
+     "fromFrame": 456,
+     "toFrame": 462,
+     "line": 0,
+     "source": "s",
+     "wordId": 52
+    },
+    {
+     "text": "with",
+     "fromFrame": 464,
+     "toFrame": 471,
+     "line": 1,
+     "source": "s",
+     "wordId": 53
+    },
+    {
+     "text": "us",
+     "fromFrame": 473,
+     "toFrame": 479,
+     "line": 1,
+     "source": "s",
+     "wordId": 54
+    },
+    {
+     "text": "and",
+     "fromFrame": 481,
+     "toFrame": 488,
+     "line": 1,
+     "source": "s",
+     "wordId": 55
+    },
+    {
+     "text": "we",
+     "fromFrame": 489,
+     "toFrame": 496,
+     "line": 1,
+     "source": "s",
+     "wordId": 56
+    },
+    {
+     "text": "talked",
+     "fromFrame": 498,
+     "toFrame": 504,
+     "line": 1,
+     "source": "s",
+     "wordId": 57
+    },
+    {
+     "text": "about",
+     "fromFrame": 506,
+     "toFrame": 513,
+     "line": 1,
+     "source": "s",
+     "wordId": 58
+    }
+   ]
+  },
+  {
+   "id": "k008",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 515,
+   "toFrame": 586,
+   "words": [
+    {
+     "text": "it",
+     "fromFrame": 515,
+     "toFrame": 521,
+     "line": 0,
+     "source": "s",
+     "wordId": 59
+    },
+    {
+     "text": "for",
+     "fromFrame": 523,
+     "toFrame": 530,
+     "line": 0,
+     "source": "s",
+     "wordId": 60
+    },
+    {
+     "text": "a",
+     "fromFrame": 531,
+     "toFrame": 538,
+     "line": 0,
+     "source": "s",
+     "wordId": 61
+    },
+    {
+     "text": "while",
+     "fromFrame": 540,
+     "toFrame": 546,
+     "line": 0,
+     "source": "s",
+     "wordId": 62
+    },
+    {
+     "text": "before",
+     "fromFrame": 548,
+     "toFrame": 555,
+     "line": 0,
+     "source": "s",
+     "wordId": 63
+    },
+    {
+     "text": "going",
+     "fromFrame": 557,
+     "toFrame": 563,
+     "line": 1,
+     "source": "s",
+     "wordId": 64
+    },
+    {
+     "text": "back",
+     "fromFrame": 565,
+     "toFrame": 572,
+     "line": 1,
+     "source": "s",
+     "wordId": 65
+    },
+    {
+     "text": "there.",
+     "fromFrame": 573,
+     "toFrame": 580,
+     "line": 1,
+     "source": "s",
+     "wordId": 66
+    }
+   ]
+  },
+  {
+   "id": "k009",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 586,
+   "toFrame": 670,
+   "words": [
+    {
+     "text": "And",
+     "fromFrame": 586,
+     "toFrame": 593,
+     "line": 0,
+     "source": "s",
+     "wordId": 67
+    },
+    {
+     "text": "then",
+     "fromFrame": 594,
+     "toFrame": 601,
+     "line": 0,
+     "source": "s",
+     "wordId": 68
+    },
+    {
+     "text": "I",
+     "fromFrame": 603,
+     "toFrame": 609,
+     "line": 0,
+     "source": "s",
+     "wordId": 69
+    },
+    {
+     "text": "asked",
+     "fromFrame": 611,
+     "toFrame": 618,
+     "line": 0,
+     "source": "s",
+     "wordId": 70
+    },
+    {
+     "text": "them",
+     "fromFrame": 620,
+     "toFrame": 626,
+     "line": 1,
+     "source": "s",
+     "wordId": 71
+    },
+    {
+     "text": "what",
+     "fromFrame": 628,
+     "toFrame": 635,
+     "line": 1,
+     "source": "s",
+     "wordId": 72
+    },
+    {
+     "text": "they",
+     "fromFrame": 636,
+     "toFrame": 643,
+     "line": 1,
+     "source": "s",
+     "wordId": 73
+    },
+    {
+     "text": "would",
+     "fromFrame": 645,
+     "toFrame": 651,
+     "line": 1,
+     "source": "s",
+     "wordId": 74
+    },
+    {
+     "text": "do",
+     "fromFrame": 653,
+     "toFrame": 660,
+     "line": 1,
+     "source": "s",
+     "wordId": 75
+    },
+    {
+     "text": "if",
+     "fromFrame": 662,
+     "toFrame": 668,
+     "line": 1,
+     "source": "s",
+     "wordId": 76
+    }
+   ]
+  },
+  {
+   "id": "k010",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 670,
+   "toFrame": 741,
+   "words": [
+    {
+     "text": "they",
+     "fromFrame": 670,
+     "toFrame": 677,
+     "line": 0,
+     "source": "s",
+     "wordId": 77
+    },
+    {
+     "text": "were",
+     "fromFrame": 678,
+     "toFrame": 685,
+     "line": 0,
+     "source": "s",
+     "wordId": 78
+    },
+    {
+     "text": "in",
+     "fromFrame": 687,
+     "toFrame": 693,
+     "line": 0,
+     "source": "s",
+     "wordId": 79
+    },
+    {
+     "text": "the",
+     "fromFrame": 695,
+     "toFrame": 702,
+     "line": 0,
+     "source": "s",
+     "wordId": 80
+    },
+    {
+     "text": "same",
+     "fromFrame": 704,
+     "toFrame": 710,
+     "line": 0,
+     "source": "s",
+     "wordId": 81
+    },
+    {
+     "text": "place",
+     "fromFrame": 712,
+     "toFrame": 719,
+     "line": 1,
+     "source": "s",
+     "wordId": 82
+    },
+    {
+     "text": "as",
+     "fromFrame": 720,
+     "toFrame": 727,
+     "line": 1,
+     "source": "s",
+     "wordId": 83
+    },
+    {
+     "text": "me.",
+     "fromFrame": 729,
+     "toFrame": 735,
+     "line": 1,
+     "source": "s",
+     "wordId": 84
+    }
+   ]
+  },
+  {
+   "id": "k011",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 741,
+   "toFrame": 767,
+   "words": [
+    {
+     "text": "We're",
+     "fromFrame": 741,
+     "toFrame": 748,
+     "line": 0,
+     "source": "s",
+     "wordId": 85
+    },
+    {
+     "text": "beyond",
+     "fromFrame": 749,
+     "toFrame": 756,
+     "line": 0,
+     "source": "s",
+     "wordId": 86
+    },
+    {
+     "text": "excited.",
+     "fromFrame": 758,
+     "toFrame": 764,
+     "line": 0,
+     "source": "s",
+     "wordId": 87
+    }
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "id": "auto-title-001",
+   "fromFrame": 316,
+   "toFrame": 402,
+   "x": 0.5,
+   "y": 0.5,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "title-statement",
+    "note": "nobody really knew what to do with it"
+   },
+   "type": "title",
+   "style": "full",
+   "enter": "right",
+   "lines": [
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "NOBODY",
+       "fromFrame": 322
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "REALLY",
+       "fromFrame": 330
+      },
+      {
+       "text": "KNEW",
+       "fromFrame": 338
+      }
+     ]
+    },
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "WHAT",
+       "fromFrame": 347
+      },
+      {
+       "text": "TO",
+       "fromFrame": 355
+      }
+     ]
+    },
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "DO",
+       "fromFrame": 364
+      },
+      {
+       "text": "WITH",
+       "fromFrame": 372
+      },
+      {
+       "text": "IT",
+       "fromFrame": 380
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "markers": {}
+}"
+`;
+
+exports[`an edit without animations > long: the same as before, with --no-motion or without graphics.motion 1`] = `
+"{
+ "meta": {
+  "generator": "cutkiller@0.1.0",
+  "profile": "long@1.0.0"
+ },
+ "output": {
+  "format": "long",
+  "language": "en",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "video": {
+   "codec": "h264",
+   "bitrateMbps": 20,
+   "preset": "faster"
+  },
+  "motionBlur": {
+   "thresholdPxPerFrame": 12,
+   "shutterAngle": 180,
+   "stepPx": 3,
+   "maxSamples": 32
+  },
+  "captions": {
+   "safeArea": {
+    "top": 0.05,
+    "bottom": 0.05,
+    "left": 0.05,
+    "right": 0.05
+   },
+   "placement": {
+    "anchor": "bottom",
+    "y": 0.92
+   }
+  },
+  "audio": {
+   "sampleRate": 48000,
+   "targetLufs": -14,
+   "truePeakDbtp": -1.5,
+   "musicBedLu": -7,
+   "voiceCompression": {
+    "thresholdLu": 4,
+    "ratio": 3,
+    "attackMs": 10,
+    "releaseMs": 150
+   },
+   "voiceCleanup": {
+    "highpassHz": 80,
+    "denoiseDb": 0
+   },
+   "bitrateKbps": 192,
+   "cutFadeMs": 7.5
+  }
+ },
+ "sources": {
+  "s": {
+   "path": "s.mp4",
+   "durationS": 45,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": true
+  },
+  "footage-001": {
+   "path": "illustrations/01.mp4",
+   "durationS": 9,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": false,
+   "role": "broll"
+  }
+ },
+ "video": [
+  {
+   "id": "main",
+   "clips": [
+    {
+     "id": "c001-001",
+     "source": "s",
+     "in": 0.4,
+     "out": 3.34,
+     "at": 0,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "wordIds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ]
+     }
+    },
+    {
+     "id": "c001-002",
+     "source": "s",
+     "in": 6.2,
+     "out": 8.58,
+     "at": 88,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    },
+    {
+     "id": "c001-003",
+     "source": "s",
+     "in": 11.44,
+     "out": 14.38,
+     "at": 159,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ]
+     }
+    },
+    {
+     "id": "c001-004",
+     "source": "s",
+     "in": 17.24,
+     "out": 19.62,
+     "at": 247,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.12,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35
+      ]
+     }
+    },
+    {
+     "id": "c001-005",
+     "source": "s",
+     "in": 22.48,
+     "out": 25.14,
+     "at": 318,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44
+      ]
+     }
+    },
+    {
+     "id": "c001-006",
+     "source": "s",
+     "in": 28,
+     "out": 31.22,
+     "at": 398,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.06,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       45,
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55
+      ]
+     }
+    },
+    {
+     "id": "c001-007",
+     "source": "s",
+     "in": 34.08,
+     "out": 35.62,
+     "at": 495,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       56,
+       57,
+       58,
+       59,
+       60
+      ]
+     }
+    },
+    {
+     "id": "c001-008",
+     "source": "s",
+     "in": 38.48,
+     "out": 41.14,
+     "at": 541,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 3060 ms",
+      "wordIds": [
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "footage",
+   "clips": [
+    {
+     "id": "footage-001",
+     "source": "footage-001",
+     "in": 1,
+     "out": 4.5,
+     "at": 18,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "why": {
+      "kind": "broll",
+      "note": "shuttle (hook)"
+     }
+    }
+   ]
+  }
+ ],
+ "audio": [
+  {
+   "id": "sfx1",
+   "clips": [
+    {
+     "id": "fx001",
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 9,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "cut:footage-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 18"
+     }
+    },
+    {
+     "id": "fx002",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 82,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 88"
+     }
+    },
+    {
+     "id": "fx003",
+     "asset": "whoosh-deep@1.0.0",
+     "in": 0.003333,
+     "out": 0.77,
+     "at": 109,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-versus-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 123"
+     }
+    },
+    {
+     "id": "fx004",
+     "asset": "whoosh-deep@1.0.0",
+     "in": 0.003333,
+     "out": 0.77,
+     "at": 136,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-versus-001#right",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 150"
+     }
+    },
+    {
+     "id": "fx005",
+     "asset": "punch-tick@1.0.0",
+     "in": 0.020667,
+     "out": 0.21,
+     "at": 299,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-counter-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 300"
+     }
+    },
+    {
+     "id": "fx006",
+     "asset": "punch-tick@1.0.0",
+     "in": 0.020667,
+     "out": 0.21,
+     "at": 475,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-counter-002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 476"
+     }
+    },
+    {
+     "id": "fx007",
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 486,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 495"
+     }
+    }
+   ]
+  }
+ ],
+ "keyframes": [],
+ "transitions": [
+  {
+   "id": "t001",
+   "atFrame": 88,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "2.9 s de rush retirées"
+   }
+  },
+  {
+   "id": "t002",
+   "atFrame": 495,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "2.9 s de rush retirées"
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "k001",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 3,
+   "toFrame": 91,
+   "words": [
+    {
+     "text": "You're",
+     "fromFrame": 3,
+     "toFrame": 10,
+     "line": 0,
+     "source": "s",
+     "wordId": 0
+    },
+    {
+     "text": "now",
+     "fromFrame": 11,
+     "toFrame": 18,
+     "line": 0,
+     "source": "s",
+     "wordId": 1
+    },
+    {
+     "text": "less",
+     "fromFrame": 20,
+     "toFrame": 26,
+     "line": 0,
+     "source": "s",
+     "wordId": 2
+    },
+    {
+     "text": "than",
+     "fromFrame": 28,
+     "toFrame": 35,
+     "line": 0,
+     "source": "s",
+     "wordId": 3
+    },
+    {
+     "text": "a",
+     "fromFrame": 37,
+     "toFrame": 43,
+     "line": 0,
+     "source": "s",
+     "wordId": 4
+    },
+    {
+     "text": "month",
+     "fromFrame": 45,
+     "toFrame": 52,
+     "line": 0,
+     "source": "s",
+     "wordId": 5
+    },
+    {
+     "text": "away",
+     "fromFrame": 53,
+     "toFrame": 60,
+     "line": 1,
+     "source": "s",
+     "wordId": 6
+    },
+    {
+     "text": "from",
+     "fromFrame": 62,
+     "toFrame": 68,
+     "line": 1,
+     "source": "s",
+     "wordId": 7
+    },
+    {
+     "text": "this",
+     "fromFrame": 70,
+     "toFrame": 77,
+     "line": 1,
+     "source": "s",
+     "wordId": 8
+    },
+    {
+     "text": "launch.",
+     "fromFrame": 79,
+     "toFrame": 85,
+     "line": 1,
+     "source": "s",
+     "wordId": 9
+    }
+   ]
+  },
+  {
+   "id": "k002",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 91,
+   "toFrame": 141,
+   "words": [
+    {
+     "text": "Quantum",
+     "fromFrame": 91,
+     "toFrame": 98,
+     "line": 0,
+     "source": "s",
+     "wordId": 10
+    },
+    {
+     "text": "computers",
+     "fromFrame": 99,
+     "toFrame": 106,
+     "line": 0,
+     "source": "s",
+     "wordId": 11
+    },
+    {
+     "text": "are",
+     "fromFrame": 108,
+     "toFrame": 114,
+     "line": 1,
+     "source": "s",
+     "wordId": 12
+    },
+    {
+     "text": "not",
+     "fromFrame": 116,
+     "toFrame": 123,
+     "line": 1,
+     "source": "s",
+     "wordId": 13
+    },
+    {
+     "text": "faster",
+     "fromFrame": 125,
+     "toFrame": 131,
+     "line": 1,
+     "source": "s",
+     "wordId": 14
+    },
+    {
+     "text": "cars.",
+     "fromFrame": 133,
+     "toFrame": 140,
+     "line": 1,
+     "source": "s",
+     "wordId": 15
+    }
+   ]
+  },
+  {
+   "id": "k003",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 141,
+   "toFrame": 162,
+   "words": [
+    {
+     "text": "They're",
+     "fromFrame": 141,
+     "toFrame": 148,
+     "line": 0,
+     "source": "s",
+     "wordId": 16
+    },
+    {
+     "text": "boats.",
+     "fromFrame": 150,
+     "toFrame": 156,
+     "line": 0,
+     "source": "s",
+     "wordId": 17
+    }
+   ]
+  },
+  {
+   "id": "k004",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 162,
+   "toFrame": 250,
+   "words": [
+    {
+     "text": "I",
+     "fromFrame": 162,
+     "toFrame": 169,
+     "line": 0,
+     "source": "s",
+     "wordId": 18
+    },
+    {
+     "text": "came",
+     "fromFrame": 170,
+     "toFrame": 177,
+     "line": 0,
+     "source": "s",
+     "wordId": 19
+    },
+    {
+     "text": "home",
+     "fromFrame": 179,
+     "toFrame": 185,
+     "line": 0,
+     "source": "s",
+     "wordId": 20
+    },
+    {
+     "text": "in",
+     "fromFrame": 187,
+     "toFrame": 194,
+     "line": 0,
+     "source": "s",
+     "wordId": 21
+    },
+    {
+     "text": "July",
+     "fromFrame": 196,
+     "toFrame": 202,
+     "line": 0,
+     "source": "s",
+     "wordId": 22
+    },
+    {
+     "text": "of",
+     "fromFrame": 204,
+     "toFrame": 211,
+     "line": 1,
+     "source": "s",
+     "wordId": 23
+    },
+    {
+     "text": "2011",
+     "fromFrame": 212,
+     "toFrame": 219,
+     "line": 1,
+     "source": "s",
+     "wordId": 24
+    },
+    {
+     "text": "after",
+     "fromFrame": 221,
+     "toFrame": 227,
+     "line": 1,
+     "source": "s",
+     "wordId": 25
+    },
+    {
+     "text": "8.5",
+     "fromFrame": 229,
+     "toFrame": 236,
+     "line": 1,
+     "source": "s",
+     "wordId": 26
+    },
+    {
+     "text": "years.",
+     "fromFrame": 238,
+     "toFrame": 244,
+     "line": 1,
+     "source": "s",
+     "wordId": 27
+    }
+   ]
+  },
+  {
+   "id": "k005",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 250,
+   "toFrame": 321,
+   "words": [
+    {
+     "text": "We",
+     "fromFrame": 250,
+     "toFrame": 257,
+     "line": 0,
+     "source": "s",
+     "wordId": 28
+    },
+    {
+     "text": "raised",
+     "fromFrame": 258,
+     "toFrame": 265,
+     "line": 0,
+     "source": "s",
+     "wordId": 29
+    },
+    {
+     "text": "5",
+     "fromFrame": 267,
+     "toFrame": 273,
+     "line": 0,
+     "source": "s",
+     "wordId": 30
+    },
+    {
+     "text": "million",
+     "fromFrame": 275,
+     "toFrame": 282,
+     "line": 0,
+     "source": "s",
+     "wordId": 31
+    },
+    {
+     "text": "dollars",
+     "fromFrame": 284,
+     "toFrame": 290,
+     "line": 1,
+     "source": "s",
+     "wordId": 32
+    },
+    {
+     "text": "for",
+     "fromFrame": 292,
+     "toFrame": 299,
+     "line": 1,
+     "source": "s",
+     "wordId": 33
+    },
+    {
+     "text": "the",
+     "fromFrame": 300,
+     "toFrame": 307,
+     "line": 1,
+     "source": "s",
+     "wordId": 34
+    },
+    {
+     "text": "shuttle.",
+     "fromFrame": 309,
+     "toFrame": 315,
+     "line": 1,
+     "source": "s",
+     "wordId": 35
+    }
+   ]
+  },
+  {
+   "id": "k006",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 321,
+   "toFrame": 401,
+   "words": [
+    {
+     "text": "It's",
+     "fromFrame": 321,
+     "toFrame": 328,
+     "line": 0,
+     "source": "s",
+     "wordId": 36
+    },
+    {
+     "text": "been",
+     "fromFrame": 329,
+     "toFrame": 336,
+     "line": 0,
+     "source": "s",
+     "wordId": 37
+    },
+    {
+     "text": "a",
+     "fromFrame": 338,
+     "toFrame": 344,
+     "line": 0,
+     "source": "s",
+     "wordId": 38
+    },
+    {
+     "text": "long",
+     "fromFrame": 346,
+     "toFrame": 353,
+     "line": 0,
+     "source": "s",
+     "wordId": 39
+    },
+    {
+     "text": "road",
+     "fromFrame": 355,
+     "toFrame": 361,
+     "line": 1,
+     "source": "s",
+     "wordId": 40
+    },
+    {
+     "text": "for",
+     "fromFrame": 363,
+     "toFrame": 370,
+     "line": 1,
+     "source": "s",
+     "wordId": 41
+    },
+    {
+     "text": "all",
+     "fromFrame": 371,
+     "toFrame": 378,
+     "line": 1,
+     "source": "s",
+     "wordId": 42
+    },
+    {
+     "text": "of",
+     "fromFrame": 380,
+     "toFrame": 386,
+     "line": 1,
+     "source": "s",
+     "wordId": 43
+    },
+    {
+     "text": "us.",
+     "fromFrame": 388,
+     "toFrame": 395,
+     "line": 1,
+     "source": "s",
+     "wordId": 44
+    }
+   ]
+  },
+  {
+   "id": "k007",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 401,
+   "toFrame": 498,
+   "words": [
+    {
+     "text": "The",
+     "fromFrame": 401,
+     "toFrame": 408,
+     "line": 0,
+     "source": "s",
+     "wordId": 45
+    },
+    {
+     "text": "shuttle",
+     "fromFrame": 409,
+     "toFrame": 416,
+     "line": 0,
+     "source": "s",
+     "wordId": 46
+    },
+    {
+     "text": "is",
+     "fromFrame": 418,
+     "toFrame": 424,
+     "line": 0,
+     "source": "s",
+     "wordId": 47
+    },
+    {
+     "text": "ready",
+     "fromFrame": 426,
+     "toFrame": 433,
+     "line": 0,
+     "source": "s",
+     "wordId": 48
+    },
+    {
+     "text": "and",
+     "fromFrame": 435,
+     "toFrame": 441,
+     "line": 0,
+     "source": "s",
+     "wordId": 49
+    },
+    {
+     "text": "80",
+     "fromFrame": 443,
+     "toFrame": 450,
+     "line": 0,
+     "source": "s",
+     "wordId": 50
+    },
+    {
+     "text": "percent",
+     "fromFrame": 451,
+     "toFrame": 458,
+     "line": 1,
+     "source": "s",
+     "wordId": 51
+    },
+    {
+     "text": "of",
+     "fromFrame": 460,
+     "toFrame": 466,
+     "line": 1,
+     "source": "s",
+     "wordId": 52
+    },
+    {
+     "text": "people",
+     "fromFrame": 468,
+     "toFrame": 475,
+     "line": 1,
+     "source": "s",
+     "wordId": 53
+    },
+    {
+     "text": "love",
+     "fromFrame": 477,
+     "toFrame": 483,
+     "line": 1,
+     "source": "s",
+     "wordId": 54
+    },
+    {
+     "text": "it.",
+     "fromFrame": 485,
+     "toFrame": 492,
+     "line": 1,
+     "source": "s",
+     "wordId": 55
+    }
+   ]
+  },
+  {
+   "id": "k008",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 498,
+   "toFrame": 544,
+   "words": [
+    {
+     "text": "We're",
+     "fromFrame": 498,
+     "toFrame": 505,
+     "line": 0,
+     "source": "s",
+     "wordId": 56
+    },
+    {
+     "text": "beyond",
+     "fromFrame": 506,
+     "toFrame": 513,
+     "line": 0,
+     "source": "s",
+     "wordId": 57
+    },
+    {
+     "text": "excited",
+     "fromFrame": 515,
+     "toFrame": 521,
+     "line": 0,
+     "source": "s",
+     "wordId": 58
+    },
+    {
+     "text": "about",
+     "fromFrame": 523,
+     "toFrame": 530,
+     "line": 0,
+     "source": "s",
+     "wordId": 59
+    },
+    {
+     "text": "this.",
+     "fromFrame": 532,
+     "toFrame": 538,
+     "line": 0,
+     "source": "s",
+     "wordId": 60
+    }
+   ]
+  },
+  {
+   "id": "k009",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 544,
+   "toFrame": 594,
+   "words": [
+    {
+     "text": "First",
+     "fromFrame": 544,
+     "toFrame": 551,
+     "line": 0,
+     "source": "s",
+     "wordId": 61
+    },
+    {
+     "text": "you",
+     "fromFrame": 552,
+     "toFrame": 559,
+     "line": 0,
+     "source": "s",
+     "wordId": 62
+    },
+    {
+     "text": "film,",
+     "fromFrame": 561,
+     "toFrame": 567,
+     "line": 0,
+     "source": "s",
+     "wordId": 63
+    },
+    {
+     "text": "then",
+     "fromFrame": 569,
+     "toFrame": 576,
+     "line": 0,
+     "source": "s",
+     "wordId": 64
+    },
+    {
+     "text": "you",
+     "fromFrame": 578,
+     "toFrame": 584,
+     "line": 0,
+     "source": "s",
+     "wordId": 65
+    },
+    {
+     "text": "edit,",
+     "fromFrame": 586,
+     "toFrame": 593,
+     "line": 0,
+     "source": "s",
+     "wordId": 66
+    }
+   ]
+  },
+  {
+   "id": "k010",
+   "style": "subtitle-clean@1.0.0",
+   "fromFrame": 594,
+   "toFrame": 621,
+   "words": [
+    {
+     "text": "finally",
+     "fromFrame": 594,
+     "toFrame": 601,
+     "line": 0,
+     "source": "s",
+     "wordId": 67
+    },
+    {
+     "text": "you",
+     "fromFrame": 603,
+     "toFrame": 609,
+     "line": 0,
+     "source": "s",
+     "wordId": 68
+    },
+    {
+     "text": "publish.",
+     "fromFrame": 611,
+     "toFrame": 618,
+     "line": 0,
+     "source": "s",
+     "wordId": 69
+    }
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "id": "auto-counter-001",
+   "fromFrame": 264,
+   "toFrame": 318,
+   "x": 0.5,
+   "y": 0.3,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "spoken-number",
+    "note": "5 million dollars"
+   },
+   "type": "counter",
+   "from": 0,
+   "to": 5000000,
+   "decimals": 0,
+   "prefix": "$",
+   "suffix": ""
+  },
+  {
+   "id": "auto-counter-002",
+   "fromFrame": 440,
+   "toFrame": 494,
+   "x": 0.5,
+   "y": 0.3,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "spoken-number",
+    "note": "80 percent"
+   },
+   "type": "counter",
+   "from": 0,
+   "to": 80,
+   "decimals": 0,
+   "prefix": "",
+   "suffix": "%"
+  },
+  {
+   "id": "auto-versus-001",
+   "fromFrame": 123,
+   "toFrame": 195,
+   "x": 0.5,
+   "y": 0.5,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "opposition",
+    "note": "faster cars vs boats"
+   },
+   "type": "versus",
+   "left": "faster cars",
+   "right": "boats",
+   "rightFrame": 150,
+   "winner": "right"
+  }
+ ],
+ "markers": {}
+}"
+`;
+
+exports[`an edit without animations > short without speech: the same as before, with --no-motion or without graphics.motion 1`] = `
+"{
+ "meta": {
+  "generator": "cutkiller@0.1.0",
+  "profile": "short@1.0.0"
+ },
+ "output": {
+  "format": "short",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "video": {
+   "codec": "h264",
+   "bitrateMbps": 20,
+   "preset": "faster"
+  },
+  "motionBlur": {
+   "thresholdPxPerFrame": 12,
+   "shutterAngle": 180,
+   "stepPx": 3,
+   "maxSamples": 32
+  },
+  "captions": {
+   "safeArea": {
+    "top": 0.05,
+    "bottom": 0.05,
+    "left": 0.05,
+    "right": 0.05
+   },
+   "placement": {
+    "anchor": "bottom",
+    "y": 0.9
+   }
+  },
+  "audio": {
+   "sampleRate": 48000,
+   "targetLufs": -14,
+   "truePeakDbtp": -1.5,
+   "musicBedLu": -5,
+   "voiceCompression": {
+    "thresholdLu": 4,
+    "ratio": 3,
+    "attackMs": 10,
+    "releaseMs": 150
+   },
+   "voiceCleanup": {
+    "highpassHz": 80,
+    "denoiseDb": 0
+   },
+   "bitrateKbps": 192,
+   "cutFadeMs": 7.5
+  }
+ },
+ "sources": {
+  "s": {
+   "path": "s.mp4",
+   "durationS": 29,
+   "fps": 30,
+   "width": 1080,
+   "height": 1920,
+   "hasAudio": true
+  },
+  "footage-001": {
+   "path": "illustrations/01.mp4",
+   "durationS": 9,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": false,
+   "role": "broll"
+  }
+ },
+ "video": [
+  {
+   "id": "main",
+   "clips": [
+    {
+     "id": "c001-001",
+     "source": "s",
+     "in": 0,
+     "out": 2.8,
+     "at": 0,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "assemble"
+     }
+    },
+    {
+     "id": "c001-002",
+     "source": "s",
+     "in": 2.8,
+     "out": 5.6,
+     "at": 84,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-003",
+     "source": "s",
+     "in": 5.6,
+     "out": 8.4,
+     "at": 168,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-004",
+     "source": "s",
+     "in": 8.4,
+     "out": 11.2,
+     "at": 252,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.12,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-005",
+     "source": "s",
+     "in": 11.2,
+     "out": 14,
+     "at": 336,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-006",
+     "source": "s",
+     "in": 14,
+     "out": 16.8,
+     "at": 420,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.06,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-007",
+     "source": "s",
+     "in": 16.8,
+     "out": 19.6,
+     "at": 504,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-008",
+     "source": "s",
+     "in": 19.6,
+     "out": 22.4,
+     "at": 588,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-009",
+     "source": "s",
+     "in": 22.4,
+     "out": 25.2,
+     "at": 672,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    },
+    {
+     "id": "c001-010",
+     "source": "s",
+     "in": 25.2,
+     "out": 29,
+     "at": 756,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "look-only"
+      }
+     },
+     "why": {
+      "kind": "zoom-cut"
+     }
+    }
+   ]
+  },
+  {
+   "id": "footage",
+   "clips": [
+    {
+     "id": "footage-001",
+     "source": "footage-001",
+     "in": 1,
+     "out": 4.5,
+     "at": 18,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "why": {
+      "kind": "broll",
+      "note": "navette (hook)"
+     }
+    }
+   ]
+  }
+ ],
+ "audio": [
+  {
+   "id": "sfx1",
+   "clips": [
+    {
+     "id": "fx001",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 12,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "cut:footage-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 18"
+     }
+    }
+   ]
+  }
+ ],
+ "keyframes": [],
+ "transitions": [],
+ "captions": [],
+ "graphics": [],
+ "markers": {}
+}"
+`;
+
+exports[`an edit without animations > short: the same as before, with --no-motion or without graphics.motion 1`] = `
+"{
+ "meta": {
+  "generator": "cutkiller@0.1.0",
+  "profile": "short@1.0.0"
+ },
+ "output": {
+  "format": "short",
+  "language": "fr",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "video": {
+   "codec": "h264",
+   "bitrateMbps": 20,
+   "preset": "faster"
+  },
+  "motionBlur": {
+   "thresholdPxPerFrame": 12,
+   "shutterAngle": 180,
+   "stepPx": 3,
+   "maxSamples": 32
+  },
+  "captions": {
+   "safeArea": {
+    "top": 0.14,
+    "bottom": 0.25,
+    "left": 0.056,
+    "right": 0.186
+   },
+   "placement": {
+    "anchor": "center",
+    "y": 0.66
+   }
+  },
+  "audio": {
+   "sampleRate": 48000,
+   "targetLufs": -14,
+   "truePeakDbtp": -1.5,
+   "musicBedLu": -5,
+   "voiceCompression": {
+    "thresholdLu": 4,
+    "ratio": 3,
+    "attackMs": 10,
+    "releaseMs": 150
+   },
+   "voiceCleanup": {
+    "highpassHz": 80,
+    "denoiseDb": 0
+   },
+   "bitrateKbps": 192,
+   "cutFadeMs": 7.5
+  }
+ },
+ "sources": {
+  "s": {
+   "path": "s.mp4",
+   "durationS": 29,
+   "fps": 30,
+   "width": 1080,
+   "height": 1920,
+   "hasAudio": true
+  },
+  "footage-001": {
+   "path": "illustrations/01.mp4",
+   "durationS": 9,
+   "fps": 30,
+   "width": 1920,
+   "height": 1080,
+   "hasAudio": false,
+   "role": "broll"
+  }
+ },
+ "video": [
+  {
+   "id": "main",
+   "clips": [
+    {
+     "id": "c001-001",
+     "source": "s",
+     "in": 0.4,
+     "out": 3.62,
+     "at": 0,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "wordIds": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    },
+    {
+     "id": "c001-002",
+     "source": "s",
+     "in": 4.48,
+     "out": 7.7,
+     "at": 97,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.08,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17,
+       19,
+       20,
+       21
+      ]
+     }
+    },
+    {
+     "id": "c001-003",
+     "source": "s",
+     "in": 8.56,
+     "out": 10.38,
+     "at": 194,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ]
+     }
+    },
+    {
+     "id": "c001-004",
+     "source": "s",
+     "in": 11.24,
+     "out": 14.18,
+     "at": 249,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.12,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37
+      ]
+     }
+    },
+    {
+     "id": "c001-005",
+     "source": "s",
+     "in": 15.04,
+     "out": 17.42,
+     "at": 337,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45
+      ]
+     }
+    },
+    {
+     "id": "c001-006",
+     "source": "s",
+     "in": 18.28,
+     "out": 21.22,
+     "at": 408,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.06,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55
+      ]
+     }
+    },
+    {
+     "id": "c001-007",
+     "source": "s",
+     "in": 22.08,
+     "out": 25.02,
+     "at": 496,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65
+      ]
+     }
+    },
+    {
+     "id": "c001-008",
+     "source": "s",
+     "in": 25.88,
+     "out": 27.98,
+     "at": 584,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1.1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "color": {
+      "exposureEv": 0,
+      "balance": [
+       1,
+       1,
+       1
+      ],
+      "look": "clean@1.0.0",
+      "why": {
+       "kind": "skin-match"
+      }
+     },
+     "why": {
+      "kind": "speech",
+      "note": "coupé avant : silence de 1060 ms",
+      "wordIds": [
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "footage",
+   "clips": [
+    {
+     "id": "footage-001",
+     "source": "footage-001",
+     "in": 1,
+     "out": 4.5,
+     "at": 18,
+     "audioSplitFrames": 0,
+     "fit": "cover",
+     "transform": {
+      "scale": 1,
+      "x": 0,
+      "y": 0
+     },
+     "gainDb": 0,
+     "why": {
+      "kind": "broll",
+      "note": "navette (hook)"
+     }
+    }
+   ]
+  }
+ ],
+ "audio": [
+  {
+   "id": "sfx1",
+   "clips": [
+    {
+     "id": "fx001",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 12,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "cut:footage-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 18"
+     }
+    },
+    {
+     "id": "fx002",
+     "asset": "whoosh@1.0.0",
+     "in": 0.003333,
+     "out": 0.5,
+     "at": 89,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 97"
+     }
+    },
+    {
+     "id": "fx003",
+     "asset": "punch-tick@1.0.0",
+     "in": 0.020667,
+     "out": 0.21,
+     "at": 166,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-counter-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 167"
+     }
+    },
+    {
+     "id": "fx004",
+     "asset": "glitch-burst@1.0.0",
+     "in": 0.003333,
+     "out": 0.35,
+     "at": 244,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 249"
+     }
+    },
+    {
+     "id": "fx005",
+     "asset": "punch-tick@1.0.0",
+     "in": 0.020667,
+     "out": 0.21,
+     "at": 397,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-counter-002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 398"
+     }
+    },
+    {
+     "id": "fx007",
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 408,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-image-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 417"
+     }
+    },
+    {
+     "id": "fx008",
+     "asset": "glitch-burst@1.0.0",
+     "in": 0.003333,
+     "out": 0.35,
+     "at": 579,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t004",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 584"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sfx2",
+   "clips": [
+    {
+     "id": "fx006",
+     "asset": "whoosh@1.0.0",
+     "in": 0.003333,
+     "out": 0.5,
+     "at": 400,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t003",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 408"
+     }
+    }
+   ]
+  }
+ ],
+ "keyframes": [],
+ "transitions": [
+  {
+   "id": "t001",
+   "atFrame": 97,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "0.9 s de rush retirées"
+   }
+  },
+  {
+   "id": "t002",
+   "atFrame": 249,
+   "preset": "glitch-cut@1.0.0",
+   "durationFrames": 6,
+   "why": {
+    "kind": "section-break",
+    "note": "0.9 s de rush retirées"
+   }
+  },
+  {
+   "id": "t003",
+   "atFrame": 408,
+   "preset": "whip-pan@1.0.0",
+   "durationFrames": 9,
+   "why": {
+    "kind": "section-break",
+    "note": "0.9 s de rush retirées"
+   }
+  },
+  {
+   "id": "t004",
+   "atFrame": 584,
+   "preset": "glitch-cut@1.0.0",
+   "durationFrames": 6,
+   "why": {
+    "kind": "section-break",
+    "note": "0.9 s de rush retirées"
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "k001",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 3,
+   "toFrame": 20,
+   "words": [
+    {
+     "text": "AUJOURD'HUI",
+     "fromFrame": 3,
+     "toFrame": 10,
+     "line": 0,
+     "source": "s",
+     "wordId": 0
+    },
+    {
+     "text": "JE",
+     "fromFrame": 11,
+     "toFrame": 18,
+     "line": 0,
+     "source": "s",
+     "wordId": 1
+    }
+   ]
+  },
+  {
+   "id": "k002",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 20,
+   "toFrame": 37,
+   "words": [
+    {
+     "text": "VOUS",
+     "fromFrame": 20,
+     "toFrame": 26,
+     "line": 0,
+     "source": "s",
+     "wordId": 2
+    },
+    {
+     "text": "MONTRE",
+     "fromFrame": 28,
+     "toFrame": 35,
+     "line": 0,
+     "source": "s",
+     "wordId": 3
+    }
+   ]
+  },
+  {
+   "id": "k003",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 37,
+   "toFrame": 53,
+   "words": [
+    {
+     "text": "COMMENT",
+     "fromFrame": 37,
+     "toFrame": 43,
+     "line": 0,
+     "source": "s",
+     "wordId": 4
+    },
+    {
+     "text": "ON",
+     "fromFrame": 45,
+     "toFrame": 52,
+     "line": 0,
+     "source": "s",
+     "wordId": 5
+    }
+   ]
+  },
+  {
+   "id": "k004",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 53,
+   "toFrame": 79,
+   "words": [
+    {
+     "text": "A",
+     "fromFrame": 53,
+     "toFrame": 60,
+     "line": 0,
+     "source": "s",
+     "wordId": 6
+    },
+    {
+     "text": "FAIT",
+     "fromFrame": 62,
+     "toFrame": 68,
+     "line": 0,
+     "source": "s",
+     "wordId": 7
+    },
+    {
+     "text": "GRANDIR",
+     "fromFrame": 70,
+     "toFrame": 77,
+     "line": 0,
+     "source": "s",
+     "wordId": 8
+    }
+   ]
+  },
+  {
+   "id": "k005",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 79,
+   "toFrame": 100,
+   "words": [
+    {
+     "text": "NOTRE",
+     "fromFrame": 79,
+     "toFrame": 85,
+     "line": 0,
+     "source": "s",
+     "wordId": 9
+    },
+    {
+     "text": "ATELIER",
+     "fromFrame": 87,
+     "toFrame": 94,
+     "line": 0,
+     "source": "s",
+     "wordId": 10
+    }
+   ]
+  },
+  {
+   "id": "k006",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 100,
+   "toFrame": 125,
+   "words": [
+    {
+     "text": "ON",
+     "fromFrame": 100,
+     "toFrame": 107,
+     "line": 0,
+     "source": "s",
+     "wordId": 11
+    },
+    {
+     "text": "EST",
+     "fromFrame": 108,
+     "toFrame": 115,
+     "line": 0,
+     "source": "s",
+     "wordId": 12
+    },
+    {
+     "text": "PASSÉS",
+     "fromFrame": 117,
+     "toFrame": 123,
+     "line": 0,
+     "source": "s",
+     "wordId": 13
+    }
+   ]
+  },
+  {
+   "id": "k007",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 125,
+   "toFrame": 142,
+   "words": [
+    {
+     "text": "DE",
+     "fromFrame": 125,
+     "toFrame": 132,
+     "line": 0,
+     "source": "s",
+     "wordId": 14
+    },
+    {
+     "text": "20",
+     "fromFrame": 134,
+     "toFrame": 140,
+     "line": 0,
+     "source": "s",
+     "wordId": 15
+    }
+   ]
+  },
+  {
+   "id": "k008",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 142,
+   "toFrame": 167,
+   "words": [
+    {
+     "text": "À",
+     "fromFrame": 142,
+     "toFrame": 149,
+     "line": 0,
+     "source": "s",
+     "wordId": 16
+    },
+    {
+     "text": "65",
+     "fromFrame": 150,
+     "toFrame": 157,
+     "line": 0,
+     "source": "s",
+     "wordId": 17
+    }
+   ]
+  },
+  {
+   "id": "k009",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 167,
+   "toFrame": 184,
+   "words": [
+    {
+     "text": "DE",
+     "fromFrame": 167,
+     "toFrame": 174,
+     "line": 0,
+     "source": "s",
+     "wordId": 19
+    },
+    {
+     "text": "CLIENTS",
+     "fromFrame": 176,
+     "toFrame": 182,
+     "line": 0,
+     "source": "s",
+     "wordId": 20
+    }
+   ]
+  },
+  {
+   "id": "k010",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 184,
+   "toFrame": 197,
+   "words": [
+    {
+     "text": "FIDÈLES",
+     "fromFrame": 184,
+     "toFrame": 191,
+     "line": 0,
+     "source": "s",
+     "wordId": 21
+    }
+   ]
+  },
+  {
+   "id": "k011",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 197,
+   "toFrame": 214,
+   "words": [
+    {
+     "text": "D'ABORD",
+     "fromFrame": 197,
+     "toFrame": 204,
+     "line": 0,
+     "source": "s",
+     "wordId": 22
+    },
+    {
+     "text": "FILMER",
+     "fromFrame": 205,
+     "toFrame": 212,
+     "line": 0,
+     "source": "s",
+     "wordId": 23
+    }
+   ]
+  },
+  {
+   "id": "k012",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 214,
+   "toFrame": 231,
+   "words": [
+    {
+     "text": "ENSUITE",
+     "fromFrame": 214,
+     "toFrame": 220,
+     "line": 0,
+     "source": "s",
+     "wordId": 24
+    },
+    {
+     "text": "MONTER",
+     "fromFrame": 222,
+     "toFrame": 229,
+     "line": 0,
+     "source": "s",
+     "wordId": 25
+    }
+   ]
+  },
+  {
+   "id": "k013",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 231,
+   "toFrame": 252,
+   "words": [
+    {
+     "text": "ENFIN",
+     "fromFrame": 231,
+     "toFrame": 237,
+     "line": 0,
+     "source": "s",
+     "wordId": 26
+    },
+    {
+     "text": "PUBLIER",
+     "fromFrame": 239,
+     "toFrame": 246,
+     "line": 0,
+     "source": "s",
+     "wordId": 27
+    }
+   ]
+  },
+  {
+   "id": "k014",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 252,
+   "toFrame": 269,
+   "words": [
+    {
+     "text": "CE",
+     "fromFrame": 252,
+     "toFrame": 259,
+     "line": 0,
+     "source": "s",
+     "wordId": 28
+    },
+    {
+     "text": "N'EST",
+     "fromFrame": 260,
+     "toFrame": 267,
+     "line": 0,
+     "source": "s",
+     "wordId": 29
+    }
+   ]
+  },
+  {
+   "id": "k015",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 269,
+   "toFrame": 294,
+   "words": [
+    {
+     "text": "PAS",
+     "fromFrame": 269,
+     "toFrame": 275,
+     "line": 0,
+     "source": "s",
+     "wordId": 30
+    },
+    {
+     "text": "UNE",
+     "fromFrame": 277,
+     "toFrame": 284,
+     "line": 0,
+     "source": "s",
+     "wordId": 31
+    },
+    {
+     "text": "VOITURE",
+     "fromFrame": 286,
+     "toFrame": 292,
+     "line": 0,
+     "source": "s",
+     "wordId": 32
+    }
+   ]
+  },
+  {
+   "id": "k016",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 294,
+   "toFrame": 311,
+   "words": [
+    {
+     "text": "PLUS",
+     "fromFrame": 294,
+     "toFrame": 301,
+     "line": 0,
+     "source": "s",
+     "wordId": 33
+    },
+    {
+     "text": "RAPIDE",
+     "fromFrame": 302,
+     "toFrame": 309,
+     "line": 0,
+     "source": "s",
+     "wordId": 34
+    }
+   ]
+  },
+  {
+   "id": "k017",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 311,
+   "toFrame": 340,
+   "words": [
+    {
+     "text": "C'EST",
+     "fromFrame": 311,
+     "toFrame": 317,
+     "line": 0,
+     "source": "s",
+     "wordId": 35
+    },
+    {
+     "text": "UN",
+     "fromFrame": 319,
+     "toFrame": 326,
+     "line": 0,
+     "source": "s",
+     "wordId": 36
+    },
+    {
+     "text": "BATEAU",
+     "fromFrame": 328,
+     "toFrame": 334,
+     "line": 0,
+     "source": "s",
+     "wordId": 37
+    }
+   ]
+  },
+  {
+   "id": "k018",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 340,
+   "toFrame": 365,
+   "words": [
+    {
+     "text": "ON",
+     "fromFrame": 340,
+     "toFrame": 347,
+     "line": 0,
+     "source": "s",
+     "wordId": 38
+    },
+    {
+     "text": "A",
+     "fromFrame": 348,
+     "toFrame": 355,
+     "line": 0,
+     "source": "s",
+     "wordId": 39
+    },
+    {
+     "text": "DÉPENSÉ",
+     "fromFrame": 357,
+     "toFrame": 363,
+     "line": 0,
+     "source": "s",
+     "wordId": 40
+    }
+   ]
+  },
+  {
+   "id": "k019",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 365,
+   "toFrame": 382,
+   "words": [
+    {
+     "text": "5000",
+     "fromFrame": 365,
+     "toFrame": 372,
+     "line": 0,
+     "source": "s",
+     "wordId": 41
+    },
+    {
+     "text": "EUROS",
+     "fromFrame": 374,
+     "toFrame": 380,
+     "line": 0,
+     "source": "s",
+     "wordId": 42
+    }
+   ]
+  },
+  {
+   "id": "k020",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 382,
+   "toFrame": 411,
+   "words": [
+    {
+     "text": "EN",
+     "fromFrame": 382,
+     "toFrame": 389,
+     "line": 0,
+     "source": "s",
+     "wordId": 43
+    },
+    {
+     "text": "TROIS",
+     "fromFrame": 390,
+     "toFrame": 397,
+     "line": 0,
+     "source": "s",
+     "wordId": 44
+    },
+    {
+     "text": "MOIS",
+     "fromFrame": 399,
+     "toFrame": 405,
+     "line": 0,
+     "source": "s",
+     "wordId": 45
+    }
+   ]
+  },
+  {
+   "id": "k021",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 411,
+   "toFrame": 428,
+   "words": [
+    {
+     "text": "LA",
+     "fromFrame": 411,
+     "toFrame": 418,
+     "line": 0,
+     "source": "s",
+     "wordId": 46
+    },
+    {
+     "text": "NAVETTE",
+     "fromFrame": 419,
+     "toFrame": 426,
+     "line": 0,
+     "source": "s",
+     "wordId": 47
+    }
+   ]
+  },
+  {
+   "id": "k022",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 428,
+   "toFrame": 453,
+   "words": [
+    {
+     "text": "DÉCOLLE",
+     "fromFrame": 428,
+     "toFrame": 434,
+     "line": 0,
+     "source": "s",
+     "wordId": 48
+    },
+    {
+     "text": "DANS",
+     "fromFrame": 436,
+     "toFrame": 443,
+     "line": 0,
+     "source": "s",
+     "wordId": 49
+    },
+    {
+     "text": "40",
+     "fromFrame": 445,
+     "toFrame": 451,
+     "line": 0,
+     "source": "s",
+     "wordId": 50
+    }
+   ]
+  },
+  {
+   "id": "k023",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 453,
+   "toFrame": 470,
+   "words": [
+    {
+     "text": "MINUTES",
+     "fromFrame": 453,
+     "toFrame": 460,
+     "line": 0,
+     "source": "s",
+     "wordId": 51
+    },
+    {
+     "text": "LA",
+     "fromFrame": 461,
+     "toFrame": 468,
+     "line": 0,
+     "source": "s",
+     "wordId": 52
+    }
+   ]
+  },
+  {
+   "id": "k024",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 470,
+   "toFrame": 478,
+   "words": [
+    {
+     "text": "NAVETTE",
+     "fromFrame": 470,
+     "toFrame": 476,
+     "line": 0,
+     "source": "s",
+     "wordId": 53
+    }
+   ]
+  },
+  {
+   "id": "k025",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 478,
+   "toFrame": 499,
+   "words": [
+    {
+     "text": "EST",
+     "fromFrame": 478,
+     "toFrame": 485,
+     "line": 0,
+     "source": "s",
+     "wordId": 54
+    },
+    {
+     "text": "PRÊTE",
+     "fromFrame": 487,
+     "toFrame": 493,
+     "line": 0,
+     "source": "s",
+     "wordId": 55
+    }
+   ]
+  },
+  {
+   "id": "k026",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 499,
+   "toFrame": 524,
+   "words": [
+    {
+     "text": "C'EST",
+     "fromFrame": 499,
+     "toFrame": 506,
+     "line": 0,
+     "source": "s",
+     "wordId": 56
+    },
+    {
+     "text": "LA",
+     "fromFrame": 507,
+     "toFrame": 514,
+     "line": 0,
+     "source": "s",
+     "wordId": 57
+    },
+    {
+     "text": "CHOSE",
+     "fromFrame": 516,
+     "toFrame": 522,
+     "line": 0,
+     "source": "s",
+     "wordId": 58
+    }
+   ]
+  },
+  {
+   "id": "k027",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 524,
+   "toFrame": 541,
+   "words": [
+    {
+     "text": "LA",
+     "fromFrame": 524,
+     "toFrame": 531,
+     "line": 0,
+     "source": "s",
+     "wordId": 59
+    },
+    {
+     "text": "PLUS",
+     "fromFrame": 533,
+     "toFrame": 539,
+     "line": 0,
+     "source": "s",
+     "wordId": 60
+    }
+   ]
+  },
+  {
+   "id": "k028",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 541,
+   "toFrame": 558,
+   "words": [
+    {
+     "text": "IMPORTANTE",
+     "fromFrame": 541,
+     "toFrame": 548,
+     "line": 0,
+     "source": "s",
+     "wordId": 61
+    },
+    {
+     "text": "DE",
+     "fromFrame": 549,
+     "toFrame": 556,
+     "line": 0,
+     "source": "s",
+     "wordId": 62
+    }
+   ]
+  },
+  {
+   "id": "k029",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 558,
+   "toFrame": 566,
+   "words": [
+    {
+     "text": "TOUTE",
+     "fromFrame": 558,
+     "toFrame": 564,
+     "line": 0,
+     "source": "s",
+     "wordId": 63
+    }
+   ]
+  },
+  {
+   "id": "k030",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 566,
+   "toFrame": 587,
+   "words": [
+    {
+     "text": "MA",
+     "fromFrame": 566,
+     "toFrame": 573,
+     "line": 0,
+     "source": "s",
+     "wordId": 64
+    },
+    {
+     "text": "VIE",
+     "fromFrame": 575,
+     "toFrame": 581,
+     "line": 0,
+     "source": "s",
+     "wordId": 65
+    }
+   ]
+  },
+  {
+   "id": "k031",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 587,
+   "toFrame": 604,
+   "words": [
+    {
+     "text": "LE",
+     "fromFrame": 587,
+     "toFrame": 594,
+     "line": 0,
+     "source": "s",
+     "wordId": 66
+    },
+    {
+     "text": "RÉSULTAT",
+     "fromFrame": 595,
+     "toFrame": 602,
+     "line": 0,
+     "source": "s",
+     "wordId": 67
+    }
+   ]
+  },
+  {
+   "id": "k032",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 604,
+   "toFrame": 621,
+   "words": [
+    {
+     "text": "EST",
+     "fromFrame": 604,
+     "toFrame": 610,
+     "line": 0,
+     "source": "s",
+     "wordId": 68
+    },
+    {
+     "text": "ABSOLUMENT",
+     "fromFrame": 612,
+     "toFrame": 619,
+     "line": 0,
+     "source": "s",
+     "wordId": 69
+    }
+   ]
+  },
+  {
+   "id": "k033",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 621,
+   "toFrame": 629,
+   "words": [
+    {
+     "text": "INCROYABLE",
+     "fromFrame": 621,
+     "toFrame": 627,
+     "line": 0,
+     "source": "s",
+     "wordId": 70
+    }
+   ]
+  },
+  {
+   "id": "k034",
+   "style": "karaoke-pop@1.0.0",
+   "fromFrame": 629,
+   "toFrame": 647,
+   "words": [
+    {
+     "text": "POUR",
+     "fromFrame": 629,
+     "toFrame": 636,
+     "line": 0,
+     "source": "s",
+     "wordId": 71
+    },
+    {
+     "text": "NOUS",
+     "fromFrame": 637,
+     "toFrame": 644,
+     "line": 0,
+     "source": "s",
+     "wordId": 72
+    }
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "id": "auto-counter-001",
+   "fromFrame": 131,
+   "toFrame": 185,
+   "x": 0.5,
+   "y": 0.45,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "spoken-number",
+    "note": "20"
+   },
+   "type": "counter",
+   "from": 0,
+   "to": 20,
+   "decimals": 0,
+   "prefix": "",
+   "suffix": ""
+  },
+  {
+   "id": "auto-counter-002",
+   "fromFrame": 362,
+   "toFrame": 416,
+   "x": 0.5,
+   "y": 0.45,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "spoken-number",
+    "note": "5000 EUROS"
+   },
+   "type": "counter",
+   "from": 0,
+   "to": 5000,
+   "decimals": 0,
+   "prefix": "",
+   "suffix": " €"
+  },
+  {
+   "id": "auto-image-001",
+   "fromFrame": 417,
+   "toFrame": 483,
+   "x": 0.5,
+   "y": 0.85,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.08,
+   "why": {
+    "kind": "keyword-image",
+    "note": "navette"
+   },
+   "type": "image",
+   "src": "illustrations/02.jpg",
+   "style": "card",
+   "enter": "left",
+   "credit": "NASA"
+  }
+ ],
+ "markers": {}
+}"
+`;

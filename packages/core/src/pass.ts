@@ -1,6 +1,7 @@
 import type { AnalyzerResults } from "./analysis";
 import type { Edl } from "./edl";
 import { tr } from "./i18n";
+import type { MotionChoice } from "./motion-graphic";
 import type { StyleProfile } from "./profile";
 import type { Diagnostic } from "./validate";
 import { validateEdl } from "./validate";
@@ -63,6 +64,13 @@ export interface PassContext {
   presets?: PresetResolver;
   /** Pictures of the keywords, for the graphics pass (`graphics.images`). */
   illustrations?: readonly Illustration[];
+  /**
+   * Animations asked for, by Claude or by hand (`graphics` pass). Their word indices are
+   * those of the captions' words, all captions together, in time order.
+   */
+  motionChoices?: readonly MotionChoice[];
+  /** No designed animation and no theme, whatever `graphics.motion` says (`--no-motion`). */
+  noMotion?: boolean;
 }
 
 export interface PassResult {

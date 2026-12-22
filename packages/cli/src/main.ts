@@ -56,6 +56,7 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
 Images des mots-clés (profils short et long) : une image libre par mot-clé dit (Pexels, Wikimedia Commons, Openverse, NASA), crédits dans credits.txt ; --no-images pour s'en passer.
+Animations (profils short et long) : listes, graphiques, chiffres et phrases dites, sans jamais couvrir un visage ; --no-motion pour s'en passer.
 --min-technical : seuil sur la seule note technique (la note globale compte l'éditorial pour moitié).
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
@@ -96,6 +97,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
+Animations (short and long profiles): lists, charts, figures and phrases said, never over a face; --no-motion to skip them.
 --min-technical : threshold on the technical score only (the overall score counts the editorial for half).
 API keys: write them once in ./.env or in the user config folder (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).
 Messages in French: CUTKILLER_LANG=fr.`;
@@ -153,6 +155,7 @@ async function main(argv: string[]): Promise<void> {
       "min-score": { type: "string" },
       "min-technical": { type: "string" },
       "no-images": { type: "boolean" },
+      "no-motion": { type: "boolean" },
       draft: { type: "boolean", default: false },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
@@ -205,6 +208,7 @@ async function main(argv: string[]): Promise<void> {
   };
 
   if (values["no-images"]) process.env.CUTKILLER_NO_IMAGES = "1";
+  if (values["no-motion"]) process.env.CUTKILLER_NO_MOTION = "1";
   switch (command) {
     case "probe":
       for (const p of positionals) console.log(JSON.stringify(await probeSource(p), null, 2));
