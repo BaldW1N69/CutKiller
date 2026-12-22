@@ -69,7 +69,7 @@ export interface FootageOptions {
 const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
 /** People talking about the thing, not the thing. */
 const TALK =
-  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|simulation)\b/i;
+  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
 const GENERATED =
   /\b(ai[- ]generated|(generated|made|created) (by|with|using) (an )?ai|dall[-· ]?e|midjourney|stable diffusion|génér[ée]e? par (une )?ia)\b/i;
 const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffusion)\b/i;
@@ -80,7 +80,8 @@ const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffus
 export const aiMade = (title: string, credit: string): boolean =>
   GENERATED.test(`${title} ${credit}`) || GENERATOR.test(credit.replace(title, ""));
 /** A news channel: its logo, its captions, and the news of the day instead of the thing. */
-const NEWS_CHANNEL = /\b(news|voa|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
+const NEWS_CHANNEL =
+  /\b(news|voa(news)?|isna|irna|tasnim|fars|mehr|press ?tv|anadolu|xinhua|cgtn|news agency|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
 const CLIPS = 6;
 const SAMPLES = 6;
 const MIN_SHOT_S = 2;

@@ -272,6 +272,17 @@ describe("keyword pictures", () => {
     expect(relevance("Space Shuttle Atlantis and Mir", "space shuttle")).toBeGreaterThan(0);
     expect(relevance("Plan de la Baie Saint François", "baie saint-françois", [], true)).toBeLessThan(0);
     expect(relevance("Naufrage du bateau", "bateau")).toBeLessThan(0);
+    expect(relevance("U S Disables 2 More Vessels Violating Blockade", "vessels")).toBeLessThan(0);
+    // The words of a name go together.
+    expect(
+      relevance(
+        "Saint-Malo (Tombe de François-René, vue d'ensemble de la baie)",
+        "baie saint-françois",
+        [],
+        true,
+      ),
+    ).toBeLessThan(0);
+    expect(relevance("La baie de Saint-François", "baie saint-françois", [], true)).toBeGreaterThan(0);
     // Unless that is what is said.
     expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
   });

@@ -226,6 +226,9 @@ const SEARCH: Record<Picture["provider"], (q: string, o: IllustrateOptions) => P
 
 const PROVIDERS = ["pexels", "commons", "openverse", "nasa"] as const;
 
+/** Words that may stand between those of a term in a title (« baie de Saint-François »). */
+const SPREAD = 2;
+
 const words = (s: string) =>
   s
     .toLowerCase()
@@ -233,10 +236,16 @@ const words = (s: string) =>
     .split(" ")
     .filter(Boolean);
 
-/** Its title names the term: every word of it (« crew dragon »), plural or not. */
+/**
+ * Its title names the term: every word of it (« crew dragon »), plural or not, and close
+ * together: « Tombe de François-René…, Saint-Malo, vue de la baie » is no « baie Saint-François ».
+ */
 export function namesTerm(title: string, term: string): boolean {
-  const t = new Set(words(title).map((w) => w.replace(/s$/, "")));
-  return words(term).every((w) => t.has(w.replace(/s$/, "")));
+  const singular = (s: string) => words(s).map((w) => w.replace(/s$/, ""));
+  const t = singular(title);
+  const need = [...new Set(singular(term))];
+  const span = need.length + SPREAD;
+  return t.some((_, i) => need.every((w) => t.slice(i, i + span).includes(w)));
 }
 
 /** Words of a title that say the picture is a detail, a document or a diagram, not the thing. */
@@ -249,7 +258,7 @@ const OFFICIAL =
 
 /** A drama is never an illustration: « Challenger launch and breakup » for « space shuttle ». */
 const DRAMA =
-  /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide|shipwreck|sinking|catastrophe|naufrage|épave|incendie|morts?|décès|obsèques|victime|guerre)\b/i;
+  /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide|shipwreck|sinking|catastrophe|naufrage|épave|incendie|morts?|décès|obsèques|victime|guerre|blockade|missiles?|air ?strikes?|strikes?|bomb(s|ed|ing|ings)?|shelling|combat|attacks?|attacked|battle|violating|disables|disabled|militia|basij|hostilities|on fire|attentat|bombardement|bataille)\b/i;
 
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
@@ -396,15 +405,18 @@ export async function illustrate(
     said.set(k, (said.get(k) ?? 0) + 1);
   }
   const french = /^fr/i.test(opts.language ?? "");
-  const worth = (c: { term: string; proper: boolean }) =>
-    c.proper ||
-    c.term.includes(" ") ||
-    (said.get(stem(c.term)) ?? 0) >= 3 ||
+  const worth = (c: { term: string; proper: boolean }) => {
+    if (c.proper || c.term.includes(" ")) return true;
+    // However often it is said, « maritime » is a quality: its pictures are of anything.
+    if (french && /(itime|ionnelle?|ative|itive)s?$/.test(c.term)) return false;
+    const times = said.get(stem(c.term)) ?? 0;
+    if (times >= 3) return true;
     // In French, long words said once are mostly qualities and notions (« promotionnelles »):
     // said twice, a thing comes back in the story (« matelas »).
-    (french
-      ? (said.get(stem(c.term)) ?? 0) >= 2 && c.term.length >= 7 && !FRENCH_QUALITY.test(c.term)
-      : c.term.length >= 8 && !c.term.includes("-"));
+    return french
+      ? times >= 2 && c.term.length >= 7 && !FRENCH_QUALITY.test(c.term)
+      : c.term.length >= 8 && !c.term.includes("-");
+  };
   const candidates = keywordCandidates(spoken, opts.language, max * 3)
     .filter(worth)
     .slice(0, max * 2);
@@ -496,7 +508,7 @@ export async function illustrate(
     const about = context ? inEnglish(context) : undefined;
     const alone = !about || c.term.includes((context ?? "").toLowerCase());
     const inContext = !named && !alone ? [`${seen} ${about}`] : [];
-    const queries = [...new Set([...inContext, ...allEnglish(c.display).slice(0, 2), c.display])];
+    const queries = [...new Set([...inContext, ...allEnglish(c.display).slice(0, named ? 1 : 2), c.display])];
     // What the picture must look like: the thing, or the thing as the edit speaks of it.
     // A lone common word is only that: « vehicle » alone would accept any lorry.
     const inEdit = alone ? undefined : `${about} ${seen}`;

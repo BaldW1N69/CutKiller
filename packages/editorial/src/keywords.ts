@@ -72,7 +72,7 @@ const FRENCH_OTHER = new Set(
   cinquante soixante cent cents mille million millions milliard milliards dizaine dizaines centaine centaines
   profession carrière métier métiers responsabilité responsabilités personnalité personnalités personnes
   cours cheminement parcours connexion connexions communication communications description interaction interactions session
-  sessions différent différente différents différentes grandement ressenti travail travaille travailles travaillent
+  sessions différent différente différents différentes grandement ressenti vidéo vidéos travail travaille travailles travaillent
   social sociale sociales sociaux dollar dollars euro euros sou sous
   père mère frère frères sœur soeur sœurs soeurs fils fille filles garçon garçons femme femmes mari conjoint
   conjointe parent parents enfant enfants famille ami amis amie amies collègue collègues professeur professeure

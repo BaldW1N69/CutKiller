@@ -87,4 +87,5 @@ graphics:
   titles:
     enabled: true
     style: mix
+    maxDurationS: 4.6
     maxPerMin: 4
