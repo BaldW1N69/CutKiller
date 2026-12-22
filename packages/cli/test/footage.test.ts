@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpeg } from "@cutkiller/media";
 import { describe, expect, it } from "vitest";
-import { changeTimes, findFootage, margin, searchNasaVideos, shotAround, shows } from "../src/footage";
+import {
+  aiMade,
+  changeTimes,
+  findFootage,
+  margin,
+  searchNasaVideos,
+  shotAround,
+  shows,
+} from "../src/footage";
 
 const look = (matches: number[], other: number, bars = false) => ({ matches, other, otherLabel: "x", bars });
 
@@ -46,6 +54,13 @@ describe("footage of what is said", () => {
     expect(times.some((t) => t >= 2.6 && t <= 3.3)).toBe(true);
     expect(times.some((t) => t >= 5.6 && t <= 5.9)).toBe(true);
     expect(times.filter((t) => t > 0.3 && t < 2.5)).toEqual([]);
+  });
+
+  it("knows what a machine made from what was filmed", () => {
+    expect(aiMade("Ships-in-coffee", '"Ships-in-coffee" by Sora/OpenAI, Public domain')).toBe(true);
+    expect(aiMade("AI-generated harbour", '"AI-generated harbour" by Someone, CC0')).toBe(true);
+    expect(aiMade("OpenAI offices", '"OpenAI offices" by Someone, CC0')).toBe(false);
+    expect(aiMade("Runway at Dorval", '"Runway at Dorval" by Someone, CC0')).toBe(false);
   });
 
   it("asks the NASA library over https, and skips people talking about the thing", async () => {

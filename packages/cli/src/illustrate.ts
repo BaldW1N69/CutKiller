@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
 import { keywordCandidates, topicWords } from "@cutkiller/editorial";
 import {
+  aiMade,
   type Footage,
   type FootageProvider,
   findFootage,
@@ -307,7 +308,7 @@ export async function findPictures(
     try {
       found.push(
         ...(await SEARCH[p](query, opts))
-          .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE)
+          .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE && !aiMade(pic.title, pic.credit))
           .map((pic) => ({ pic, r: relevant(pic.title) }))
           .filter(({ r }) => r >= 0),
       );
