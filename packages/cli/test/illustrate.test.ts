@@ -284,6 +284,10 @@ describe("keyword pictures", () => {
   });
 
   it("leaves out officials, buildings and dramas named after the thing", () => {
+    // A sailor's boats are not a regatta, nor a tour of Paris; a mattress is not its shop.
+    expect(relevance("Manning River Dragon Boat Regatta", "boat")).toBeLessThan(0);
+    expect(relevance("Tourist Boat in Sundarbans", "boat")).toBeLessThan(0);
+    expect(relevance("Mattress superstore", "mattress")).toBeLessThan(0);
     expect(relevance("Ambassador visits Boeing", "boeing", [], true)).toBeLessThan(0);
     expect(relevance("Vehicle Assembly Building at SpaceX", "vehicle", ["spacex"])).toBeLessThan(0);
     expect(relevance("Space Shuttle Challenger launch and breakup", "space shuttle")).toBeLessThan(0);

@@ -194,6 +194,12 @@ const shown = (t: string) =>
     .replace(/[«»“”"]/g, "")
     .replace(/^[«"“(]+|[.,;:…—–"»”)]+$/g, "")
     .trim();
+/** A quotation opened and not closed. */
+const openQuote = (span: readonly SpokenWord[]) => {
+  const text = span.map((t) => t.text).join(" ");
+  const count = (re: RegExp) => text.match(re)?.length ?? 0;
+  return count(/[«“]/g) > count(/[»”]/g) || count(/"/g) % 2 === 1;
+};
 const isYear = (w: string) => /^(19|20)\d\d$/.test(w);
 
 interface Token extends SpokenWord {
@@ -347,7 +353,10 @@ export function strongPhrases(
       return { words: list, key };
     };
 
-    const push = (from: number, to: number, kind: Phrase["kind"]) => {
+    const push = (from: number, end: number, kind: Phrase["kind"]) => {
+      // Words quoted are kept whole: « dire "je m'ennuie, je t'aime" » is not « je m'ennuie ».
+      let to = end;
+      while (to < toks.length && openQuote(toks.slice(from, to))) to++;
       const span = toks.slice(from, to);
       const text = span.map((t) => shown(t.text)).join(" ");
       if (span.length < 2 || span.length > MAX_WORDS || text.length > MAX_CHARS || text.length < MIN_CHARS)

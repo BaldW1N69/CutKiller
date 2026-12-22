@@ -93,6 +93,17 @@ describe("phrases worth a title", () => {
   });
 });
 
+describe("quotations", () => {
+  it("are kept whole: half of what was said is something else", () => {
+    const got = shown(
+      "Puis évidemment, après 10-15 minutes à dire« je m'ennuie, je t'aime», je me rappelais",
+      "fr",
+    );
+    expect(got.some((t) => t.includes("ennuie") && !t.includes("aime"))).toBe(false);
+    expect(got.some((t) => /10-15 minutes à dire je m'ennuie,? je t'aime$/.test(t))).toBe(true);
+  });
+});
+
 describe("counters", () => {
   it("the number of a name is not an amount", () => {
     const of = (t: string) => spokenNumbers(say(t)).map((n) => n.value);

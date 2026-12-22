@@ -260,6 +260,10 @@ const OFFICIAL =
 const DRAMA =
   /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide|shipwreck|sinking|catastrophe|naufrage|épave|incendie|morts?|décès|obsèques|victime|guerre|blockade|missiles?|air ?strikes?|strikes?|bomb(s|ed|ing|ings)?|shelling|combat|attacks?|attacked|battle|violating|disables|disabled|militia|basij|hostilities|on fire|attentat|bombardement|bataille)\b/i;
 
+/** A leisure is not a trade: a regatta or a tourist boat for a sailor's « bateaux »; nor is a shop the thing. */
+const LEISURE =
+  /\b(regatta|racing|race|races|rowing|dragon|tourists?|touristic|sightseeing|parade|festival|carnival|parisiens?|mouches?|régates?|course|touristes?|touristiques?|défilé|(?<!\bin (?:a|the) )(?:stores?|superstore|shops?|showroom)|king of|queen of|(?<!\b(?:un|une|le|la) )(?:magasins?|boutiques?))\b/i;
+
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
  * diagram), in the subject of the edit: -1 and the picture is left out, else 1,
@@ -277,7 +281,7 @@ export function relevance(title: string, term: string, topics: readonly string[]
     .split(/\s+/)
     .filter((w) => !said.has((words(w)[0] ?? "").replace(/s$/, "")))
     .join(" ");
-  if ([NOT_THE_THING, OFFICIAL, DRAMA].some((re) => re.test(rest))) return -1;
+  if ([NOT_THE_THING, OFFICIAL, DRAMA, LEISURE].some((re) => re.test(rest))) return -1;
   const own = new Set(words(term).map((w) => w.replace(/s$/, "")));
   const others = topics.filter((t) => !own.has(t.replace(/s$/, "")));
   const onTopic = others.some((t) => namesTerm(title, t));
@@ -297,6 +301,10 @@ export const aboutSpace = (spoken: readonly { text: string }[]): boolean =>
 
 /** « polyvalente », « promotionnelle », « éducation »: a quality or a notion, not a thing. */
 const FRENCH_QUALITY = /(ente|elle|ive|ique|ime|aire|euse|able|ible|(?<!\bsta)tion|sion)s?$/;
+
+/** « -euse » that is someone, not a machine. */
+const FRENCH_WOMAN =
+  /^(chanteu|danseu|vendeu|serveu|coiffeu|acheteu|travailleu|joueu|nageu|coureu|voyageu|visiteu|entraîneu|programmeu|influenceu|youtubeu|streameu|rappeu|chercheu|menteu|voleu|tueu|amoureu|religieu|malheureu)se$/;
 
 /** Terms whose footage is searched ahead. */
 const AHEAD = 2;
@@ -414,12 +422,18 @@ export async function illustrate(
     if (french && /(itime|ionnelle?|ative|itive)s?$/.test(c.term)) return false;
     const times = said.get(stem(c.term)) ?? 0;
     if (times >= 3) return true;
+    // « la photocopieuse »: a machine, however few times it is said.
+    if (french && machine(c.term)) return true;
     // In French, long words said once are mostly qualities and notions (« promotionnelles »):
     // said twice, a thing comes back in the story (« matelas »).
     return french
       ? times >= 2 && c.term.length >= 7 && !FRENCH_QUALITY.test(c.term)
       : c.term.length >= 8 && !c.term.includes("-");
   };
+  const machine = (term: string) =>
+    /^\p{L}{5,}euse$/u.test(term) &&
+    !FRENCH_WOMAN.test(term) &&
+    spoken.some((w, k) => stem(w.text) === stem(term) && /^(la|une|cette)$/i.test(spoken[k - 1]?.text ?? ""));
   const candidates = keywordCandidates(spoken, opts.language, max * 3)
     .filter(worth)
     .slice(0, max * 2);
@@ -498,9 +512,18 @@ export async function illustrate(
     join(dir, `${String(++n).padStart(2, "0")}-${slug(term)}.${ext}`);
   /** Times its topic words are said: 0 for a thing named in passing. */
   const weight = new Map(topics.map((t) => [stem(t.word), t.count]));
-  const topicOf = (term: string) => {
+  const topicOf = (term: string): { topic?: number; about?: string[] } => {
     const w = term.split(" ").reduce((sum, x) => sum + (weight.get(stem(x)) ?? 0), 0);
-    return w > 0 ? { topic: w } : {};
+    if (w === 0) return {};
+    // What else the edit is about, but for the things that have pictures of their own.
+    const other = new Set(
+      candidates
+        .filter((c) => c.term !== term)
+        .flatMap((c) => c.term.split(" ").map(stem))
+        .filter((x) => !term.split(" ").map(stem).includes(x)),
+    );
+    const about = topics.map((t) => t.word).filter((t) => !other.has(stem(t)));
+    return { topic: w, ...(w >= SUBJECT_MENTIONS ? { about } : {}) };
   };
   /** What the edit is about, said again and again: it fills the stretches where nothing else is named. */
   const isSubject = (term: string) => (topicOf(term).topic ?? 0) >= SUBJECT_MENTIONS;

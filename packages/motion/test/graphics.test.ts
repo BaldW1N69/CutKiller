@@ -41,6 +41,12 @@ describe("spoken numbers", () => {
   });
 
   it("skips small bare numbers and years", () => {
+    // The sign goes where the language puts it.
+    const sum = words("ça coûtait 10$ la minute, 780 dollars");
+    expect(spokenNumbers(sum, sum, "fr").map((n) => [n.prefix, n.suffix])).toEqual([
+      ["", "\u00a0$"],
+      ["", "\u00a0$"],
+    ]);
     expect(spokenNumbers(words("I HAVE 2 KIDS SINCE 2019"))).toEqual([]);
     expect(spokenNumbers(words("IN 2019 WE MADE 40 VIDEOS")).map((n) => n.value)).toEqual([40]);
   });

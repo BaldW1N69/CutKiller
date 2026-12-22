@@ -84,6 +84,7 @@ export function parseAmount(text: string): { value: number; decimals: number } |
 export function spokenNumbers(
   words: readonly { text: string; fromFrame: number }[],
   said: readonly { text: string }[] = words,
+  language?: string,
 ): SpokenNumber[] {
   // A text all in capitals tells nothing about names.
   const cased = said.some((w) => /\p{Ll}/u.test(w.text));
@@ -140,6 +141,11 @@ export function spokenNumbers(
     }
     const year = !hasUnit && suffix === "" && Number.isInteger(value) && value >= 1900 && value <= 2100;
     if (year || (!hasUnit && (value < 10 || named(i))) || value > 1e12) continue;
+    // « 780 $ » in French, « $780 » in English.
+    if (prefix !== "" && language?.startsWith("fr")) {
+      suffix = `\u00a0${prefix}`;
+      prefix = "";
+    }
     out.push({
       value,
       decimals,
@@ -181,19 +187,29 @@ export const graphicsPass: Pass = {
     let lastEnd = Number.NEGATIVE_INFINITY;
     let n = 0;
     const said = spokenWords(words, ctx);
+    const freeSide = freeSideOf(edl, ctx.analysis.subjects);
+    // Beside the speaker in a wide frame, when a face was seen on one side: never on the hair.
+    const wide = edl.output.width > edl.output.height;
+    const seen = Object.values(ctx.analysis.subjects ?? {}).some((x) =>
+      x.samples.some((y) => y.faces.length),
+    );
+    const counterX = (from: number, to: number) => {
+      const side = wide && seen ? freeSide(from, to) : undefined;
+      return side === "left" ? 0.27 : side === "right" ? 0.73 : 0.5;
+    };
     if (g.numbers)
-      for (const num of spokenNumbers(words, said)) {
+      for (const num of spokenNumbers(words, said, dominantLanguage(ctx.analysis.transcripts))) {
         const from = Math.max(0, num.frame - LEAD_FRAMES);
         const to = Math.min(total, from + span);
         // An amount of money is the point of the story: it may follow another figure closely.
-        const near = num.prefix !== "" || num.suffix === " €" ? Math.round(MONEY_AFTER_S * fps) : spacing;
+        const near = /[$€£]/.test(num.prefix + num.suffix) ? Math.round(MONEY_AFTER_S * fps) : spacing;
         if (from < lastEnd + near || to - from < Math.round(0.8 * fps)) continue;
         graphics.push({
           id: `auto-counter-${String(++n).padStart(3, "0")}`,
           type: "counter",
           fromFrame: from,
           toFrame: to,
-          x: 0.5,
+          x: counterX(from, to),
           y: g.y,
           color: g.color,
           accent: g.accent,
@@ -209,7 +225,6 @@ export const graphicsPass: Pass = {
       }
     const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
     graphics.push(...versus);
-    const freeSide = freeSideOf(edl, ctx.analysis.subjects);
     const placed = g.images.enabled
       ? placeImages(
           edl,
@@ -505,6 +520,10 @@ const bare = (t: string) =>
 
 /** Least time between two pictures of the subject, when the speaker names it again (s). */
 const SAME_AGAIN_S = 8;
+/** The subject fills a gap where one of its words is said this close (s)… */
+const ABOUT_S = 3;
+/** …or anywhere, when the gap is this many times too long. */
+const LONG_GAPS = 3;
 /** A blocked picture may come this long after its word, no later. */
 const LATE_S = 1.2;
 /** The hook picture starts here… */
@@ -650,11 +669,22 @@ export function placeImages(
       const { from: a, to: b } = gap;
       const span = spanOf(pic);
       const middle = (a + b - span) / 2;
+      // Where the speaker is on the subject: a boat over a line about his father says nothing.
+      const about = new Set((pic.about ?? []).map((w) => mention(w)));
+      const related = words.filter((w) => about.has(mention(w.text))).map((w) => w.fromFrame);
+      const near = (frame: number) =>
+        related.some((r) => r >= frame - ABOUT_S * fps && r <= frame + span + ABOUT_S * fps);
+      const anywhere = about.size === 0 || b - a > LONG_GAPS * maxGap;
       const at = words
         .map((w, k) => ({ frame: w.fromFrame - 2, pause: w.fromFrame - (words[k - 1]?.toFrame ?? 0) }))
         .filter((w) => w.frame >= a + spacing / 3 && w.frame + span <= b - spacing / 3)
+        .map((w) => ({ ...w, near: near(w.frame) }))
+        .filter((w) => anywhere || w.near)
         // A pause of half a second is worth two seconds away from the middle.
-        .map((w) => ({ ...w, cost: Math.abs(w.frame - middle) - 4 * Math.min(w.pause, fps / 2) }))
+        .map((w) => ({
+          ...w,
+          cost: Math.abs(w.frame - middle) - 4 * Math.min(w.pause, fps / 2) - (w.near ? b - a : 0),
+        }))
         .sort((x, y) => x.cost - y.cost)[0];
       if (at) push(pic, at.frame, " (subject)");
       else skipped.add(a);
