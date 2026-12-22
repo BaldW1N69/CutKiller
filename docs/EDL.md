@@ -96,6 +96,7 @@ Le moteur de rendu décode un clip qui zoome avec la marge nécessaire (jusqu'à
 | `push` (whip-pan) | à cheval sur la coupe | Les deux images se déplacent ensemble. Avant la coupe, le plan entrant montre sa première image figée ; après, le plan sortant garde sa dernière image figée. Le flou de mouvement masque ces images figées |
 | `slide` (smooth-slide) | à partir de la coupe | Le plan entrant glisse par-dessus la dernière image du plan sortant |
 | `glitch` (glitch-cut) | à cheval sur la coupe | Séparation RVB et bandes décalées, déterministes (graine fixe), au maximum sur la coupe |
+| `invert` (flash-invert) | à cheval sur la coupe | Toute l'image (graphismes et sous-titres compris) en négatif gris BT.709, sans mouvement ; jamais posé automatiquement |
 | `dissolve`, `via: direct` (cross-dissolve) | à cheval sur la coupe | Le plan entrant apparaît en fondu par-dessus le plan sortant, sans mouvement. Comme pour `push`, chaque plan montre une image figée de l'autre côté de la coupe |
 | `dissolve`, `via: black` (dip-to-black) | à cheval sur la coupe | Le plan sortant s'éteint sur la première moitié, le plan entrant s'allume sur la seconde, avec 15 % de la durée tenus au noir autour de la coupe. `image.black-frames` ne compte pas ce noir voulu |
 

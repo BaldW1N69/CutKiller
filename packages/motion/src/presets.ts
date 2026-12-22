@@ -56,6 +56,8 @@ export const TransitionParamsSchema = z.discriminatedUnion("type", [
     intensity: z.number().min(0).max(2),
     seed: z.number().int(),
   }),
+  /** Grey negative of the whole frame around the cut: neither picture moves. */
+  z.object({ type: z.literal("invert"), durationMs: z.number().positive() }),
 ]);
 
 export type MotionParams = z.infer<typeof MotionParamsSchema>;
@@ -80,7 +82,7 @@ export interface ResolvedTransition extends Transition {
 }
 
 /**
- * Push, dissolve and glitch straddle the cut (half before, half after); a slide
+ * Push, dissolve, glitch and invert straddle the cut (half before, half after); a slide
  * starts on the cut, since the incoming picture covers the outgoing one.
  */
 export function transitionWindow(t: Transition, params: TransitionParams): [number, number] {

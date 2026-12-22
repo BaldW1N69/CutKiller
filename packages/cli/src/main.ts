@@ -38,7 +38,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
   looks                                     liste les styles d'image (--look)
-  transitions [mot]                         liste les transitions (5 natives + 212 shaders gl-*), filtrables par mot
+  transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
                                             empreinte de style d'une vidéo (rythme, image, son), comparée à un rendu
   calibrate -o <dossier> [--only a,b]       calibre la QA : un défaut injecté par règle sur un montage propre
@@ -78,7 +78,7 @@ const USAGE_EN = `cutkiller <command> [options]
   doctor                                    checks the installation (FFmpeg, workers, models, GPU)
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
   looks                                     lists image styles (--look)
-  transitions [word]                        lists transitions (5 native + 212 gl-* shaders), filtered by a word
+  transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
   probe <files…>                            rush metadata
   reference <ref.mp4> [--against render.mp4] [--md r.md] [--json r.json]
                                             style fingerprint of a video (rhythm, image, sound), compared with a render

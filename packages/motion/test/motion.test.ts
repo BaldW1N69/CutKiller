@@ -1,7 +1,14 @@
 import { type Analysis, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyGlitch, emphasisScores, MotionTimeline, motionPass, resolveTransitions } from "../src";
+import {
+  applyGlitch,
+  applyInvert,
+  emphasisScores,
+  MotionTimeline,
+  motionPass,
+  resolveTransitions,
+} from "../src";
 
 let registry: PresetRegistry;
 let profile: Awaited<ReturnType<typeof loadProfile>>;
@@ -83,6 +90,34 @@ describe("MotionTimeline", () => {
     applyGlitch(b, 64, 32, 1, 42);
     expect(a.equals(b)).toBe(true);
     expect(a.equals(frame())).toBe(false);
+  });
+});
+
+describe("flash-invert (négatif)", () => {
+  it("applyInvert : négatif gris exact (BT.709), alpha inchangé", () => {
+    // BGRA: white, black, pure red (half transparent).
+    const frame = Buffer.from([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 255, 128]);
+    applyInvert(frame);
+    expect([...frame.subarray(0, 8)]).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
+    const [b, g, r, a] = frame.subarray(8);
+    expect([g, r, a]).toEqual([b, b, 128]);
+    expect(Math.abs((b ?? 0) - 201)).toBeLessThanOrEqual(1);
+  });
+
+  it("à 24 i/s, 83 ms : la dernière image du plan sortant et la première du suivant, sans mouvement", () => {
+    const input = base([{ id: "t", atFrame: 48, preset: "flash-invert@1", durationFrames: 2 }]);
+    input.output.fps = 24;
+    const clips = input.video[0]?.clips ?? [];
+    (clips[1] as { at: number }).at = 48;
+    const edl = edlOf(input);
+    const tl = new MotionTimeline(edl, resolveTransitions(edl, registry));
+    expect(tl.transitions[0]?.params).toEqual({ type: "invert", durationMs: 83 });
+    const inverted = Array.from({ length: 96 }, (_, f) => f).filter((f) => tl.invertAt(f));
+    expect(inverted).toEqual([47, 48]);
+    expect(tl.layersAt(47).map((l) => [l.clip.id, l.image])).toEqual([["A", "live"]]);
+    expect(tl.layersAt(48).map((l) => [l.clip.id, l.image])).toEqual([["B", "live"]]);
+    expect(tl.velocityAt(47)).toBe(0);
+    expect(tl.velocityAt(48)).toBe(0);
   });
 });
 

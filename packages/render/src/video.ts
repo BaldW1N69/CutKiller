@@ -14,7 +14,13 @@ import {
   type VideoClip,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, filterPath, mediaInput, waitFor } from "@cutkiller/media";
-import { applyGlitch, type LayerPlan, MotionTimeline, resolveTransitions } from "@cutkiller/motion";
+import {
+  applyGlitch,
+  applyInvert,
+  type LayerPlan,
+  MotionTimeline,
+  resolveTransitions,
+} from "@cutkiller/motion";
 import { loadGlCatalog, type PresetRegistry, themeOf } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
@@ -555,6 +561,8 @@ export async function renderVideo(
           frame = out.toBuffer("raw");
         }
       }
+      // Last of all: the negative takes the whole frame, graphics and captions included.
+      if (timeline.invertAt(f)) applyInvert(frame);
       if (caption) motion.captionFrames++;
       await write(stdin, frame);
       if (onProgress && f % fps === 0) onProgress(f, total);

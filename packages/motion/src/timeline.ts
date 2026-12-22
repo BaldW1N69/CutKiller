@@ -119,7 +119,7 @@ export class MotionTimeline {
 
   /** Eased progress (0 → 1) of a push/slide transition at fractional frame t. */
   private progress(tr: ResolvedTransition, t: number): number {
-    if (tr.params.type === "glitch") return 0;
+    if (tr.params.type === "glitch" || tr.params.type === "invert") return 0;
     const [a, b] = tr.window;
     return easeProgress(tr.params.ease, (t - a) / (b - a), framesToSeconds(b - a, this.fps));
   }
@@ -162,7 +162,7 @@ export class MotionTimeline {
     const layers: LayerPlan[] = [];
     const i = this.mainClipAt(f);
     const tr = this.transitionAt(f);
-    if (tr && tr.params.type !== "glitch") {
+    if (tr && tr.params.type !== "glitch" && tr.params.type !== "invert") {
       const inIdx = this.main.findIndex((c) => c.at === tr.atFrame);
       const outgoing = this.main[inIdx - 1] as VideoClip;
       const incoming = this.main[inIdx] as VideoClip;
@@ -257,6 +257,11 @@ export class MotionTimeline {
     if (tr?.params.type !== "gl") return undefined;
     const { shader, uniforms } = tr.params;
     return { shader, uniforms, progress: (t) => Math.min(1, Math.max(0, this.progress(tr, t))) };
+  }
+
+  /** Whether frame f is shown as a negative (flash-invert around a cut). */
+  invertAt(f: number): boolean {
+    return this.transitionAt(f)?.params.type === "invert";
   }
 
   /** Glitch strength at frame f (peaks on the cut), with a per-frame seed. */

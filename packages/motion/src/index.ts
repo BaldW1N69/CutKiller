@@ -8,6 +8,7 @@ export {
   type SpokenNumber,
   spokenNumbers,
 } from "./graphics";
+export { applyInvert } from "./invert";
 export { findMoments } from "./moments";
 export { motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";

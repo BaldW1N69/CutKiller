@@ -5,6 +5,7 @@ import { type EdlInput, parseEdl } from "@cutkiller/core";
 import { generateFixtures } from "@cutkiller/fixtures";
 import { decodeMono, ffmpeg, ffprobe, parseRate } from "@cutkiller/media";
 import { beforeAll, describe, expect, it } from "vitest";
+import { checkFlashes } from "../../qa/src/checks/flashes";
 import { type RenderLog, render } from "../src";
 
 /** Dominant frequency of a mono signal window, from its zero-crossing rate. */
@@ -295,5 +296,121 @@ describe("animations, transitions et flou de mouvement", () => {
     expect(after).toBeGreaterThan(300);
     expect(during / after).toBeGreaterThan(0.85);
     expect(during / after).toBeLessThan(1.15);
+  });
+});
+
+describe("transition négatif (flash-invert)", () => {
+  const [W, H] = [270, 480];
+  let plain: Buffer;
+  let flashed: Buffer;
+  let plainOut: string;
+  let out: string;
+
+  async function renderCuts(transitions: EdlInput["transitions"]) {
+    const fx = await generateFixtures();
+    const clip = (id: string, source: string, at: number, frames: number) => ({
+      id,
+      source,
+      in: at / 24,
+      out: (at + frames) / 24,
+      at,
+    });
+    const parsed = parseEdl({
+      version: "1.6.0",
+      output: {
+        format: "short",
+        width: W,
+        height: H,
+        fps: 24,
+        video: { bitrateMbps: 8, preset: "veryfast" },
+        audio: {},
+      },
+      sources: { a: { path: fx.cam16x9, durationS: 6 }, b: { path: fx.cam9x16, durationS: 4 } },
+      video: [
+        {
+          id: "main",
+          clips: [
+            clip("c1", "a", 0, 24),
+            clip("c2", "b", 24, 8),
+            clip("c3", "a", 32, 8),
+            clip("c4", "b", 40, 24),
+          ],
+        },
+      ],
+      transitions,
+      // A title over the first cut, a caption over the last one.
+      graphics: [
+        {
+          id: "g1",
+          type: "title",
+          style: "over",
+          fromFrame: 8,
+          toFrame: 30,
+          lines: [{ accent: true, words: [{ text: "NEGATIF", fromFrame: 8 }] }],
+        },
+      ],
+      captions: [
+        {
+          id: "k1",
+          style: "karaoke-pop@1",
+          fromFrame: 32,
+          toFrame: 56,
+          words: [{ text: "NEGATIF", fromFrame: 32, toFrame: 56 }],
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const path = join(await mkdtemp(join(tmpdir(), "ck-invert-")), "i.mp4");
+    await render(parsed.edl, { baseDir: fx.dir, outPath: path });
+    const { stdout } = await ffmpeg(["-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+    return { path, pixels: stdout };
+  }
+
+  beforeAll(async () => {
+    const bare = await renderCuts([]);
+    plain = bare.pixels;
+    plainOut = bare.path;
+    const made = await renderCuts(
+      [24, 32, 40].map((atFrame, i) => ({
+        id: `t${i}`,
+        atFrame,
+        preset: "flash-invert@1",
+        durationFrames: 2,
+      })),
+    );
+    flashed = made.pixels;
+    out = made.path;
+  });
+
+  const gray = (p: Buffer, i: number) =>
+    0.2126 * (p[i] as number) + 0.7152 * (p[i + 1] as number) + 0.0722 * (p[i + 2] as number);
+
+  it("inverse les 2 images autour de chaque coupe, titres et sous-titres compris, et elles seules", () => {
+    const size = W * H * 3;
+    expect(flashed.length).toBe(64 * size);
+    const hit = new Set([23, 24, 31, 32, 39, 40]);
+    for (let f = 0; f < 64; f++) {
+      let off = 0;
+      let coloured = 0;
+      for (let i = f * size; i < (f + 1) * size; i += 3) {
+        const want = hit.has(f) ? 255 - gray(plain, i) : gray(plain, i);
+        if (Math.abs(gray(flashed, i) - want) > 40) off++;
+        const [r, g, b] = flashed.subarray(i, i + 3);
+        if (
+          Math.max(r as number, g as number, b as number) - Math.min(r as number, g as number, b as number) >
+          40
+        )
+          coloured++;
+      }
+      expect(off / (W * H), `image ${f}`).toBeLessThan(0.01);
+      if (hit.has(f)) expect(coloured / (W * H), `image ${f} grise`).toBeLessThan(0.001);
+    }
+  });
+
+  it("3 transitions en 1 s : image.flashes le signale sur le rendu (les coupes seules passent)", async () => {
+    expect((await checkFlashes(plainOut)).status).toBe("pass");
+    const r = await checkFlashes(out);
+    expect(r.status).toBe("fail");
+    expect(r.violations[0]?.message).toMatch(/4 flashs en une seconde/);
   });
 });

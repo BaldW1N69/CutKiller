@@ -1,0 +1,7 @@
+{
+  "name": "flash-invert",
+  "version": "1.0.0",
+  "kind": "transition",
+  "description": "Flash négatif : la dernière image du plan sortant et la première du plan entrant passent en négatif noir et blanc, sans mouvement (83 ms, 2 images à 24 i/s). Jamais posé automatiquement.",
+  "params": { "type": "invert", "durationMs": 83 }
+}
