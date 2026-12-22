@@ -62,6 +62,23 @@ describe("phrases worth a title", () => {
     expect(shown("Wir sind absolut begeistert.", "de")).toEqual([]);
   });
 
+  it("reads French as it is spoken", () => {
+    const fr = (t: string) => shown(t, "fr");
+    // What the clause says, without the word that joins it to the one before.
+    expect(fr("c'est un emploi parce qu'on quitte la maison pour des longues périodes.")).toContain(
+      "on quitte la maison pour des longues périodes",
+    );
+    // « twice » says nothing without what was done twice.
+    expect(fr("On parlait du matelas qu'on l'a payé deux fois juste en parlant du fameux matelas.")).toEqual([
+      expect.stringMatching(/payé 2 fois$/),
+    ]);
+    // A time of day, a relative clause on its own, a sentence stopped before what is said.
+    expect(fr("puis à cinq heures, il retourne chez eux")).toEqual([]);
+    expect(fr("un élément qui était bien important")).toEqual([]);
+    const stopped = [...say("après 10-15 minutes à dire"), ...say("je m'ennuie", 3)];
+    expect(strongPhrases(stopped, "fr", FPS)).toEqual([]);
+  });
+
   it("breaks a phrase into lines without losing a word", () => {
     for (const p of strongPhrases(
       say("every test pilot's dream is to fly a new spaceship, and it's been a long road, for sure."),
@@ -159,6 +176,36 @@ describe("titles in the gaps", () => {
       graphics: { ...profile.graphics, titles: { ...profile.graphics.titles, enabled: false } },
     };
     expect(graphicsPass.run(edl, { analysis, profile: off }).edl.graphics).toEqual([]);
+  });
+
+  it("sits on the side the speaker leaves free, and takes the frame when there is none", async () => {
+    const long = await loadProfile("long");
+    const profile = {
+      ...long,
+      graphics: { ...long.graphics, titles: { ...long.graphics.titles, maxPerMin: 8 } },
+    };
+    const { edl, analysis } = build();
+    const at = (x: number) => {
+      const face = {
+        x,
+        y: 0.2,
+        w: 0.2,
+        h: 0.4,
+        score: 0.9,
+        rgb: [0.6, 0.4, 0.3] as [number, number, number],
+      };
+      const samples = Array.from({ length: 36 }, (_, t) => ({
+        t,
+        faces: [face],
+        rgb: [0.5, 0.5, 0.5] as [number, number, number],
+      }));
+      const subjects = { s: { width: 1920, height: 1080, sampleFps: 1, samples } };
+      const out = graphicsPass.run(edl, { analysis: { ...analysis, subjects }, profile }).edl.graphics;
+      return out.flatMap((g) => (g.type === "title" && g.style === "side" ? [[g.x, g.enter]] : []));
+    };
+    expect(at(0.15)[0]).toEqual([0.76, "right"]);
+    expect(at(0.65)[0]).toEqual([0.24, "left"]);
+    expect(at(0.4)).toEqual([]);
   });
 
   it("leaves alone a stretch that already has its pictures", async () => {

@@ -146,6 +146,46 @@ describe("keyword pictures", () => {
     );
   });
 
+  it("looks for a French word in English, and keeps the French label", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      [
+        { title: "Vessels at anchor", license: "Public domain" },
+        { title: "Satellite phone in use", license: "Public domain" },
+      ],
+      calls,
+    );
+    const en: Record<string, string> = { bateaux: "vessels", "téléphone satellite": "satellite phone" };
+    const asked: string[][] = [];
+    const base = { fetchImpl, resolveHost: publicHost, providers: ["commons"] as const, language: "fr" };
+    const text = ws(
+      "Les bateaux ont un téléphone satellite. Je regarde les bateaux. Oui, les bateaux sont partis.",
+    );
+    const found = await illustrate(text, join(dir, "a"), {
+      ...base,
+      translate: async (terms) => terms.map((t) => en[t] ?? t),
+      look: async (images, terms) => {
+        asked.push([...terms]);
+        return images.map(() => ({ matches: terms.map(() => 0.3), other: 0.2, otherLabel: "a car" }));
+      },
+    });
+    expect(found.map((f) => [f.term, f.label]).sort()).toEqual([
+      ["bateaux", undefined],
+      ["téléphone satellite", "téléphone satellite"],
+    ]);
+    expect(asked.flat().sort()).toEqual(["satellite phone", "vessels"]);
+    expect(calls.some((u) => /vessels/.test(decodeURIComponent(u)))).toBe(true);
+    // Without the translation (offline first run), the words are searched as said.
+    const asIs = await illustrate(text, join(dir, "b"), {
+      ...base,
+      translate: async () => {
+        throw new Error("no model");
+      },
+    });
+    expect(asIs.map((f) => f.term)).toEqual(["satellite"]);
+  });
+
   it("refuses what is not a picture, and private addresses", async () => {
     const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
     const html = (async () =>

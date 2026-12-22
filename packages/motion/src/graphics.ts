@@ -13,6 +13,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
+import { type FreeSide, freeSideOf } from "./free-side";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import { oppositions, type SpokenWord } from "./versus";
 
@@ -189,8 +190,17 @@ export const graphicsPass: Pass = {
       }
     const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
     graphics.push(...versus);
+    const freeSide = freeSideOf(edl, ctx.analysis.subjects);
     const placed = g.images.enabled
-      ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g, ctx.profile.montage.maxVisualGapS)
+      ? placeImages(
+          edl,
+          words,
+          graphics,
+          ctx.illustrations ?? [],
+          g,
+          ctx.profile.montage.maxVisualGapS,
+          freeSide,
+        )
       : { pictures: [], footage: [], sources: {} };
     graphics.push(...placed.pictures);
     const titles = g.titles.enabled
@@ -201,6 +211,7 @@ export const graphicsPass: Pass = {
           dominantLanguage(ctx.analysis.transcripts),
           g,
           ctx.profile.montage.maxVisualGapS,
+          freeSide,
         )
       : [];
     graphics.push(...titles);
@@ -277,6 +288,7 @@ export function placeTitles(
   language: string | undefined,
   g: StyleProfile["graphics"],
   maxGapS: number,
+  freeSide: FreeSide = () => "right",
 ): Graphic[] {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -387,7 +399,9 @@ export function placeTitles(
     .map((s, n): Graphic => {
       // Full frame and beside the speaker in turn; what counts up gets the frame.
       const full = s.over || s.phrase.kind === "quantity" || t.style === "full";
-      const side = wide && !full && (t.style === "side" || !lastSide);
+      const free =
+        wide && !full && (t.style === "side" || !lastSide) ? freeSide(s.fromFrame, s.toFrame) : undefined;
+      const side = free !== undefined;
       lastSide = side;
       return {
         id: `auto-title-${String(n + 1).padStart(3, "0")}`,
@@ -395,12 +409,12 @@ export function placeTitles(
         style: side ? "side" : "full",
         fromFrame: s.fromFrame,
         toFrame: s.toFrame,
-        x: side ? 0.76 : 0.5,
+        x: free === "left" ? 0.24 : side ? 0.76 : 0.5,
         y: side ? 0.45 : 0.5,
         color: g.color,
         accent: g.accent,
         sizeRel: g.sizeRel,
-        enter: n % 4 < 2 ? "right" : "left",
+        enter: free ?? (n % 4 < 2 ? "right" : "left"),
         lines: titleLines(s.phrase, language).map((l) => ({
           accent: l.accent,
           words: l.words.map((w) => ({
@@ -507,6 +521,7 @@ export function placeImages(
   illustrations: readonly Illustration[],
   g: StyleProfile["graphics"],
   maxGapS = Number.POSITIVE_INFINITY,
+  freeSide: FreeSide = () => "right",
 ): PlacedImages {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -530,8 +545,9 @@ export function placeImages(
       : Math.round(g.images.durationS * fps);
   const late = Math.round(LATE_S * fps);
   // A card never hides the face: in a vertical frame the face fills the upper half and the
-  // captions sit around 2/3, so the card goes under them; in a wide frame, to the right.
-  const cardSpot = edl.output.height > edl.output.width ? { x: 0.5, y: 0.85 } : { x: 0.76, y: 0.4 };
+  // captions sit around 2/3, so the card goes under them; in a wide frame, beside the
+  // speaker; a speaker in the middle leaves no room, and the picture takes the frame.
+  const vertical = edl.output.height > edl.output.width;
   interface Slot {
     pic: Illustration;
     fromFrame: number;
@@ -650,20 +666,30 @@ export function placeImages(
       continue;
     }
     const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
-    const style: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const wanted: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const free: ReturnType<FreeSide> =
+      wanted === "card" && !vertical ? freeSide(fromFrame, toFrame) : undefined;
+    const style: "full" | "card" = wanted === "card" && !vertical && !free ? "full" : wanted;
+    const spot =
+      style === "full"
+        ? { x: 0.5, y: 0.5 }
+        : vertical
+          ? { x: 0.5, y: 0.85 }
+          : { x: free === "left" ? 0.24 : 0.76, y: 0.4 };
     lastFull = style === "full";
     out.pictures.push({
       id: `auto-image-${String(out.pictures.length + 1).padStart(3, "0")}`,
       type: "image",
       fromFrame,
       toFrame,
-      ...(style === "card" ? cardSpot : { x: 0.5, y: 0.5 }),
+      ...spot,
       color: g.color,
       accent: g.accent,
       sizeRel: 0.08,
       src: pic.file,
       style,
-      enter: n % 2 === 0 ? "right" : "left",
+      // A card slides in from its own side, never across the face.
+      enter: free ?? (n % 2 === 0 ? "right" : "left"),
       ...(label ? { label: label.toUpperCase().slice(0, 40) } : {}),
       ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
       why: { kind: "keyword-image", note },

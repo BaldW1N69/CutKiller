@@ -41,6 +41,11 @@ export interface IllustrateOptions {
   topics?: readonly string[];
   /** Looks at the pictures themselves; without it, titles alone decide and there is no footage. */
   look?: LookFn;
+  /**
+   * Terms in English, in order (same length). The libraries are titled in English and the
+   * `look` model learnt English: « bateau » finds nothing there, « vessel » does.
+   */
+  translate?: (terms: readonly string[]) => Promise<readonly string[]>;
   /** Most pieces of footage (default 0). */
   videos?: number;
   /** Longest time a piece of footage is shown, in seconds. */
@@ -268,17 +273,18 @@ const LOOKED_AT = 5;
 export async function findPictures(
   term: string,
   query: string,
-  opts: IllustrateOptions & { name?: boolean },
+  opts: IllustrateOptions & { name?: boolean; relevant?: (title: string) => number },
   want = LOOKED_AT,
 ): Promise<Picture[]> {
   const providers = opts.providers ?? (["pexels", "commons", "openverse", "nasa"] as const);
   const found: { pic: Picture; r: number }[] = [];
+  const relevant = opts.relevant ?? ((title) => relevance(title, term, opts.topics, opts.name));
   for (const p of providers) {
     try {
       found.push(
         ...(await SEARCH[p](query, opts))
           .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE)
-          .map((pic) => ({ pic, r: relevance(pic.title, term, opts.topics, opts.name) }))
+          .map((pic) => ({ pic, r: relevant(pic.title) }))
           .filter(({ r }) => r >= 0),
       );
       // Enough on topic: no need to ask the next provider.
@@ -373,13 +379,48 @@ export async function illustrate(
     .slice(0, max * 2);
   if (candidates.length === 0) return [];
   const topics = topicWords(spoken, opts.language);
-  const topicNames = opts.topics ?? topics.map((t) => t.word);
-  const pictureOpts = { ...opts, topics: topicNames };
+  // Without a name (« SpaceX »), a common word means what it always means: « bateau » needs
+  // no other word to be a boat, and asking for one left the subject without a picture.
+  const named = topics.some((t) => t.proper);
+  const topicList = opts.topics ?? (named ? topics.map((t) => t.word) : []);
   // The name said most gives the context of a common word (« vehicle » → « vehicle SpaceX »).
   const main = topics.find((t) => t.proper)?.word;
   const context = main
     ? spoken.map((w) => w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).find((w) => w.toLowerCase() === main)
     : undefined;
+  /** What each term is called in English, when the edit speaks another language. */
+  const english = new Map<string, string>();
+  const translateAll = async (terms: readonly string[]) => {
+    const missing = [...new Set(terms)].filter((t) => !english.has(t));
+    if (!opts.translate || missing.length === 0 || /^en/i.test(opts.language ?? "")) return;
+    try {
+      const done = await opts.translate(missing);
+      missing.forEach((t, k) => {
+        english.set(t, done[k] || t);
+      });
+    } catch (e) {
+      for (const t of missing) english.set(t, t);
+      log(
+        tr(
+          `⚠ [illustrate] keywords not translated, searched as said: ${(e as Error).message.split("\n")[0]}`,
+          `⚠ [illustrate] mots-clés non traduits, cherchés tels quels : ${(e as Error).message.split("\n")[0]}`,
+        ),
+      );
+    }
+  };
+  const inEnglish = (display: string) => english.get(display) ?? display;
+  await translateAll([...candidates.map((c) => c.display), ...topicList, ...(context ? [context] : [])]);
+  const topicNames = [...new Set([...topicList, ...topicList.map((t) => inEnglish(t).toLowerCase())])];
+  const pictureOpts = { ...opts, topics: topicNames };
+  /** A title may name the thing as it is said, or in English. */
+  const titled = (c: { term: string; display: string }, name: boolean) => {
+    const en = inEnglish(c.display).toLowerCase();
+    return (title: string) =>
+      Math.max(
+        relevance(title, c.term, topicNames, name),
+        en === c.term ? -1 : relevance(title, en, topicNames, name),
+      );
+  };
   await mkdir(dir, { recursive: true });
   const out: Illustration[] = [];
   const spare: Illustration[] = [];
@@ -420,13 +461,15 @@ export async function illustrate(
   const plan = (c: Term) => {
     const parts = c.display.split(" ");
     const named = parts.some((d) => /^\p{Lu}/u.test(d));
-    const inContext =
-      !named && context && !c.term.includes(context.toLowerCase()) ? [`${c.display} ${context}`] : [];
-    const queries = [...inContext, c.display];
+    const seen = inEnglish(c.display);
+    const about = context ? inEnglish(context) : undefined;
+    const alone = !about || c.term.includes((context ?? "").toLowerCase());
+    const inContext = !named && !alone ? [`${seen} ${about}`] : [];
+    const queries = [...new Set([...inContext, seen, c.display])];
     // What the picture must look like: the thing, or the thing as the edit speaks of it.
     // A lone common word is only that: « vehicle » alone would accept any lorry.
-    const inEdit = context && !c.term.includes(context.toLowerCase()) ? `${context} ${c.display}` : undefined;
-    const shown = !inEdit ? [c.display] : named || c.term.includes(" ") ? [c.display, inEdit] : [inEdit];
+    const inEdit = alone ? undefined : `${about} ${seen}`;
+    const shown = !inEdit ? [seen] : named || c.term.includes(" ") ? [seen, inEdit] : [inEdit];
     return { parts, named, queries, shown };
   };
   const footage = new Map<string, Promise<(Footage & { file: string }) | undefined>>();
@@ -437,14 +480,10 @@ export async function illustrate(
     const file = join(dir, `.footage-${footage.size}.mp4`);
     const search = async () => {
       for (const q of queries) {
-        const found = await findFootage(
-          q,
-          shown,
-          file,
-          (title) => relevance(title, c.term, topicNames, named),
-          safeLook,
-          { ...opts, seconds: opts.videoS ?? 3.5 },
-        );
+        const found = await findFootage(q, shown, file, titled(c, named), safeLook, {
+          ...opts,
+          seconds: opts.videoS ?? 3.5,
+        });
         if (found) return { ...found, file };
       }
       return undefined;
@@ -487,7 +526,12 @@ export async function illustrate(
     let kept = 0;
     for (const q of queries) {
       if (kept > 0) break;
-      const pics = await findPictures(c.term, q, { ...pictureOpts, name: named }, look ? LOOKED_AT : 1);
+      const pics = await findPictures(
+        c.term,
+        q,
+        { ...pictureOpts, relevant: titled(c, named) },
+        look ? LOOKED_AT : 1,
+      );
       const files = await Promise.all(
         pics.map(async (pic, k) => {
           const ext = pic.url.match(/\.(png|webp)(?:$|\?)/i)?.[1]?.toLowerCase() ?? "jpg";
@@ -551,6 +595,7 @@ export async function illustrate(
       if (mixed && d.length >= 4 && (isName || worth({ term: d.toLowerCase(), proper: false })))
         queue.unshift({ term: d.toLowerCase(), display: d });
     }
+    await translateAll(queue.map((x) => x.display));
   }
   // Footage found ahead for a term that was not kept in the end.
   for (const job of footage.values()) {
