@@ -96,7 +96,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
   musique, rires ou effets occupent le vide. Environ **75 creux brefs** (0,1 à 2,6 s sous -30 LUFS), ex. 35:54, 48:09 : cause à vérifier à l'image.
 - **Récit** : règles en moins d'une minute, enjeu compté (4 vies par porte), essais ratés puis revanche, boucles laissées ouvertes, réussite finale.
 - **Manque à CutKiller** : caler plusieurs caméras sur le son et choisir l'angle, repérer rires et réactions, écran partagé scène + réaction,
-  silence gardé avant une chute. Pas dans les 7 chantiers : à proposer à l'utilisateur (§ 6).
+  silence gardé avant une chute. C'est le chantier 8 (§ 6).
 
 ## 4. Outils disponibles
 - **Skills du dépôt** (`.claude/skills/`, chargés automatiquement) : `yt-script` (accroches notées), `yt-retention` (courbe de rétention),
@@ -147,12 +147,15 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 6. Prochaines étapes (ordre d'impact)
 > **Demande du 2026-12-22** : mettre à niveau chaque catégorie en retard sur DaVinci et améliorer les correctes, avec le plus d'open source
 > possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
-> fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D.
+> fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
+> (8) émission et réactions.
 > **Chantier 1 : design validé** (`docs/superpowers/specs/2026-12-22-motion-design-mixte-design.md`), **plan écrit**
 > (`docs/superpowers/plans/2026-12-22-motion-design-mixte.md`) et **validé** avec ses 3 ajouts
 > (thème `cinema`, modèle `title`, transition `flash-invert`) ; exécution par sous-agents, arrêt vers l'utilisateur si la tâche 1 échoue.
 > Il enverra d'autres vidéos de référence.
-> **Proposé, pas validé : chantier 8 « émission et réactions »** (plusieurs caméras, rires, écran partagé oblique ; § 3, référence Squeezie).
+> **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
+> caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
+> avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.
 > Extrait vidéo de 1 à 2 min demandé pour mesurer le rythme et les graphismes.
 > **Chantier 5, cible donnée par sa référence minhmigoi** : feuillage vert → orange sans toucher au sujet, masques (ellipse, dégradé, contour,
 > personne), avant/après calé sur le temps ; aujourd'hui CutKiller n'a que des looks globaux. Dépend en partie du détourage (2).
