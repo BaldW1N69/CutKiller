@@ -266,6 +266,7 @@
         "maxBalance": 0.3,
         "minCorrection": 0.04,
         "minSkinLightness": 25,
+        "backlitSkinLightness": 36,
         "shotMatchDeltaE": 4,
         "maxSkinDeltaL": 6,
         "maxSkinDeltaAb": 6,
@@ -303,6 +304,12 @@
         },
         "minSkinLightness": {
           "default": 25,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "backlitSkinLightness": {
+          "default": 36,
           "type": "number",
           "minimum": 0,
           "maximum": 100
