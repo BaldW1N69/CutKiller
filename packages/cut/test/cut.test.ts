@@ -56,6 +56,20 @@ describe("classifyWords", () => {
     ]);
   });
 
+  it("removes « you know » set off by commas, keeps it when it means something", () => {
+    const en = { ...profile, montage: { ...profile.montage, contextualFillers: ["you know", "i mean"] } };
+    const aside = classifyWords(
+      W("excited.@0-0.5", "You@0.66-0.8", "know,@0.82-1", "we've@1.16-1.3", "talked@1.35-1.7"),
+      en,
+    );
+    expect(removed(aside)).toEqual(["You:contextual-filler", "know,:contextual-filler"]);
+    const meant = W("as@0-0.2", "you@0.25-0.4", "know,@0.45-0.7", "it@0.9-1", "works@1.05-1.4");
+    expect(removed(classifyWords(meant, en))).toEqual([]);
+    // No breath after it: the cut would clip the next word.
+    const glued = W("planes,@0-0.3", "you@0.4-0.5", "know,@0.52-0.7", "when@0.7-0.9", "it@0.92-1");
+    expect(removed(classifyWords(glued, en))).toEqual([]);
+  });
+
   it("cuts the first take of a false start, keeps emphasis", () => {
     const falseStart = classifyWords(
       W(

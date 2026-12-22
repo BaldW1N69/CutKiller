@@ -1,7 +1,15 @@
 export { emphasisScores } from "./emphasis";
 export { applyGlitch, rng } from "./glitch";
-export { graphicsPass, parseAmount, placeVersus, type SpokenNumber, spokenNumbers } from "./graphics";
+export {
+  graphicsPass,
+  parseAmount,
+  placeTitles,
+  placeVersus,
+  type SpokenNumber,
+  spokenNumbers,
+} from "./graphics";
 export { motionPass } from "./pass";
+export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
   directionVector,
   type MotionParams,

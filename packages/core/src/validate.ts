@@ -288,6 +288,18 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `graphics.${k}.rightFrame`,
       );
+    if (
+      g.type === "title" &&
+      g.lines.some((l) => l.words.some((w) => w.fromFrame < g.fromFrame || w.fromFrame >= g.toFrame))
+    )
+      err(
+        "graphics.range",
+        tr(
+          `graphic « ${g.id} »: a word comes in outside the graphic`,
+          `graphique « ${g.id} » : un mot arrive hors du graphique`,
+        ),
+        `graphics.${k}.lines`,
+      );
   });
 
   // Captions: in order, never overlapping, words inside their caption and in spoken order.

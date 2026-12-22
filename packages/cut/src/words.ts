@@ -30,6 +30,9 @@ export function normalizeWord(text: string): string {
 /** Whisper writes a trailing ellipsis or comma where the speaker hesitates. */
 const hesitationMark = (text: string) => /(…|\.\.\.|,)\s*$/.test(text);
 
+/** Shortest silence a cut can fall in without clipping a word. */
+const CLEAN_CUT_S = 0.08;
+
 export function classifyWords(
   words: readonly Word[],
   profile: StyleProfile,
@@ -64,7 +67,15 @@ export function classifyWords(
         gapAfter(last) >= pause ||
         tokens[last + 1]?.removed === "filler" ||
         hesitationMark(tokens[last]!.word.text);
-      if (isolatedBefore && isolatedAfter)
+      // « and, you know, part of this », « … excited. You know, we've… »: a phrase set off by
+      // punctuation on both sides adds nothing. Only with a breath after it, for a clean cut:
+      // « as you know, … » or « you know the answer » are not set off, and stay.
+      const setOff =
+        n > 1 &&
+        /[,.!?…]\s*$/.test(tokens[k - 1]?.word.text ?? ",") &&
+        hesitationMark(tokens[last]!.word.text) &&
+        gapAfter(last) >= CLEAN_CUT_S;
+      if ((isolatedBefore && isolatedAfter) || setOff)
         for (let j = k; j <= last; j++) tokens[j]!.removed = "contextual-filler";
     }
   }

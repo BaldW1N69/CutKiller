@@ -16,7 +16,7 @@
  * captions, sound, QA — works on it unchanged.
  */
 import type { Edl, Transcript, Word } from "@cutkiller/core";
-import { lexicon, metaTalkIn, openingStrength } from "@cutkiller/core";
+import { lexicon, metaTalkIn, openingStrength, saysNumber } from "@cutkiller/core";
 
 export interface Sentence {
   id: number;
@@ -281,7 +281,13 @@ export function teaserScore(s: Sentence, language?: string): number {
   let score = 4;
   if (/!["»”)]?$/.test(text)) score += 2;
   if (s.words.some((w) => emphasis.has(bare(w.text)))) score += 1.5;
-  if (s.words.some((w) => /\d/.test(w.text))) score += 1;
+  if (
+    saysNumber(
+      s.words.map((w) => w.text),
+      language,
+    )
+  )
+    score += 1;
   if (n >= 5 && n <= 16) score += 1.5;
   if (n > 22) score -= 2;
   // A line that starts by pointing back (« And that's why… », « So this is… ») needs no context
@@ -365,11 +371,52 @@ const TROUBLE =
 const SMALL_TALK =
   /\b(hi|hey|hello|good (morning|afternoon|evening)|thanks?|thank you|appreciate|how are you|doing (great|good|well|fine)|nice to (meet|see)|bonjour|salut|coucou|merci|ça va|comment (vas-tu|allez-vous))\b/i;
 
+/** What a speaker says to start a sentence over. */
+const RESTART: readonly (readonly string[])[] = [
+  ["i", "mean"],
+  ["je", "veux", "dire"],
+  ["enfin", "je"],
+];
+
+/**
+ * The abandoned start of an opening line: « After all of this time, I mean, you've had
+ * this nine-year wait. » opens on « you've had this nine-year wait ». Only near the
+ * start of the line, set off by commas, when a whole clause follows.
+ */
+export function restartIn(
+  s: Sentence | undefined,
+  language?: string,
+): { start: number; end: number; text: string } | undefined {
+  if (!s) return undefined;
+  const bare = (k: number) => (s.words[k]?.text ?? "").toLowerCase().replace(/[^\p{L}'’]/gu, "");
+  for (let i = 2; i < Math.min(9, s.words.length); i++) {
+    const seq = RESTART.find((r) => r.every((w, k) => bare(i + k) === w));
+    if (!seq) continue;
+    const from = i + seq.length;
+    const rest = s.words.slice(from);
+    if (!/,$/.test(s.words[i - 1]?.text ?? "") || !/,$/.test(s.words[from - 1]?.text ?? "")) return undefined;
+    const whole = { ...s, words: rest, text: rest.map((w) => w.text).join(" ") };
+    // The line must hold without its start: long enough, and no weaker as an opening.
+    if (rest.length < 5 || hookScore(whole, language) < hookScore(s, language)) return undefined;
+    const last = s.words[from - 1] as Word;
+    const next = rest[0] as Word;
+    return {
+      start: s.start,
+      end: next.start - Math.min(LEAD_S, Math.max(0, (next.start - last.end) / 2)),
+      text: s.words
+        .slice(0, from)
+        .map((w) => w.text)
+        .join(" "),
+    };
+  }
+  return undefined;
+}
+
 export interface CleanupCut {
   source: string;
   start: number;
   end: number;
-  reason: "opening" | "meta-talk" | "ending";
+  reason: "opening" | "false-start" | "meta-talk" | "ending";
   /** The first words cut, for the log. */
   text: string;
 }
@@ -458,6 +505,7 @@ export function cleanupRanges(
         });
       if (landing !== undefined) for (const i of kept) if (i > landing) reason.set(i, "ending");
     }
+    let falseStart: { start: number; end: number; text: string } | undefined;
     // Opening: skip the small talk up to the first line that hooks (first source only).
     if (k === 0) {
       const first = ss[0] as Sentence;
@@ -471,7 +519,16 @@ export function cleanupRanges(
       let skip = open > 0 ? open : 0;
       if (open < 0) while (skip < ss.length && smallTalk(ss[skip] as Sentence)) skip++;
       for (let i = 0; i < skip; i++) if (!reason.has(i)) reason.set(i, "opening");
+      falseStart = restartIn(ss[skip], language);
     }
+    if (falseStart)
+      cuts.push({
+        source,
+        start: falseStart.start - 0.001,
+        end: falseStart.end,
+        reason: "false-start",
+        text: falseStart.text.slice(0, 60),
+      });
     // Groups of dropped sentences → cuts of the source, the air around kept speech preserved.
     for (let i = 0; i < ss.length; i++) {
       const why = reason.get(i);

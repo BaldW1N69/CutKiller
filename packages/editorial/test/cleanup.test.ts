@@ -75,6 +75,22 @@ describe("clean-up of a full edit", () => {
     ).toBeUndefined();
   });
 
+  it("opens after a start the speaker gave up", () => {
+    const open = (line: string) => {
+      const t = transcript([line, STORY, STORY, "That's all that matters."]);
+      const plan = cleanupRanges([{ source: "talk", start: 0, end: t.durationS }], sentences({ talk: t }), {
+        language: "en",
+      });
+      const from = plan?.ranges[0]?.start ?? 0;
+      return { first: t.words.find((w) => w.start >= from)?.text, reasons: plan?.cuts.map((c) => c.reason) };
+    };
+    const line = "After all of this time, I mean, you've had this nine-year, nearly a decade-long wait.";
+    expect(open(line)).toEqual({ first: "you've", reasons: ["false-start"] });
+    // Not set off by commas (« what I mean is »), or nothing whole after it: the line stays.
+    expect(open("After nine years you know what I mean by that word.").first).toBe("After");
+    expect(open("After all of these nine years, I mean, wow.").first).toBe("After");
+  });
+
   it("names the kept passages tNN, not new sections", () => {
     const edl = EdlSchema.parse({
       version: "1.2.0",
