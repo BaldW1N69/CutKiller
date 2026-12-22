@@ -10,6 +10,25 @@
 import { saysNumber } from "./numbers";
 import type { StyleProfile } from "./profile";
 
+/**
+ * Words that announce a moment worth a graphic. A marker of several words is said in a
+ * row; one that ends with a comma counts only with that comma (« Second, … »).
+ */
+export interface MomentWords {
+  /** Opens, continues and ends a list said in order (« d'abord … ensuite … enfin »). */
+  first: readonly string[];
+  next: readonly string[];
+  last: readonly string[];
+  /** What an announced list is made of (« three things »). */
+  listed: readonly string[];
+  /** Verbs of a change from one value to another (« passés de 20 % à 65 % »). */
+  change: readonly string[];
+  definition: readonly string[];
+  quotation: readonly string[];
+  /** The speaker moves to another subject. */
+  topic: readonly string[];
+}
+
 export interface Lexicon {
   fillerWords: readonly string[];
   contextualFillers: readonly string[];
@@ -20,9 +39,54 @@ export interface Lexicon {
    * kept in an edit, and an edit must not end on it.
    */
   metaTalk?: readonly string[];
+  moments?: MomentWords;
 }
 
+const list = (words: string) => words.split(",").map((w) => w.trim());
+
 export const FRENCH: Lexicon = {
+  moments: {
+    first: ["tout d'abord", "d'abord", "premièrement", "en premier", "primo"],
+    next: ["ensuite", "puis", "deuxièmement", "troisièmement", "quatrièmement", "secundo", "tertio"],
+    last: ["enfin", "pour finir", "en dernier"],
+    listed: list(
+      `choses, étapes, raisons, points, façons, manières, conseils, règles, erreurs, idées, questions, mots,
+       options, critères, éléments, astuces, outils, types, facteurs, piliers, trucs, parties`,
+    ),
+    // « augmenté de 20 % à 30 % » may be a range of rises: only verbs that go from one to the other.
+    change: list(
+      `passé, passée, passés, passées, passe, passer, passent, passons, monté, montée, montés, montées, grimpé,
+       évolué, descendu, descendue, descendus, descendues, tombé, tombée, tombés, tombées`,
+    ),
+    definition: [
+      "ça veut dire",
+      "cela veut dire",
+      "veut dire",
+      "ça signifie",
+      "signifie",
+      "c'est-à-dire",
+      "on appelle",
+    ],
+    quotation: [
+      "comme disait",
+      "comme dit",
+      "comme on dit",
+      "il a dit",
+      "elle a dit",
+      "il m'a dit",
+      "elle m'a dit",
+      "je cite",
+    ],
+    topic: [
+      "passons à",
+      "passons au",
+      "passons aux",
+      "parlons de",
+      "parlons du",
+      "parlons des",
+      "autre sujet",
+    ],
+  },
   metaTalk: [
     "tu m'entends",
     "vous m'entendez",
@@ -172,6 +236,38 @@ export const FRENCH: Lexicon = {
 export const LEXICONS: Readonly<Record<string, Lexicon>> = {
   fr: FRENCH,
   en: {
+    moments: {
+      first: ["first of all", "firstly", "first"],
+      next: ["then", "second,", "secondly", "third,", "thirdly", "fourth,", "next,", "after that"],
+      last: ["finally", "lastly", "last,"],
+      listed: list(
+        `things, steps, reasons, points, ways, tips, rules, mistakes, ideas, questions, words, options, factors,
+         elements, tools, types, pillars, parts, lessons, tricks`,
+      ),
+      change: list(
+        `went, gone, go, goes, going, grew, grown, grow, grows, rose, risen, rise, increased, increase, climbed,
+         jumped, improved, moved, dropped, drop, fell, fallen, fall, decreased, reduced, declined`,
+      ),
+      definition: [
+        "which means",
+        "it means",
+        "that means",
+        "is called",
+        "stands for",
+        "refers to",
+        "is defined as",
+      ],
+      quotation: [
+        "he said",
+        "she said",
+        "he told me",
+        "she told me",
+        "as they say",
+        "quote unquote",
+        "and i quote",
+      ],
+      topic: ["let's talk about", "let's move on", "moving on to", "next topic", "another topic"],
+    },
     metaTalk: [
       "can you hear",
       "hear me",

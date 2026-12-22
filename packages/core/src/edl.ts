@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
-import { BoxSchema, MotionContentSchema } from "./motion-graphic";
+import { BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
 
 export const EDL_VERSION = "1.6.0";
 
@@ -299,7 +299,7 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** Frame of the "over" style (default `TITLE_OVER_BOX`). */
     box: BoxSchema.optional(),
     /** How the accent is drawn on an "over" title (default `TITLE_MARK`). */
-    mark: z.enum(["underline", "highlight", "circle"]).optional(),
+    mark: TitleMarkSchema.optional(),
     /** Edge the panel comes in from (it leaves by the opposite one). */
     enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
     lines: z

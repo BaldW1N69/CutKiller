@@ -8,6 +8,7 @@ export {
   type SpokenNumber,
   spokenNumbers,
 } from "./graphics";
+export { findMoments } from "./moments";
 export { motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
@@ -23,4 +24,5 @@ export {
   transitionWindow,
 } from "./presets";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
+export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord } from "./versus";

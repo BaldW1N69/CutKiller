@@ -9,6 +9,9 @@ const text = (max: number) => z.string().min(1).max(max);
 /** A part of a phrase or a caption that may be left empty. */
 const extra = (max: number) => z.string().max(max).default("");
 
+/** How the accent of a title is drawn. */
+export const TitleMarkSchema = z.enum(["underline", "highlight", "circle"]);
+
 export const MotionContentSchema = z.discriminatedUnion("model", [
   /** A sentence with one slot, filled by each option in turn. */
   z.object({
@@ -124,3 +127,61 @@ const SOUND_FAMILIES: Record<MotionModel, "text" | "number" | "list" | "card"> =
 };
 
 export const soundFamily = (m: MotionModel) => SOUND_FAMILIES[m];
+
+/**
+ * What can be chosen to go with some words: a motion graphic, or a phrase (placed as a
+ * `title`) or a number (placed as a `counter`).
+ */
+export const ChoiceContentSchema = z.union([
+  MotionContentSchema,
+  z.object({
+    model: z.literal("phrase"),
+    text: text(120),
+    emphasis: text(40).optional(),
+    mark: TitleMarkSchema.optional(),
+  }),
+  z.object({
+    model: z.literal("number"),
+    value: z.number(),
+    decimals: z.number().int().min(0).max(3).default(0),
+    prefix: extra(12),
+    suffix: extra(16),
+    label: text(40).optional(),
+  }),
+]);
+export type ChoiceContent = z.infer<typeof ChoiceContentSchema>;
+
+export type MomentKind =
+  | "number"
+  | "percent"
+  | "series"
+  | "enumeration"
+  | "strong-line"
+  | "definition"
+  | "quote"
+  | "person"
+  | "topic";
+
+/** A stretch of speech worth a graphic. */
+export interface Moment {
+  id: string;
+  kind: MomentKind;
+  /** Range of the words, `wordTo` excluded. */
+  wordFrom: number;
+  wordTo: number;
+  /** How much it is worth, on the scale of the strong phrases (2.3 and up are worth a graphic). */
+  score: number;
+  /** Only when the words leave no doubt; without it, the moment is for Claude to judge. */
+  suggestion?: ChoiceContent;
+}
+
+/** A graphic asked for by Claude or by hand, on a range of words (`wordTo` excluded) or at a time. */
+export interface MotionChoice {
+  content: ChoiceContent;
+  wordFrom?: number;
+  wordTo?: number;
+  atS?: number;
+  durationS?: number;
+  origin: "claude" | "manual";
+  note?: string;
+}

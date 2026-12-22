@@ -14,6 +14,7 @@ import {
   tr,
 } from "@cutkiller/core";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
+import { numbersOfNames } from "./truth";
 import { oppositions, type SpokenWord } from "./versus";
 
 /** A number said aloud, ready to count up on screen. */
@@ -26,6 +27,9 @@ export interface SpokenNumber {
   frame: number;
   /** The words it was read from, for the EDL's `why`. */
   text: string;
+  /** Their range, `wordTo` excluded. */
+  wordFrom: number;
+  wordTo: number;
 }
 
 const MULTIPLIERS: Record<string, number> = {
@@ -80,15 +84,7 @@ export function spokenNumbers(
   words: readonly { text: string; fromFrame: number }[],
   said: readonly { text: string }[] = words,
 ): SpokenNumber[] {
-  // A text all in capitals tells nothing about names.
-  const cased = said.some((w) => /\p{Ll}/u.test(w.text));
-  const named = (i: number) => {
-    const prev = said[i - 1]?.text ?? "";
-    if (!cased || !/^\p{L}[\p{L}\p{N}-]*$/u.test(prev)) return false;
-    if (/^[bcdfghjklmnpqrstvwxz]{2,}$/i.test(prev)) return true;
-    const opens = i < 2 || /[.!?…]["»”)]?$/.test(said[i - 2]?.text ?? "");
-    return !opens && /^\p{Lu}/u.test(prev) && prev !== "I";
-  };
+  const named = numbersOfNames(said);
   const out: SpokenNumber[] = [];
   for (let i = 0; i < words.length; i++) {
     const raw = clean(words[i]?.text ?? "");
@@ -134,6 +130,8 @@ export function spokenNumbers(
         .slice(i, i + used)
         .map((w) => w.text)
         .join(" "),
+      wordFrom: i,
+      wordTo: i + used,
     });
     i += used - 1;
   }
