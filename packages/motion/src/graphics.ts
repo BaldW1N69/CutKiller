@@ -175,7 +175,7 @@ export const graphicsPass: Pass = {
     const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
     graphics.push(...versus);
     const placed = g.images.enabled
-      ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g)
+      ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g, ctx.profile.montage.maxVisualGapS)
       : { pictures: [], footage: [], sources: {} };
     graphics.push(...placed.pictures);
     diagnostics.push({
@@ -290,6 +290,8 @@ export interface PlacedImages {
  * the next one each time it is said again. Never over another graphic or cutaway,
  * never closer than `minSpacingS`, at most `maxPerMin`; with style "mix", full
  * frames (footage included) and cards alternate, and entries alternate sides.
+ * What shows the subject of the edit (`topic`) also comes in when the subject is
+ * named alone, then in the stretches still longer than `maxGapS`.
  */
 export function placeImages(
   edl: Edl,
@@ -297,6 +299,7 @@ export function placeImages(
   taken: readonly Graphic[],
   illustrations: readonly Illustration[],
   g: StyleProfile["graphics"],
+  maxGapS = Number.POSITIVE_INFINITY,
 ): PlacedImages {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -322,82 +325,47 @@ export function placeImages(
   // A card never hides the face: in a vertical frame the face fills the upper half and the
   // captions sit around 2/3, so the card goes under them; in a wide frame, to the right.
   const cardSpot = edl.output.height > edl.output.width ? { x: 0.5, y: 0.85 } : { x: 0.76, y: 0.4 };
-  const place = (hook: Illustration | undefined): PlacedImages & { first: number } => {
+  interface Slot {
+    pic: Illustration;
+    fromFrame: number;
+    toFrame: number;
+    note: string;
+  }
+  const plan = (hook: Illustration | undefined): Slot[] => {
     const left = new Map([...byTerm].map(([k, v]) => [k, [...v]]));
-    const out: PlacedImages & { first: number } = { pictures: [], footage: [], sources: {}, first: total };
-    const spans: { fromFrame: number; toFrame: number }[] = [];
+    const slots: Slot[] = [];
     let lastStart = Number.NEGATIVE_INFINITY;
-    let lastFull = false;
     const busyUntil = (from: number, to: number) =>
-      [...busy, ...spans]
+      [...busy, ...slots]
         .filter((o) => from < o.toFrame && o.fromFrame < to)
         .reduce((m, o) => Math.max(m, o.toFrame), -1);
-    const push = (pic: Illustration, key: string, from: number) => {
-      const n = spans.length;
+    const push = (pic: Illustration, from: number, why = "") => {
+      const key = mention(pic.term);
       left.set(
         key,
         (left.get(key) ?? []).filter((p) => p !== pic),
       );
       lastStart = from;
-      out.first = Math.min(out.first, from);
-      const to = Math.min(total, from + spanOf(pic));
-      spans.push({ fromFrame: from, toFrame: to });
-      const note = hook && n === 0 ? `${pic.term} (hook)` : pic.term;
-      if (pic.video) {
-        lastFull = true;
-        const id = `footage-${String(out.footage.length + 1).padStart(3, "0")}`;
-        const { in: start, durationS, width, height, fps: rate } = pic.video;
-        out.sources[id] = {
-          path: pic.file,
-          durationS,
-          width,
-          height,
-          ...(rate ? { fps: rate } : {}),
-          hasAudio: false,
-          role: "broll",
-        };
-        out.footage.push({
-          id,
-          source: id,
-          in: start,
-          out: Math.round((start + (to - from) / fps) * 1e6) / 1e6,
-          at: from,
-          why: { kind: "broll", note },
-        });
-        return;
-      }
-      const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
-      const style = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
-      lastFull = style === "full";
-      out.pictures.push({
-        id: `auto-image-${String(out.pictures.length + 1).padStart(3, "0")}`,
-        type: "image",
-        fromFrame: from,
-        toFrame: to,
-        ...(style === "card" ? cardSpot : { x: 0.5, y: 0.5 }),
-        color: g.color,
-        accent: g.accent,
-        sizeRel: 0.08,
-        src: pic.file,
-        style,
-        enter: n % 2 === 0 ? "right" : "left",
-        ...(label ? { label: label.toUpperCase().slice(0, 40) } : {}),
-        ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
-        why: { kind: "keyword-image", note },
-      });
+      const toFrame = Math.min(total, from + spanOf(pic));
+      slots.push({ pic, fromFrame: from, toFrame, note: `${pic.term}${why}` });
     };
+    /** What is left of the subject, the most talked about first; about `word` when given. */
+    const onTopic = (word?: string) =>
+      [...left]
+        .filter(([k]) => !word || k.split(" ").includes(word))
+        .flatMap(([, v]) => v.filter((p) => p.topic))
+        .sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
     if (hook) {
       const from = Math.round(HOOK_AT_S * fps);
       const span = spanOf(hook);
-      if (busyUntil(from, from + span) < 0 && total - from >= span) push(hook, mention(hook.term), from);
+      if (busyUntil(from, from + span) < 0 && total - from >= span) push(hook, from, " (hook)");
     }
-    for (let k = 0; k < words.length && spans.length < max; k++) {
+    for (let k = 0; k < words.length && slots.length < max; k++) {
       const w = words[k] as (typeof words)[number];
       const next = words[k + 1];
       const one = mention(w.text);
-      const two = next ? `${one} ${mention(next.text)}` : "";
-      const pair = left.get(two)?.[0];
-      const pic = pair ?? left.get(one)?.[0];
+      const pair = next ? left.get(`${one} ${mention(next.text)}`)?.[0] : undefined;
+      const pic = pair ?? left.get(one)?.[0] ?? (one ? onTopic(one) : undefined);
       if (!pic) continue;
       const span = spanOf(pic);
       // On the word; if the previous picture is still too close, a little later, while the
@@ -411,13 +379,88 @@ export function placeImages(
       }
       if (from > said + late || total - from < Math.round(1 * fps) || busyUntil(from, from + span) >= 0)
         continue;
-      push(pic, pair ? two : one, from);
+      push(pic, from);
     }
-    return out;
+    // Long stretches of face-cam: the subject again, at the start of a phrase near the middle.
+    const maxGap = maxGapS * fps;
+    const skipped = new Set<number>();
+    while (slots.length < max) {
+      const shown = [...busy, ...slots].sort((x, y) => x.fromFrame - y.fromFrame);
+      let end = 0;
+      let gap: { from: number; to: number } | undefined;
+      for (const s of [...shown, { fromFrame: total, toFrame: total }]) {
+        const size = s.fromFrame - end;
+        if (size > maxGap && !skipped.has(end) && size > (gap ? gap.to - gap.from : 0))
+          gap = { from: end, to: s.fromFrame };
+        end = Math.max(end, s.toFrame);
+      }
+      const pic = onTopic();
+      if (!gap || !pic) break;
+      const { from: a, to: b } = gap;
+      const span = spanOf(pic);
+      const middle = (a + b - span) / 2;
+      const at = words
+        .map((w, k) => ({ frame: w.fromFrame - 2, pause: w.fromFrame - (words[k - 1]?.toFrame ?? 0) }))
+        .filter((w) => w.frame >= a + spacing / 3 && w.frame + span <= b - spacing / 3)
+        // A pause of half a second is worth two seconds away from the middle.
+        .map((w) => ({ ...w, cost: Math.abs(w.frame - middle) - 4 * Math.min(w.pause, fps / 2) }))
+        .sort((x, y) => x.cost - y.cost)[0];
+      if (at) push(pic, at.frame, " (subject)");
+      else skipped.add(a);
+    }
+    return slots.sort((x, y) => x.fromFrame - y.fromFrame);
   };
-  const out = place(undefined);
+  let slots = plan(undefined);
   // A Short that opens on a talking head for seconds loses the viewer: when the first picture
-  // comes late, the main subject (the best-ranked term) is shown under the hook instead.
-  if (out.first > Math.round(HOOK_LATE_S * fps) && illustrations[0]) return place(illustrations[0]);
+  // comes late, the subject of the edit (else the best-ranked term) is shown under the hook.
+  const subject = [...illustrations].sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
+  if ((slots[0]?.fromFrame ?? total) > Math.round(HOOK_LATE_S * fps) && subject) slots = plan(subject);
+
+  const out: PlacedImages = { pictures: [], footage: [], sources: {} };
+  let lastFull = false;
+  for (const [n, { pic, fromFrame, toFrame, note }] of slots.entries()) {
+    if (pic.video) {
+      lastFull = true;
+      const id = `footage-${String(out.footage.length + 1).padStart(3, "0")}`;
+      const { in: start, durationS, width, height, fps: rate } = pic.video;
+      out.sources[id] = {
+        path: pic.file,
+        durationS,
+        width,
+        height,
+        ...(rate ? { fps: rate } : {}),
+        hasAudio: false,
+        role: "broll",
+      };
+      out.footage.push({
+        id,
+        source: id,
+        in: start,
+        out: Math.round((start + (toFrame - fromFrame) / fps) * 1e6) / 1e6,
+        at: fromFrame,
+        why: { kind: "broll", note },
+      });
+      continue;
+    }
+    const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
+    const style: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    lastFull = style === "full";
+    out.pictures.push({
+      id: `auto-image-${String(out.pictures.length + 1).padStart(3, "0")}`,
+      type: "image",
+      fromFrame,
+      toFrame,
+      ...(style === "card" ? cardSpot : { x: 0.5, y: 0.5 }),
+      color: g.color,
+      accent: g.accent,
+      sizeRel: 0.08,
+      src: pic.file,
+      style,
+      enter: n % 2 === 0 ? "right" : "left",
+      ...(label ? { label: label.toUpperCase().slice(0, 40) } : {}),
+      ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
+      why: { kind: "keyword-image", note },
+    });
+  }
   return out;
 }

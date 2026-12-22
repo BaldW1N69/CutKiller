@@ -59,6 +59,8 @@ export interface FootageOptions {
   env?: NodeJS.ProcessEnv;
   log?: (m: string) => void;
   videoProviders?: readonly FootageProvider[];
+  /** The edit is wider than tall: a clip filmed upright would lose two thirds of its picture. */
+  wide?: boolean;
   /** Longest window kept, in seconds. */
   seconds?: number;
 }
@@ -70,6 +72,8 @@ const TALK =
 const CLIPS = 4;
 const SAMPLES = 6;
 const MIN_SHOT_S = 2;
+/** Least width / height of a clip for a wide edit (4:3 and up). */
+const WIDE = 1.3;
 /** Beyond this it is a raw stream (hours of an empty pad), and its length is often wrong. */
 const MAX_CLIP_S = 2 * 3600;
 
@@ -128,24 +132,28 @@ const remote = (url: string) => [
   url,
 ];
 
-async function remoteProbe(url: string): Promise<{ durationS: number; height: number } | undefined> {
+async function remoteProbe(
+  url: string,
+): Promise<{ durationS: number; width: number; height: number } | undefined> {
   const r = await run(ffprobeBin(), [
     "-v",
     "error",
     "-select_streams",
     "v:0",
     "-show_entries",
-    "format=duration:stream=height",
+    "format=duration:stream=width,height",
     "-of",
     "json",
     ...remote(url),
   ]);
   const p = JSON.parse(r.stdout.toString()) as {
     format?: { duration?: string };
-    streams?: { height?: number }[];
+    streams?: { width?: number; height?: number }[];
   };
   const durationS = Number(p.format?.duration);
-  return Number.isFinite(durationS) ? { durationS, height: p.streams?.[0]?.height ?? 0 } : undefined;
+  return Number.isFinite(durationS)
+    ? { durationS, width: p.streams?.[0]?.width ?? 0, height: p.streams?.[0]?.height ?? 0 }
+    : undefined;
 }
 
 /** `fn` on every item, at most `n` at a time; a failure gives undefined. */
@@ -244,6 +252,7 @@ export async function findFootage(
   const ranked = lists.map((l) =>
     (l ?? [])
       .filter((c) => !TALK.test(c.title) && c.durationS <= MAX_CLIP_S)
+      .filter((c) => !opts.wide || c.width >= c.height * WIDE)
       .map((clip) => ({ clip, r: rank(clip.title) }))
       .filter(({ r }) => r >= 0)
       .sort((a, b) => b.r - a.r),
@@ -264,6 +273,7 @@ export async function findFootage(
         const probe = await remoteProbe(url);
         if (!probe || probe.height < 720 || probe.durationS < 4 || probe.durationS > MAX_CLIP_S)
           return undefined;
+        if (opts.wide && probe.width < probe.height * WIDE) return undefined;
         return { clip, url, durationS: probe.durationS };
       })
     ).filter((c) => c !== undefined);

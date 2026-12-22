@@ -45,6 +45,8 @@ export interface IllustrateOptions {
   videos?: number;
   /** Longest time a piece of footage is shown, in seconds. */
   videoS?: number;
+  /** The edit is wider than tall. */
+  wide?: boolean;
   videoProviders?: readonly FootageProvider[];
 }
 
@@ -239,6 +241,9 @@ const DRAMA =
  */
 export function relevance(title: string, term: string, topics: readonly string[] = [], name = false): number {
   if (!namesTerm(title, term)) return -1;
+  // « Ares I-X and Space Shuttle Atlantis » shows Ares I-X, the shuttle far behind.
+  const flat = ` ${words(title.replace(/&/g, " and ")).join(" ")} `;
+  if (new RegExp(` (and|with|et|avec) (the |la |le |les )?${words(term)[0]}`, "u").test(flat)) return -1;
   // The term's own words do not count (« building » said by an architect).
   const said = new Set(words(term).map((w) => w.replace(/s$/, "")));
   const rest = title
@@ -404,6 +409,12 @@ export async function illustrate(
   let n = 0;
   const name = (term: string, ext: string) =>
     join(dir, `${String(++n).padStart(2, "0")}-${slug(term)}.${ext}`);
+  /** Times its topic words are said: 0 for a thing named in passing. */
+  const weight = new Map(topics.map((t) => [stem(t.word), t.count]));
+  const topicOf = (term: string) => {
+    const w = term.split(" ").reduce((sum, x) => sum + (weight.get(stem(x)) ?? 0), 0);
+    return w > 0 ? { topic: w } : {};
+  };
   type Term = { term: string; display: string };
   /** What to search for a term, and what its pictures must look like. */
   const plan = (c: Term) => {
@@ -464,14 +475,15 @@ export async function illustrate(
         const file = name(c.term, "mp4");
         await rename(found.file, file);
         videos--;
-        out.push({ term: c.term, file, credit: found.clip.credit, video: found.video });
+        out.push({ term: c.term, file, credit: found.clip.credit, ...topicOf(c.term), video: found.video });
         await credit(`Video « ${c.term} »: ${found.clip.credit}`);
         log(`▶ « ${c.display} » → ${found.clip.title} (${found.clip.provider})`);
       }
     }
     // Said again and again: a second picture for a later mention.
     const mentions = Math.min(...c.term.split(" ").map((w) => said.get(stem(w)) ?? 0));
-    const want = mentions >= 3 ? 2 : 1;
+    // The subject itself gets more: it may come back between two mentions.
+    const want = (mentions >= 3 ? 2 : 1) + (topicOf(c.term).topic ? 1 : 0);
     let kept = 0;
     for (const q of queries) {
       if (kept > 0) break;
@@ -513,7 +525,13 @@ export async function illustrate(
       for (const f of good.slice(0, want)) {
         const file = name(c.term, f.ext);
         await rename(f.tmp, file);
-        const item = { term: c.term, file, credit: f.pic.credit, ...(label ? { label } : {}) };
+        const item = {
+          term: c.term,
+          file,
+          credit: f.pic.credit,
+          ...topicOf(c.term),
+          ...(label ? { label } : {}),
+        };
         // Every term gets its first picture before any gets a second.
         (out.length === before ? out : spare).push(item);
         kept++;

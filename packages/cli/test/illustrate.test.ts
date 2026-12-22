@@ -170,6 +170,9 @@ describe("keyword pictures", () => {
     expect(relevance("Ambassador visits Boeing", "boeing", [], true)).toBeLessThan(0);
     expect(relevance("Vehicle Assembly Building at SpaceX", "vehicle", ["spacex"])).toBeLessThan(0);
     expect(relevance("Space Shuttle Challenger launch and breakup", "space shuttle")).toBeLessThan(0);
+    // Behind something else.
+    expect(relevance("Ares I-X and Space Shuttle Atlantis", "space shuttle")).toBeLessThan(0);
+    expect(relevance("Space Shuttle Atlantis and Mir", "space shuttle")).toBeGreaterThan(0);
     // Unless that is what is said.
     expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
   });

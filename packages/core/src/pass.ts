@@ -46,6 +46,12 @@ export interface Illustration {
    * or a two-word thing); none for a common word (« vehicle »): the picture says it.
    */
   label?: string;
+  /**
+   * How much the edit is about it (times its words are said, for topic words only);
+   * absent for a thing named in passing. Such a picture may open the edit, come in
+   * when its subject is named alone (« SpaceX »), or fill a long stretch of face-cam.
+   */
+  topic?: number;
   /** `file` is footage: the window to show, full frame, in place of the speaker. */
   video?: { in: number; out: number; durationS: number; width: number; height: number; fps?: number };
 }

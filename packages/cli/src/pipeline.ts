@@ -270,6 +270,7 @@ async function keywordPictures(
     look: (images, terms) => runWorker("look", { images, terms }),
     videos: g.images.videos ? Math.ceil(max / 2) : 0,
     videoS: g.images.videoS,
+    wide: profile.format.width > profile.format.height,
     ...(language ? { language } : {}),
   });
   timing("illustrations", t0);
