@@ -92,13 +92,27 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
   |---|---|---|
   | **Motion Canvas** | MIT | **Retenu** pour les scènes animées complexes (explainers, schémas, code, maths) rendues avec transparence puis posées en calque. À préférer à Remotion, dont la licence est payante pour les entreprises de plus de 3 personnes. |
   | **pyannote-audio** | MIT (code) ; modèle `community-1` sur Hugging Face à conditions à accepter | **Retenu** : diarisation (qui parle quand) pour podcasts et interviews : recadrage sur la personne qui parle, sous-titres par locuteur. Demande un `HF_TOKEN` (pas encore fourni) et torch ≥ 2.11. |
-  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non intégré : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
+  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non copié dans le dépôt (en discussion via HyperFrames, voir plus bas) : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
   | **onetake** | PolyForm Noncommercial | Non intégré (interdit en usage commercial sans licence Pro à 79 $). Méthodes réutilisables en les réécrivant : continuité entre plans, caméra qui « chasse » le sujet, contrôle de lisibilité, carte de la musique. |
   | **openui** | MIT | Non intégré : framework d'interface générative pour chat, sans usage vidéo direct. |
   | **PySceneDetect** | BSD-3 | **Retenu (paquet pip `scenedetect`, pas de copie du code)** : découpe des rushs en plans (aujourd'hui seul le filtre `scene` de FFmpeg sert, en QA de référence) pour choisir des B-roll sans couper en plein plan et caler les coupes sur le beat. |
   | **OpenCV 5** | Apache-2.0 | Déjà dépendance des workers (`opencv-python-headless`, visages YuNet). À exploiter : suivi d'objet et suivi plan (homographie) pour accrocher texte ou écran à un objet filmé (style khan.ayan9). Pas besoin du code source. |
   | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
   | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
+
+- **Briques open source évaluées le 2026-12-22** (licences lues à la source ; rien n'est encore installé ni mesuré) :
+  | Besoin | À utiliser | Écarté |
+  |---|---|---|
+  | Motion design | **HyperFrames** (Apache-2.0, `npx hyperframes`, Node 22.19+) : 452 blocs et composants HTML, rendu transparent (`webm`, `mov` ProRes 4444). **415 des 452 utilisent GSAP** : gratuit, usage commercial compris, mais pas open source et interdit dans un éditeur visuel d'animations sans code concurrent de Webflow. Donc ne jamais copier GSAP ni ces blocs dans le dépôt. Télémétrie active par défaut : la couper (`DO_NOT_TRACK`) | Remotion (payant au-delà de 3 personnes), `lottie` Python (AGPL) |
+  | Détourage | **BiRefNet_lite** (MIT, 178 Mo), **BEN2** base (MIT, 381 Mo), **SAM 2** (Apache-2.0) pour suivre le même sujet d'une image à l'autre | MatAnyone (licence S-Lab), SAM 3 (licence Meta), CorridorKey (CC BY-NC-SA + conditions) |
+  | Suivi de points | OpenCV (déjà là), puis **TAPIR / TAPNext** (Apache-2.0, poids compris) | CoTracker (CC BY-NC) |
+  | Ralenti fluide | **Practical-RIFE** ou `rife-ncnn-vulkan` (MIT) | — |
+  | Stabilisation, fond vert, égaliseur, dé-esseur | **filtres FFmpeg** `vidstab*`, `chromakey` + `despill`, `equalizer`, `deesser` (présents dans FFmpeg 6.1 d'Ubuntu ; à vérifier sous Windows) | Gyroflow (GPL) |
+  | Voix | **DeepFilterNet** (MIT/Apache), sinon ClearerVoice (Apache-2.0) ; **Demucs** (MIT) pour isoler la voix d'une musique | pedalboard, matchering (GPL) |
+  | Qui parle à l'image | **LR-ASD** (MIT), sans jeton contrairement à pyannote | — |
+  | Couleur | nos looks + `colour-science` (BSD) | color-matcher (GPL) ; packs de LUT « film » : origine des fichiers incertaine |
+- DaVinci Resolve 21 (06/2026) et 21.1 (09/2026) : comparaison faite le 2026-12-22, ne pas refaire. Retards : motion design ; absents : détourage,
+  suivi, 3D, vitesse variable, stabilisation, fond vert. Le but est d'égaler les **résultats** sur les formats de l'utilisateur, pas le nombre d'outils.
 
 ## 5. Branches d'avant la consolidation (archives, ne plus développer dessus)
 | Branche | Contenu | Sort |
@@ -113,6 +127,11 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
+> **Demande du 2026-12-22, en discussion (rien de validé, ne pas coder avant l'accord de l'utilisateur)** : mettre à niveau chaque catégorie
+> en retard sur DaVinci et améliorer les correctes, avec le plus d'open source possible (§ 4). Ordre proposé : (1) motion design et Claude
+> directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation, fond vert ; (5) étalonnage ; (6) recadrage sur la personne
+> qui parle ; (7) suivi et 3D. Question ouverte : HyperFrames comme moteur d'animation. L'utilisateur enverra des vidéos de référence.
+
 0. **Rythme visuel, fin** (entraînement n°8, Hurley long : il reste 5 trous de 12,7 à 16,9 s ; règle : ≤ 8 s) : graphismes (mots en `pop`, typo) là où
    aucune image ne tombe ; puis l'ouverture encore à 6/10 et les hésitations gardées (« I mean », « you know »).
 1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
@@ -133,6 +152,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 | Date | Fait | PR |
 |---|---|---|
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
+| 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé (§ 6). Aucun code. | PR #18 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
 | 2026-12-12 (4) | **Ménage du profil long** (`montage.cleanup`) : pannes de son coupées en entier (« can you hear me » + « louder », « testing », « mic check » autour), politesses d'ouverture sautées jusqu'à la 1re phrase qui accroche, fin sur la conclusion ; passages `tNN` raccordés sans SFX de section. Entraînement n°6 (Hurley, long) : éditorial **58,5 → 89**, QA 94,1 ; reste les images hors sujet (§ 6 point 0). | PR #16 |
 | 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |
