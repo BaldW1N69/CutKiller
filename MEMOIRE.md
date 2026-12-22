@@ -153,6 +153,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Chantier 1 : design validé** (`docs/superpowers/specs/2026-12-22-motion-design-mixte-design.md`), **plan écrit**
 > (`docs/superpowers/plans/2026-12-22-motion-design-mixte.md`) et **validé** avec ses 3 ajouts
 > (thème `cinema`, modèle `title`, transition `flash-invert`) ; exécution par sous-agents, arrêt vers l'utilisateur si la tâche 1 échoue.
+> **Tâche 1 faite (mesures : `docs/research/hyperframes-mesures.md`), chantier ARRÊTÉ en attente de la décision de l'utilisateur** : HyperFrames passe
+> la transparence, Windows et le temps (1,03 à 1,13 fois), mais les 10 animations perdent leur durée (correctif d'une ligne vérifié) et 3 sont à réécrire.
+> Les titres natifs de la PR #21 recoupent une partie du plan ; sans équivalent natif : mot qui change, anneau de pourcentage, citation, mot annoté.
+> Choix posé : tout en natif (recommandé), HyperFrames pour ces 4 seulement, ou moteur mixte comme prévu. Le plan est à réviser dans tous les cas.
 > Il enverra d'autres vidéos de référence.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
@@ -181,7 +185,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents. | voir la PR de `claude/charming-feynman-fy2440` |
+| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents ; tâche 1 (preuve HyperFrames) mesurée, relue, décision demandée. | voir la PR de `claude/charming-feynman-fy2440` |
 | 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi. CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |
