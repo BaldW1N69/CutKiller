@@ -503,6 +503,8 @@ const bare = (t: string) =>
     .replace(/[^\p{L}\p{N}' -]+/gu, "")
     .trim();
 
+/** Least time between two pictures of the subject, when the speaker names it again (s). */
+const SAME_AGAIN_S = 8;
 /** A blocked picture may come this long after its word, no later. */
 const LATE_S = 1.2;
 /** The hook picture starts here… */
@@ -599,7 +601,7 @@ export function placeImages(
     const onTopic = (word?: string) =>
       [...left]
         .filter(([k]) => !word || k.split(" ").includes(word))
-        .flatMap(([, v]) => v.filter((p) => p.topic && (word || p.topic > subjectSaid / 2)))
+        .flatMap(([, v]) => v.filter((p) => p.topic && (word || p.topic >= 0.75 * subjectSaid)))
         .sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
     if (hook) {
       const from = Math.round(HOOK_AT_S * fps);
@@ -613,6 +615,9 @@ export function placeImages(
       const pair = next ? left.get(`${one} ${mention(next.text)}`)?.[0] : undefined;
       const pic = pair ?? left.get(one)?.[0] ?? (one ? onTopic(one) : undefined);
       if (!pic) continue;
+      // Just shown: its next picture is worth more where nothing else comes.
+      const same = slots.findLast((s) => mention(s.pic.term) === mention(pic.term));
+      if (pic.topic && same && w.fromFrame - same.toFrame < SAME_AGAIN_S * fps) continue;
       const span = spanOf(pic);
       // On the word; if the previous picture is still too close, a little later, while the
       // sentence is still about it (at most LATE_S after the word ends), never skipped outright.
