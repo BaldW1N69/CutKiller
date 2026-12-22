@@ -1,0 +1,33 @@
+name: Motion design (Windows)
+
+# HyperFrames on the user's system: installs the pinned engine in a folder with a space and
+# accents, renders one transparent layer and checks its alpha (packages/hyperframes/probe).
+on:
+  push:
+    paths:
+      - packages/hyperframes/**
+      - .github/workflows/motion-windows.yml
+  workflow_dispatch:
+
+jobs:
+  layer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: FFmpeg
+        run: choco install ffmpeg -y --no-progress
+      - name: Transparent layer
+        run: node packages/hyperframes/probe/probe.mjs "$env:RUNNER_TEMP\Mes vidéos é"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-windows
+          path: |
+            ${{ runner.temp }}/Mes vidéos é/mesures.json
+            ${{ runner.temp }}/Mes vidéos é/sur-rouge.png
+            ${{ runner.temp }}/Mes vidéos é/*.mov
+          if-no-files-found: warn
