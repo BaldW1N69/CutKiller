@@ -573,6 +573,7 @@ export function placeImages(
     toFrame: number;
     note: string;
   }
+  const subjectSaid = Math.max(0, ...illustrations.map((i) => i.topic ?? 0));
   const plan = (hook: Illustration | undefined): Slot[] => {
     const left = new Map([...byTerm].map(([k, v]) => [k, [...v]]));
     const slots: Slot[] = [];
@@ -591,11 +592,14 @@ export function placeImages(
       const toFrame = Math.min(total, from + spanOf(pic));
       slots.push({ pic, fromFrame: from, toFrame, note: `${pic.term}${why}` });
     };
-    /** What is left of the subject, the most talked about first; about `word` when given. */
+    /**
+     * What is left of the subject, the most talked about first; about `word` when given.
+     * Without a word, the subject alone: a side topic (a phone) would come from nowhere.
+     */
     const onTopic = (word?: string) =>
       [...left]
         .filter(([k]) => !word || k.split(" ").includes(word))
-        .flatMap(([, v]) => v.filter((p) => p.topic))
+        .flatMap(([, v]) => v.filter((p) => p.topic && (word || p.topic > subjectSaid / 2)))
         .sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
     if (hook) {
       const from = Math.round(HOOK_AT_S * fps);
