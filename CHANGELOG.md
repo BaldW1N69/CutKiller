@@ -5,6 +5,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Animated titles** (graphic type `title`, profile `long`, `graphics.titles`): where no picture fits, a strong phrase of the speech is written in moving typography, each word on the frame it is said: a duration (« 8.5 years ago », the figure counts up over blocks), a date, a strong statement (« we're beyond excited »). In turn full frame, in place of the speaker, and beside them on a shaded half; the captions step aside. Phrases that say nothing are never used, even to fill a gap. English and French.
+- **Stronger opening**: an abandoned start is cut (« After all of this time, I mean, » → opens on « you've had this nine-year… wait »); « you know », « I mean » set off by commas are cut when there is a breath to cut in.
+- « STS 135 », « Apollo 11 »: an acronym and its number are one name, searched as such, and no longer get a counter.
 - **Footage in place of the speaker**: the main keywords of an edit get a few seconds of free video (NASA video library and Wikimedia Commons without a key; Pexels and Pixabay with theirs), full frame, the voice going on underneath (overlay track `footage`; `graphics.images.videos`, `videoS`). The window stays within one shot, clear of cuts and dissolves; interviews, news and press conferences are skipped. A term said again shows its next picture (footage first, then photos).
 - **Pictures are looked at, not only their titles** (worker `look`, CLIP ViT-B/32, MIT, about 600 MB downloaded once): a picture that looks more like something else than the thing said is left out (an electric car titled « Space Shuttle », a masked man titled « SpaceX »), as are old tapes with black bars. Titles that name officials, buildings or disasters are out too. If the model cannot be loaded, titles decide alone and there is no footage.
 - Place names stay whole (« Los Angeles », no longer « Angeles »).

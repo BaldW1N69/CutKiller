@@ -81,6 +81,22 @@ const VS_VERDICT_S = 0.35;
 const VS_PANEL = "#14161D";
 const VS_STRIKE = "#FF4D4D";
 
+type TitleGraphic = Extract<Graphic, { type: "title" }>;
+/** A word of a title comes in over this long (s); a quantity counts up over the next one. */
+const TITLE_WORD_S = 0.28;
+const TITLE_COUNT_S = 0.7;
+/** Up to this many, a quantity is also shown as that many blocks filling up. */
+const TITLE_BLOCKS = 12;
+const TITLE_PANEL = ["#222A40", "#0B0D14"] as const;
+
+/** #RRGGBB with an alpha; any other colour notation comes back opaque. */
+function withAlpha(color: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const n = Number.parseInt(m[1] as string, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${clamp01(alpha).toFixed(3)})`;
+}
+
 /** Picture paths a graphic draws (image: one; versus: up to two). */
 function sourcesOf(g: Graphic): string[] {
   if (g.type === "image") return [g.src];
@@ -159,6 +175,9 @@ export class GraphicsPainter {
           break;
         case "versus":
           this.versus(ctx, g, ph);
+          break;
+        case "title":
+          this.title(ctx, g, ph);
           break;
       }
       ctx.restore();
@@ -590,6 +609,211 @@ export class GraphicsPainter {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("VS", 0, r * 0.04);
+    ctx.restore();
+  }
+
+  /**
+   * Animated typography: stacked lines set to one width, so the short ones are the big
+   * ones; each word rises into its line as it is said, the accented ones pop. A quantity
+   * counts up, over as many blocks when they can be counted at a glance. "full": on a
+   * panel that sweeps in and out over the shot; "side": on a shade over the half of the
+   * frame the speaker leaves free. The whole block pushes in slowly: never a still.
+   */
+  private title(ctx: CanvasRenderingContext2D, g: TitleGraphic, ph: GraphicPhase) {
+    const { W, H } = this;
+    const wide = W > H;
+    const side = g.style === "side" && wide;
+    const inP = ease("ease-out-expo", ph.enter);
+    const outP = ease("ease-in-cubic", ph.exit);
+    const right = g.x >= 0.5;
+    if (side) {
+      ctx.globalAlpha = inP * (1 - outP);
+      const [x0, x1] = right ? [0.38 * W, 0.6 * W] : [0.62 * W, 0.4 * W];
+      const shade = ctx.createLinearGradient(x0, 0, x1, 0);
+      shade.addColorStop(0, "rgba(11,13,20,0)");
+      shade.addColorStop(1, "rgba(11,13,20,0.92)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(right ? x0 : 0, 0, right ? W - x0 : x0, H);
+    } else {
+      const [sx, sy] = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }[g.enter] as [
+        number,
+        number,
+      ];
+      const off = 1 - inP - outP;
+      const [dx, dy] = [sx * off * W, sy * off * H];
+      // A strip of the accent colour leads the panel in, and follows it out.
+      const strip = Math.min(W, H) * 0.045;
+      ctx.fillStyle = g.accent;
+      ctx.fillRect(
+        dx - Math.abs(sx) * strip,
+        dy - Math.abs(sy) * strip,
+        W + 2 * Math.abs(sx) * strip,
+        H + 2 * Math.abs(sy) * strip,
+      );
+      ctx.beginPath();
+      ctx.rect(dx, dy, W, H);
+      ctx.clip();
+      ctx.translate(dx, dy);
+      const bg = ctx.createRadialGradient(0.5 * W, 0.45 * H, 0, 0.5 * W, 0.45 * H, 0.75 * Math.max(W, H));
+      bg.addColorStop(0, TITLE_PANEL[0]);
+      bg.addColorStop(1, TITLE_PANEL[1]);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      // Slanted light that drifts across: the panel lives while the words come in.
+      const drift = (ph.s / ph.d - 0.5) * 0.35 * W;
+      ctx.save();
+      ctx.translate(0.5 * W + drift, 0.5 * H);
+      ctx.rotate((-24 * Math.PI) / 180);
+      const reach = Math.hypot(W, H);
+      for (const [k, at] of [-0.34, 0.02, 0.3].entries()) {
+        const band = (0.1 + 0.05 * k) * W;
+        const light = ctx.createLinearGradient(at * W, 0, at * W + band, 0);
+        light.addColorStop(0, withAlpha(g.accent, 0));
+        light.addColorStop(0.5, withAlpha(g.accent, 0.07));
+        light.addColorStop(1, withAlpha(g.accent, 0));
+        ctx.fillStyle = light;
+        ctx.fillRect(at * W, -reach, band, 2 * reach);
+      }
+      ctx.restore();
+      // The accented words, huge and barely there, sliding behind.
+      const key = (g.lines.find((l) => l.accent) ?? g.lines[0])?.words.map((w) => w.text).join(" ") ?? "";
+      const ghost = Math.min(W, H) * 0.62;
+      ctx.save();
+      ctx.font = this.font(ghost);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = Math.max(1, ghost * 0.008);
+      ctx.strokeStyle = withAlpha(g.color, 0.09);
+      const slide = (g.enter === "left" ? -1 : 1) * (0.5 - ph.s / ph.d) * 0.22 * W;
+      const over = Math.max(0, ctx.measureText(key).width - W);
+      ctx.strokeText(key, -over * 0.15 - 0.04 * W + slide, 0.5 * H);
+      ctx.restore();
+    }
+
+    // Layout: every line fills the block's width, within what its weight allows.
+    const blockW = W * (side ? 0.36 : wide ? 0.68 : 0.84);
+    const blockH = H * (side ? 0.66 : wide ? 0.76 : 0.5);
+    const base = Math.min(W, H);
+    ctx.font = this.font(100);
+    const rows = g.lines.map((l) => {
+      const text = l.words.map((w) => w.text).join(" ");
+      const unit = ctx.measureText(text).width / 100;
+      // A figure alone on its line is the picture: bigger still.
+      const figure = l.accent && l.words.length === 1 && /^\d/.test(l.words[0]?.text ?? "");
+      const cap = base * (l.accent ? (side ? 0.2 : 0.3) * (figure ? 1.4 : 1) : side ? 0.095 : 0.14);
+      const blocks = l.words.find((w) => w.count !== undefined && w.count <= TITLE_BLOCKS);
+      return { line: l, px: Math.min(cap, blockW / Math.max(unit, 0.01)), unit, blocks };
+    });
+    const rowH = (r: (typeof rows)[number]) => r.px * (1.12 + (r.blocks ? 0.3 : 0));
+    const height = rows.reduce((s, r) => s + rowH(r), 0);
+    const fit = Math.min(1, blockH / height);
+    const cx = side ? (right ? 0.755 : 0.245) * W : 0.5 * W;
+    const cy = side ? g.y * H : 0.5 * H;
+    ctx.translate(cx, cy);
+    const push = (0.985 + 0.045 * (ph.s / ph.d)) * fit;
+    ctx.scale(push, push);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    const alpha = side ? 1 - outP : 1;
+    let y = -height / 2;
+    for (const r of rows) {
+      const lineH = r.px * 1.12;
+      const mid = y + lineH / 2;
+      const w0 = r.unit * r.px;
+      const left = side ? -blockW / 2 : -w0 / 2;
+      ctx.font = this.font(r.px);
+      const space = ctx.measureText(" ").width;
+      let x = left;
+      let lastS = 0;
+      for (const w of r.line.words) {
+        const width = ctx.measureText(w.text).width;
+        const s = ph.s - (w.fromFrame - g.fromFrame) / this.fps;
+        lastS = Math.max(lastS, (w.fromFrame - g.fromFrame) / this.fps);
+        if (s > 0) {
+          const p = s / TITLE_WORD_S;
+          let label = w.text;
+          if (w.count !== undefined) {
+            const decimals = (String(w.count).split(".")[1] ?? "").length;
+            const up = ease("ease-out-cubic", s / TITLE_COUNT_S);
+            if (up < 1) label = formatCount(w.count * up, decimals);
+          }
+          ctx.save();
+          ctx.globalAlpha = alpha * clamp01(p * 2.5);
+          ctx.fillStyle = r.line.accent ? g.accent : g.color;
+          if (side) {
+            ctx.shadowColor = "rgba(0,0,0,0.6)";
+            ctx.shadowBlur = r.px * 0.15;
+          }
+          if (r.line.accent) {
+            const k = 0.6 + 0.4 * ease("ease-out-back", p);
+            ctx.translate(x + width / 2, mid);
+            ctx.scale(k, k);
+            ctx.textAlign = w.count === undefined ? "center" : "right";
+            ctx.fillText(label, w.count === undefined ? 0 : width / 2, 0);
+          } else {
+            // Rises from under its line, which hides what is still below it.
+            ctx.beginPath();
+            ctx.rect(x - r.px, y - r.px * 0.25, width + 2 * r.px, lineH + r.px * 0.25);
+            ctx.clip();
+            ctx.fillText(label, x, mid + (1 - ease("ease-out-expo", p)) * lineH);
+          }
+          ctx.restore();
+        }
+        x += width + space;
+      }
+      if (r.blocks) {
+        const bw = Math.max(w0, blockW * 0.8);
+        this.titleBlocks(ctx, g, r.blocks, ph, side ? left : -bw / 2, y + lineH, bw, r.px * 0.16, alpha);
+      } else if (r.line.accent && r.line === g.lines.findLast((l) => l.accent)) {
+        // The accent is underlined in one stroke once it has been said.
+        const bar = ease("ease-out-cubic", (ph.s - lastS - TITLE_WORD_S * 0.7) / 0.3);
+        if (bar > 0) {
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = g.accent;
+          ctx.fillRect(left, y + lineH * 0.93, w0 * bar, r.px * 0.06);
+        }
+      }
+      y += rowH(r);
+    }
+  }
+
+  /** « 8.5 »: nine blocks across `width`, filled as the figure climbs, the last one by half. */
+  private titleBlocks(
+    ctx: CanvasRenderingContext2D,
+    g: TitleGraphic,
+    w: TitleGraphic["lines"][number]["words"][number],
+    ph: GraphicPhase,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    alpha: number,
+  ) {
+    const count = w.count ?? 0;
+    const n = Math.ceil(count);
+    const s = ph.s - (w.fromFrame - g.fromFrame) / this.fps;
+    if (s <= 0) return;
+    const value = count * ease("ease-out-cubic", s / TITLE_COUNT_S);
+    const gap = Math.min(height * 0.45, (width / n) * 0.2);
+    const bw = (width - gap * (n - 1)) / n;
+    ctx.save();
+    ctx.globalAlpha = alpha * clamp01(s / 0.15);
+    for (let k = 0; k < n; k++) {
+      const bx = x + k * (bw + gap);
+      ctx.fillStyle = withAlpha(g.color, 0.16);
+      roundRect(ctx, bx, y, bw, height, height * 0.25);
+      ctx.fill();
+      const full = clamp01(value - k);
+      if (full <= 0) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bx, y, bw * full, height);
+      ctx.clip();
+      ctx.fillStyle = g.accent;
+      roundRect(ctx, bx, y, bw, height, height * 0.25);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
 

@@ -285,6 +285,39 @@ describe("mise en page et timeline", () => {
     return captionsPass.run(edl, { analysis, profile: short, presets: registry }).edl;
   };
 
+  it("le montage ouvre sur une majuscule, même pris en cours de phrase", () => {
+    const open = (texts: string[]) => {
+      const { edl, analysis } = edlWith(speech(texts), "long");
+      return captionsPass.run(edl, { analysis, profile: long, presets: registry }).edl.captions[0]?.words[0]
+        ?.text;
+    };
+    expect(open(["you've", "waited", "nine", "years."])).toBe("You've");
+    expect(open(["iPhone", "sales", "are", "up."])).toBe("iPhone");
+  });
+
+  it("s'efface sous un titre animé, qui dit déjà les mots", () => {
+    const edl = shortEdl();
+    const c = edl.captions[0] as (typeof edl.captions)[number];
+    const title = {
+      id: "t",
+      type: "title" as const,
+      style: "full" as const,
+      enter: "right" as const,
+      fromFrame: c.fromFrame,
+      toFrame: c.fromFrame + 5,
+      x: 0.5,
+      y: 0.5,
+      color: "#FFFFFF",
+      accent: "#FFE14D",
+      sizeRel: 0.08,
+      lines: [{ accent: true, words: [{ text: "MOT", fromFrame: c.fromFrame }] }],
+    };
+    expect(new CaptionTimeline(edl, registry).at(c.fromFrame)?.caption.id).toBe(c.id);
+    const timeline = new CaptionTimeline({ ...edl, graphics: [title] }, registry);
+    expect(timeline.at(c.fromFrame)).toBeUndefined();
+    expect(timeline.at(c.fromFrame + 5)?.caption.id).toBe(c.id);
+  });
+
   it("reste dans la safe zone, rebond compris, en réduisant un mot trop long", () => {
     const edl = shortEdl();
     const timeline = new CaptionTimeline(edl, registry);

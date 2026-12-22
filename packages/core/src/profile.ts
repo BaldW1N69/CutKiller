@@ -427,6 +427,21 @@ export const StyleProfileSchema = z.object({
           maxPerMin: z.number().positive().default(2),
         })
         .default({ enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 }),
+      /**
+       * Animated typography where no picture fits: in a stretch still longer than
+       * `montage.maxVisualGapS`, the phrase that says the most (a duration, a date, a
+       * strong statement) comes in word by word, in place of the speaker or beside them.
+       */
+      titles: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** "mix": full frame and beside the speaker in turn (a vertical frame is always full). */
+          style: z.enum(["full", "side", "mix"]).default("mix"),
+          minDurationS: z.number().positive().max(10).default(1.8),
+          maxDurationS: z.number().positive().max(10).default(3.6),
+          maxPerMin: z.number().positive().default(4),
+        })
+        .default({ enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 }),
     })
     .default({
       enabled: false,
@@ -447,6 +462,7 @@ export const StyleProfileSchema = z.object({
         videoS: 3.5,
       },
       versus: { enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 },
+      titles: { enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 },
     }),
   audio: z.object({
     integratedLufs: z.number().default(-14),

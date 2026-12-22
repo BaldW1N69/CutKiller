@@ -5,6 +5,7 @@ export * from "./edl";
 export * from "./framing";
 export * from "./i18n";
 export * from "./lexicon";
+export * from "./numbers";
 export * from "./pass";
 export * from "./profile";
 export * from "./time";
