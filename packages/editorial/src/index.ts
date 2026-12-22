@@ -269,6 +269,10 @@ export function heuristicCutdown(
   };
 }
 
+/** An amount of money: « $5 million », « 780 quelques dollars », « deux mille euros ». */
+const MONEY =
+  /[$€£]\s?\d|(\d|\b(cents?|mille|millions?|milliards?|hundred|thousand|billion))\s?([$€£]|((quelques|de|d') ?)?(dollars?|euros?|pounds?|bucks)\b)/i;
+
 /** 0–10: how well a line teases a whole video when played first, out of context. */
 export function teaserScore(s: Sentence, language?: string): number {
   const text = s.text.trim();
@@ -290,11 +294,15 @@ export function teaserScore(s: Sentence, language?: string): number {
     )
   )
     score += 1;
+  // What it cost, what it earned: nothing makes one want to know more.
+  if (MONEY.test(text)) score += 2;
   if (n >= 5 && n <= 16) score += 1.5;
   if (n > 22) score -= 2;
   // A line that starts by pointing back (« And that's why… », « So this is… ») needs no context
   // only when it is the payoff: kept, but behind self-contained statements.
   if (/^(and|but|so|because|et|mais|donc|parce)\b/i.test(text)) score -= 1;
+  // A relative clause has lost what it is about (« qui était une polyvalente »).
+  if (/^(qui|que|dont|où|which|who|whose)\b/i.test(text)) score -= 2;
   score -= 4 * (s.words.filter((w) => fillers.has(bare(w.text))).length / n);
   return Math.max(0, Math.min(10, score));
 }
