@@ -46,6 +46,8 @@ export interface Illustration {
    * or a two-word thing); none for a common word (« vehicle »): the picture says it.
    */
   label?: string;
+  /** `file` is footage: the window to show, full frame, in place of the speaker. */
+  video?: { in: number; out: number; durationS: number; width: number; height: number; fps?: number };
 }
 
 export interface PassContext {

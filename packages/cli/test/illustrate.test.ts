@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -164,5 +164,50 @@ describe("keyword pictures", () => {
     await expect(
       downloadPicture(pic, join(dir, "a.jpg"), { fetchImpl: html, resolveHost: async () => ["10.0.0.1"] }),
     ).rejects.toThrow();
+  });
+
+  it("leaves out officials, buildings and dramas named after the thing", () => {
+    expect(relevance("Ambassador visits Boeing", "boeing", [], true)).toBeLessThan(0);
+    expect(relevance("Vehicle Assembly Building at SpaceX", "vehicle", ["spacex"])).toBeLessThan(0);
+    expect(relevance("Space Shuttle Challenger launch and breakup", "space shuttle")).toBeLessThan(0);
+    // Unless that is what is said.
+    expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
+  });
+
+  it("looks at the pictures: the right title on the wrong picture is left out", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const fetchImpl = fakeFetch([
+      { title: "Shuttle electric car", license: "Public domain" },
+      { title: "Shuttle launch", license: "Public domain" },
+      { title: "Boeing person in a mask", license: "Public domain" },
+    ]);
+    const asked: string[][] = [];
+    const base = { fetchImpl, resolveHost: publicHost, providers: ["commons"] as const, language: "en" };
+    const text = ws("We flew the Shuttle with Boeing.");
+    const found = await illustrate(text, join(dir, "a"), {
+      ...base,
+      look: async (images, terms) => {
+        asked.push([...terms]);
+        const boeing = terms[0] === "Boeing";
+        return images.map((_, k) => ({
+          matches: terms.map(() => (boeing || k === 0 ? 0.19 : 0.3)),
+          other: 0.23,
+          otherLabel: "a car",
+        }));
+      },
+    });
+    expect(found.map((f) => [f.term, f.credit])).toEqual([
+      ["shuttle", expect.stringContaining("Shuttle launch")],
+    ]);
+    expect(asked[0]?.[0]).toBe("Shuttle");
+    expect((await readdir(join(dir, "a"))).filter((f) => f.startsWith("."))).toEqual([]);
+    // Without the model, titles decide alone: pictures still come.
+    const blind = await illustrate(text, join(dir, "b"), {
+      ...base,
+      look: async () => {
+        throw new Error("no model");
+      },
+    });
+    expect(blind.map((f) => f.term).sort()).toEqual(["boeing", "shuttle"]);
   });
 });

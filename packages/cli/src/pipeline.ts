@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { analyzeSources } from "@cutkiller/analyze";
+import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { captionsPass, toSrt } from "@cutkiller/captions";
 import { colorPass } from "@cutkiller/color";
@@ -267,6 +267,9 @@ async function keywordPictures(
     max,
     credits: join(edlDir, "credits.txt"),
     log: (m) => console.error(m),
+    look: (images, terms) => runWorker("look", { images, terms }),
+    videos: g.images.videos ? Math.ceil(max / 2) : 0,
+    videoS: g.images.videoS,
     ...(language ? { language } : {}),
   });
   timing("illustrations", t0);

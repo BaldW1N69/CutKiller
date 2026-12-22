@@ -147,14 +147,12 @@ export const audioPass: Pass = {
         if (k.role === "micro" && k.why?.kind === "emphasis" && k.keys[0])
           events.push({ ref: a.sfx.punchIn, frame: k.keys[0].frame, syncTo: `keyframes:${k.target}` });
     // Graphics: a counter lands on its final value, a word pops in.
-    // Pictures take turns over the image sounds: the same whoosh every time wears the ear out.
     const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
-    let sweepN = 0;
     for (const g of edl.graphics) {
       // A picture or a half of an « A vs B » screen sweeps in: its own sound (a whoosh), else
       // the graphics one; the second half of a versus has its own whoosh, on its word.
       const sweep = g.type === "image" || g.type === "versus";
-      const ref = sweep ? (sweeps[sweepN++ % Math.max(1, sweeps.length)] ?? a.sfx.graphic) : a.sfx.graphic;
+      const ref = sweep ? (sweeps[0] ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {
         const at =
@@ -166,6 +164,10 @@ export const audioPass: Pass = {
       if (g.type === "versus" && g.rightFrame !== undefined && g.rightFrame > g.fromFrame)
         events.push({ ref, frame: g.rightFrame, syncTo: `graphic:${g.id}#right` });
     }
+    // Footage that replaces the speaker on a keyword sweeps in as a picture does.
+    if (sweeps[0])
+      for (const c of edl.video.find((t) => t.id === "footage")?.clips ?? [])
+        events.push({ ref: sweeps[0], frame: c.at, syncTo: `cut:${c.id}` });
     // Changes of section: the first shot of each editorial selection after the first. After a
     // cold open, the rest is the whole edit in order: only the return to the start is one.
     // Passages kept by the clean-up (`tNN`) join with plain cuts.
@@ -180,6 +182,17 @@ export const audioPass: Pass = {
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
     events.sort((x, y) => x.frame - y.frame);
+    // Every whoosh of the edit (pictures, and transitions that use one of the same sounds)
+    // takes turns over the image sounds: the same whoosh every time wears the ear out.
+    if (sweeps.length > 1) {
+      let turn = 0;
+      for (const e of events) {
+        if (!sweeps.includes(e.ref)) continue;
+        // The second half of an « A vs B » screen keeps the sound of its first half.
+        const k = e.syncTo.endsWith("#right") ? Math.max(0, turn - 1) : turn++;
+        e.ref = sweeps[k % sweeps.length] as string;
+      }
+    }
     const sfxTracks: { id: string; clips: AudioClipInput[]; end: number }[] = [];
     let n = 0;
     for (const e of events) {

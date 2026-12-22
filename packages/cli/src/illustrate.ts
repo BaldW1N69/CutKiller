@@ -6,12 +6,16 @@
  * Sources, in order: Pexels photos when PEXELS_API_KEY is set (Pexels license),
  * Wikimedia Commons (public domain, CC0, CC BY), Openverse (same licences), NASA
  * Image Library (public domain; NASA asks for a credit line). A picture is kept
- * only if its title names the keyword: no random car for « vehicle ».
+ * only if its title names the keyword (no random car for « vehicle ») and, when the
+ * `look` worker is there, if the picture itself shows it: « Space Shuttle » is also
+ * the title of an electric car parked at Kennedy. The main terms also get footage
+ * (`footage.ts`), shown full frame in place of the speaker.
  */
-import { appendFile, mkdir, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
 import { keywordCandidates, topicWords } from "@cutkiller/editorial";
+import { type Footage, type FootageProvider, findFootage, type LookFn, margin, shows } from "./footage";
 import { fetchPublic, fetchTimed, type HostResolver } from "./net";
 
 export interface Picture {
@@ -35,6 +39,13 @@ export interface IllustrateOptions {
    * must name one of them too, and a picture that does is preferred.
    */
   topics?: readonly string[];
+  /** Looks at the pictures themselves; without it, titles alone decide and there is no footage. */
+  look?: LookFn;
+  /** Most pieces of footage (default 0). */
+  videos?: number;
+  /** Longest time a piece of footage is shown, in seconds. */
+  videoS?: number;
+  videoProviders?: readonly FootageProvider[];
 }
 
 const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
@@ -210,7 +221,15 @@ export function namesTerm(title: string, term: string): boolean {
 
 /** Words of a title that say the picture is a detail, a document or a diagram, not the thing. */
 const NOT_THE_THING =
-  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup|illustration|cutaway|cross-section|blueprint|artwork|rendering|concept|infographic)s?\b/i;
+  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup|illustration|cutaway|cross-section|blueprint|artwork|rendering|concept|infographic|assembly|building|museum|visitor)s?\b/i;
+
+/** People gathered around the thing's name, not the thing. */
+const OFFICIAL =
+  /\b(visits?|visiting|announces?|announced|announcement|ambassador|minister|president|senator|governor|mayor|secretary|administrator|delegation|ceremony|signing|conference|briefing|meeting|portrait|headshot|award|awards|speaks|speech|remarks|interview)\b/i;
+
+/** A drama is never an illustration: « Challenger launch and breakup » for « space shuttle ». */
+const DRAMA =
+  /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide)\b/i;
 
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
@@ -219,7 +238,14 @@ const NOT_THE_THING =
  * a topic word: in a SpaceX talk it is a spacecraft, not any car.
  */
 export function relevance(title: string, term: string, topics: readonly string[] = [], name = false): number {
-  if (!namesTerm(title, term) || NOT_THE_THING.test(title)) return -1;
+  if (!namesTerm(title, term)) return -1;
+  // The term's own words do not count (« building » said by an architect).
+  const said = new Set(words(term).map((w) => w.replace(/s$/, "")));
+  const rest = title
+    .split(/\s+/)
+    .filter((w) => !said.has((words(w)[0] ?? "").replace(/s$/, "")))
+    .join(" ");
+  if ([NOT_THE_THING, OFFICIAL, DRAMA].some((re) => re.test(rest))) return -1;
   const own = new Set(words(term).map((w) => w.replace(/s$/, "")));
   const others = topics.filter((t) => !own.has(t.replace(/s$/, "")));
   const onTopic = others.some((t) => namesTerm(title, t));
@@ -228,30 +254,52 @@ export function relevance(title: string, term: string, topics: readonly string[]
   return onTopic ? 2 : 1;
 }
 
-/** The most relevant, large enough picture for a term, provider after provider. */
-export async function findPicture(
+/** Terms whose footage is searched ahead. */
+const AHEAD = 2;
+/** Pictures looked at for one term. */
+const LOOKED_AT = 5;
+
+/** The most relevant, large enough pictures for a term, provider after provider, best first. */
+export async function findPictures(
   term: string,
   query: string,
   opts: IllustrateOptions & { name?: boolean },
-): Promise<Picture | undefined> {
+  want = LOOKED_AT,
+): Promise<Picture[]> {
   const providers = opts.providers ?? (["pexels", "commons", "openverse", "nasa"] as const);
-  let best: { pic: Picture; r: number } | undefined;
+  const found: { pic: Picture; r: number }[] = [];
   for (const p of providers) {
     try {
-      const found = (await SEARCH[p](query, opts))
-        .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE)
-        .map((pic) => ({ pic, r: relevance(pic.title, term, opts.topics, opts.name) }))
-        .filter(({ r }) => r >= 0)
-        .sort((a, b) => b.r - a.r)[0];
-      if (found && (!best || found.r > best.r)) best = found;
-      // On topic: no need to ask the next provider.
-      if (best && best.r >= 2) break;
+      found.push(
+        ...(await SEARCH[p](query, opts))
+          .filter((pic) => Math.min(pic.width, pic.height) >= MIN_SIDE)
+          .map((pic) => ({ pic, r: relevance(pic.title, term, opts.topics, opts.name) }))
+          .filter(({ r }) => r >= 0),
+      );
+      // Enough on topic: no need to ask the next provider.
+      if (found.filter(({ r }) => r >= 2).length >= want) break;
     } catch (e) {
       opts.log?.(`⚠ [illustrate] ${p} « ${query} » : ${(e as Error).message}`);
     }
   }
-  return best?.pic;
+  // « Pad abort (1) » and « Pad abort (2) » are one picture.
+  const seen = new Set<string>();
+  const same = (title: string) =>
+    words(title)
+      .filter((w) => !/\d/.test(w))
+      .join(" ");
+  return found
+    .sort((a, b) => b.r - a.r)
+    .filter(({ pic }) => !seen.has(same(pic.title)) && seen.add(same(pic.title)))
+    .slice(0, want)
+    .map(({ pic }) => pic);
 }
+
+export const findPicture = async (
+  term: string,
+  query: string,
+  opts: IllustrateOptions & { name?: boolean },
+) => (await findPictures(term, query, opts, 1))[0];
 
 /** Downloads a picture (an image, at most 12 MB) to `path`. */
 export async function downloadPicture(pic: Picture, path: string, opts: IllustrateOptions): Promise<void> {
@@ -329,10 +377,74 @@ export async function illustrate(
     : undefined;
   await mkdir(dir, { recursive: true });
   const out: Illustration[] = [];
+  const spare: Illustration[] = [];
   const queue = [...candidates.map((c) => ({ term: c.term, display: c.display }))];
   // Said with the picture only when it says more than the picture: a name or a two-word thing.
   const labelOf = (c: { term: string; display: string }) =>
     /\p{Lu}/u.test(c.display) || c.term.includes(" ") ? c.display : undefined;
+  const credit = (line: string) => (opts.credits ? appendFile(opts.credits, `${line}\n`) : Promise.resolve());
+  let look = opts.look;
+  // The model may be missing (offline first run): titles decide alone, once said.
+  const safeLook: LookFn = async (images, terms) => {
+    if (!look) return images.map(() => null);
+    try {
+      return await look(images, terms);
+    } catch (e) {
+      look = undefined;
+      log(
+        tr(
+          `⚠ [illustrate] pictures cannot be looked at, titles alone decide: ${(e as Error).message.split("\n")[0]}`,
+          `⚠ [illustrate] images non regardées, seuls les titres décident : ${(e as Error).message.split("\n")[0]}`,
+        ),
+      );
+      return images.map(() => null);
+    }
+  };
+  let videos = opts.videos ?? 0;
+  let n = 0;
+  const name = (term: string, ext: string) =>
+    join(dir, `${String(++n).padStart(2, "0")}-${slug(term)}.${ext}`);
+  type Term = { term: string; display: string };
+  /** What to search for a term, and what its pictures must look like. */
+  const plan = (c: Term) => {
+    const parts = c.display.split(" ");
+    const named = parts.some((d) => /^\p{Lu}/u.test(d));
+    const inContext =
+      !named && context && !c.term.includes(context.toLowerCase()) ? [`${c.display} ${context}`] : [];
+    const queries = [...inContext, c.display];
+    // What the picture must look like: the thing, or the thing as the edit speaks of it.
+    // A lone common word is only that: « vehicle » alone would accept any lorry.
+    const inEdit = context && !c.term.includes(context.toLowerCase()) ? `${context} ${c.display}` : undefined;
+    const shown = !inEdit ? [c.display] : named || c.term.includes(" ") ? [c.display, inEdit] : [inEdit];
+    return { parts, named, queries, shown };
+  };
+  const footage = new Map<string, Promise<(Footage & { file: string }) | undefined>>();
+  const footageOf = (c: Term) => {
+    const known = footage.get(c.term);
+    if (known) return known;
+    const { named, queries, shown } = plan(c);
+    const file = join(dir, `.footage-${footage.size}.mp4`);
+    const search = async () => {
+      for (const q of queries) {
+        const found = await findFootage(
+          q,
+          shown,
+          file,
+          (title) => relevance(title, c.term, topicNames, named),
+          safeLook,
+          { ...opts, seconds: opts.videoS ?? 3.5 },
+        );
+        if (found) return { ...found, file };
+      }
+      return undefined;
+    };
+    const job = search().catch((e: Error) => {
+      log(`⚠ [illustrate] « ${c.display} » : ${e.message.split("\n")[0]}`);
+      return undefined;
+    });
+    footage.set(c.term, job);
+    return job;
+  };
   const tried = new Set<string>();
   while (queue.length > 0 && out.length < max) {
     const c = queue.shift() as { term: string; display: string };
@@ -340,41 +452,92 @@ export async function illustrate(
     const key = c.term.replace(/s\b/g, "");
     if (tried.has(key) || out.some((o) => o.term.split(" ").includes(c.term))) continue;
     tried.add(key);
-    const parts = c.display.split(" ");
-    const named = parts.some((d) => /^\p{Lu}/u.test(d));
-    const queries =
-      !named && context && !c.term.includes(context.toLowerCase()) ? [`${c.display} ${context}`] : [];
-    queries.push(c.display);
-    let pic: Picture | undefined;
-    for (const q of queries) {
-      pic = await findPicture(c.term, q, { ...pictureOpts, name: named });
-      if (pic) break;
-    }
-    if (!pic) {
-      log(tr(`no free picture for « ${c.display} »`, `aucune image libre pour « ${c.display} »`));
-      // « SpaceX flies » found nothing: the name alone may (« flies » alone would be
-      // insects). A full name (« Kristen Fisher ») stays whole: « Kristen » alone is anyone.
-      // « vehicle left » found nothing: « vehicle », the thing the edit is about, may.
-      const mixed = parts.length > 1 && parts.some((d) => !/^\p{Lu}/u.test(d));
-      for (const d of [...parts].reverse()) {
-        const name = /^\p{Lu}/u.test(d);
-        if (mixed && d.length >= 4 && (name || worth({ term: d.toLowerCase(), proper: false })))
-          queue.unshift({ term: d.toLowerCase(), display: d });
+    const { parts, named, queries, shown } = plan(c);
+    const label = labelOf(c);
+    const before = out.length;
+    if (videos > 0 && look) {
+      // The next terms' footage is searched meanwhile: most of the time is spent on the network.
+      const mine = footageOf(c);
+      for (const next of queue.slice(0, AHEAD)) footageOf(next);
+      const found = await mine;
+      if (found) {
+        const file = name(c.term, "mp4");
+        await rename(found.file, file);
+        videos--;
+        out.push({ term: c.term, file, credit: found.clip.credit, video: found.video });
+        await credit(`Video « ${c.term} »: ${found.clip.credit}`);
+        log(`▶ « ${c.display} » → ${found.clip.title} (${found.clip.provider})`);
       }
-      continue;
     }
-    const ext = pic.url.match(/\.(png|webp)(?:$|\?)/i)?.[1]?.toLowerCase() ?? "jpg";
-    const file = join(dir, `${String(out.length + 1).padStart(2, "0")}-${slug(c.term)}.${ext}`);
-    try {
-      const done = await stat(file).catch(() => undefined);
-      if (!done) await downloadPicture(pic, file, opts);
-      const label = labelOf(c);
-      out.push({ term: c.term, file, credit: pic.credit, ...(label ? { label } : {}) });
-      if (opts.credits) await appendFile(opts.credits, `Image « ${c.term} »: ${pic.credit}\n`);
-      log(`▣ « ${c.display} » → ${pic.title} (${pic.provider})`);
-    } catch (e) {
-      log(`⚠ [illustrate] « ${c.display} » : ${(e as Error).message}`);
+    // Said again and again: a second picture for a later mention.
+    const mentions = Math.min(...c.term.split(" ").map((w) => said.get(stem(w)) ?? 0));
+    const want = mentions >= 3 ? 2 : 1;
+    let kept = 0;
+    for (const q of queries) {
+      if (kept > 0) break;
+      const pics = await findPictures(c.term, q, { ...pictureOpts, name: named }, look ? LOOKED_AT : 1);
+      const files = await Promise.all(
+        pics.map(async (pic, k) => {
+          const ext = pic.url.match(/\.(png|webp)(?:$|\?)/i)?.[1]?.toLowerCase() ?? "jpg";
+          const tmp = join(dir, `.look-${k}.${ext}`);
+          try {
+            await downloadPicture(pic, tmp, opts);
+            return { pic, tmp, ext };
+          } catch (e) {
+            log(`⚠ [illustrate] « ${c.display} » : ${(e as Error).message}`);
+            return undefined;
+          }
+        }),
+      );
+      const got = files.filter((f) => f !== undefined);
+      const looks =
+        got.length > 0
+          ? await safeLook(
+              got.map((f) => f.tmp),
+              shown,
+            )
+          : [];
+      const good = look
+        ? got
+            .map((f, k) => ({ ...f, look: looks[k] }))
+            .filter((f) => shows(f.look))
+            .sort((a, b) => margin(b.look) - margin(a.look))
+        : got;
+      if (look && got.length > 0 && good.length === 0)
+        log(
+          tr(
+            `« ${q} »: ${got.length} picture(s) with the right title show something else (${looks.find((l) => l)?.otherLabel ?? "?"}), left out`,
+            `« ${q} » : ${got.length} image(s) au bon titre montrent autre chose (${looks.find((l) => l)?.otherLabel ?? "?"}), écartées`,
+          ),
+        );
+      for (const f of good.slice(0, want)) {
+        const file = name(c.term, f.ext);
+        await rename(f.tmp, file);
+        const item = { term: c.term, file, credit: f.pic.credit, ...(label ? { label } : {}) };
+        // Every term gets its first picture before any gets a second.
+        (out.length === before ? out : spare).push(item);
+        kept++;
+        await credit(`Image « ${c.term} »: ${f.pic.credit}`);
+        log(`▣ « ${c.display} » → ${f.pic.title} (${f.pic.provider})`);
+      }
+      await Promise.all(got.map((f) => rm(f.tmp, { force: true })));
+    }
+    if (out.length > before) continue;
+    log(tr(`no free picture for « ${c.display} »`, `aucune image libre pour « ${c.display} »`));
+    // « SpaceX flies » found nothing: the name alone may (« flies » alone would be
+    // insects). A full name (« Kristen Fisher ») stays whole: « Kristen » alone is anyone.
+    // « vehicle left » found nothing: « vehicle », the thing the edit is about, may.
+    const mixed = parts.length > 1 && parts.some((d) => !/^\p{Lu}/u.test(d));
+    for (const d of [...parts].reverse()) {
+      const isName = /^\p{Lu}/u.test(d);
+      if (mixed && d.length >= 4 && (isName || worth({ term: d.toLowerCase(), proper: false })))
+        queue.unshift({ term: d.toLowerCase(), display: d });
     }
   }
-  return out;
+  // Footage found ahead for a term that was not kept in the end.
+  for (const job of footage.values()) {
+    const f = await job;
+    if (f) await rm(f.file, { force: true });
+  }
+  return [...out, ...spare].slice(0, max);
 }

@@ -1,4 +1,4 @@
-import { type Analysis, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
+import { type Analysis, type EdlInput, parseEdl, type VideoClip, type Word } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { audioPass, envelopePeak, SFX_PREROLL_S, SfxParamsSchema, sfxTiming, synthesize } from "../src";
@@ -236,6 +236,29 @@ describe("passe audio", () => {
       "whoosh-soft@1.0.0",
       "whoosh-deep@1.0.0",
       "whoosh-swipe@1.0.0",
+    ]);
+  });
+
+  it("une vidéo posée sur un mot-clé entre avec un des mêmes sons, à son tour", () => {
+    const { edl, analysis } = edlWithSpeech([], {
+      graphics: [{ id: "i1", type: "image", src: "p.jpg", fromFrame: 10, toFrame: 50 }],
+    });
+    const source = Object.keys(edl.sources)[0] as string;
+    const withFootage = {
+      ...edl,
+      video: [
+        ...edl.video,
+        {
+          id: "footage",
+          clips: [{ ...(edl.video[0]?.clips[0] as VideoClip), id: "f1", source, at: 90, in: 0, out: 1 }],
+        },
+      ],
+    };
+    const out = audioPass.run(withFootage, { analysis, profile: short, presets: registry }).edl;
+    const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
+    expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
+      ["whoosh-swipe@1.0.0", "graphic:i1"],
+      ["whoosh-soft@1.0.0", "cut:f1"],
     ]);
   });
 
