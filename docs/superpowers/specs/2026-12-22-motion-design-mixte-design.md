@@ -1,6 +1,8 @@
 # Motion design, moteur mixte — design
 
-> Chantier 1 sur 7 du plan « niveau DaVinci » (`MEMOIRE.md` § 6). Statut : **à valider par l'utilisateur**. Aucun code avant son accord.
+> Chantier 1 sur 7 du plan « niveau DaVinci » (`MEMOIRE.md` § 6). Statut : **validé par l'utilisateur le 2026-12-22**.
+> Plan : `docs/superpowers/plans/2026-12-22-motion-design-mixte.md`. Il propose 3 ajouts tirés de ses 2 premières références (thème `cinema`, modèle `title`,
+> transition `flash-invert`), **à valider avec le plan** ; le texte ci-dessous est celui qu'il a approuvé, inchangé.
 > « Décidé » = dit par l'utilisateur. « Proposé » = choix fait pour lui, qu'il peut corriger.
 
 ## 1. Pourquoi

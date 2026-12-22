@@ -80,6 +80,12 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 | « Quantum Computers, explained with MKBHD » (17 min, 16:9, Huge If True) | Explainer-aventure, **26 coupes/min**, plan médian 1,3 s, 38 % < 1 s. **Cold open** sur le moment fort (« this is a quantum computer ») puis montage de titres d'actualité. **Une analogie animée qui revient** tout le long (carte de jeu vidéo : marche → cheval → voiture → bateau → sous-marin) et sert de chute. Schémas animés simples (0/1, ondes constructive/destructive, écran partagé **BITS vs QUBITS**), archives, **objets détourés** sur fond uni, plans voiture. Pas de sous-titres incrustés, « SUBSCRIBE! » final | Cold open (meilleure phrase d'abord) : oui. Écran « A vs B » quand l'orateur oppose deux termes : oui. Analogie récurrente : avec Claude (`--ai`). Objets détourés : avec le détourage |
 | « Welcome to MKBHQ! Studio Tour » (30 min, 2:1) | Visite en marchant (gimbal, grand-angle), **3,5 coupes/min**, plan médian 10 s, -19,4 LUFS, aucun graphisme : le **mouvement de caméra** renouvelle l'image | Leçon pour la QA : le rythme dépend du genre ; un plan long qui bouge n'est pas un plan mort |
 
+### Références analysées le 2026-12-22 (ne pas ré-analyser) : ambiance cinéma, sans parole
+| Réf. | Ce qu'elle fait | Suite |
+|---|---|---|
+| minhmigoi « The art of Color Grading » (17,5 s, 5:3, 24 i/s) | Titre serif + gras en bas à gauche, 2e ligne sur le temps ; image plate → tracés de masques → **étalonnage par zones** (feuilles orange, néons cyan et rose, ciel chaud), coupes surtout sur le temps | Titre : chantier 1 (`title`). Étalonnage : chantier 5 |
+| shotbysob « 5 Cinematic Fonts » (11,8 s, 16:9, 24 i/s) | **Titre immobile centré** crème `#F4ECD2`, lettres très serrées, petite légende en bas ; plan toutes les 1,4 s environ ; coupe en **négatif noir et blanc de 2 images**, texte compris ; franges de couleur sur les bords ; fin « Save this for later » | Thème `cinema`, `title`, `flash-invert` (chantier 1, à valider) ; franges : chantier 5 |
+
 ## 4. Outils disponibles
 - **Skills du dépôt** (`.claude/skills/`, chargés automatiquement) : `yt-script` (accroches notées), `yt-retention` (courbe de rétention),
   `yt-shorts`, `ig-reel` (beat sheet minuté). Fournis par l'utilisateur, MIT. Les autres skills de ses packs (DM, commentaires, SEO…) n'ont pas été gardés.
@@ -127,12 +133,14 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Demande du 2026-12-22, en discussion (rien de validé, ne pas coder avant l'accord de l'utilisateur)** : mettre à niveau chaque catégorie
-> en retard sur DaVinci et améliorer les correctes, avec le plus d'open source possible (§ 4). Ordre proposé : (1) motion design et Claude
-> directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation, fond vert ; (5) étalonnage ; (6) recadrage sur la personne
-> qui parle ; (7) suivi et 3D. **Moteur mixte choisi par l'utilisateur**
-> (HyperFrames en calques transparents). Design du chantier 1 à valider : `docs/superpowers/specs/2026-12-22-motion-design-mixte-design.md` ; ensuite,
-> `superpowers:writing-plans`. L'utilisateur enverra des vidéos de référence. Partir après la PR #19 (même code de placement).
+> **Demande du 2026-12-22** : mettre à niveau chaque catégorie en retard sur DaVinci et améliorer les correctes, avec le plus d'open source
+> possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
+> fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D.
+> **Chantier 1 : design validé** (`docs/superpowers/specs/2026-12-22-motion-design-mixte-design.md`), **plan écrit**
+> (`docs/superpowers/plans/2026-12-22-motion-design-mixte.md`) : l'utilisateur doit valider le plan, ses 3 ajouts et la méthode d'exécution
+> avant tout code. Partir après la PR #19 (même code de placement). Il enverra d'autres vidéos de référence.
+> **Chantier 5, cible donnée par sa référence minhmigoi** : feuillage vert → orange sans toucher au sujet, masques (ellipse, dégradé, contour,
+> personne), avant/après calé sur le temps ; aujourd'hui CutKiller n'a que des looks globaux. Dépend en partie du détourage (2).
 
 0. **Rythme visuel** (entraînement n°7, Hurley long : trous de 10 à 36 s sans image nouvelle, la règle veut ≤ 8 s) : remplir
    les trous avec plans de coupe, graphismes ou images du sujet (`topicWords`) quand aucun mot-clé ne tombe dedans ; puis
@@ -155,7 +163,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi, design du chantier 1 écrit (§ 6). CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |
+| 2026-12-22 (2) | Design du motion design mixte validé ; 2 références analysées (§ 3) ; plan de construction du chantier 1 écrit, à valider. Aucun code produit. | voir la PR de `claude/charming-feynman-fy2440` |
+| 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi. CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
 | 2026-12-12 (4) | **Ménage du profil long** (`montage.cleanup`) : pannes de son coupées en entier (« can you hear me » + « louder », « testing », « mic check » autour), politesses d'ouverture sautées jusqu'à la 1re phrase qui accroche, fin sur la conclusion ; passages `tNN` raccordés sans SFX de section. Entraînement n°6 (Hurley, long) : éditorial **58,5 → 89**, QA 94,1 ; reste les images hors sujet (§ 6 point 0). | PR #16 |
 | 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |
