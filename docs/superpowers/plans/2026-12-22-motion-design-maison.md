@@ -6,7 +6,7 @@
 
 **Architecture:** un graphisme `motion` (8 modèles) entre dans l'EDL ; les types existants `title` et `counter` couvrent les phrases et les nombres. La passe `graphics` (pure) les place ; `packages/render/src/motion/` les dessine avec node-canvas, en fonctions pures du temps, dans un thème commun. Aucun moteur externe.
 
-**Tech Stack:** TypeScript (Node 22, pnpm), zod, node-canvas, FFmpeg, vitest. Option (tâche 11) : `@lottiefiles/dotlottie-web` 0.84.0 (MIT).
+**Tech Stack:** TypeScript (Node 22, pnpm), zod, node-canvas, FFmpeg, vitest. Tâche 11 : `@lottiefiles/dotlottie-web` 0.84.0 (MIT).
 
 **Spec:** `docs/superpowers/specs/2026-12-22-motion-design-maison-design.md`
 
@@ -15,7 +15,7 @@
 1. **Tâches 1 à 3 :** les thèmes et les 12 animations ; tu reçois la planche d'images dès la fin de la tâche 3.
 2. **Tâches 4 à 7 :** choix automatique, placement, sons, contrôle qualité.
 3. **Tâches 8 et 9 :** Claude directeur artistique.
-4. **Tâche 10 :** transition « négatif ». **Tâche 11, en option :** animations Lottie.
+4. **Tâche 10 :** transition « négatif ». **Tâche 11 :** animations Lottie.
 5. **Tâche 12 :** export DaVinci et avant/après que tu juges.
 
 ## Global Constraints
@@ -81,7 +81,7 @@ export function cueCount(c: MotionContent): number;
 export function peakFrame(g: MotionGraphic): number | undefined; // temps fort : dernier repère, undefined sans repère
 export function soundFamily(m: MotionModel): "text" | "number" | "list" | "card";
 // OutputSchema : theme?: PresetRef ; language?: string (ISO 639-1)
-// counter : label? ≤ 40. title : style gagne "over" ; mark: "underline" | "highlight" | "circle" (défaut "underline")
+// counter : label? ≤ 40. title : style gagne "over" ; box?: Box (cadre du mode "over" ; défaut { x: 0.08, y: 0.55, w: 0.84, h: 0.25 }) ; mark: "underline" | "highlight" | "circle" (défaut "underline")
 ```
 
 | Modèle | Champs | Repères | Son |
@@ -253,7 +253,7 @@ unspoken({model:"lower-third",name:"Doug Hurley"}, "… Doug Hurley …")   → 
 liste de mots vide, ou langue non couverte → [] partout, sans erreur
 ```
 
-  Dans un `chart`, un libellé non prononcé est refusé comme un nombre. Sans libellé dit (« de 20 % à 65 % ») : « avant » et « après », dans la langue parlée, seuls mots ajoutés permis.
+  Les nombres écrits dans tout texte affiché (note d'`annotate`, libellés, surtitres) sont vérifiés aussi. Dans un `chart`, un libellé non prononcé est refusé comme un nombre. Sans libellé dit (« de 20 % à 65 % ») : « avant » et « après », dans la langue parlée, seuls mots ajoutés permis.
 - [ ] **Step 2:** échec constaté. **Step 3:** écrire. **Step 4:** réussite. **Step 5:** commit `feat(motion): moments et vérité des données`.
 
 ---
@@ -262,7 +262,7 @@ liste de mots vide, ou langue non couverte → [] partout, sans erreur
 
 **Files:**
 - Create: `packages/motion/src/{zone,choreograph}.ts`
-- Modify: `packages/motion/src/graphics.ts`, `packages/core/src/{pass,framing}.ts`, `packages/captions/src/layout.ts`, `packages/cut/src/assemble.ts` (`output.theme`), `packages/cli/src/{pipeline,main}.ts` (`--no-motion`), `profiles/short.yaml` (titres activés)
+- Modify: `packages/motion/src/graphics.ts`, `packages/core/src/{pass,framing}.ts`, `packages/captions/src/layout.ts`, `packages/cut/src/assemble.ts` (`output.theme`), `packages/cli/src/{pipeline,main}.ts` (`--no-motion`)
 - Test: `packages/motion/test/{zone,choreograph}.test.ts`
 
 **Interfaces:**
@@ -276,7 +276,7 @@ export function freeBox(edl: Edl, ctx: PassContext, from: number, to: number, as
 export function choreograph(edl: Edl, ctx: PassContext, moments: readonly Moment[], taken: readonly Graphic[]): { graphics: Graphic[]; diagnostics: Diagnostic[] };
 ```
 
-Ordre dans la passe : cold open et `versus` → choix de Claude ou manuels → chiffres et listes dits → images et vidéos → phrases (`placeTitles`). Un choix de Claude qui recouvre un élément automatique le remplace. `phrase` devient un `title`, `number` un `counter`. Identifiants automatiques `auto-motion-001`… ; `origin: "manual"` n'est jamais retiré. `placeTitles` choisit `over` si `freeBox` répond, sinon `full` ou `side` comme aujourd'hui.
+Ordre dans la passe : cold open et `versus` → choix de Claude ou manuels → chiffres et listes dits → images et vidéos → phrases (`placeTitles`). Un choix de Claude qui recouvre un élément automatique le remplace. `phrase` devient un `title`, `number` un `counter`. Identifiants automatiques `auto-motion-001`… ; `origin: "manual"` n'est jamais retiré. Quand `graphics.motion.auto` est vrai, `placeTitles` pose aussi des phrases dans les profils où `titles.enabled` est faux (`short`), et choisit `over` si `freeBox` répond, sinon `full` ou `side` comme aujourd'hui ; `profiles/short.yaml` garde `titles` tel quel, pour que `--no-motion` redonne le montage d'aujourd'hui. Identifiants des choix : `claude-001`…, `manual-001`… ; seuls les `auto-*` peuvent être remplacés.
 
 - [ ] **Step 1: tests qui échouent**
   - `noMotion`, ou profil sans `graphics.motion` : graphismes **strictement égaux** à ceux d'avant, pas d'`output.theme` ;
@@ -322,7 +322,9 @@ Ordre dans la passe : cold open et `versus` → choix de Claude ou manuels → c
 | `motion.graphic-reading` | plus de 3 mots/s ou moins de 1,2 s | 2 |
 | `motion.graphic-rhythm` | écart, densité ou répétition hors profil | 1 |
 
-- [ ] **Step 1: tests qui échouent** : un bon et un mauvais cas par règle ; sans graphisme `motion`, les 4 sont `not-evaluated` et la note d'un montage existant est inchangée ; une animation compte comme image nouvelle à l'entrée, et à la sortie en `full` ; un visage caché par une animation `full` n'est pas compté comme perdu ; 30 animations n'obtiennent pas une meilleure note éditoriale que 8.
+La règle de placement contrôle aussi les `title` en mode `over` (leur `box`) ; celle de rythme compte `counter`, `versus`, `title` et `motion`.
+
+- [ ] **Step 1: tests qui échouent** : un bon et un mauvais cas par règle ; sans graphisme `motion` ni `title` `over`, les 4 sont `not-evaluated` et la note d'un montage existant est inchangée ; une animation compte comme image nouvelle à l'entrée, et à la sortie en `full` ; un visage caché par une animation `full` n'est pas compté comme perdu ; 30 animations n'obtiennent pas une meilleure note éditoriale que 8.
 - [ ] **Step 2:** échec. **Step 3:** écrire ; `pnpm schema && pnpm run docs:rules` ; un défaut injecté par règle dans `calibrate`. **Step 4:** suite complète → réussite, 48 règles. **Step 5:** commit `feat(qa): 4 règles pour les animations`.
 
 ---
@@ -371,11 +373,11 @@ Outils MCP : `motion_brief` et `place_motion`. `make_shorts` gagne `render: bool
 
 ---
 
-### Task 11 (option, seulement si l'utilisateur la valide): Animations Lottie
+### Task 11: Animations Lottie (option validée par l'utilisateur le 2026-12-22)
 
 **Files:** Create `packages/render/src/lottie.ts` ; Modify `packages/core/src/{edl,motion-graphic,validate}.ts`, `packages/render/src/graphics.ts`, `packages/render/package.json`, `packages/cli/src/mcp.ts` (catalogue), `LICENSES.md`, `docs/EDL.md` ; Test `packages/render/test/lottie.test.ts`, `fixtures/lottie/check.json` (écrit à la main, à nous)
 
-**Interfaces — Produces:** graphisme `{ type: "lottie"; src: string; box: Box; speed: number /* 0,1–4, défaut 1 */; loop: boolean /* défaut false : tient la dernière image */; credit?: string }` ; `class LottieLayer { static load(path: string, w: number, h: number): Promise<LottieLayer>; draw(ctx, seconds: number, x: number, y: number): void; close(): void }`.
+**Interfaces — Produces:** choix `{ model: "lottie"; src }` dans `ChoiceContentSchema` ; graphisme `{ type: "lottie"; src: string; box: Box; speed: number /* 0,1–4, défaut 1 */; loop: boolean /* défaut false : tient la dernière image */; credit?: string }` ; `class LottieLayer { static load(path: string, w: number, h: number): Promise<LottieLayer>; draw(ctx, seconds: number, x: number, y: number): void; close(): void }`.
 
 - [ ] **Step 1: tests qui échouent** : la coche se dessine, fond transparent ; même `t` → mêmes pixels ; `loop: false` tient la dernière image ; fichier corrompu, de plus de 5 Mo ou qui appelle une image distante → avertissement, montage rendu sans lui ; chemin hors de l'espace de travail refusé ; aucun accès réseau (`fetch` remplacé par une erreur, sauf adresse `data:`).
 - [ ] **Step 2:** échec. **Step 3:** charger le module WASM depuis le paquet local par `setWasmUrl("data:application/wasm;base64,…")` (sinon il est téléchargé). Jamais posé par les règles. **Step 4:** réussite. **Step 5:** commit `feat(render): animations Lottie`.

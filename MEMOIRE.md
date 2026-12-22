@@ -119,7 +119,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
   | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
   | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
   | **Theatre.js** (reçu le 2026-12-22) | cœur Apache-2.0, éditeur visuel **AGPL-3.0** | Écarté : son intérêt est l'éditeur ; le cœur double nos courbes et ressorts. |
-  | **awesome-motion-animation** (reçu le 2026-12-22) | liste CC BY 4.0 | 47 liens, pas de code. En ressort **Lottie** via `@lottiefiles/dotlottie-web` (MIT, 5,7 Mo) : essayé dans Node, transparent, mêmes images à chaque rendu, 2,7 ms/image en 600×600, sans navigateur. Proposé en option ; licence de chaque animation à vérifier. |
+  | **awesome-motion-animation** (reçu le 2026-12-22) | liste CC BY 4.0 | 47 liens, pas de code. En ressort **Lottie** via `@lottiefiles/dotlottie-web` (MIT, 5,7 Mo) : essayé dans Node, transparent, mêmes images à chaque rendu, 2,7 ms/image en 600×600, sans navigateur. **Retenu** (tâche 11) ; licence de chaque animation à vérifier. |
 
 - **Briques open source évaluées le 2026-12-22** (licences lues à la source ; rien n'est encore installé ni mesuré) :
   | Besoin | À utiliser | Écarté |
@@ -154,8 +154,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > (8) émission et réactions.
 > **Chantier 1 : « tout en maison », décidé par l'utilisateur le 2026-12-22** (plus d'HyperFrames ni de moteur externe ; mesures et raisons :
 > `docs/research/hyperframes-mesures.md`). Design révisé `docs/superpowers/specs/2026-12-22-motion-design-maison-design.md`, plan révisé
-> `docs/superpowers/plans/2026-12-22-motion-design-maison.md` (12 tâches). **En attente de son accord sur le plan, et sur l'option Lottie (tâche 11) ;
-> aucun code avant.** Exécution par sous-agents déjà choisie. Les 2 fichiers « mixte » sont remplacés. Gardés : thèmes, choix par Claude, sons, `flash-invert`.
+> `docs/superpowers/plans/2026-12-22-motion-design-maison.md` (12 tâches). **Validés par l'utilisateur
+> le 2026-12-22, option Lottie comprise ; exécution par sous-agents en cours** (planche d'images à lui envoyer en fin de tâche 3). Les 2 fichiers « mixte » sont remplacés. Gardés : thèmes, choix par Claude, sons, `flash-invert`.
 > Il enverra d'autres vidéos de référence.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence

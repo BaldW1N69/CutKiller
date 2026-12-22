@@ -1,6 +1,6 @@
 # Motion design « tout en maison » — design révisé
 
-> Chantier 1 sur 8 (`MEMOIRE.md` § 6). Statut : **à valider par l'utilisateur**. Aucun code avant son accord.
+> Chantier 1 sur 8 (`MEMOIRE.md` § 6). Statut : **validé par l'utilisateur le 2026-12-22, avec l'option Lottie**.
 > Remplace `2026-12-22-motion-design-mixte-design.md`. Plan : `docs/superpowers/plans/2026-12-22-motion-design-maison.md`.
 > « Décidé » = dit par l'utilisateur. « Proposé » = choix fait pour lui, qu'il peut corriger.
 
@@ -35,7 +35,7 @@ Même usage qu'avant : en parlant à Claude (sans clé), ou par la commande habi
 
 S'y ajoutent la transition « négatif » et les 3 thèmes déjà validés.
 
-**Option proposée (à décider)** : poser une animation **Lottie** toute faite (icône, flèche, coche, logo) fournie par l'utilisateur ou choisie avec
+**Option Lottie (validée)** : poser une animation **Lottie** toute faite (icône, flèche, coche, logo) fournie par l'utilisateur ou choisie avec
 Claude. C'est un format ouvert ; essai fait le 2026-12-22 : transparente, mêmes images à chaque rendu, 2,7 ms par image en 600 × 600, sans navigateur. Cela rend une partie du
 catalogue perdu avec HyperFrames. Prix : une dépendance de 5,7 Mo (MIT). La licence de chaque animation reste à vérifier une par une.
 
