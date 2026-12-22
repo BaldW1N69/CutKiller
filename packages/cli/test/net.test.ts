@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchTimed, isPrivateAddress, publicHttpsUrl, retryAfterS } from "../src/net";
+import { commonsJson, fetchTimed, isPrivateAddress, publicHttpsUrl, retryAfterS } from "../src/net";
 
 describe("third-party URL guard", () => {
   it("knows private, local and metadata addresses", () => {
@@ -86,6 +86,29 @@ describe("fetchTimed", () => {
     const broken = (async () => new Response("", { status: 500 })) as typeof fetch;
     expect((await get(broken)).status).toBe(500);
     expect(waits).toEqual([]);
+  });
+
+  it("does not take « search is too busy » for « nothing found », and asks Commons one thing at a time", async () => {
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    let open = 0;
+    let most = 0;
+    let n = 0;
+    const commons = (async () => {
+      most = Math.max(most, ++open);
+      await Promise.resolve();
+      open--;
+      return Response.json(
+        n++ === 0 ? { error: { code: "cirrussearch-too-busy-error" } } : { query: { pages: {} } },
+      );
+    }) as typeof fetch;
+    const url = "https://commons.wikimedia.org/w/api.php";
+    const both = await Promise.all([1, 2].map(() => commonsJson(commons, url, {}, sleep)));
+    expect(both).toEqual([{ query: { pages: {} } }, { query: { pages: {} } }]);
+    expect(waits).toHaveLength(1);
+    expect(most).toBe(1);
+    const wrong = (async () => Response.json({ error: { code: "badvalue" } })) as typeof fetch;
+    await expect(commonsJson(wrong, url, {}, sleep)).rejects.toThrow("badvalue");
   });
 
   it("reads Retry-After as seconds or as a date", () => {

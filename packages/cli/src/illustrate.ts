@@ -24,7 +24,7 @@ import {
   shows,
   VIDEO_PROVIDERS,
 } from "./footage";
-import { fetchPublic, fetchTimed, type HostResolver } from "./net";
+import { commonsJson, fetchPublic, fetchTimed, type HostResolver } from "./net";
 
 export interface Picture {
   provider: "pexels" | "commons" | "openverse" | "nasa";
@@ -139,9 +139,10 @@ export async function searchCommonsImages(query: string, opts: IllustrateOptions
       extmetadata?: Record<string, { value: string }>;
     }[];
   };
-  const body = await json<{ query?: { pages?: Record<string, Page> } }>(
+  const body = await commonsJson<{ query?: { pages?: Record<string, Page> } }>(
+    opts.fetchImpl ?? fetch,
     `https://commons.wikimedia.org/w/api.php?${params}`,
-    opts,
+    { headers: UA },
   );
   const pages = Object.values(body.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   return pages.flatMap((p) => {
@@ -401,7 +402,7 @@ export async function illustrate(
     // In French, long words said once are mostly qualities and notions (« promotionnelles »):
     // said twice, a thing comes back in the story (« matelas »).
     (french
-      ? (said.get(stem(c.term)) ?? 0) >= 2 && c.term.length >= 6 && !FRENCH_QUALITY.test(c.term)
+      ? (said.get(stem(c.term)) ?? 0) >= 2 && c.term.length >= 7 && !FRENCH_QUALITY.test(c.term)
       : c.term.length >= 8 && !c.term.includes("-"));
   const candidates = keywordCandidates(spoken, opts.language, max * 3)
     .filter(worth)
@@ -620,7 +621,9 @@ export async function illustrate(
     // insects). A full name (« Kristen Fisher ») stays whole: « Kristen » alone is anyone.
     // « vehicle left » found nothing: « vehicle », the thing the edit is about, may.
     const mixed = parts.length > 1 && parts.some((d) => !/^\p{Lu}/u.test(d));
-    for (const d of [...parts].reverse()) {
+    // In French the thing comes first, and what follows only qualifies it: « Saint-François »
+    // alone is a statue, not the bay; « sociales » alone is not a connection.
+    for (const d of french ? parts.slice(0, 1) : [...parts].reverse()) {
       const isName = /^\p{Lu}/u.test(d);
       if (mixed && d.length >= 4 && (isName || worth({ term: d.toLowerCase(), proper: false })))
         queue.unshift({ term: d.toLowerCase(), display: d });

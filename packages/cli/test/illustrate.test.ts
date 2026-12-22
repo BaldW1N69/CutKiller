@@ -217,6 +217,17 @@ describe("keyword pictures", () => {
     expect(found.map((f) => f.term)).toEqual(["matelas"]);
   });
 
+  it("in French, falls back to the thing, never to what qualifies it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(ws("Je restais pas loin de la baie Saint-François, à côté."), dir, {
+      fetchImpl: fakeFetch([{ title: "Saint-François statue", license: "Public domain" }]),
+      resolveHost: publicHost,
+      providers: ["commons"],
+      language: "fr",
+    });
+    expect(found).toEqual([]);
+  });
+
   it("asks NASA only when the edit is about space", async () => {
     expect(aboutSpace(ws("The shuttle left, and the astronauts waved."))).toBe(true);
     expect(aboutSpace(ws("Les bateaux ont un téléphone satellite, une place dans la cale."))).toBe(false);

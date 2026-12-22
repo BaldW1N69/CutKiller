@@ -93,7 +93,7 @@ export const NET_TIMEOUT_MS = 30_000;
 /** Times a request is sent again when the server says « too many requests ». */
 const RETRIES = 3;
 /** Longest pause a server may ask for before we do without its answer. */
-const MAX_WAIT_S = 20;
+const MAX_WAIT_S = 60;
 
 /** Seconds asked by a Retry-After header (a number or a date), 2 s without one. */
 export function retryAfterS(header: string | null, now = Date.now()): number {
@@ -127,6 +127,37 @@ export async function fetchTimed(
     await res.body?.cancel();
     await sleep(wait * 1000);
   }
+}
+
+/** What MediaWiki answers, with a code 200, when it will answer later. */
+const BUSY = /too-busy|ratelimited|maxlag|readonly/;
+let commonsTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * JSON of the Wikimedia Commons API. Requests go one after the other, as Wikimedia asks:
+ * sent together they were refused, and one pause now serves all. « Search is too busy »
+ * comes with a code 200: read as « no result », it silently left edits without footage.
+ */
+export function commonsJson<T>(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+  sleep: (ms: number) => Promise<void> = pause,
+): Promise<T> {
+  const ask = async (): Promise<T> => {
+    for (let k = 0; ; k++) {
+      const res = await fetchTimed(fetchImpl, url, init, NET_TIMEOUT_MS, sleep);
+      if (!res.ok) throw new Error(`Wikimedia Commons: HTTP ${res.status}`);
+      const body = (await res.json()) as T & { error?: { code?: string } };
+      if (!body.error) return body;
+      const code = body.error.code ?? "?";
+      if (k >= RETRIES || !BUSY.test(code)) throw new Error(`Wikimedia Commons: ${code}`);
+      await sleep((retryAfterS(res.headers?.get("retry-after") ?? null) + 3 * (k + 1)) * 1000);
+    }
+  };
+  const mine = commonsTurn.then(ask, ask);
+  commonsTurn = mine.catch(() => {});
+  return mine;
 }
 
 async function fetchOnce(
