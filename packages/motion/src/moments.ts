@@ -14,7 +14,7 @@ import {
   type MomentKind,
 } from "@cutkiller/core";
 import { isMonth, strongPhrases } from "./phrases";
-import { bare, isYear, type ReadNumber, readable, readNumbers, trend } from "./spoken-numbers";
+import { bare, isThing, isYear, type ReadNumber, readable, readNumbers } from "./spoken-numbers";
 import { addedLabels, unspoken } from "./truth";
 import type { SpokenWord } from "./versus";
 
@@ -45,8 +45,30 @@ const BOUNDS = seq(
   ],
   ...["less than", "fewer than", "up to", "at most", "under", "below", "maximum", "every"],
 );
-/** « passera », « ferait »: the French future and conditional. */
-const FUTURE = /^(?!vrai|entre).{2,}r(ai|as|a|ons|ez|ont|ais|ait|aient)$/;
+/** « passera », « ferait »: the French future and conditional (not « caméra »). */
+const FUTURE = /^(.*[eiud]|pour|ver|dev|cour|recev)r(ai|as|a|ons|ez|ont|ais|ait|aient)$/;
+/** Said between a word and its number: « pendant environ 3 heures ». */
+const ABOUT = seq(
+  ...["plus de", "près de", "autour de", "environ", "presque"],
+  ...["more than", "about", "around", "nearly", "almost", "over"],
+);
+/** May open a clause before its subject. */
+const OPENERS = seq(
+  ...["et", "mais", "donc", "alors", "or", "car", "parce que", "en fait", "du coup", "bref", "aujourd'hui"],
+  ...["and", "but", "so", "because", "in fact", "actually", "today", "now", "well"],
+);
+/** Units that also tell the time (« il est 15 heures »). */
+const CLOCK = /^(heures?|minutes?|secondes?|hours?|seconds?)$/;
+/** « des gens », « de nos clients », « of the traffic »: a share of something definite. */
+const SHARE: Readonly<Record<string, RegExp>> = {
+  fr: /^(du|des|de (la|nos|mes|tes|vos|ses|leurs?|notre|votre|mon|ma|ton|ta|son|sa|ces|cet|cette|ce)|de l'.+)$/,
+  en: /^of (the|our|my|your|his|her|its|their|these|those)$/,
+};
+/** Verbs a share may do, told from nouns by their form or listed. */
+const DOES: Readonly<Record<string, RegExp>> = {
+  fr: /^(?!(souvent|argent|absent|récent|présent)$)(sont|ont|font|.{2,}[^m]ent|(dor|ai|fer|for|consom|esti|affir|confir|expri)ment|est|a|était|avait|vient|reste|passe|part|fait|dépend|sert|disparaît)$/,
+  en: /^(is|are|was|were|has|have|had|do|does|did|quit|leave|left|give|gave|fail|say|said|come|came|buy|bought|use|want|think|thought|believe|know|knew|live|work|works|go|went|start|stop|return|agree|love|loved|hate|prefer|watch|read|click|drop|make|made|get|got|spend|spent|pay|paid|see|saw|need|feel|felt|lose|lost|rent|own|skip|sleep|[a-z]{2,}ed)$/,
+};
 
 interface Tok {
   /** Lower case, accents kept: « d'abord ». */
@@ -64,6 +86,9 @@ interface Tok {
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** As said, without the punctuation around. */
 const shown = (t: string) => t.replace(/^[«"“(\s]+|[.,;:!?…—–"»”)\s]+$/g, "");
+
+/** « qu'on » is « on », « j'ai » is « ai ». */
+const unelided = (w: string) => w.replace(/^(l|d|j|t|c|s|qu)'/, "");
 
 type Found = Omit<Moment, "id">;
 type MomentWords = NonNullable<Lexicon["moments"]>;
@@ -173,7 +198,7 @@ class Speech {
     // « … dans la salle, mais personne n'a acheté »
     const stops = (j: number) => (this.toks[j]?.stop ?? "") !== "" || /^(mais|but)$/.test(this.b(j + 1));
     for (let j = k - 1; j >= Math.max(0, k - REACH) && !stops(j); j--) {
-      const w = this.b(j).replace(/^(l|d|qu)'/, "");
+      const w = unelided(this.b(j));
       if (this.denies(j) || /^(sans|without|no)$/.test(w) || this.lex.unreal.includes(w)) return j;
       if (this.lang === "fr" ? FUTURE.test(w) : /'(ll|d)$/.test(w)) return j;
     }
@@ -182,6 +207,16 @@ class Speech {
       if (stops(j)) break;
     }
     return this.asked(k) ? -1 : undefined;
+  }
+
+  /** Token where a sequence that ends before token `k` starts; `k` when none does. */
+  back(k: number, list: readonly (readonly string[])[]) {
+    const s = list.find((p) => p.length <= k && this.at(k - p.length, p));
+    return s ? k - s.length : k;
+  }
+  /** Token of the clause or sentence start as written: a mere pause does not count. */
+  opens(k: number) {
+    return k <= 0 || (this.toks[k - 1]?.stop ?? "") !== "";
   }
 
   add(
@@ -276,12 +311,6 @@ function changeFrom(s: Speech, x: ReadNumber) {
   const y1 = year(y.to);
   const [from] = s.around(k, "ends");
   const [first, last] = s.around(k, "full");
-  // Right before (« went from »), or with one adverb between (« went up from »).
-  const by = /^(up|down|back|vite|.+ment|.+ly)$/.test(s.b(k - 2)) ? k - 3 : k - 2;
-  const verb = by >= from && s.lex.change.includes(s.b(by));
-  // « il a passé de 20 à 30 minutes » is time spent; « monté de 20 à 30 % », by how much.
-  const spent = /^passé/.test(s.b(by)) && /(^|')(ai|as|a|avons|avez|ont|avait|avaient)$/.test(s.b(by - 1));
-  const byHowMuch = s.lang === "fr" && x.shared && !/^(pass|évolu)/.test(s.b(by));
   // « … à 65 % puis à 80 % »: two bars would leave one value out.
   const others = numbers.some(
     (n) =>
@@ -300,16 +329,43 @@ function changeFrom(s: Speech, x: ReadNumber) {
       string,
     ],
     sure:
-      verb &&
-      !spent &&
-      !byHowMuch &&
+      accomplished(s, k - 2, from, x.shared) &&
       !others &&
       isQuantity(y) &&
+      !/^(heures?|hours?)$/.test(y.noun ?? "") &&
       !x.role &&
       !y.role &&
-      s.rejection(k) === undefined,
+      s.rejection(k) === undefined &&
+      !supposed(s, k),
   };
 }
+
+/** Whether the word at token `k`, or before one adverb there, is a change that took place. */
+function accomplished(s: Speech, k: number, from: number, shared: boolean): boolean {
+  const adverb = (j: number) => /^(up|down|back|vite|déjà|already|.+ment|.+ly)$/.test(s.b(j));
+  const by = adverb(k) ? k - 1 : k;
+  const before = adverb(by - 1) ? by - 2 : by - 1;
+  const aux = before < from ? "" : s.b(before);
+  return s.lex.change.some((f) => {
+    if (by < from || !f.verbs.includes(s.b(by)) || (f.unitTwice && shared)) return false;
+    // « to have gone » is no more done than « to go ».
+    return f.aux
+      ? s.b(before - 1) !== "to" &&
+          f.aux.some((a) => unelided(aux) === a || (a[0] === "'" && aux.endsWith(a)))
+      : true;
+  });
+}
+
+/** « … if you count », in what follows. */
+function supposed(s: Speech, k: number): boolean {
+  const [, end] = s.around(k, "ends");
+  for (let j = k; j < end; j++) if (/^(si|s'ils?|if)$/.test(s.b(j))) return true;
+  return false;
+}
+
+/** « pendant (environ) 3 heures », not « il est 15 heures ». */
+const isDuration = (s: Speech, n: ReadNumber) =>
+  s.lex.duration.includes(s.b(s.back(s.tok(n.from), ABOUT) - 1));
 
 // ── Figures ──────────────────────────────────────────────────────────────────────────────
 /** One value: a ring for a share of a whole, a counter for an amount. */
@@ -320,13 +376,16 @@ function figures(s: Speech, told: readonly Range[]) {
     if (value === undefined || isYear(n) || Math.abs(value) > 1e12 || inside(told, n.from)) continue;
     // A ratio is worth a look; a time, a date or the number of a name is not.
     if (n.role && n.role !== "ratio") continue;
+    const k = s.tok(n.from);
+    const ratio = n.role === "ratio" || ratioOf(s, n) !== undefined;
+    const clock = CLOCK.test(n.noun ?? "");
+    const lasts = clock && isDuration(s, n);
     const measured = n.symbol !== undefined || n.multiplied || n.grouped;
-    if (!measured && value < 10 && n.role !== "ratio") continue;
+    if (!measured && !lasts && value < 10 && !ratio) continue;
     worth.push(n);
     const kind = n.symbol === "%" ? "percent" : "number";
-    const k = s.tok(n.from);
-    const limit = BOUNDS.some((p) => s.at(k - p.length, p));
-    if (!isQuantity(n) || n.role || n.range || limit || n.decimals > 3 || s.rejection(k) !== undefined) {
+    const limit = s.back(k, BOUNDS) < k || n.range || n.decimals > 3;
+    if (!isQuantity(n) || ratio || (clock && !lasts) || limit || s.rejection(k) !== undefined) {
       s.add(kind, n.from, n.to, SCORES.unsure);
       continue;
     }
@@ -353,17 +412,64 @@ function figures(s: Speech, told: readonly Range[]) {
   }
 }
 
-/** « 80 % des gens »: a share of a whole. A gain, a loss, a margin or a rate is not one. */
+/**
+ * The words of the ratio a number is in, if any: « 8 personnes sur les 10 », « 3 out of every
+ * 10 », « sur 100 clients, 80 ». A year is no part of one (« 5 million in 2021 »).
+ */
+function ratioOf(s: Speech, n: ReadNumber): Range | undefined {
+  const i = s.numbers.indexOf(n);
+  for (const [x, y] of [
+    [s.numbers[i - 1], n],
+    [n, s.numbers[i + 1]],
+  ]) {
+    if (!x || !y || isYear(x) || isYear(y)) continue;
+    const [start, a, b] = [s.tok(x.from), s.tok(x.to), s.tok(y.from)];
+    if (s.toks.slice(a - 1, b).some((t) => t.full)) continue;
+    for (let j = a; j < b; j++)
+      if (/^(sur|parmi|of|out|in|among)$/.test(s.b(j)) && j - a <= 3 && b - j <= 4) return [x.from, y.to];
+    // « of the 10 users we lost 8 »
+    const link = /^(les|nos|mes|the|our|my|every)$/.test(s.b(start - 1)) ? start - 2 : start - 1;
+    if (/^(sur|parmi|of|among)$/.test(s.b(link)) && b - a <= 3) {
+      const first = s.b(link - 1) === "out" ? link - 1 : link;
+      if (s.opens(first)) return [s.word(first), y.to];
+    }
+  }
+  return undefined;
+}
+
+/**
+ * « 80 % des gens abandonnent »: a share of something definite that opens its clause and does
+ * something. After a verb it may be a gain or a loss (« on a perdu 40 % de nos clients »).
+ */
 function ring(s: Speech, n: ReadNumber): ChoiceContent | undefined {
   const value = n.value as number;
-  if (n.symbol !== "%" || value < 0 || value > 100 || n.plus || trend(s.texts, n, s.lang)) return undefined;
-  const k = s.tok(n.from);
+  if (n.symbol !== "%" || value < 0 || value > 100 || n.plus) return undefined;
+  let k = s.back(s.tok(n.from), ABOUT);
+  while (!s.opens(k)) {
+    const before = s.back(k, OPENERS);
+    if (before === k) return undefined;
+    k = before;
+  }
   const e = s.tok(n.to);
-  // « une hausse de 80 % des ventes », not « près de 80 % des gens »
-  if (/^(de|d'|by)$/.test(s.b(k - 1)) && !/^(près|plus|autour)$/.test(s.b(k - 2))) return undefined;
-  if ((s.toks[e - 1]?.ends ?? true) || !/^(de|du|des|of|d'.+)$/.test(s.b(e))) return undefined;
-  if (/^(marge|margin)$/.test(s.b(e + 1))) return undefined;
   const [, end] = s.around(e, "ends");
+  if (s.toks[e - 1]?.ends ?? true) return undefined;
+  const share = SHARE[s.lang] as RegExp;
+  // « of people », « of users »: a thing counted needs no article in English.
+  const named = s.lang === "en" && s.b(e) === "of" && isThing(s.b(e + 1), s.lang);
+  const one = share.test(s.b(e));
+  if (!one && !named && !share.test(`${s.b(e)} ${s.b(e + 1)}`)) return undefined;
+  // The thing itself, then its verb: « des gens | abandonnent ».
+  const thing = one || named || /^l'/.test(s.b(e + 1)) ? e + 1 : e + 2;
+  const does = s.toks.slice(thing + 1, end).findIndex((t) => (DOES[s.lang] as RegExp).test(unelided(t.b)));
+  const rest = s.toks.slice(thing, end).map((t) => t.b);
+  // « 95 % du travail, c'est la préparation »
+  const isIt = does < 0 && end > thing && /^(c'est|c'était|it's|that's)$/.test(s.b(end));
+  if (
+    !isIt &&
+    (does < 0 || rest.slice(0, does + 1).some((w) => /^(qui|que|qu'.+|dont|où|who|that|which)$/.test(w)))
+  )
+    return undefined;
+  if (rest.some((w, i) => /^(en|de)$/.test(w) && /^(moins|plus)$/.test(rest[i + 1] ?? ""))) return undefined;
   const label = s.said(e, end);
   const stops = lexicon(s.lang).stopWords.map((w) => w.toLowerCase());
   const whole =
@@ -528,17 +634,24 @@ function strongLines(s: Speech) {
 function holds(s: Speech, from: number, to: number): boolean {
   return s.numbers.every((n, i) => {
     if (n.to <= from || n.from >= to) return true;
-    if (n.from < from || n.to > to) return false;
+    if (n.from < from || n.to > to || n.value === undefined) return false;
     // « iPhone | 15 », « one in | 20 people »
     if (
       n.from === from &&
       (n.role === "name" || (n.role === "ratio" && /^(sur|in|of)$/.test(bare(s.texts[from - 1] ?? ""))))
     )
       return false;
-    // « 8 personnes | sur 10 », « 20 | à 30 % »
+    // « il est | 15 heures »
+    const hours = /^(heures?|hours?)$/.test(n.noun ?? "") && !isDuration(s, n);
+    if (hours && !s.opens(s.tok(from))) return false;
+    // « 8 personnes | sur 10 »
+    const ratio = ratioOf(s, n);
+    if (ratio && (ratio[0] < from || ratio[1] > to)) return false;
+    // « 20 | à 30 % »
     const partner = (m: ReadNumber | undefined) =>
       m !== undefined &&
-      ((n.role === "ratio" && m.role === "ratio") || (n.range && m.range)) &&
+      n.range &&
+      m.range &&
       Math.min(Math.abs(m.from - n.to), Math.abs(n.from - m.to)) <= 3;
     if ([s.numbers[i - 1], s.numbers[i + 1]].some((m) => partner(m) && m && (m.from < from || m.to > to)))
       return false;

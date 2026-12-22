@@ -97,7 +97,7 @@ describe("numbers", () => {
     const [m] = of("percent", "80 % des gens abandonnent");
     expect(m?.suggestion).toEqual({ model: "ring", percent: 80, label: "des gens abandonnent" });
     expect([m?.wordFrom, m?.wordTo]).toEqual([0, 2]);
-    expect(suggested("95 % des clients qui")).toEqual([{ model: "ring", percent: 95 }]);
+    expect(suggested("95 % des clients viennent de")).toEqual([{ model: "ring", percent: 95 }]);
     expect(suggested("quatre-vingts pour cent des gens abandonnent")[0]).toMatchObject({ percent: 80 });
     expect(suggested("une hausse de 80 % des ventes")[0]).toMatchObject({ model: "number", value: 80 });
     expect(of("number", "1 234,5 €")[0]?.suggestion).toEqual({

@@ -10,6 +10,14 @@
 import { saysNumber } from "./numbers";
 import type { StyleProfile } from "./profile";
 
+/** An auxiliary right before a participle, or a past tense that needs none. */
+export interface ChangeForm {
+  aux?: readonly string[];
+  verbs: readonly string[];
+  /** « monté de 20 à 30 % » may say by how much: the unit must go with each value. */
+  unitTwice?: boolean;
+}
+
 /**
  * Words that announce a moment worth a graphic. A marker of several words is said in a
  * row; one that ends with a comma counts only with that comma (« Second, … »).
@@ -21,8 +29,10 @@ export interface MomentWords {
   last: readonly string[];
   /** What an announced list is made of (« three things »). */
   listed: readonly string[];
-  /** Verbs of a change from one value to another (« passés de 20 % à 65 % »). */
-  change: readonly string[];
+  /** Accomplished forms of a change from one value to another (« est passé de 20 % à 65 % »). */
+  change: readonly ChangeForm[];
+  /** Said before a number of hours or minutes that is a duration, not a time (« pendant »). */
+  duration: readonly string[];
   definition: readonly string[];
   quotation: readonly string[];
   /** The speaker moves to another subject. */
@@ -52,6 +62,8 @@ export interface Lexicon {
 }
 
 const list = (words: string) => words.split(",").map((w) => w.trim());
+const ETRE = list("suis, es, est, sommes, êtes, sont, étais, était, étions, étiez, étaient");
+const AVOIR = list("ai, as, a, avons, avez, ont, avais, avait, avions, aviez, avaient");
 
 export const FRENCH: Lexicon = {
   moments: {
@@ -62,11 +74,24 @@ export const FRENCH: Lexicon = {
       `choses, étapes, raisons, points, façons, manières, conseils, règles, erreurs, idées, questions, mots,
        options, critères, éléments, astuces, outils, types, facteurs, piliers, trucs, parties`,
     ),
-    // « augmenté de 20 % à 30 % » may be a range of rises: only verbs that go from one to the other.
-    change: list(
-      `passé, passée, passés, passées, passe, passer, passent, passons, monté, montée, montés, montées, grimpé,
-       évolué, descendu, descendue, descendus, descendues, tombé, tombée, tombés, tombées`,
-    ),
+    change: [
+      { aux: ETRE, verbs: list("passé, passée, passés, passées") },
+      {
+        aux: ETRE,
+        verbs: list(
+          `monté, montée, montés, montées, descendu, descendue, descendus, descendues, tombé, tombée, tombés,
+           tombées`,
+        ),
+        unitTwice: true,
+      },
+      { aux: AVOIR, verbs: list("grimpé, bondi, chuté, plongé") },
+      {
+        aux: AVOIR,
+        verbs: list("augmenté, baissé, diminué, progressé, reculé, évolué"),
+        unitTwice: true,
+      },
+    ],
+    duration: list("pendant, durant, en, faut, prend, prennent, pris, dure, durent, duré"),
     definition: [
       "ça veut dire",
       "cela veut dire",
@@ -273,10 +298,15 @@ export const LEXICONS: Readonly<Record<string, Lexicon>> = {
         `things, steps, reasons, points, ways, tips, rules, mistakes, ideas, questions, words, options, factors,
          elements, tools, types, pillars, parts, lessons, tricks`,
       ),
-      change: list(
-        `went, gone, go, goes, going, grew, grown, grow, grows, rose, risen, rise, increased, increase, climbed,
-         jumped, improved, moved, dropped, drop, fell, fallen, fall, decreased, reduced, declined`,
-      ),
+      change: [
+        {
+          verbs: list(
+            `went, grew, jumped, rose, fell, dropped, climbed, increased, decreased, declined, improved, moved`,
+          ),
+        },
+        { aux: list("have, has, had, 've, 's"), verbs: list("gone, grown, risen, fallen") },
+      ],
+      duration: list("for, in, take, takes, took, taken, last, lasts, lasted"),
       definition: [
         "which means",
         "it means",

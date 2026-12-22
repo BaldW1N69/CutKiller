@@ -174,7 +174,7 @@ function pieces(words: readonly string[], language: string): Piece[] {
     return u === "pour" || u === "per" || look(SYMBOLS, u) !== undefined || (look(SCALES, u) ?? 0) > 0;
   };
   /** Whether the digits at word `i` end the number `head`, written up to its comma or point. */
-  const ends = (head: string, i: number) => {
+  const ends = (head: string, i: number, alone = false) => {
     const next = words[i]?.trim() ?? "";
     if (/^000(?!\d)/.test(next)) return true;
     const m = /^(\d)\s?([%€$£]|[kM](?=$|\W))?/.exec(next);
@@ -182,7 +182,10 @@ function pieces(words: readonly string[], language: string): Piece[] {
     if (language === "en" && !head.endsWith(".")) return false;
     // « 5, 6 % » is five or six.
     if (Number(head.slice(0, -1).replace(/\D/g, "")) + 1 === Number(m[1])) return false;
-    return m[2] !== undefined || (/^\d$/.test(next) && unit(words[i + 1]));
+    if (m[2] !== undefined) return true;
+    // « 3 , 5 secondes », « 0, 5 seconde »; « 3, 5 kilos » may be three, then five.
+    const counted = (alone || /^0\D/.test(head)) && isThing(bare(words[i + 1] ?? ""), language);
+    return /^\d$/.test(next) && (counted || unit(words[i + 1]));
   };
   const number = (t: string) => /^\p{L}+$/u.test(t) && exactNumberInWords([t, "", ""], 0, language);
   for (let i = 0; i < words.length; i++) {
@@ -191,8 +194,8 @@ function pieces(words: readonly string[], language: string): Piece[] {
     const p = last?.text ?? "";
     const next = words[i + 1]?.trim() ?? "";
     const joins =
-      (/\d$/.test(p) && (/^[.,]\d/.test(t) || (/^[.,]$/.test(t) && ends(p + t, i + 1)))) ||
-      (/\d[.,]$/.test(p) && ends(p, i)) ||
+      (/\d$/.test(p) && (/^[.,]\d/.test(t) || (/^[.,]$/.test(t) && ends(p + t, i + 1, true)))) ||
+      (/\d[.,]$/.test(p) && ends(p, i, /^[.,]$/.test(words[i - 1] as string))) ||
       (/\p{L}$/u.test(p) && /^-\p{L}/u.test(t)) ||
       (t === "-" && number(p) && number(bare(next))) ||
       (/\p{L}-$/u.test(p) && /^\p{L}/u.test(t));
@@ -328,10 +331,10 @@ function readAt(
       symbol = mark;
       next += two ? 2 : 1;
       to = next;
-    } else if (!symbol && unit === "h") {
+    } else if (!symbol && /^(h|heures?)$/.test(unit)) {
       noun = "heures";
       to = next + 1;
-      // « 12 h 30 »
+      // « 12 h 30 », « 14 heures 30 »
       hour = open(next) && /^\d{1,2}$/.test(b[to] ?? "");
       if (hour) to++;
     } else if (!symbol && isThing(unit, language)) {
@@ -410,6 +413,18 @@ const between = (v: number | undefined, a: number, b: number) => v !== undefined
 /** A year said alone (« en 2019 »). */
 export const isYear = yearLike;
 
+/** « 3, 5 kilos », « 3 , 75 % »: one number in two pieces, or two? */
+function cutDecimal(words: readonly string[], x: ReadNumber, y: ReadNumber): boolean {
+  const lone = y.from === x.to + 1 && words[x.to] === ",";
+  if (!lone && y.from !== x.to) return false;
+  if (!/^\d{1,3},?$/.test(words[x.from] as string) || x.to !== x.from + 1) return false;
+  return (lone || /,$/.test(words[x.from] as string)) && /^\d(?!\d{2})/.test(words[y.from] as string);
+}
+
+/** Between two values said together (« 2 to maybe 3 million »). */
+const ABOUT =
+  /^(presque|environ|près|de|plus|quasiment|quasi|peut-être|au|moins|about|nearly|almost|around|over|maybe|perhaps|probably|like|as|much|many|more|than|up|to|roughly)$/;
+
 /** Two values said together: the unit goes for both, a multiplier leaves doubt on the other one. */
 function pair(out: readonly ReadNumber[], words: readonly string[], b: readonly string[]) {
   const open = (i: number) => !closed(words[i] as string);
@@ -428,6 +443,11 @@ function pair(out: readonly ReadNumber[], words: readonly string[], b: readonly 
       y.value = undefined;
       return;
     }
+    if (y && cutDecimal(words, x, y)) {
+      x.value = undefined;
+      y.value = undefined;
+      return;
+    }
     if (dated(x)) return;
     // « de 2 en 2019 à 3 millions »
     let link = x.to;
@@ -441,18 +461,17 @@ function pair(out: readonly ReadNumber[], words: readonly string[], b: readonly 
     const linked =
       open(link - 1) &&
       (both || /^(à|to|ou|or|-|–)$/.test(words[link] === "-" ? "-" : (gap[0] ?? ""))) &&
-      gap.slice(1).every((w) => /^(presque|environ|près|de|about|nearly|almost|around|over)$/.test(w));
-    // « dans les 20, 30 euros »
-    const loose = gap.length === 0 && /,$/.test(words[x.to - 1] ?? "") && !x.symbol && !x.noun;
+      gap.slice(1).every((w) => ABOUT.test(w));
+    // « dans les 20, 30 euros », « 2, maybe 3 million »
+    const loose = /,$/.test(words[x.to - 1] ?? "") && !x.symbol && !x.noun && gap.every((w) => ABOUT.test(w));
     if (!linked && !loose) return;
     x.range = true;
     y.range = true;
     const alone = !x.symbol && !x.noun;
-    // « 2 to 3 million »: 2, or 2 million? Not « 100 000 euros à 1 million », nor « 50 to two hundred ».
-    const small = /^(hundred|cents?)$/.test(b[y.to - 1] ?? "") ? 10 : Number.POSITIVE_INFINITY;
-    const plainX = !x.multiplied && !x.grouped && alone && x.value !== 0 && (x.value ?? 0) < small;
-    if (y.multiplied ? plainX : x.multiplied && !y.grouped) {
-      (y.multiplied ? x : y).value = undefined;
+    // « $2 to $3 million »: 2, or 2 million? Zero is zero either way.
+    const single = x.multiplied ? y : x;
+    if (x.multiplied !== y.multiplied && single.value !== 0) {
+      single.value = undefined;
       return;
     }
     if (gap.length > 1 || link !== x.to) return;
