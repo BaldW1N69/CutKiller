@@ -26,7 +26,8 @@ import {
 } from "@cutkiller/core";
 import { type TitleLine, titleLines } from "./phrases";
 import { TransitionParamsSchema, transitionWindow } from "./presets";
-import { bare, cuesFor, unspoken } from "./truth";
+import { bare } from "./spoken-numbers";
+import { cuesFor, unspoken } from "./truth";
 import { type SpokenWord, spokenWords } from "./versus";
 import { boxesMeet, CAPTION_GAP, captionZone, freeBox, fullBox, obstacles } from "./zone";
 

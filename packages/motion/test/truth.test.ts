@@ -122,7 +122,7 @@ describe("numbers shown were said", () => {
     expect(unspoken({ model: "checklist", items: ["Filmer", "3 fois"] }, said, "fr")).toEqual(["3"]);
     expect(
       unspoken({ model: "swap", prefix: "On vend", options: ["20", "90"], suffix: "vidéos" }, said, "fr"),
-    ).toEqual(["90"]);
+    ).toEqual(["20 vidéos", "90"]);
   });
 });
 

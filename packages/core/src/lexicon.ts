@@ -27,6 +27,15 @@ export interface MomentWords {
   quotation: readonly string[];
   /** The speaker moves to another subject. */
   topic: readonly string[];
+  /** Things counted, on top of the units of the strong phrases (plural forms). */
+  counted: readonly string[];
+  /** What makes the figures of a clause untrue, wherever it stands (« ne », « never »). */
+  denial: readonly string[];
+  /** Said before a figure: it is a wish, a goal, a future or a supposition, not a fact. */
+  unreal: readonly string[];
+  /** Said of a figure that goes up, or down. */
+  rise: readonly string[];
+  fall: readonly string[];
 }
 
 export interface Lexicon {
@@ -86,6 +95,26 @@ export const FRENCH: Lexicon = {
       "parlons des",
       "autre sujet",
     ],
+    counted: list(
+      `salariés, élèves, étudiants, livres, ventes, commandes, projets, films, photos, articles, villes, messages,
+       mails, appels, grammes, calories, pages, habitants, utilisateurs, utilisatrices, membres, lecteurs,
+       spectateurs, commentaires, formations, produits, marques, boutiques, magasins, recettes, places`,
+    ),
+    denial: ["ne", "pas", "jamais", "rien", "aucun", "aucune", "ni", "nul", "impossible"],
+    unreal: list(
+      `veux, veut, voulons, voulez, veulent, voulais, voulait, voulu, vouloir, vais, vas, va, allons, allez, vont,
+       peux, peut, pouvons, pouvez, peuvent, pourrait, pourrais, voudrais, voudrait, faudrait, devrait, devrais,
+       doit, doivent, objectif, objectifs, but, cible, rêve, rêves, espère, espérons, vise, visons, viser, prévu,
+       prévoit, imagine, imaginez, imaginons, suppose, supposons, bientôt, si, s'il, s'ils`,
+    ),
+    rise: list(
+      `hausse, augmentation, augmenté, augmente, augmenter, gagné, gagne, gagner, pris, progressé, progression,
+       croissance, monté, montée, montés, grimpé, bondi, plus`,
+    ),
+    fall: list(
+      `baisse, baissé, baisser, réduction, réduit, perdu, perdue, perdus, perd, perdre, chute, chuté, diminué,
+       diminution, recul, reculé, remise, rabais, tombé, descendu, moins`,
+    ),
   },
   metaTalk: [
     "tu m'entends",
@@ -267,6 +296,23 @@ export const LEXICONS: Readonly<Record<string, Lexicon>> = {
         "and i quote",
       ],
       topic: ["let's talk about", "let's move on", "moving on to", "next topic", "another topic"],
+      counted: list(
+        `users, students, books, sales, orders, projects, movies, films, photos, articles, cities, messages, emails,
+         calls, grams, calories, pages, members, readers, followers, likes, comments, products, brands, stores,
+         clients, guests, seats, kilograms, inches`,
+      ),
+      denial: ["not", "never", "nobody", "none", "nothing", "neither", "nor", "cannot", "impossible"],
+      unreal: list(
+        `want, wants, wanted, wanna, will, would, could, should, might, can, gonna, going, hope, hoping, plan,
+         planning, goal, goals, target, aim, aiming, need, if, imagine, suppose, soon, let's, dream`,
+      ),
+      rise: list(
+        `increase, increased, rise, rose, risen, grew, grown, growth, gained, gain, up, climbed, jumped, jump, more`,
+      ),
+      fall: list(
+        `decrease, decreased, drop, dropped, fall, fell, fallen, lost, lose, losing, loss, discount, cut, reduced,
+         reduction, down, declined, decline, less, off`,
+      ),
     },
     metaTalk: [
       "can you hear",

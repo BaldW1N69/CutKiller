@@ -34,7 +34,7 @@ import {
 } from "./choreograph";
 import { findMoments } from "./moments";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
-import { readable as covered, numbersOfNames } from "./truth";
+import { readable as covered, numbersOfNames } from "./spoken-numbers";
 import { type CaptionWord, oppositions, type SpokenWord, spokenWords } from "./versus";
 import { faceBoxes } from "./zone";
 

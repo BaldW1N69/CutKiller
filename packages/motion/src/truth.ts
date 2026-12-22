@@ -4,294 +4,26 @@
  * word for word, without accents, case or punctuation. A number that cannot be read for
  * sure counts as not said: a wrong graphic is worse than none.
  */
-import { type ChoiceContent, exactNumberInWords, halfAfterUnit, lexicon } from "@cutkiller/core";
-import { isCounted } from "./phrases";
+import { type ChoiceContent, lexicon } from "@cutkiller/core";
+import {
+  bare,
+  COVERED,
+  exact,
+  isThing,
+  isYear,
+  look,
+  plain,
+  type ReadNumber,
+  readable,
+  readNumbers,
+  SCALES,
+  SYMBOLS,
+  trend,
+  type UnitSymbol,
+} from "./spoken-numbers";
 import type { SpokenWord } from "./versus";
 
-/** Languages whose numbers can be read in words. */
-const COVERED = ["fr", "en"];
-
-/** The languages to read words in: the one given if it is covered, all of them when it is not known. */
-export const readable = (language: string | undefined): readonly string[] =>
-  language === undefined ? COVERED : COVERED.filter((l) => language.toLowerCase().slice(0, 2) === l);
-
-export type UnitSymbol = "%" | "€" | "$" | "£";
-
-export interface ReadNumber {
-  /** Undefined when it cannot be read for sure (« 24/7 », « five six », « 4K »). */
-  value: number | undefined;
-  decimals: number;
-  symbol?: UnitSymbol;
-  /** The word that says what is counted, as said (« clients »). */
-  noun?: string;
-  /** Said with a multiplier (« 3 millions ») or grouped digits (« 2 000 »): never a year. */
-  scaled: boolean;
-  /** One of two values with a word between them (« 20 à 30 % », « 80 or 90 »). */
-  range: boolean;
-  /** Words of the number and its unit, `to` excluded. */
-  from: number;
-  to: number;
-}
-
-/** Lower case, straight apostrophes, no punctuation around. */
-export const bare = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/[’]/g, "'")
-    .replace(/^[^\p{L}\p{N}%€$£+−-]+|[^\p{L}\p{N}%€$£]+$/gu, "");
-/** A comma or a full stop after a word ends the number. */
-const closed = (t: string) => /[.,;:!?…]["»”)]*$/.test(t.trim());
-
-const SYMBOLS: Readonly<Record<string, UnitSymbol>> = {
-  "%": "%",
-  percent: "%",
-  pourcent: "%",
-  pourcents: "%",
-  "€": "€",
-  euro: "€",
-  euros: "€",
-  $: "$",
-  dollar: "$",
-  dollars: "$",
-  bucks: "$",
-  "£": "£",
-};
-const SCALES: Readonly<Record<string, number>> = {
-  k: 1e3,
-  thousand: 1e3,
-  mille: 1e3,
-  m: 1e6,
-  million: 1e6,
-  millions: 1e6,
-  b: 1e9,
-  bn: 1e9,
-  md: 1e9,
-  mds: 1e9,
-  billion: 1e9,
-  billions: 1e9,
-  milliard: 1e9,
-  milliards: 1e9,
-};
-const look = <T>(table: Readonly<Record<string, T>>, k: string): T | undefined =>
-  Object.hasOwn(table, k) ? table[k] : undefined;
-const exact = (v: number) => Number(v.toPrecision(12));
-
-/** Digits as written in `language`; undefined when they can be read two ways (« 2,250 » in French). */
-function digits(text: string, language: string): { value: number; decimals: number } | undefined {
-  let t = text;
-  if (/\s/.test(t)) {
-    if (!/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(t)) return undefined;
-    t = t.replace(/\s/g, "");
-  }
-  const marks = t.replace(/\d/g, "");
-  let whole = t;
-  let frac = "";
-  if (marks !== "") {
-    const mark = marks.at(-1) as string;
-    const at = t.lastIndexOf(mark);
-    const tail = t.slice(at + 1);
-    const grouped = /^\d{1,3}([.,]\d{3})+$/.test(t);
-    if (marks.length === 1 && grouped) {
-      // « 1,234 » is English for 1234; « 10,000 » is no decimal anywhere.
-      if (!(language === "en" && mark === ",") && tail !== "000") return undefined;
-      whole = t.replace(mark, "");
-    } else if (grouped && new Set(marks).size === 1) whole = t.replace(/[.,]/g, "");
-    else {
-      const head = t.slice(0, at);
-      if (!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(head) || head.includes(mark) || tail === "") return undefined;
-      whole = head.replace(/[.,]/g, "");
-      frac = tail;
-    }
-  }
-  const value = Number(frac ? `${whole}.${frac}` : whole);
-  return Number.isFinite(value) ? { value, decimals: frac.length } : undefined;
-}
-
-const DIGITS = /^([-−+]?)([$€£]?)(\d[\d.,\s]*?)\s?(k|m|md|mds|b|bn)?\s?([%€$£]?)$/;
-
-/** Every number in the words, in order, read as `language` (a covered one) writes them. */
-export function readNumbers(words: readonly string[], language: string): ReadNumber[] {
-  const out: ReadNumber[] = [];
-  const b = words.map((w) => bare(w).replace(/[\u00a0\u2009\u202f]/g, " "));
-  const open = (i: number) => i < words.length && !closed(words[i] as string);
-  const read = (i: number): ReadNumber | undefined => {
-    let value: number | undefined;
-    let decimals = 0;
-    let symbol: UnitSymbol | undefined;
-    let noun: string | undefined;
-    let scale = 1;
-    let grouped = false;
-    let to = i + 1;
-    const word = b[i] as string;
-    const unread = (end: number): ReadNumber => ({
-      value: undefined,
-      decimals: 0,
-      scaled: false,
-      range: false,
-      from: i,
-      to: end,
-    });
-    // « nine-year », « 9-year »: a number and what it counts in one word.
-    const cut = word.lastIndexOf("-");
-    const glued = cut > 0 && isCounted(word.slice(cut + 1), language) ? word.slice(cut + 1) : undefined;
-    const body = glued ? word.slice(0, cut) : word;
-    if (/\d/.test(word)) {
-      let m = DIGITS.exec(body);
-      if (!m) return unread(to);
-      // « 1 234,5 € » in several words.
-      while (
-        language === "fr" &&
-        /^[1-9]\d{0,2}(\s\d{3})*$/.test(m[3] as string) &&
-        !m[4] &&
-        !m[5] &&
-        open(to - 1) &&
-        /^\d{3}([.,]\d+)?\s?(k|m|md|mds|b|bn)?\s?[%€$£]?$/.test(b[to] ?? "")
-      ) {
-        m = DIGITS.exec(`${m[1]}${m[2]}${m[3]} ${b[to]}`) as RegExpExecArray;
-        to++;
-      }
-      grouped = /\s/.test(m[3] as string);
-      const n = digits(m[3] as string, language);
-      // « 5 virgule 2 »
-      if (/^(virgule|point)$/.test(b[to] ?? "") && /^\d/.test(b[to + 1] ?? "")) return unread(to + 2);
-      if (!n) return unread(to);
-      symbol = look(SYMBOLS, m[2] || m[5] || "");
-      if (m[4]) {
-        // « 5m » is a length.
-        if (/^[mb]$/.test(m[4]) && !/[MB]/.test(words[to - 1] as string)) return unread(to);
-        // « 4K » is a definition, « 5K » a race.
-        if (m[4] === "k" && n.value < 10 && !symbol) return unread(to);
-        scale = look(SCALES, m[4]) as number;
-      }
-      value = m[1] === "-" || m[1] === "−" ? -n.value : n.value;
-      decimals = n.decimals;
-      if (open(to - 1) && language === "en" && b[to] === "hundred") {
-        scale *= 100;
-        to++;
-      }
-      const s = open(to - 1) && (b[to] ?? "").length > 2 ? look(SCALES, b[to] as string) : undefined;
-      if (s) {
-        scale *= s;
-        to++;
-      }
-      const half = open(to - 1) ? halfAfterUnit(words, to, language) : 0;
-      if (half > 0) {
-        value += 0.5 * Math.sign(value || 1);
-        decimals = 1;
-        to += half;
-      }
-    } else {
-      // « 65 pour cent » does not say 100.
-      if (word === "cent" && /^(pour|per)$/.test(b[i - 1] ?? "")) return undefined;
-      const n = glued ? exactNumberInWords([body], 0, language) : exactNumberInWords(words, i, language);
-      if (!n) return undefined;
-      to = i + n.used;
-      if (n.value === undefined) return unread(to);
-      value = n.value;
-      decimals = n.decimals;
-    }
-    value = exact(value * scale);
-    if (scale > 1) decimals = 0;
-    // « moins 20 % » (not « au moins », « plus ou moins », nor « 10 moins 3 »)
-    if (
-      /^(moins|minus|negative)$/.test(b[i - 1] ?? "") &&
-      !/^(au|du|ou|or|de)$|\d/.test(b[i - 2] ?? "") &&
-      !closed(words[i - 1] as string)
-    )
-      value = -value;
-    const end = to;
-    if (glued) noun = glued;
-    else if (open(to - 1) && !symbol) {
-      // « 3 millions d'euros », « 2 millions de vues »
-      let k = to;
-      let unit = b[k] ?? "";
-      if (Math.abs(value) >= 1e6 && unit === "de") unit = b[++k] ?? "";
-      else if (Math.abs(value) >= 1e6) unit = unit.replace(/^d'/, "");
-      const two = /^(pour|per)$/.test(unit) && b[k + 1] === "cent" && open(k);
-      symbol = two ? "%" : look(SYMBOLS, unit);
-      if (symbol) to = k + (two ? 2 : 1);
-      else if (isCounted(unit, language)) {
-        noun = unit;
-        to = k + 1;
-      }
-    }
-    // « neuf » alone is more often « new » than nine.
-    if (word === "neuf" && end === i + 1 && !symbol && !noun) return undefined;
-    // « huit ans et demi »
-    const half = noun && open(to - 1) ? halfAfterUnit(words, to, language) : 0;
-    if (half > 0) {
-      value += 0.5;
-      decimals = 1;
-      to += half;
-    }
-    return {
-      value,
-      decimals,
-      ...(symbol ? { symbol } : {}),
-      ...(noun ? { noun } : {}),
-      scaled: scale > 1 || grouped,
-      range: false,
-      from: i,
-      to,
-    };
-  };
-  for (let i = 0; i < words.length; i++) {
-    const n = read(i);
-    if (!n) continue;
-    out.push(n);
-    i = n.to - 1;
-  }
-
-  out.forEach((x, k) => {
-    const y = out[k + 1];
-    if (!y || !open(x.to - 1)) return;
-    const money = x.symbol === "€" || x.symbol === "$" || x.symbol === "£";
-    // Side by side, « 5 6 » or « 5 euros 50 »: which number is it?
-    if (y.from === x.to && ((!x.symbol && !x.noun) || (money && !y.symbol && !y.noun))) {
-      x.value = undefined;
-      y.value = undefined;
-    }
-    const joint = b[x.to] ?? "";
-    const between = /^(entre|between)$/.test(b[x.from - 1] ?? "") && /^(et|and)$/.test(joint);
-    // « en 2019 à 65 % »: a year, not a first value.
-    if (/^(en|in)$/.test(b[x.from - 1] ?? "") && /^(19|20)\d\d$/.test(String(x.value))) return;
-    if (y.from !== x.to + 1 || !(between || /^(à|to|ou|or|-|–)$/.test(joint))) return;
-    const bareX = !x.symbol && !x.noun;
-    if (!bareX && (x.symbol !== y.symbol || x.noun !== y.noun)) return;
-    // « de 20 à 65 % »: the unit goes for both.
-    if (bareX && y.symbol) x.symbol = y.symbol;
-    if (bareX && y.noun) x.noun = y.noun;
-    x.range = true;
-    y.range = true;
-  });
-  return out;
-}
-
-/** Whether the number at word `i` belongs to a name (« STS 135 », « Apollo 11 ») rather than counts. */
-export function numbersOfNames(said: readonly { text: string }[]): (i: number) => boolean {
-  // A text all in capitals tells nothing about names.
-  const cased = said.some((w) => /\p{Ll}/u.test(w.text));
-  return (i) => {
-    const prev = said[i - 1]?.text ?? "";
-    if (!cased || !/^\p{L}[\p{L}\p{N}-]*$/u.test(prev)) return false;
-    if (/^[bcdfghjklmnpqrstvwxz]{2,}$/i.test(prev)) return true;
-    const opens = i < 2 || /[.!?…]["»”)]?$/.test(said[i - 2]?.text ?? "");
-    return !opens && /^\p{Lu}/u.test(prev) && prev !== "I";
-  };
-}
-
 const split = (t: string) => t.split(/[ \n\t]+/).filter(Boolean);
-/** Words of a text without accents, case or punctuation. */
-const plain = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/œ/g, "oe")
-    .replace(/æ/g, "ae")
-    .replace(/ß/g, "ss")
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 
 interface Token {
   text: string;
@@ -324,8 +56,19 @@ function indexOf(said: readonly Token[], wanted: readonly Token[], from = 0): nu
   return -1;
 }
 
+interface Unit {
+  symbol?: UnitSymbol;
+  scale: number;
+  negative: boolean;
+  plus: boolean;
+  /** « ×2 » */
+  times: boolean;
+  /** The other words: what is counted. */
+  rest: string;
+}
+
 /** The unit, multiplier and other words written next to a number (« M€ », « clients », «  km »). */
-function unitOf(text: string): { symbol?: UnitSymbol; scale: number; negative: boolean; rest: string } {
+function unitOf(text: string): Unit {
   let symbol: UnitSymbol | undefined;
   let scale = 1;
   const rest: string[] = [];
@@ -347,9 +90,14 @@ function unitOf(text: string): { symbol?: UnitSymbol; scale: number; negative: b
     ...(symbol ? { symbol } : {}),
     scale,
     negative: /[-−]\s*[%€$£]?\s*$/.test(text),
+    plus: /\+\s*[%€$£]?\s*$/.test(text),
+    times: false,
     rest: rest.filter((w) => !/^(de|of)$/i.test(w)).join(" "),
   };
 }
+
+/** Singular or plural alike. */
+const one = (w: string) => (w.length > 3 ? w.replace(/[sx]$/, "") : w);
 
 /** Short forms of units, and how they are said. */
 const SHORT: Readonly<Record<string, readonly string[]>> = {
@@ -371,20 +119,44 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
   const said = tokens(words, language, numbers);
   const out: string[] = [];
   const has = (text: string) => indexOf(said, tokens(split(text), language)) >= 0;
-  const values = (value: number, symbol?: UnitSymbol) =>
-    numbers.filter((n) => n.value === exact(value) && (!symbol || n.symbol === symbol));
+  const stops = new Set(lexicon(language).stopWords.flatMap(plain));
+  /** The quantities said with this value; a sign shown must be the direction said. */
+  const values = (value: number, plus = false) =>
+    numbers.filter((n) => {
+      if (n.value === undefined || n.role) return false;
+      const way = trend(words, n, language);
+      if (n.value === exact(value)) return !plus || n.plus || way === "rise";
+      return value < 0 && n.value === exact(-value) && !n.plus && way === "fall";
+    });
+  /** Whether `n` counts the thing named: its name follows, with no small word between. */
+  const counts = (n: ReadNumber, thing: string) => {
+    const end = n.after.findIndex((w) => stops.has(w));
+    const near = n.noun ? plain(n.noun) : n.after.slice(0, end < 0 ? 3 : end);
+    return [thing, ...(look(SHORT, thing) ?? []).flatMap(plain)].some((t) =>
+      near.some((w) => one(w) === one(t)),
+    );
+  };
+  const symbolOf = (n: ReadNumber, symbol?: UnitSymbol) => !symbol || n.symbol === symbol;
   /** Numbers written in a text. */
   const text = (t: string | undefined) => {
     const shown = split(t ?? "");
-    for (const n of readNumbers(shown, language)) {
-      if (
-        n.value !== undefined
-          ? values(n.value, n.symbol).length > 0
-          : has(shown.slice(n.from, n.to).join(" "))
-      )
-        continue;
-      // The number and its symbol, not the word it counts.
-      const end = n.noun ? Math.max(n.from + 1, n.to - 1) : n.to;
+    const read = readNumbers(shown, language);
+    read.forEach((n, k) => {
+      // A ratio, a time, a name: the same words, with what makes it one.
+      const pair = n.role === "ratio" && read[k - 1]?.role === "ratio" ? read[k - 1]?.from : undefined;
+      const from = pair ?? Math.max(0, n.from - (n.role && n.role !== "time" ? 1 : 0));
+      const thing = n.after[0];
+      const bound = !n.symbol && thing !== undefined && !stops.has(thing) && !isYear(n);
+      const same = n.value === undefined ? [] : values(n.value, n.plus);
+      const exactly = same.filter((m) => symbolOf(m, n.symbol));
+      const ratio = n.role === "ratio" && read[k + 1]?.role === "ratio" && pair === undefined;
+      if (n.value === undefined || n.role) {
+        // The first half is checked with the second.
+        if (ratio || has(shown.slice(from, n.to).join(" "))) return;
+      } else if (exactly.some((m) => !bound || counts(m, thing))) return;
+      // The number and its symbol; the word it counts too when that is what is wrong.
+      const wrong = exactly.length > 0 && bound;
+      const end = wrong ? Math.max(n.to, n.from + 2) : n.noun ? Math.max(n.from + 1, n.to - 1) : n.to;
       out.push(
         shown
           .slice(n.from, end)
@@ -392,21 +164,37 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
           .replace(/^[«"“(]+|[.,;:!?…»”")]+$/g, "")
           .trim(),
       );
-    }
+    });
   };
   /** A name or a quote, word for word. */
   const verbatim = (t: string) => {
     if (!has(t)) out.push(t);
   };
-  /** What a number counts, or its short form. */
-  const counted = (t: string) => {
-    if (t && !has(t) && !(look(SHORT, t.toLowerCase()) ?? []).some(has)) out.push(t);
-  };
-  /** A value with the unit shown next to it. */
-  const amount = (value: number, unit: ReturnType<typeof unitOf>, shown: string) => {
+  /** A value with the unit shown next to it: symbol, sign and what it counts go together. */
+  const amount = (value: number, unit: Unit, shown: string, label = "") => {
     const v = value * unit.scale * (unit.negative ? -1 : 1);
-    if (values(v).length === 0) out.push(String(value));
-    else if (values(v, unit.symbol).length === 0) out.push(shown);
+    const any = numbers.filter(
+      (n) => n.value !== undefined && !n.role && Math.abs(n.value) === Math.abs(exact(v)),
+    );
+    const signed = values(v, unit.plus);
+    const exactly = signed.filter((n) => symbolOf(n, unit.symbol));
+    if (signed.length === 0) out.push(any.length > 0 && (unit.plus || unit.negative) ? shown : String(value));
+    else if (exactly.length === 0) out.push(shown);
+    else {
+      // « ×2 »: twice, not two of something.
+      if (unit.times && !exactly.some((n) => counts(n, "fois") || counts(n, "times"))) out.push(shown);
+      const [thing] = plain(unit.rest);
+      const named = thing !== undefined && !stops.has(thing) && !unit.symbol && !unit.rest.startsWith("/");
+      if (named && !exactly.some((n) => counts(n, thing))) out.push(unit.rest);
+      else if (unit.rest && !has(unit.rest) && !look(SHORT, unit.rest.toLowerCase())) {
+        // « clients par mois »: the words after what is counted.
+        const more = named ? split(unit.rest).slice(1).join(" ") : unit.rest;
+        if (more && !has(more)) out.push(unit.rest);
+      }
+      const [first] = plain(label);
+      const counted = first !== undefined && isThing(first, language) && !unit.symbol;
+      if (counted && !exactly.some((n) => counts(n, first))) out.push(label);
+    }
   };
 
   switch (c.model) {
@@ -431,11 +219,14 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
         if (!has(item.label) && !(paired && (role[k] as number) >= 0)) out.push(item.label);
         amount(item.value, unit, `${item.value} ${c.unit.trim()}`);
       });
-      counted(unit.rest);
       break;
     }
     case "ring":
-      amount(c.percent, { symbol: "%", scale: 1, negative: false, rest: "" }, `${c.percent} %`);
+      amount(
+        c.percent,
+        { symbol: "%", scale: 1, negative: false, plus: false, times: false, rest: "" },
+        `${c.percent} %`,
+      );
       text(c.label);
       break;
     case "checklist":
@@ -466,13 +257,14 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
         ...(symbol ? { symbol } : {}),
         scale: p.scale * s.scale,
         negative: p.negative,
-        rest: "",
+        plus: p.plus,
+        times: /[x×]\s*$/i.test(c.prefix) || /^\s*[x×]/i.test(c.suffix),
+        rest: s.rest,
       };
       // What is seen is the rounded value.
       const value = Number(c.value.toFixed(c.decimals));
-      amount(value, unit, `${c.prefix}${value}${c.suffix}`.trim());
-      counted(p.rest);
-      counted(s.rest);
+      amount(value, unit, `${c.prefix}${value}${c.suffix}`.trim(), c.label);
+      if (p.rest && !/^x$/i.test(p.rest) && !has(p.rest)) out.push(p.rest);
       text(c.label);
       break;
     }

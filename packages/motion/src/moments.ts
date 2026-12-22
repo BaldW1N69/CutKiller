@@ -1,18 +1,21 @@
 /**
  * The moments of speech worth a graphic, found by rules: figures, changes from one value to
  * another, lists, strong lines, and what only Claude can judge (definitions, quotes, people,
- * new subjects). A content is suggested only when the words leave no doubt; every suggestion
- * is checked against them (`unspoken`).
+ * new subjects). A figure is suggested only when its words mark a quantity (percent, money,
+ * multiplier, or the thing counted right after it) and nothing around takes it back; every
+ * suggestion is checked against the words (`unspoken`).
  */
 import {
   type ChoiceContent,
   ChoiceContentSchema,
+  type Lexicon,
   lexicon,
   type Moment,
   type MomentKind,
 } from "@cutkiller/core";
 import { isMonth, strongPhrases } from "./phrases";
-import { addedLabels, bare, numbersOfNames, type ReadNumber, readable, readNumbers, unspoken } from "./truth";
+import { bare, isYear, type ReadNumber, readable, readNumbers, trend } from "./spoken-numbers";
+import { addedLabels, unspoken } from "./truth";
 import type { SpokenWord } from "./versus";
 
 /** Pause that ends a clause (s). */
@@ -20,40 +23,30 @@ const PAUSE_S = 0.4;
 /** Longest item of a list, in words and characters. */
 const ITEM_WORDS = 5;
 const ITEM_CHARS = 40;
+/** Words of a clause looked at on each side of a figure: speech may have no punctuation. */
+const REACH = 12;
 
 /** Scores on the scale of the strong phrases (2.3 to about 7). */
 const SCORES = { chart: 6, checklist: 6, ring: 5, amount: 4, number: 3, unsure: 1 } as const;
 
 const seq = (...phrases: string[]) => phrases.map((p) => p.split(" "));
-const NEGATIONS = new Set([
-  ...["pas", "jamais", "ni", "sans", "aucun", "aucune"],
-  ...["not", "never", "isn't", "aren't", "wasn't", "weren't", "don't", "doesn't", "didn't", "without", "no"],
-]);
-/** Said before a value that is a limit, not a measure. */
+/** Said before a value that is a limit or a frequency, not a measure. */
 const BOUNDS = seq(
-  ...["moins de", "jusqu'à", "au plus", "au maximum", "maximum", "sous les", "sous"],
-  ...["less than", "fewer than", "up to", "at most", "under", "below", "maximum"],
-);
-/** A number after these names something. */
-const REFERENCES = new Set([
-  ...["numéro", "page", "chapitre", "épisode", "article", "étape", "niveau", "top", "version", "route"],
   ...[
-    "chambre",
-    "salle",
-    "number",
-    "chapter",
-    "episode",
-    "step",
-    "level",
-    "room",
-    "section",
-    "season",
-    "saison",
+    "moins de",
+    "jusqu'à",
+    "au plus",
+    "au maximum",
+    "maximum",
+    "sous les",
+    "sous",
+    "toutes les",
+    "tous les",
   ],
-]);
-/** A percentage of these is a change or a price cut, not a share of a whole. */
-const NOT_A_SHARE =
-  /^(plus|moins|more|less|hausse|baisse|réduction|remise|rabais|croissance|augmentation|marge|growth|discount)$/;
+  ...["less than", "fewer than", "up to", "at most", "under", "below", "maximum", "every"],
+);
+/** « passera », « ferait »: the French future and conditional. */
+const FUTURE = /^(?!vrai|entre).{2,}r(ai|as|a|ons|ez|ont|ais|ait|aient)$/;
 
 interface Tok {
   /** Lower case, accents kept: « d'abord ». */
@@ -72,6 +65,146 @@ const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** As said, without the punctuation around. */
 const shown = (t: string) => t.replace(/^[«"“(\s]+|[.,;:!?…—–"»”)\s]+$/g, "");
 
+type Found = Omit<Moment, "id">;
+type MomentWords = NonNullable<Lexicon["moments"]>;
+
+/** The words, cut in clauses and sentences, and the moments found so far. */
+class Speech {
+  readonly texts: string[];
+  readonly numbers: ReadNumber[];
+  readonly toks: Tok[] = [];
+  readonly found: Found[] = [];
+  private readonly tokOf = new Map<number, number>();
+
+  constructor(
+    readonly words: readonly SpokenWord[],
+    readonly lang: string,
+    readonly lex: MomentWords,
+    readonly fps: number,
+  ) {
+    this.texts = words.map((w) => w.text);
+    this.numbers = readNumbers(this.texts, lang);
+    const { toks } = this;
+    words.forEach((w, i) => {
+      const last = toks.at(-1);
+      const sign = /^[.,;:!?…—–-]+$/.test(w.text.trim());
+      if (sign && last) last.stop += w.text.trim();
+      else if (!sign)
+        toks.push({
+          b: bare(w.text),
+          i,
+          stop: /([.,;:!?…—–]+)["»”)]*$/.exec(w.text.trim())?.[1] ?? "",
+          ends: false,
+          full: false,
+        });
+    });
+    toks.forEach((t, k) => {
+      const next = toks[k + 1];
+      const pause = next
+        ? (words[next.i] as SpokenWord).fromFrame - (words[t.i] as SpokenWord).toFrame
+        : Number.POSITIVE_INFINITY;
+      t.full = /[.!?…]/.test(t.stop) || !next;
+      t.ends = t.stop !== "" || pause > PAUSE_S * fps;
+    });
+    for (let k = toks.length - 1, i = words.length; i >= 0; i--) {
+      while (k > 0 && (toks[k - 1] as Tok).i >= i) k--;
+      this.tokOf.set(i, (toks[k]?.i ?? -1) >= i ? k : toks.length);
+    }
+  }
+
+  /** Token of a word, or the one after it. */
+  tok(i: number) {
+    return this.tokOf.get(i) ?? this.toks.length;
+  }
+  b(k: number) {
+    return this.toks[k]?.b ?? "";
+  }
+  /** First word of a token. */
+  word(k: number) {
+    return this.toks[k]?.i ?? 0;
+  }
+  at(k: number, s: readonly string[]) {
+    return s.every((w, n) => this.b(k + n) === w);
+  }
+  /** First and last token (excluded) of the sentence or the clause around a token. */
+  around(k: number, end: "full" | "ends"): [number, number] {
+    let from = k;
+    let to = k;
+    while (from > 0 && !this.toks[from - 1]?.[end]) from--;
+    while (to < this.toks.length - 1 && !this.toks[to]?.[end]) to++;
+    return [from, to + 1];
+  }
+  /** Words of a range of tokens, as said, without the punctuation around. */
+  said(from: number, to: number) {
+    return shown(this.texts.slice(this.word(from), (this.toks[to - 1]?.i ?? -1) + 1).join(" "));
+  }
+  /** Length of the marker said at token `k`, 0 when there is none. */
+  marker(k: number, list: readonly string[]) {
+    for (const m of list) {
+      const s = m.replace(/,$/, "").split(" ");
+      if (this.at(k, s) && (!m.endsWith(",") || /,/.test(this.toks[k + s.length - 1]?.stop ?? "")))
+        return s.length;
+    }
+    return 0;
+  }
+
+  /** Whether token `k` denies: « ne », « jamais », « nobody », « personne (n'a) ». */
+  private denies(k: number) {
+    const w = this.b(k);
+    if (w === "personne") return !/^(une|la|cette|chaque|par|autre|seule|en)$/.test(this.b(k - 1));
+    return this.lex.denial.includes(w) || /^n'|n't$/.test(w);
+  }
+  private asked(k: number) {
+    const [, end] = this.around(k, "full");
+    return /\?/.test(this.toks[end - 1]?.stop ?? "");
+  }
+  /** Denied just before, or asked: not something to list. */
+  doubtful(k: number) {
+    const [clause] = this.around(k, "ends");
+    for (let j = Math.max(clause, k - 5); j < k; j++)
+      if (this.denies(j) || /^(sans|without|no)$/.test(this.b(j))) return true;
+    return this.asked(k);
+  }
+  /**
+   * The token that takes back the figure at token `k`: its clause denies it, or it is a wish,
+   * a future, a supposition; -1 when it is asked, undefined when nothing does.
+   */
+  rejection(k: number): number | undefined {
+    // « … dans la salle, mais personne n'a acheté »
+    const stops = (j: number) => (this.toks[j]?.stop ?? "") !== "" || /^(mais|but)$/.test(this.b(j + 1));
+    for (let j = k - 1; j >= Math.max(0, k - REACH) && !stops(j); j--) {
+      const w = this.b(j).replace(/^(l|d|qu)'/, "");
+      if (this.denies(j) || /^(sans|without|no)$/.test(w) || this.lex.unreal.includes(w)) return j;
+      if (this.lang === "fr" ? FUTURE.test(w) : /'(ll|d)$/.test(w)) return j;
+    }
+    for (let j = k; j < Math.min(this.toks.length, k + REACH); j++) {
+      if (this.denies(j)) return j;
+      if (stops(j)) break;
+    }
+    return this.asked(k) ? -1 : undefined;
+  }
+
+  add(
+    kind: MomentKind,
+    wordFrom: number,
+    wordTo: number,
+    score: number,
+    suggestion?: ChoiceContent,
+  ): boolean {
+    const checked = suggestion ? ChoiceContentSchema.safeParse(suggestion) : undefined;
+    const ok =
+      checked?.success && unspoken(checked.data, this.words.slice(wordFrom, wordTo), this.lang).length === 0;
+    this.found.push({
+      kind,
+      wordFrom,
+      wordTo,
+      score: suggestion && !ok ? SCORES.unsure : score,
+      ...(ok ? { suggestion: checked.data } : {}),
+    });
+    return ok ?? false;
+  }
+}
+
 /** Moments in the words, in time order; they may overlap (the caller picks). */
 export function findMoments(
   words: readonly SpokenWord[],
@@ -81,266 +214,213 @@ export function findMoments(
   const lang = language === undefined ? undefined : readable(language)[0];
   const lex = lang ? lexicon(lang).moments : undefined;
   if (!lang || !lex || words.length === 0) return [];
-  const texts = words.map((w) => w.text);
-  const numbers = readNumbers(texts, lang);
-  const stopWords = new Set(lexicon(lang).stopWords.map((w) => w.toLowerCase()));
+  const s = new Speech(words, lang, lex, fps);
+  figures(s, changes(s));
+  const listed = orderedLists(s);
+  announcedLists(s, listed);
+  strongLines(s);
+  markers(s);
+  people(s);
+  return s.found
+    .sort((x, y) => x.wordFrom - y.wordFrom || x.wordTo - y.wordTo || (x.kind < y.kind ? -1 : 1))
+    .map((m, n) => ({ id: `moment-${String(n + 1).padStart(3, "0")}`, ...m }));
+}
 
-  const toks: Tok[] = [];
-  words.forEach((w, i) => {
-    const last = toks.at(-1);
-    const sign = /^[.,;:!?…—–-]+$/.test(w.text.trim());
-    if (sign && last) last.stop += w.text.trim();
-    else if (!sign)
-      toks.push({
-        b: bare(w.text),
-        i,
-        stop: /([.,;:!?…—–]+)["»”)]*$/.exec(w.text.trim())?.[1] ?? "",
-        ends: false,
-        full: false,
-      });
-  });
-  toks.forEach((t, k) => {
-    const next = toks[k + 1];
-    const pause = next
-      ? (words[next.i] as SpokenWord).fromFrame - (words[t.i] as SpokenWord).toFrame
-      : Number.POSITIVE_INFINITY;
-    t.full = /[.!?…]/.test(t.stop) || !next;
-    t.ends = t.stop !== "" || pause > PAUSE_S * fps;
-  });
-  /** Token of a word, or the one after it. */
-  const tokOf = new Map<number, number>();
-  for (let k = toks.length - 1, i = words.length; i >= 0; i--) {
-    while (k > 0 && (toks[k - 1] as Tok).i >= i) k--;
-    tokOf.set(i, (toks[k]?.i ?? -1) >= i ? k : toks.length);
+type Range = [number, number];
+const inside = (ranges: readonly Range[], i: number) => ranges.some(([from, to]) => i >= from && i < to);
+/** Whether the words around the number say what it measures. */
+const isQuantity = (n: ReadNumber) => n.symbol !== undefined || n.noun !== undefined || n.multiplied;
+
+// ── Changes ──────────────────────────────────────────────────────────────────────────────
+/** « on est passés de 20 % à 65 % »: the word ranges drawn. */
+function changes(s: Speech): Range[] {
+  const told: Range[] = [];
+  for (const x of s.numbers) {
+    if (inside(told, x.from)) continue;
+    const change = changeFrom(s, x);
+    if (!change) continue;
+    const { y, wordFrom, wordTo, labels, sure } = change;
+    const content: ChoiceContent | undefined =
+      sure && x.value !== undefined && y.value !== undefined
+        ? {
+            model: "chart",
+            kind: "bars",
+            items: [
+              { label: labels[0], value: x.value },
+              { label: labels[1], value: y.value },
+            ],
+            unit: y.symbol ?? y.noun ?? "",
+            emphasize: 1,
+          }
+        : undefined;
+    if (s.add("series", wordFrom, wordTo, content ? SCORES.chart : SCORES.unsure, content))
+      told.push([x.from, wordTo]);
   }
-  const tok = (i: number) => tokOf.get(i) ?? toks.length;
-  const b = (k: number) => toks[k]?.b ?? "";
-  const starts = (k: number) => k === 0 || (toks[k - 1]?.ends ?? false);
-  const at = (k: number, s: readonly string[]) => s.every((w, n) => b(k + n) === w);
-  /** First and last token (excluded) of the sentence or the clause around a token. */
-  const around = (k: number, end: "full" | "ends"): [number, number] => {
-    let from = k;
-    let to = k;
-    while (from > 0 && !toks[from - 1]?.[end]) from--;
-    while (to < toks.length - 1 && !toks[to]?.[end]) to++;
-    return [from, to + 1];
+  return told;
+}
+
+/** « de 20 % (en 2019) à 65 % (en 2021) », and whether the words around say it is a change. */
+function changeFrom(s: Speech, x: ReadNumber) {
+  const { numbers } = s;
+  const k = s.tok(x.from);
+  if (!/^(de|from)$/.test(s.b(k - 1))) return undefined;
+  const year = (i: number) => {
+    const n = /^(en|in)$/.test(s.b(s.tok(i))) && numbers.find((m) => m.from === i + 1);
+    return n && isYear(n) ? n : undefined;
   };
-  /** Words of a range of tokens, as said, without the punctuation around. */
-  const said = (from: number, to: number) =>
-    shown(texts.slice(toks[from]?.i ?? 0, (toks[to - 1]?.i ?? -1) + 1).join(" "));
-
-  const found: Omit<Moment, "id">[] = [];
-  /** Word ranges already told by a chart. */
-  const told: [number, number][] = [];
-  const add = (
-    kind: MomentKind,
-    wordFrom: number,
-    wordTo: number,
-    score: number,
-    suggestion?: ChoiceContent,
-  ): boolean => {
-    const checked = suggestion ? ChoiceContentSchema.safeParse(suggestion) : undefined;
-    const ok = checked?.success && unspoken(checked.data, words.slice(wordFrom, wordTo), lang).length === 0;
-    found.push({
-      kind,
-      wordFrom,
-      wordTo,
-      score: suggestion && !ok ? SCORES.unsure : score,
-      ...(ok ? { suggestion: checked.data } : {}),
-    });
-    return ok ?? false;
+  const y0 = year(x.to);
+  const link = y0?.to ?? x.to;
+  if (!/^(à|to)$/.test(s.b(s.tok(link)))) return undefined;
+  const y = numbers.find((n) => n.from === link + 1);
+  if (!y || isYear(y) || x.symbol !== y.symbol || x.noun !== y.noun) return undefined;
+  const y1 = year(y.to);
+  const [from] = s.around(k, "ends");
+  const [first, last] = s.around(k, "full");
+  // Right before (« went from »), or with one adverb between (« went up from »).
+  const by = /^(up|down|back|vite|.+ment|.+ly)$/.test(s.b(k - 2)) ? k - 3 : k - 2;
+  const verb = by >= from && s.lex.change.includes(s.b(by));
+  // « il a passé de 20 à 30 minutes » is time spent; « monté de 20 à 30 % », by how much.
+  const spent = /^passé/.test(s.b(by)) && /(^|')(ai|as|a|avons|avez|ont|avait|avaient)$/.test(s.b(by - 1));
+  const byHowMuch = s.lang === "fr" && x.shared && !/^(pass|évolu)/.test(s.b(by));
+  // « … à 65 % puis à 80 % »: two bars would leave one value out.
+  const others = numbers.some(
+    (n) =>
+      n !== x &&
+      n !== y &&
+      s.tok(n.from) >= first &&
+      s.tok(n.from) < last &&
+      (n.value === undefined || (!isYear(n) && n.symbol === y.symbol && n.noun === y.noun)),
+  );
+  return {
+    y,
+    wordFrom: s.word(Math.max(from, k - 4)),
+    wordTo: y1?.to ?? y.to,
+    labels: (y0 && y1 ? [String(y0.value), String(y1.value)] : (addedLabels(s.lang) ?? ["", ""])) as [
+      string,
+      string,
+    ],
+    sure:
+      verb &&
+      !spent &&
+      !byHowMuch &&
+      !others &&
+      isQuantity(y) &&
+      !x.role &&
+      !y.role &&
+      s.rejection(k) === undefined,
   };
+}
 
-  // ── Figures ────────────────────────────────────────────────────────────────────────────
-  const isYear = (n: ReadNumber) =>
-    !n.symbol &&
-    !n.noun &&
-    !n.scaled &&
-    Number.isInteger(n.value) &&
-    (n.value as number) >= 1900 &&
-    (n.value as number) <= 2100;
-  /** Denied, asked or left as a limit: not a fact to show. */
-  const doubtful = (k: number) => {
-    const [clause] = around(k, "ends");
-    const [, end] = around(k, "full");
-    for (let j = Math.max(clause, k - 5); j < k; j++) if (NEGATIONS.has(b(j))) return true;
-    return /\?/.test(toks[end - 1]?.stop ?? "");
-  };
-
-  numbers.forEach((x) => {
-    const value = x.value;
-    if (value === undefined || told.some(([from, to]) => x.from >= from && x.from < to)) return;
-    const k = tok(x.from);
-    const change = changeFrom(x);
-    if (!change) return;
-    const { y, wordFrom, labels, sure } = change;
-    const unit = x.symbol ?? x.noun ?? "";
-    const content: ChoiceContent = {
-      model: "chart",
-      kind: "bars",
-      items: [
-        { label: labels[0], value },
-        { label: labels[1], value: y.value as number },
-      ],
-      unit,
-      emphasize: 1,
-    };
-    const ok = sure && !doubtful(k);
-    if (add("series", wordFrom, change.wordTo, ok ? SCORES.chart : SCORES.unsure, ok ? content : undefined))
-      told.push([x.from, change.wordTo]);
-  });
-
-  /** « de 20 % (en 2019) à 65 % (en 2021) », and whether the words before say it is a change. */
-  function changeFrom(x: ReadNumber) {
-    const k = tok(x.from);
-    if (!/^(de|from)$/.test(b(k - 1))) return undefined;
-    const year = (i: number) => {
-      const n = /^(en|in)$/.test(b(tok(i))) && numbers.find((m) => m.from === i + 1);
-      return n && isYear(n) ? n : undefined;
-    };
-    const y0 = year(x.to);
-    const link = y0?.to ?? x.to;
-    if (!/^(à|to)$/.test(b(tok(link)))) return undefined;
-    const y = numbers.find((n) => n.from === link + 1);
-    if (!y || y.value === undefined || isYear(y)) return undefined;
-    if (x.symbol !== y.symbol || x.noun !== y.noun) return undefined;
-    const y1 = year(y.to);
-    const [from] = around(k, "ends");
-    const [first, last] = around(k, "full");
-    // Right before (« went from »), or with one adverb between (« went up from »).
-    const by = /^(up|down|back|vite|.+ment|.+ly)$/.test(b(k - 2)) ? k - 3 : k - 2;
-    const verb = by >= from && (lex as NonNullable<typeof lex>).change.includes(b(by));
-    // « … à 65 % puis à 80 % »: two bars would leave one value out.
-    const others = numbers.some(
-      (n) =>
-        n !== x &&
-        n !== y &&
-        tok(n.from) >= first &&
-        tok(n.from) < last &&
-        (n.value === undefined || (!isYear(n) && n.symbol === y.symbol && n.noun === y.noun)),
-    );
-    const labels =
-      y0 && y1 ? [String(y0.value), String(y1.value)] : [...(addedLabels(lang as string) ?? ["", ""])];
-    return {
-      y,
-      wordFrom: toks[Math.max(from, k - 4)]?.i ?? x.from,
-      wordTo: y1?.to ?? y.to,
-      labels: labels as [string, string],
-      sure: verb && !others,
-    };
-  }
-
-  const named = numbersOfNames(words);
+// ── Figures ──────────────────────────────────────────────────────────────────────────────
+/** One value: a ring for a share of a whole, a counter for an amount. */
+function figures(s: Speech, told: readonly Range[]) {
   const worth: ReadNumber[] = [];
-  for (const n of numbers) {
+  for (const n of s.numbers) {
     const { value } = n;
-    if (value === undefined || isYear(n) || Math.abs(value) > 1e12) continue;
-    if (told.some(([from, to]) => n.from >= from && n.from < to)) continue;
-    const k = tok(n.from);
-    const prev = b(k - 1);
-    const next = b(tok(n.to));
-    const measured = n.symbol !== undefined || n.scaled;
-    if (!measured && (value < 10 || named(n.from))) continue;
-    // A date, a time of day, the number of a page: nothing is counted.
-    if (!measured && (isMonth(next, lang) || isMonth(prev, lang) || REFERENCES.has(prev))) continue;
-    if (
-      !measured &&
-      (/^(o'clock|am|pm|a\.m|p\.m)$/.test(next) || (/^heures?$/.test(n.noun ?? "") && prev === "à"))
-    )
-      continue;
+    if (value === undefined || isYear(n) || Math.abs(value) > 1e12 || inside(told, n.from)) continue;
+    // A ratio is worth a look; a time, a date or the number of a name is not.
+    if (n.role && n.role !== "ratio") continue;
+    const measured = n.symbol !== undefined || n.multiplied || n.grouped;
+    if (!measured && value < 10 && n.role !== "ratio") continue;
     worth.push(n);
-    const limit = BOUNDS.some((s) => at(k - s.length, s));
     const kind = n.symbol === "%" ? "percent" : "number";
-    if (n.range || limit || n.decimals > 3 || doubtful(k)) {
-      add(kind, n.from, n.to, SCORES.unsure);
+    const k = s.tok(n.from);
+    const limit = BOUNDS.some((p) => s.at(k - p.length, p));
+    if (!isQuantity(n) || n.role || n.range || limit || n.decimals > 3 || s.rejection(k) !== undefined) {
+      s.add(kind, n.from, n.to, SCORES.unsure);
       continue;
     }
-    // « 80 % des gens »: a share of a whole; « une hausse de 80 % des ventes » is not one.
-    const before = b(k - 2);
-    const grown = /^(de|d'|by)$/.test(prev) && !/^(près|plus|autour)$/.test(before);
-    const e = tok(n.to);
-    const share =
-      n.symbol === "%" &&
-      value >= 0 &&
-      value <= 100 &&
-      !(toks[e - 1]?.ends ?? true) &&
-      !grown &&
-      /^(de|du|des|of|d'.+)$/.test(next) &&
-      !NOT_A_SHARE.test(b(e + 1)) &&
-      !NOT_A_SHARE.test(next.replace(/^d'/, ""));
-    if (share) {
-      const [, end] = around(e, "ends");
-      const label = said(e, end);
-      const whole =
-        !stopWords.has(b(end - 1)) &&
-        end - e <= 6 &&
-        label.length <= 40 &&
-        !numbers.some((m) => m.from >= n.to && tok(m.from) < end);
-      add("percent", n.from, n.to, SCORES.ring, {
-        model: "ring",
-        percent: value,
-        ...(whole ? { label } : {}),
-      });
-      continue;
-    }
-    const label = n.noun ? shown(texts[n.to - 1] ?? "") : "";
-    add(kind, n.from, n.to, measured ? SCORES.amount : SCORES.number, {
-      model: "number",
-      value,
-      decimals: n.decimals,
-      prefix: n.symbol === "$" || n.symbol === "£" ? n.symbol : "",
-      suffix: n.symbol === "%" ? "%" : n.symbol === "€" ? " €" : "",
-      ...(label ? { label } : {}),
-    });
+    const content = ring(s, n) ?? counter(s, n);
+    s.add(
+      kind,
+      n.from,
+      n.to,
+      content.model === "ring" ? SCORES.ring : measured ? SCORES.amount : SCORES.number,
+      content,
+    );
   }
 
   // Several values of one kind in a sentence: Claude may see what they compare.
   for (let i = 0; i < worth.length; i++) {
     const n = worth[i] as ReadNumber;
-    const [, end] = around(tok(n.from), "full");
+    const [, end] = s.around(s.tok(n.from), "full");
     let j = i;
     const alike = (m: ReadNumber | undefined) =>
-      m && tok(m.from) < end && m.symbol === n.symbol && m.noun === n.noun && (n.symbol || n.noun);
+      m && s.tok(m.from) < end && m.symbol === n.symbol && m.noun === n.noun && (n.symbol || n.noun);
     while (alike(worth[j + 1])) j++;
-    if (j > i) add("series", n.from, (worth[j] as ReadNumber).to, 2);
+    if (j > i) s.add("series", n.from, (worth[j] as ReadNumber).to, 2);
     i = j;
   }
+}
 
-  // ── Lists ──────────────────────────────────────────────────────────────────────────────
-  /** Length of the marker said at token `k`, 0 when there is none. */
-  const marker = (k: number, list: readonly string[]) => {
-    for (const m of list) {
-      const s = m.replace(/,$/, "").split(" ");
-      if (at(k, s) && (!m.endsWith(",") || /,/.test(toks[k + s.length - 1]?.stop ?? ""))) return s.length;
-    }
-    return 0;
-  };
-  const isJoin = (k: number) => /^(et|and)$/.test(b(k));
-  const item = (from: number, to: number) => {
-    const text = said(from, to);
-    return to > from && to - from <= ITEM_WORDS && text.length <= ITEM_CHARS && text !== ""
-      ? capital(text)
-      : undefined;
-  };
-  const checklist = (from: number, to: number, items: readonly (string | undefined)[]) => {
-    const whole = items.filter((t): t is string => t !== undefined);
-    const k = tok(from);
-    const sure = whole.length === items.length && items.length <= 5 && !doubtful(k);
-    add(
-      "enumeration",
-      from,
-      to,
-      sure ? SCORES.checklist : 2,
-      sure ? { model: "checklist", items: whole } : undefined,
-    );
-  };
+/** « 80 % des gens »: a share of a whole. A gain, a loss, a margin or a rate is not one. */
+function ring(s: Speech, n: ReadNumber): ChoiceContent | undefined {
+  const value = n.value as number;
+  if (n.symbol !== "%" || value < 0 || value > 100 || n.plus || trend(s.texts, n, s.lang)) return undefined;
+  const k = s.tok(n.from);
+  const e = s.tok(n.to);
+  // « une hausse de 80 % des ventes », not « près de 80 % des gens »
+  if (/^(de|d'|by)$/.test(s.b(k - 1)) && !/^(près|plus|autour)$/.test(s.b(k - 2))) return undefined;
+  if ((s.toks[e - 1]?.ends ?? true) || !/^(de|du|des|of|d'.+)$/.test(s.b(e))) return undefined;
+  if (/^(marge|margin)$/.test(s.b(e + 1))) return undefined;
+  const [, end] = s.around(e, "ends");
+  const label = s.said(e, end);
+  const stops = lexicon(s.lang).stopWords.map((w) => w.toLowerCase());
+  const whole =
+    !stops.includes(s.b(end - 1)) &&
+    end - e <= 6 &&
+    label.length <= 40 &&
+    !s.numbers.some((m) => m.from >= n.to && s.tok(m.from) < end);
+  return { model: "ring", percent: value, ...(whole ? { label } : {}) };
+}
 
-  // « d'abord filmer, ensuite monter, enfin publier »
-  const listed: [number, number][] = [];
-  for (let k = 0; k < toks.length; k++) {
-    let size = marker(k, lex.first);
+function counter(s: Speech, n: ReadNumber): ChoiceContent {
+  const label = n.noun ? shown(s.texts[n.to - 1] ?? "").replace(/^d['’]/i, "") : "";
+  const money = n.symbol === "$" || n.symbol === "£" ? n.symbol : "";
+  return {
+    model: "number",
+    value: n.value as number,
+    decimals: n.decimals,
+    prefix: `${n.plus ? "+" : ""}${money}`,
+    suffix: n.symbol === "%" ? "%" : n.symbol === "€" ? " €" : "",
+    ...(label ? { label } : {}),
+  };
+}
+
+// ── Lists ────────────────────────────────────────────────────────────────────────────────
+const isJoin = (s: Speech, k: number) => /^(et|and)$/.test(s.b(k));
+
+function listItem(s: Speech, from: number, to: number): string | undefined {
+  const text = s.said(from, to);
+  return to > from && to - from <= ITEM_WORDS && text.length <= ITEM_CHARS && text !== ""
+    ? capital(text)
+    : undefined;
+}
+
+function checklist(s: Speech, from: number, to: number, items: readonly (string | undefined)[]) {
+  const whole = items.filter((t): t is string => t !== undefined);
+  const sure = whole.length === items.length && items.length <= 5 && !s.doubtful(s.tok(from));
+  s.add(
+    "enumeration",
+    from,
+    to,
+    sure ? SCORES.checklist : 2,
+    sure ? { model: "checklist", items: whole } : undefined,
+  );
+}
+
+/** « d'abord filmer, ensuite monter, enfin publier »: the word ranges listed. */
+function orderedLists(s: Speech): Range[] {
+  const listed: Range[] = [];
+  for (let k = 0; k < s.toks.length; k++) {
+    let size = s.marker(k, s.lex.first);
     // « the first video », « at first »
-    if (size === 0 || (!starts(k) && /^(the|my|our|your|his|her|their|its|this|a|at|very)$/.test(b(k - 1))))
+    if (
+      size === 0 ||
+      (k > 0 &&
+        !s.toks[k - 1]?.ends &&
+        /^(the|my|our|your|his|her|their|its|this|a|at|very)$/.test(s.b(k - 1)))
+    )
       continue;
     const from = k;
     const items: (string | undefined)[] = [];
@@ -350,119 +430,163 @@ export function findMoments(
       const start = j + size;
       let end = start;
       const follows = (e: number) => {
-        const e1 = isJoin(e) ? e + 1 : e;
-        const next = marker(e1, lex.next);
-        const last = next > 0 ? 0 : marker(e1, lex.last);
+        const e1 = isJoin(s, e) ? e + 1 : e;
+        const next = s.marker(e1, s.lex.next);
+        const last = next > 0 ? 0 : s.marker(e1, s.lex.last);
         return next + last > 0 ? { at: e1, size: next + last, last: last > 0 } : undefined;
       };
-      while (end < toks.length && !(end > start && follows(end))) {
+      while (end < s.toks.length && !(end > start && follows(end))) {
         end++;
-        if (toks[end - 1]?.ends) break;
+        if (s.toks[end - 1]?.ends) break;
       }
-      items.push(item(start, end));
+      items.push(listItem(s, start, end));
       j = end;
-      const next: ReturnType<typeof follows> = done || end >= toks.length ? undefined : follows(end);
+      const next: ReturnType<typeof follows> = done || end >= s.toks.length ? undefined : follows(end);
       if (!next) break;
       ({ at: j, size, last: done } = next);
     }
     if (items.length < 2) continue;
-    const range: [number, number] = [toks[from]?.i ?? 0, (toks[j - 1]?.i ?? 0) + 1];
+    const range: [number, number] = [s.toks[from]?.i ?? 0, (s.toks[j - 1]?.i ?? 0) + 1];
     listed.push(range);
     // Two steps and no last one (« first you film, then you go »): maybe just a story.
-    checklist(...range, done || items.length > 2 ? items : [undefined]);
+    checklist(s, ...range, done || items.length > 2 ? items : [undefined]);
     k = j - 1;
   }
+  return listed;
+}
 
-  // « three things: price, speed and trust »
-  for (const n of numbers) {
+/** « three things: price, speed and trust » */
+function announcedLists(s: Speech, listed: readonly Range[]) {
+  for (const n of s.numbers) {
     if (!Number.isInteger(n.value) || (n.value as number) < 2 || (n.value as number) > 5) continue;
-    if (n.symbol || n.range || listed.some(([from, to]) => n.from >= from && n.from < to)) continue;
-    const k = tok(n.from);
-    // Up to 3 words name what is listed.
+    if (n.symbol || n.range || inside(listed, n.from)) continue;
+    const k = s.tok(n.from);
+    // Up to 3 s.words name what is listed.
     const h = [k + 1, k + 2, k + 3].find(
-      (j) => toks[j - 1] && toks[j] && !toks[j - 1]?.stop && toks[j]?.stop,
+      (j) => s.toks[j - 1] && s.toks[j] && !s.toks[j - 1]?.stop && s.toks[j]?.stop,
     );
     if (h === undefined) continue;
-    const stop = toks[h]?.stop ?? "";
-    if (!stop.includes(":") && !(lex.listed.includes(b(h)) && /^[,.—–]$/.test(stop))) continue;
-    if (!toks[h + 1]) continue;
-    const [, end] = around(h + 1, "full");
+    const stop = s.toks[h]?.stop ?? "";
+    if (!stop.includes(":") && !(s.lex.listed.includes(s.b(h)) && /^[,.—–]$/.test(stop))) continue;
+    if (!s.toks[h + 1]) continue;
+    const [, end] = s.around(h + 1, "full");
     const parts: [number, number][] = [];
-    for (let s = h + 1, e = s; e < end; e++)
-      if (e === end - 1 || /[,;]/.test(toks[e]?.stop ?? "")) {
-        parts.push([s, e + 1]);
-        s = e + 1;
+    for (let a = h + 1, e = a; e < end; e++)
+      if (e === end - 1 || /[,;]/.test(s.toks[e]?.stop ?? "")) {
+        parts.push([a, e + 1]);
+        a = e + 1;
       }
     const last = parts.at(-1);
-    if (last && isJoin(last[0])) last[0]++;
+    if (last && isJoin(s, last[0])) last[0]++;
     else if (last && parts.length === (n.value as number) - 1) {
-      const joins = toks.map((_, j) => j).filter((j) => j > last[0] && j < last[1] - 1 && isJoin(j));
+      const joins = s.toks.map((_, j) => j).filter((j) => j > last[0] && j < last[1] - 1 && isJoin(s, j));
       const j = joins[0];
       if (j !== undefined && joins.length === 1) parts.splice(-1, 1, [last[0], j], [j + 1, last[1]]);
     }
     if (parts.length < 2) continue;
-    const size = parts.map(([s, e]) => e - s);
+    const size = parts.map(([a, e]) => e - a);
     // « … and trust matter most »: the sentence goes on after the last item.
     const runsOn = (size.at(-1) as number) > Math.max(...size.slice(0, -1)) + 1;
-    const markers = parts.some(([s]) => marker(s, [...lex.first, ...lex.next, ...lex.last]) > 0);
+    const markers = parts.some(([a]) => s.marker(a, [...s.lex.first, ...s.lex.next, ...s.lex.last]) > 0);
     const whole = parts.length === n.value && !runsOn && !markers;
-    checklist(n.from, (toks[end - 1]?.i ?? 0) + 1, whole ? parts.map(([s, e]) => item(s, e)) : [undefined]);
+    checklist(
+      s,
+      n.from,
+      (s.toks[end - 1]?.i ?? 0) + 1,
+      whole ? parts.map(([a, e]) => listItem(s, a, e)) : [undefined],
+    );
   }
+}
 
-  // ── Strong lines ───────────────────────────────────────────────────────────────────────
-  for (const p of strongPhrases(words, lang, fps)) {
-    const from = words.findIndex((w) => w.fromFrame >= p.fromFrame);
+// ── Strong lines ─────────────────────────────────────────────────────────────────────────
+/** The strong phrases as they are; no suggestion when the cut makes a figure untrue. */
+function strongLines(s: Speech) {
+  for (const p of strongPhrases(s.words, s.lang, s.fps)) {
+    const from = s.words.findIndex((w) => w.fromFrame >= p.fromFrame);
     let to = from;
-    while (to < words.length && (words[to] as SpokenWord).toFrame <= p.endFrame) to++;
+    while (to < s.words.length && (s.words[to] as SpokenWord).toFrame <= p.endFrame) to++;
     if (from < 0 || to <= from) continue;
     const text = p.words.map((w) =>
-      w.count !== undefined && lang === "fr" ? w.text.replace(".", ",") : w.text,
+      w.count !== undefined && s.lang === "fr" ? w.text.replace(".", ",") : w.text,
     );
-    const emphasis = text.slice(...p.key).join(" ");
-    add("strong-line", from, to, p.score, {
+    // The recognition may cut a decimal: « 1 ,5 million ».
+    const joined = (t: string[]) => t.join(" ").replace(/(\d) (?=[.,]\d)/g, "$1");
+    const emphasis = joined(text.slice(...p.key));
+    if (!holds(s, from, to)) {
+      s.add("strong-line", from, to, p.score);
+      continue;
+    }
+    s.add("strong-line", from, to, p.score, {
       model: "phrase",
-      text: text.join(" "),
+      text: joined(text),
       ...(emphasis && emphasis.length <= 40 ? { emphasis } : {}),
     });
   }
+}
 
-  // ── For Claude to judge ────────────────────────────────────────────────────────────────
+/** Whether words `from` to `to` hold each of their numbers whole, with what gives it its sense. */
+function holds(s: Speech, from: number, to: number): boolean {
+  return s.numbers.every((n, i) => {
+    if (n.to <= from || n.from >= to) return true;
+    if (n.from < from || n.to > to) return false;
+    // « iPhone | 15 », « one in | 20 people »
+    if (
+      n.from === from &&
+      (n.role === "name" || (n.role === "ratio" && /^(sur|in|of)$/.test(bare(s.texts[from - 1] ?? ""))))
+    )
+      return false;
+    // « 8 personnes | sur 10 », « 20 | à 30 % »
+    const partner = (m: ReadNumber | undefined) =>
+      m !== undefined &&
+      ((n.role === "ratio" && m.role === "ratio") || (n.range && m.range)) &&
+      Math.min(Math.abs(m.from - n.to), Math.abs(n.from - m.to)) <= 3;
+    if ([s.numbers[i - 1], s.numbers[i + 1]].some((m) => partner(m) && m && (m.from < from || m.to > to)))
+      return false;
+    const by = s.rejection(s.tok(n.from));
+    return by === undefined || by < 0 || (s.word(by) >= from && s.word(by) < to);
+  });
+}
+
+// ── For Claude to judge ──────────────────────────────────────────────────────────────────
+/** Definitions, quotes and new subjects, by what announces them. */
+function markers(s: Speech) {
   for (const [kind, list, score] of [
-    ["definition", lex.definition, 2],
-    ["quote", lex.quotation, 2],
-    ["topic", lex.topic, 1.5],
+    ["definition", s.lex.definition, 2],
+    ["quote", s.lex.quotation, 2],
+    ["topic", s.lex.topic, 1.5],
   ] as const)
-    for (let k = 0; k < toks.length; k++) {
-      if (marker(k, list) === 0) continue;
-      const [from, to] = around(k, "full");
+    for (let k = 0; k < s.toks.length; k++) {
+      if (s.marker(k, list) === 0) continue;
+      const [from, to] = s.around(k, "full");
       // Speech without punctuation is one long sentence: only what is near the marker.
       const [f, t] = [Math.max(from, k - 12), Math.min(to, k + 25)];
-      add(kind, toks[f]?.i ?? 0, (toks[t - 1]?.i ?? 0) + 1, score);
+      s.add(kind, s.toks[f]?.i ?? 0, (s.toks[t - 1]?.i ?? 0) + 1, score);
       k = to - 1;
     }
+}
 
-  // A name of two or three words, the first time it is said.
-  const cased = words.some((w) => /^[^\p{L}]*\p{Ll}/u.test(w.text));
+/** A name of two or three words, the first time it is said. */
+function people(s: Speech) {
+  const stopWords = lexicon(s.lang).stopWords.map((w) => w.toLowerCase());
+  // A name of two or three s.words, the first time it is said.
+  const cased = s.words.some((w) => /^[^\p{L}]*\p{Ll}/u.test(w.text));
   const seen = new Set<string>();
   const name = (k: number) =>
-    /^["«“(]?\p{Lu}[\p{Ll}\p{M}]+([-'’]\p{L}+)*[^\p{L}]*$/u.test(texts[toks[k]?.i ?? -1] ?? "") &&
-    !stopWords.has(b(k)) &&
-    !isMonth(b(k), lang);
-  for (let k = 0; cased && k < toks.length; k++) {
+    /^["«“(]?\p{Lu}[\p{Ll}\p{M}]+([-'’]\p{L}+)*[^\p{L}]*$/u.test(s.texts[s.toks[k]?.i ?? -1] ?? "") &&
+    !stopWords.includes(s.b(k)) &&
+    !isMonth(s.b(k), s.lang);
+  for (let k = 0; cased && k < s.toks.length; k++) {
     if (!name(k)) continue;
     let e = k + 1;
-    while (e < toks.length && e - k < 3 && !toks[e - 1]?.ends && name(e)) e++;
+    while (e < s.toks.length && e - k < 3 && !s.toks[e - 1]?.ends && name(e)) e++;
     if (e - k >= 2) {
-      const who = said(k, e)
+      const who = s
+        .said(k, e)
         .toLowerCase()
         .replace(/['’]s$/, "");
-      if (!seen.has(who)) add("person", toks[k]?.i ?? 0, (toks[e - 1]?.i ?? 0) + 1, 1.5);
+      if (!seen.has(who)) s.add("person", s.toks[k]?.i ?? 0, (s.toks[e - 1]?.i ?? 0) + 1, 1.5);
       seen.add(who);
     }
     k = e - 1;
   }
-
-  return found
-    .sort((x, y) => x.wordFrom - y.wordFrom || x.wordTo - y.wordTo || (x.kind < y.kind ? -1 : 1))
-    .map((m, n) => ({ id: `moment-${String(n + 1).padStart(3, "0")}`, ...m }));
 }
