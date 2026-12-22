@@ -58,9 +58,10 @@ function steadySamples(edl: Edl, subjects: Subjects): SteadySample[] {
     const half = Math.ceil(t.durationFrames / 2) + 1;
     return [t.atFrame - half, t.atFrame + half] as const;
   });
-  // A picture over the shot (cutaway or card) or an « A vs B » screen hides the face on purpose.
+  // A picture over the shot (cutaway or card), an « A vs B » screen or a title hides the face on purpose.
   for (const g of edl.graphics)
-    if (g.type === "image" || g.type === "versus") busy.push([g.fromFrame - 1, g.toFrame + 1] as const);
+    if (g.type === "image" || g.type === "versus" || g.type === "title")
+      busy.push([g.fromFrame - 1, g.toFrame + 1] as const);
   const out: SteadySample[] = [];
   for (const s of subjects.samples) {
     const frame = Math.round(s.t * fps);

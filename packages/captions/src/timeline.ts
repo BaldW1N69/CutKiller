@@ -55,6 +55,8 @@ function entryState(entry: Entry | undefined, dt: number, fps: number): CaptionS
 export class CaptionTimeline {
   readonly placed: PlacedCaption[];
   private readonly fps: number;
+  /** Spans where a `title` graphic shows the words itself: no caption under it. */
+  private readonly hidden: readonly (readonly [number, number])[];
   /** Rasterised caption (outline, shadow, text) per active word, for the caption on screen. */
   private cache: { caption?: PlacedCaption; bitmaps: Map<number, { canvas: Canvas; x: number; y: number }> } =
     { bitmaps: new Map() };
@@ -62,6 +64,7 @@ export class CaptionTimeline {
   constructor(edl: Edl, presets: PresetResolver) {
     const fps = edl.output.fps;
     this.fps = fps;
+    this.hidden = edl.graphics.filter((g) => g.type === "title").map((g) => [g.fromFrame, g.toFrame]);
     const styles = new Map<string, CaptionStyle>();
     const entries = new Map<string, Entry>();
     this.placed = edl.captions.map((caption) => {
@@ -90,8 +93,14 @@ export class CaptionTimeline {
     });
   }
 
+  /** Whether the captions step aside at frame f (animated typography says the words). */
+  hiddenAt(f: number): boolean {
+    return this.hidden.some(([a, b]) => f >= a && f < b);
+  }
+
   /** Caption visible at frame f. */
   at(f: number): PlacedCaption | undefined {
+    if (this.hiddenAt(f)) return undefined;
     let lo = 0;
     let hi = this.placed.length - 1;
     while (lo <= hi) {

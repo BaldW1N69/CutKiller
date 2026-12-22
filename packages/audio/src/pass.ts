@@ -149,9 +149,9 @@ export const audioPass: Pass = {
     // Graphics: a counter lands on its final value, a word pops in.
     const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
     for (const g of edl.graphics) {
-      // A picture or a half of an « A vs B » screen sweeps in: its own sound (a whoosh), else
-      // the graphics one; the second half of a versus has its own whoosh, on its word.
-      const sweep = g.type === "image" || g.type === "versus";
+      // A picture, a title or a half of an « A vs B » screen sweeps in: its own sound (a whoosh),
+      // else the graphics one; the second half of a versus has its own whoosh, on its word.
+      const sweep = g.type === "image" || g.type === "versus" || g.type === "title";
       const ref = sweep ? (sweeps[0] ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {

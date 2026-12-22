@@ -192,6 +192,7 @@ export function cleanup(
     Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "…";
   const label = {
     opening: tr("small talk at the opening", "politesses d'ouverture"),
+    "false-start": tr("abandoned start of the opening line", "faux départ de la phrase d'ouverture"),
     "meta-talk": tr("talk about the recording", "échange technique"),
     ending: tr("after the conclusion", "après la conclusion"),
   };

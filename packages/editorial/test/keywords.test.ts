@@ -75,3 +75,11 @@ describe("payoff", () => {
     expect(payoffScore(sentence("and then of course we went back"), "en")).toBe(1);
   });
 });
+
+describe("acronym and number", () => {
+  it("« sts 135 » is one name, searched as « STS-135 »; « 12 km 30 » is not", () => {
+    const [first] = keywordCandidates(ws("i got back from sts 135 in july of 2011"), "en");
+    expect(first).toMatchObject({ term: "sts 135", display: "STS-135", proper: true });
+    expect(keywordCandidates(ws("we ran 12 km 30 times"), "en").map((c) => c.term)).not.toContain("km 30");
+  });
+});

@@ -1189,6 +1189,13 @@
           "minDurationS": 2.4,
           "maxDurationS": 4,
           "maxPerMin": 2
+        },
+        "titles": {
+          "enabled": false,
+          "style": "mix",
+          "minDurationS": 1.8,
+          "maxDurationS": 3.6,
+          "maxPerMin": 4
         }
       },
       "type": "object",
@@ -1312,6 +1319,48 @@
             },
             "maxPerMin": {
               "default": 2,
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "titles": {
+          "default": {
+            "enabled": false,
+            "style": "mix",
+            "minDurationS": 1.8,
+            "maxDurationS": 3.6,
+            "maxPerMin": 4
+          },
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "style": {
+              "default": "mix",
+              "type": "string",
+              "enum": [
+                "full",
+                "side",
+                "mix"
+              ]
+            },
+            "minDurationS": {
+              "default": 1.8,
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "maxDurationS": {
+              "default": 3.6,
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "maxPerMin": {
+              "default": 4,
               "type": "number",
               "exclusiveMinimum": 0
             }

@@ -1,0 +1,177 @@
+import { parseEdl } from "@cutkiller/core";
+import { loadProfile } from "@cutkiller/style";
+import { describe, expect, it } from "vitest";
+import { graphicsPass, spokenNumbers, strongPhrases, titleLines } from "../src";
+
+const FPS = 30;
+/** Words said at 4 a second, from `at` (s). */
+const say = (text: string, at = 0) =>
+  text.split(" ").map((t, i) => ({
+    text: t,
+    fromFrame: Math.round((at + i * 0.25) * FPS),
+    toFrame: Math.round((at + i * 0.25 + 0.2) * FPS),
+  }));
+const shown = (text: string, language = "en") =>
+  strongPhrases(say(text), language, FPS).map((p) => p.words.map((w) => w.text).join(" "));
+
+describe("phrases worth a title", () => {
+  it("reads durations said in words, with what qualifies them", () => {
+    const [p] = strongPhrases(say("and eight and a half years ago to now, it's fine."), "en", FPS);
+    expect(p?.kind).toBe("quantity");
+    expect(p?.words.map((w) => w.text)).toEqual(["8.5", "years", "ago"]);
+    expect(p?.words[0]?.count).toBe(8.5);
+    // The figure stands alone on its line, in the accent colour.
+    expect(titleLines(p as NonNullable<typeof p>, "en").map((l) => [l.accent, l.words.length])).toEqual([
+      [true, 1],
+      [false, 2],
+    ]);
+    expect(shown("We waited about 5 years for this.")).toContain("about 5 years");
+    expect(shown("Il y a huit ans et demi, tout a changé.", "fr")).toContain("Il y a 8.5 ans");
+  });
+
+  it("reads dates, measures and strong statements", () => {
+    expect(shown("I got back in july of 2011 and then of course")).toEqual(["july of 2011"]);
+    expect(shown("You're now less than a month away from this launch.")).toEqual([
+      "You're now less than a month away from this launch",
+    ]);
+    expect(shown("Oh, we're beyond excited.")).toEqual(["we're beyond excited"]);
+    // The main clause stands alone; a sentence too long for a title keeps its strong opening.
+    expect(shown("it's hard to believe we've gotten to the point where we launch")).toEqual([
+      "it's hard to believe",
+    ]);
+    expect(
+      shown("It's a little surreal based on everything that's going on in the world right now,"),
+    ).toContain("It's a little surreal");
+  });
+
+  it("never shows words that add nothing, a scrap of a sentence or a misheard word", () => {
+    for (const t of [
+      "You know, we've both talked about this before.",
+      "It's when you, you know, when you start,",
+      "I would say that is the way things are going around here.",
+      "away",
+      "Can you hear me? That's a dream.",
+    ])
+      expect(shown(t).filter((p) => !/dream/.test(p))).toEqual([]);
+    const heard = say("this is an incredible flickest spacecraft.").map((w) => ({
+      ...w,
+      prob: w.text === "flickest" ? 0.2 : 1,
+    }));
+    expect(strongPhrases(heard, "en", FPS)).toEqual([]);
+    // A language without a grammar: no title rather than a wrong one.
+    expect(shown("Wir sind absolut begeistert.", "de")).toEqual([]);
+  });
+
+  it("breaks a phrase into lines without losing a word", () => {
+    for (const p of strongPhrases(
+      say("every test pilot's dream is to fly a new spaceship, and it's been a long road, for sure."),
+      "en",
+      FPS,
+    )) {
+      const lines = titleLines(p, "en");
+      expect(lines.flatMap((l) => l.words)).toEqual(p.words);
+      expect(lines.length).toBeLessThanOrEqual(5);
+      expect(lines.some((l) => l.accent)).toBe(true);
+    }
+  });
+});
+
+describe("counters", () => {
+  it("the number of a name is not an amount", () => {
+    const of = (t: string) => spokenNumbers(say(t)).map((n) => n.value);
+    expect(of("i got back from sts 135 in july")).toEqual([]);
+    expect(of("we flew on Apollo 11 that day")).toEqual([]);
+    expect(of("then we sold 135 cars")).toEqual([135]);
+    expect(of("I spent 40 minutes")).toEqual([40]);
+  });
+});
+
+describe("titles in the gaps", () => {
+  const said = [
+    { at: 1, text: "You're now less than a month away from this launch." },
+    { at: 10, text: "I came home in july of 2011." },
+    { at: 19, text: "It's been a long road." },
+    { at: 28, text: "We're beyond excited." },
+  ];
+  const build = (pictures: unknown[] = []) => {
+    const words = said.flatMap((s) => say(s.text, s.at));
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "long",
+        width: 1920,
+        height: 1080,
+        fps: FPS,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", durationS: 36, hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 36, at: 0 }] }],
+      captions: said.map((s, k) => ({
+        id: `c${k}`,
+        style: "subtitle-clean@1",
+        fromFrame: s.at * FPS,
+        toFrame: (s.at + 4) * FPS,
+        words: say(s.text, s.at).map((w) => ({
+          ...w,
+          text: w.text.toUpperCase().replace(/[.,]/g, ""),
+          source: "s",
+          wordId: words.findIndex((x) => x.fromFrame === w.fromFrame),
+        })),
+      })),
+      graphics: pictures,
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const tw = words.map((w) => ({
+      text: w.text,
+      start: w.fromFrame / FPS,
+      end: w.toFrame / FPS,
+      timing: "forced" as const,
+    }));
+    const analysis = {
+      sources: {},
+      transcripts: { s: { language: "en", model: "t", durationS: 36, words: tw } },
+    };
+    return { edl: parsed.edl, analysis };
+  };
+
+  it("fills what is longer than the limit, in turn full frame and beside the speaker", async () => {
+    const long = await loadProfile("long");
+    // 36 s of speech with four phrases: room for all of them.
+    const profile = {
+      ...long,
+      graphics: { ...long.graphics, titles: { ...long.graphics.titles, maxPerMin: 8 } },
+    };
+    const { edl, analysis } = build();
+    const out = graphicsPass.run(edl, { analysis, profile }).edl;
+    const titles = out.graphics.filter((g) => g.type === "title");
+    expect(titles.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(titles.map((g) => g.type === "title" && g.style))).toEqual(new Set(["full", "side"]));
+    const points = [0, ...titles.flatMap((g) => [g.fromFrame, g.toFrame]), 36 * FPS];
+    for (let k = 1; k < points.length; k++)
+      expect((points[k] as number) - (points[k - 1] as number)).toBeLessThanOrEqual(8 * FPS);
+    // Every word comes in while its title is on: the EDL is valid as it is.
+    expect(parseEdl(out).ok).toBe(true);
+    // Run again: rebuilt, not stacked.
+    expect(graphicsPass.run(out, { analysis, profile }).edl.graphics).toEqual(out.graphics);
+    const off = {
+      ...profile,
+      graphics: { ...profile.graphics, titles: { ...profile.graphics.titles, enabled: false } },
+    };
+    expect(graphicsPass.run(edl, { analysis, profile: off }).edl.graphics).toEqual([]);
+  });
+
+  it("leaves alone a stretch that already has its pictures", async () => {
+    const profile = await loadProfile("long");
+    const pictures = [4, 12, 21, 30].map((s, k) => ({
+      id: `p${k}`,
+      type: "pop",
+      text: "WOW",
+      fromFrame: s * FPS,
+      toFrame: (s + 2) * FPS,
+    }));
+    const { edl, analysis } = build(pictures);
+    const kinds = graphicsPass.run(edl, { analysis, profile }).edl.graphics.map((g) => g.type);
+    expect(kinds).not.toContain("title");
+  });
+});

@@ -82,3 +82,9 @@ graphics:
   versus:
     enabled: true
     maxPerMin: 2
+  # Typographie animée là où aucune image ne convient : la phrase qui en dit le plus
+  # (une durée, une date, un propos fort), mot à mot, à la place de l'orateur ou à côté.
+  titles:
+    enabled: true
+    style: mix
+    maxPerMin: 4

@@ -364,10 +364,12 @@ export async function checkCaptionContrast(
 
   // Pixels: the encoded letters must still stand out from their encoded outline.
   const { width: W, height: H } = edl.output;
-  const step = Math.max(1, timeline.placed.length / CONTRAST_SAMPLES);
+  // A caption that steps aside for animated typography is not there to be measured.
+  const shown = timeline.placed.filter((p) => !timeline.hiddenAt(sampleFrame(p)));
+  const step = Math.max(1, shown.length / CONTRAST_SAMPLES);
   const picked: PlacedCaption[] = [];
-  for (let k = 0; k < timeline.placed.length && picked.length < CONTRAST_SAMPLES; k += step)
-    picked.push(timeline.placed[Math.floor(k)] as PlacedCaption);
+  for (let k = 0; k < shown.length && picked.length < CONTRAST_SAMPLES; k += step)
+    picked.push(shown[Math.floor(k)] as PlacedCaption);
   const frames = picked.map(sampleFrame);
   const select = frames.map((f) => `eq(n\\,${f})`).join("+");
   const decoded: Buffer[] = [];

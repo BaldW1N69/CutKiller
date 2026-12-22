@@ -28,7 +28,8 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
 | Images et vidéos des mots-clés | auto (profils short/long) : mots-clés concrets → **vidéo libre plein cadre à la place de l'orateur** (NASA, Commons ; Pexels/Pixabay si clé ; piste `footage`), sinon image (plein cadre ou carte) ; **chaque image est regardée par CLIP** (tâche worker `look`, ~600 Mo au 1er usage, recherche ≈ 2 min) ; le sujet du montage revient dans les trous ; 3 sons d'entrée qui alternent ; `--no-images` pour couper |
-| Ménage d'un montage complet | auto (profil `long`, `montage.cleanup`) : pannes de son coupées en entier, politesses d'ouverture sautées, fin sur la conclusion ; `ℹ [editorial.cleanup]` liste chaque coupe |
+| Ménage d'un montage complet | auto (profil `long`, `montage.cleanup`) : pannes de son coupées en entier, politesses d'ouverture sautées, faux départ de la 1re phrase coupé (« After all of this time, I mean, »), fin sur la conclusion ; `ℹ [editorial.cleanup]` liste chaque coupe |
+| Titres animés (typo cinétique) | auto (profil `long`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
 | Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
 | Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
 | Diagnostic | `pnpm cutkiller doctor` |
@@ -132,8 +133,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation, fond vert ; (5) étalonnage ; (6) recadrage sur la personne
 > qui parle ; (7) suivi et 3D. Question ouverte : HyperFrames comme moteur d'animation. L'utilisateur enverra des vidéos de référence.
 
-0. **Rythme visuel, fin** (entraînement n°8, Hurley long : il reste 5 trous de 12,7 à 16,9 s ; règle : ≤ 8 s) : graphismes (mots en `pop`, typo) là où
-   aucune image ne tombe ; puis l'ouverture encore à 6/10 et les hésitations gardées (« I mean », « you know »).
+0. **La note QA plafonne (99,8 sur Hurley) : elle ne départage plus rien.** Prochaine référence = l'avis de l'utilisateur sur le n°9, noté dans
+   CORRECTIONS, puis tester sur un **autre rush** (tout est réglé sur Hurley) et activer les titres en `short` (9:16, non essayés).
+   Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant, un trou de 8,6 s.
 1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
    ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
@@ -151,6 +153,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé (§ 6). Aucun code. | PR #18 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
