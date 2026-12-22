@@ -55,7 +55,7 @@ Commande : `cutkiller shorts hurley.mp4 -p short --count 1 --min 45 --max 60`, m
 
 Les lignes sans la mention « corrigés » portent sur des **blocs bruts**. La correction ne coûte rien : page brute remesurée le même jour, en alternance, 22,8 s et 15,7 à 16,2 s (31,9 s au tout premier essai, machine froide). Dans la page corrigée, le CSS ne touche que `per-word-rise` et `marker-highlight` ; les trois blocs à réécrire y sont encore.
 
-Navigateur : toujours celui de HyperFrames. **Sous Windows, il capture par copie d'écran** (mesuré). Machine Windows de GitHub, calque de 3 s : installation 10,6 s, navigateur 3 s, calque **15,2 s** (6,5 s de capture), bords à 0,7/255 en moyenne. Les 6 calques n'y ont pas été mesurés ; les deux lignes « copie d'écran » en donnent l'ordre de grandeur sous Linux.
+Navigateur : toujours celui de HyperFrames. **Sous Windows, il capture par copie d'écran** (mesuré). Machine Windows de GitHub, calque de 2,5 s : installation 10,6 s, navigateur 3 s, calque **15,2 s** (6,5 s de capture), bords à 0,7/255 en moyenne. Les 6 calques n'y ont pas été mesurés ; les deux lignes « copie d'écran » en donnent l'ordre de grandeur sous Linux.
 Poser les 6 calques avec `ffmpeg overlay` ajoute 4 s (54,7 s contre 50,4 s pour un simple réencodage) ; non compté ci-dessus.
 
 | Option (un seul navigateur) | Effet |
