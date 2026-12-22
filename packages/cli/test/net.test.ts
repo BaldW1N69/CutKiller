@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchTimed, isPrivateAddress, publicHttpsUrl } from "../src/net";
+import { fetchTimed, isPrivateAddress, publicHttpsUrl, retryAfterS } from "../src/net";
 
 describe("third-party URL guard", () => {
   it("knows private, local and metadata addresses", () => {
@@ -59,5 +59,40 @@ describe("fetchTimed", () => {
   it("returns the response of a server that answers", async () => {
     const ok: typeof fetch = async () => new Response("ok");
     expect(await (await fetchTimed(ok, "https://api.example.org/", {}, 20)).text()).toBe("ok");
+  });
+
+  it("waits as long as the server asks when it is sent too many requests", async () => {
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    const limited = (times: number, header?: string) => {
+      let n = 0;
+      return (async () =>
+        n++ < times
+          ? new Response("slow down", {
+              status: 429,
+              ...(header ? { headers: { "Retry-After": header } } : {}),
+            })
+          : new Response("ok")) as typeof fetch;
+    };
+    const get = (f: typeof fetch) => fetchTimed(f, "https://api.example.org/", {}, 1000, sleep);
+    expect(await (await get(limited(2, "5"))).text()).toBe("ok");
+    expect(waits).toEqual([5000, 7000]);
+    // Still refused after three more tries, or told to come back much later: the refusal is returned.
+    expect((await get(limited(9))).status).toBe(429);
+    waits.length = 0;
+    expect((await get(limited(1, "3600"))).status).toBe(429);
+    expect(waits).toEqual([]);
+    // Another error is not a reason to insist.
+    const broken = (async () => new Response("", { status: 500 })) as typeof fetch;
+    expect((await get(broken)).status).toBe(500);
+    expect(waits).toEqual([]);
+  });
+
+  it("reads Retry-After as seconds or as a date", () => {
+    const now = Date.parse("2026-01-01T00:00:00Z");
+    expect(retryAfterS("11", now)).toBe(11);
+    expect(retryAfterS("Thu, 01 Jan 2026 00:00:08 GMT", now)).toBe(8);
+    expect(retryAfterS(null, now)).toBe(2);
+    expect(retryAfterS("soon", now)).toBe(2);
   });
 });

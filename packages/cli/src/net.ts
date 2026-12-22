@@ -90,15 +90,50 @@ export const REMOTE_INPUT_GUARD = ["-protocol_whitelist", "https,tls,tcp,crypto"
 /** Longest wait for a remote server to answer: past it the request fails instead of hanging. */
 export const NET_TIMEOUT_MS = 30_000;
 
+/** Times a request is sent again when the server says « too many requests ». */
+const RETRIES = 3;
+/** Longest pause a server may ask for before we do without its answer. */
+const MAX_WAIT_S = 20;
+
+/** Seconds asked by a Retry-After header (a number or a date), 2 s without one. */
+export function retryAfterS(header: string | null, now = Date.now()): number {
+  if (!header) return 2;
+  const s = /^\d+$/.test(header.trim()) ? Number(header) : (Date.parse(header) - now) / 1000;
+  return Number.isFinite(s) ? Math.max(1, s) : 2;
+}
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 /**
  * fetch() that gives up when no response headers arrive within `ms`
- * (a silent API used to block `auto --music` forever).
+ * (a silent API used to block `auto --music` forever), and that waits as long as
+ * the server asks when it answers « too many requests » (429, or 503 with a
+ * Retry-After): free libraries limit the rate, and giving up lost the picture.
  */
 export async function fetchTimed(
   fetchImpl: typeof fetch,
   url: string,
   init: RequestInit = {},
   ms = NET_TIMEOUT_MS,
+  sleep: (ms: number) => Promise<void> = pause,
+): Promise<Response> {
+  for (let k = 0; ; k++) {
+    const res = await fetchOnce(fetchImpl, url, init, ms);
+    const after = res.headers?.get("retry-after") ?? null;
+    if (k >= RETRIES || !(res.status === 429 || (res.status === 503 && after))) return res;
+    // Each refusal in a row waits a little longer than asked.
+    const wait = retryAfterS(after) + k * 2;
+    if (wait > MAX_WAIT_S) return res;
+    await res.body?.cancel();
+    await sleep(wait * 1000);
+  }
+}
+
+async function fetchOnce(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  ms: number,
 ): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(
