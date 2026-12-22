@@ -283,6 +283,94 @@ describe("passe audio", () => {
     }
   });
 
+  describe("animations (graphismes motion)", () => {
+    const swap = (id: string, from: number, cues = [from, from + 45]) => ({
+      id,
+      type: "motion" as const,
+      fromFrame: from,
+      toFrame: from + 90,
+      content: { model: "swap" as const, options: ["un", "deux", "trois"].slice(0, cues.length) },
+      cues,
+      zone: "over" as const,
+      box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 },
+      origin: "rules" as const,
+      hides: [],
+    });
+    const run = (graphics: NonNullable<EdlInput["graphics"]>, profile = short) => {
+      const { edl, analysis } = edlWithSpeech([], { graphics });
+      return audioPass.run(edl, { analysis, profile, presets: registry }).edl;
+    };
+    const fxOf = (out: ReturnType<typeof run>) =>
+      out.audio
+        .filter((t) => t.id.startsWith("sfx"))
+        .flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+    const hitFrame = (c: ReturnType<typeof fxOf>[number]) => {
+      const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c.asset as string).params));
+      return c.at + (hitS - c.in) * 30;
+    };
+    const withMotionSfx = (motion: typeof short.audio.sfx.motion) => ({
+      ...short,
+      audio: { ...short.audio, sfx: { ...short.audio.sfx, motion } },
+    });
+
+    it("2 sons au plus par animation : à l'entrée puis au temps fort", () => {
+      const fx = fxOf(run([swap("m1", 30, [30, 50, 75])]));
+      expect(fx.map((c) => c.syncTo)).toEqual(["graphic:m1", "graphic:m1"]);
+      expect(fx.map((c) => Math.round(hitFrame(c)))).toEqual([30, 75]);
+    });
+
+    it("un seul son quand le temps fort est absent ou trop près de l'entrée", () => {
+      const quote = {
+        ...swap("m1", 30),
+        content: { model: "quote" as const, quote: "a", name: "b" },
+        cues: [],
+      };
+      for (const g of [quote, swap("m1", 30, [30, 33])])
+        expect(fxOf(run([g])).map((c) => Math.round(hitFrame(c)))).toEqual([30]);
+    });
+
+    it("les sons d'une famille alternent d'une animation à l'autre, dans l'ordre du montage", () => {
+      const graphics = [swap("m2", 150), swap("m1", 30)];
+      const out = run(graphics);
+      const sounds = (id: string) =>
+        fxOf(out)
+          .filter((c) => c.syncTo === `graphic:${id}`)
+          .map((c) => c.asset);
+      const family = short.audio.sfx.motion?.text ?? [];
+      expect(family.length).toBeGreaterThanOrEqual(2);
+      expect(sounds("m1")[0]).not.toBe(sounds("m2")[0]);
+      expect(sounds("m1")[1]).not.toBe(sounds("m2")[1]);
+      expect(run(graphics)).toEqual(out);
+    });
+
+    it("champ ou famille absents : aucun son, et les autres pistes restent celles d'aujourd'hui", () => {
+      const pic = { id: "i1", type: "image" as const, src: "p.jpg", fromFrame: 200, toFrame: 240 };
+      for (const motion of [undefined, { number: ["punch-tick@1"] }]) {
+        const profile = withMotionSfx(motion);
+        expect(fxOf(run([swap("m1", 30)], profile))).toEqual([]);
+        expect(run([swap("m1", 30), pic], profile).audio).toEqual(run([pic], profile).audio);
+      }
+      // Without a motion graphic, the field changes nothing.
+      expect(run([pic]).audio).toEqual(run([pic], withMotionSfx(undefined)).audio);
+    });
+
+    it("les animations ne décalent pas le tour des sons d'image", () => {
+      const pic = (id: string, from: number) => ({
+        id,
+        type: "image" as const,
+        src: "p.jpg",
+        fromFrame: from,
+        toFrame: from + 40,
+      });
+      const fx = fxOf(run([pic("i1", 10), swap("m1", 60), pic("i2", 200)]));
+      expect(fx.filter((c) => /^graphic:i/.test(c.syncTo ?? "")).map((c) => c.asset)).toEqual([
+        "whoosh-swipe@1.0.0",
+        "whoosh-soft@1.0.0",
+      ]);
+    });
+  });
+
   it("refuse un clip audio sans source ni asset", () => {
     const { edl } = edlWithSpeech([]);
     const r = parseEdl({ ...edl, audio: [{ id: "x", clips: [{ id: "x1", in: 0, out: 1, at: 0 }] }] });

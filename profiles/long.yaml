@@ -64,6 +64,12 @@ audio:
     graphic: punch-tick@1
     image: [whoosh-soft@1, whoosh-swipe@1, whoosh-deep@1]
     sectionChange: [riser@1, impact-boom@1]
+    # Animations : un son à l'entrée, un au temps fort, qui alternent par famille.
+    motion:
+      text: [whoosh-soft@1, whoosh-swipe@1]
+      number: [whoosh-soft@1, punch-tick@1]
+      list: [punch-tick@1, whoosh-soft@1]
+      card: [whoosh-soft@1, whoosh-swipe@1]
     gainDb: -12
 
 # Animations graphiques posées depuis la transcription : chaque nombre prononcé avec

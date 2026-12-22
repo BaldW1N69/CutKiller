@@ -9,6 +9,8 @@ import {
   edlDurationFrames,
   type Pass,
   type PassContext,
+  peakFrame,
+  soundFamily,
   tr,
 } from "@cutkiller/core";
 import { TransitionParamsSchema } from "@cutkiller/motion";
@@ -135,7 +137,8 @@ export const audioPass: Pass = {
     }));
 
     // Sound effects, on as many tracks as needed so that none overlaps.
-    const events: { ref: string; frame: number; syncTo: string }[] = [];
+    // `peak`: the second sound of an animation, dropped when it would run into its first.
+    const events: { ref: string; frame: number; syncTo: string; motion?: "entry" | "peak" }[] = [];
     for (const t of edl.transitions) {
       const preset = ctx.presets?.resolve(t.preset);
       const type = preset ? TransitionParamsSchema.parse(preset.params).type : undefined;
@@ -149,6 +152,7 @@ export const audioPass: Pass = {
     // Graphics: a counter lands on its final value, a word pops in.
     const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
     for (const g of edl.graphics) {
+      if (g.type === "motion") continue;
       // A picture, a title or a half of an « A vs B » screen sweeps in: its own sound (a whoosh),
       // else the graphics one; the second half of a versus has its own whoosh, on its word.
       const sweep = g.type === "image" || g.type === "versus" || g.type === "title";
@@ -163,6 +167,22 @@ export const audioPass: Pass = {
       }
       if (g.type === "versus" && g.rightFrame !== undefined && g.rightFrame > g.fromFrame)
         events.push({ ref, frame: g.rightFrame, syncTo: `graphic:${g.id}#right` });
+    }
+    // Animations have their own sounds, taking turns per family in timeline order.
+    const turns = new Map<string, number>();
+    for (const g of [...edl.graphics].sort((x, y) => x.fromFrame - y.fromFrame)) {
+      if (g.type !== "motion") continue;
+      const family = soundFamily(g.content.model);
+      const refs = a.sfx.motion?.[family];
+      if (!refs) continue;
+      const turn = turns.get(family) ?? 0;
+      turns.set(family, turn + 1);
+      const ref = (k: number) => refs[k % refs.length] as string;
+      const syncTo = `graphic:${g.id}`;
+      events.push({ ref: ref(turn), frame: g.fromFrame, syncTo, motion: "entry" });
+      const peak = peakFrame(g);
+      if (peak !== undefined && peak > g.fromFrame && peak < g.toFrame)
+        events.push({ ref: ref(turn + 1), frame: peak, syncTo, motion: "peak" });
     }
     // Footage that replaces the speaker on a keyword sweeps in as a picture does.
     if (sweeps[0])
@@ -187,13 +207,14 @@ export const audioPass: Pass = {
     if (sweeps.length > 1) {
       let turn = 0;
       for (const e of events) {
-        if (!sweeps.includes(e.ref)) continue;
+        if (e.motion || !sweeps.includes(e.ref)) continue;
         // The second half of an « A vs B » screen keeps the sound of its first half.
         const k = e.syncTo.endsWith("#right") ? Math.max(0, turn - 1) : turn++;
         e.ref = sweeps[k % sweeps.length] as string;
       }
     }
     const sfxTracks: { id: string; clips: AudioClipInput[]; end: number }[] = [];
+    const entryEnds = new Map<string, number>();
     let n = 0;
     for (const e of events) {
       const clip = sfxClip(
@@ -208,6 +229,8 @@ export const audioPass: Pass = {
       );
       if (!clip) continue;
       const end = clip.at + Math.round((clip.out - clip.in) * fps);
+      if (e.motion === "peak" && clip.at < (entryEnds.get(e.syncTo) ?? 0)) continue;
+      if (e.motion === "entry") entryEnds.set(e.syncTo, end);
       let track = sfxTracks.find((t) => t.end <= clip.at);
       if (!track) {
         track = { id: `sfx${sfxTracks.length + 1}`, clips: [], end: 0 };

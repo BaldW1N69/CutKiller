@@ -7,6 +7,7 @@ import {
   type Edl,
   framesToSeconds,
   mainAudioSpans,
+  peakFrame,
   type StyleProfile,
   tr,
   type VoiceActivity,
@@ -274,16 +275,21 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
   for (const c of clips) {
     const [kind, id] = (c.syncTo as string).split(/:(.*)/s);
     let expected: number | undefined;
+    let strong: number | undefined;
     if (kind === "transition") expected = edl.transitions.find((t) => t.id === id)?.atFrame;
     else if (kind === "keyframes") expected = edl.keyframes.find((k) => k.target === id)?.keys[0]?.frame;
     else if (kind === "cut") expected = edl.video.flatMap((t) => t.clips).find((v) => v.id === id)?.at;
     else if (kind === "graphic") {
       // Same moment as the audio pass: a counter's landing, any other graphic's entry.
+      // An animation also sounds on its strong moment: the one this clip was placed for.
       // « id#right »: the second half of an « A vs B » screen, on its word.
       const [gid, part] = (id ?? "").split("#");
       const g = edl.graphics.find((x) => x.id === gid);
       if (g && part === "right") expected = g.type === "versus" ? g.rightFrame : undefined;
-      else if (g)
+      else if (g?.type === "motion") {
+        expected = g.fromFrame;
+        strong = peakFrame(g);
+      } else if (g)
         expected =
           g.type === "counter"
             ? g.fromFrame +
@@ -303,7 +309,9 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
     const from = Math.round(framesToSeconds(c.at, fps) * rate);
     const to = Math.min(samples.length / 2, from + Math.round((c.out - c.in) * rate));
     const peak = from + envelopePeak(samples.subarray(from * 2, to * 2), rate);
-    const err = (peak / rate) * fps - expected;
+    const hit = (peak / rate) * fps;
+    if (strong !== undefined && Math.abs(hit - strong) < Math.abs(hit - expected)) expected = strong;
+    const err = hit - expected;
     errors.push(Math.abs(err));
     if (Math.abs(err) > tol + 1e-9)
       violations.push({

@@ -557,6 +557,13 @@ export const StyleProfileSchema = z.object({
          * all landing on the cut (a riser, then an impact).
          */
         sectionChange: z.array(z.string()).default([]),
+        /**
+         * `motion` graphics, per sound family: one sound as they come in, one on
+         * their strong moment, taking turns. No sound for an absent family.
+         */
+        motion: z
+          .partialRecord(z.enum(["text", "number", "list", "card"]), z.array(z.string()).min(1))
+          .optional(),
         gainDb: z.number().default(-10),
       })
       .default({ transitions: {}, sectionChange: [], gainDb: -10 }),
