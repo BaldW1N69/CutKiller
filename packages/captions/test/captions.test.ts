@@ -285,6 +285,16 @@ describe("mise en page et timeline", () => {
     return captionsPass.run(edl, { analysis, profile: short, presets: registry }).edl;
   };
 
+  it("le montage ouvre sur une majuscule, même pris en cours de phrase", () => {
+    const open = (texts: string[]) => {
+      const { edl, analysis } = edlWith(speech(texts), "long");
+      return captionsPass.run(edl, { analysis, profile: long, presets: registry }).edl.captions[0]?.words[0]
+        ?.text;
+    };
+    expect(open(["you've", "waited", "nine", "years."])).toBe("You've");
+    expect(open(["iPhone", "sales", "are", "up."])).toBe("iPhone");
+  });
+
   it("s'efface sous un titre animé, qui dit déjà les mots", () => {
     const edl = shortEdl();
     const c = edl.captions[0] as (typeof edl.captions)[number];
