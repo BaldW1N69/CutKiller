@@ -70,7 +70,7 @@ pnpm install && (cd workers && uv sync)
 pnpm cutkiller doctor
 ```
 
-First run downloads Whisper `large-v3-turbo` (~1.6 GB) and the aligner of the spoken language (~1.3 GB) into `~/.cache/cutkiller`. On a CPU, analysis takes about 1× real time; results are cached by content. Lighter model: `CUTKILLER_WHISPER_MODEL=small`.
+First run downloads Whisper `large-v3-turbo` (~1.6 GB) and the aligner of the spoken language (~1.3 GB) into `~/.cache/cutkiller`; the first edit with keyword pictures adds CLIP (~600 MB), which checks that they show what is said. On a CPU, analysis takes about 1× real time; results are cached by content. Lighter model: `CUTKILLER_WHISPER_MODEL=small`.
 
 ## Usage
 

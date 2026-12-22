@@ -1180,7 +1180,9 @@
           "style": "mix",
           "durationS": 2.2,
           "minSpacingS": 3,
-          "maxPerMin": 12
+          "maxPerMin": 12,
+          "videos": true,
+          "videoS": 3.5
         },
         "versus": {
           "enabled": false,
@@ -1236,7 +1238,9 @@
             "style": "mix",
             "durationS": 2.2,
             "minSpacingS": 3,
-            "maxPerMin": 12
+            "maxPerMin": 12,
+            "videos": true,
+            "videoS": 3.5
           },
           "type": "object",
           "properties": {
@@ -1268,6 +1272,16 @@
               "default": 12,
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "videos": {
+              "default": true,
+              "type": "boolean"
+            },
+            "videoS": {
+              "default": 3.5,
+              "type": "number",
+              "minimum": 2,
+              "maximum": 10
             }
           }
         },
@@ -1515,7 +1529,18 @@
               "type": "string"
             },
             "image": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "sectionChange": {
               "default": [],

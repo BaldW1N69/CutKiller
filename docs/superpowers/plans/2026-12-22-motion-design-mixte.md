@@ -18,7 +18,7 @@
 4. **Tâches 11 et 12 :** Claude directeur artistique.
 5. **Tâches 13 et 14 :** transition « négatif », export DaVinci, avant/après que tu juges.
 
-### Ajouts tirés des 2 références du 2026-12-22 (à valider avec ce plan)
+### Ajouts tirés des 2 références du 2026-12-22 (validés par l'utilisateur le 2026-12-22)
 
 | Vu dans la référence | Mesuré | Ajout |
 |---|---|---|

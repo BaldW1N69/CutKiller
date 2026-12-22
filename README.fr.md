@@ -26,7 +26,7 @@ pnpm install
 (cd workers && uv sync)
 ```
 
-Au premier lancement, les modèles sont téléchargés dans `~/.cache/cutkiller` : Whisper `large-v3-turbo` (~1,6 Go), wav2vec2 français (~1,3 Go) et le détecteur de visages YuNet (230 Ko). Sur CPU, compter environ 1× le temps réel pour l'analyse d'un rush. Les résultats sont mis en cache par contenu dans `.cache/analysis`.
+Au premier lancement, les modèles sont téléchargés dans `~/.cache/cutkiller` : Whisper `large-v3-turbo` (~1,6 Go), wav2vec2 français (~1,3 Go) et le détecteur de visages YuNet (230 Ko), puis CLIP (~600 Mo) au premier montage avec images, pour vérifier qu'elles montrent ce qui est dit. Sur CPU, compter environ 1× le temps réel pour l'analyse d'un rush. Les résultats sont mis en cache par contenu dans `.cache/analysis`.
 
 ## Utilisation
 

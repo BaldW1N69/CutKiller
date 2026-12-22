@@ -75,6 +75,12 @@ def _activity(request: dict[str, Any]) -> Any:
     return activity(request)
 
 
+def _look(request: dict[str, Any]) -> Any:
+    from .look import look
+
+    return look(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -84,4 +90,5 @@ TASKS: dict[str, Task] = {
     "align": _align,
     "subjects": _subjects,
     "activity": _activity,
+    "look": _look,
 }
