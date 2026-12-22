@@ -318,7 +318,7 @@ export function validateEdl(edl: Edl): Diagnostic[] {
     const expected = cueCount(c);
     if (
       g.cues.length !== expected ||
-      g.cues.some((f, i) => f < g.fromFrame || f >= g.toFrame || f < (g.cues[i - 1] ?? f))
+      g.cues.some((f, i) => f < g.fromFrame || f >= g.toFrame || f <= (g.cues[i - 1] ?? -1))
     )
       err(
         "graphics.cues",
@@ -338,6 +338,15 @@ export function validateEdl(edl: Edl): Diagnostic[] {
           `graphique « ${g.id} » : « ${emphasis} » absent de son texte`,
         ),
         `${path}.content.emphasis`,
+      );
+    if (c.model === "chart" && c.emphasize !== undefined && c.emphasize >= c.items.length)
+      err(
+        "graphics.emphasis",
+        tr(
+          `graphic « ${g.id} »: no item ${c.emphasize} to emphasize`,
+          `graphique « ${g.id} » : pas de valeur ${c.emphasize} à mettre en valeur`,
+        ),
+        `${path}.content.emphasize`,
       );
     for (const id of g.hides)
       if (!captionIds.has(id))

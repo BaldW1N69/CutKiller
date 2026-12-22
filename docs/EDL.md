@@ -147,7 +147,7 @@ Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée. Le re
 `{ id, type: "motion", fromFrame, toFrame, content, cues, zone, box, background?, origin, hides, why? }`
 
 - `content` : le modèle (`model`) et ses textes, voir le tableau.
-- `cues` : images de la timeline, croissantes, dans `[fromFrame, toFrame)` ; leur nombre dépend du modèle.
+- `cues` : images de la timeline, strictement croissantes, dans `[fromFrame, toFrame)` ; leur nombre dépend du modèle.
 - `zone` : `over` (sur l'image) ou `full` (à sa place). `box` : `{ x, y, w, h }`, en fractions de l'image depuis le coin haut gauche.
 - `background` : image de fond, chemin relatif à l'EDL. `origin` : `rules`, `claude` ou `manual`. `hides` : identifiants des sous-titres masqués.
 
@@ -217,7 +217,7 @@ Chaque clip porte un champ `why: { kind, note?, wordIds? }` qui explique pourquo
 | `captions.lines` | Lignes qui ne commencent pas à 0 ou sautent une ligne |
 | `graphics.range` | Graphisme vide, au-delà de la timeline, ou mot hors du graphisme |
 | `graphics.cues` | Repères d'une animation : mauvais nombre, désordre ou hors de l'animation |
-| `graphics.box` / `graphics.emphasis` | Cadre hors de l'image / mot mis en valeur absent du texte |
+| `graphics.box` / `graphics.emphasis` | Cadre hors de l'image / mot mis en valeur absent du texte, ou indice `emphasize` hors du graphique |
 | `graphics.hides` | Avertissement : sous-titre masqué inconnu |
 | `audio.source` | Clip audio sans source ni asset, ou avec les deux |
 | `audio.duck` | Zone de ducking à l'envers (`toFrame < fromFrame`) |

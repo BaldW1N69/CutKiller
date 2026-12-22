@@ -163,6 +163,12 @@ describe("motion graphic", () => {
     ["cue past the animation", "graphics.cues", motion(of("ring"), { id: "m1", toFrame: 60, cues: [90] })],
     ["cue before the animation", "graphics.cues", motion(of("ring"), { id: "m1", cues: [10] })],
     ["cues going back", "graphics.cues", motion(of("chart"), { id: "m1", cues: [60, 40] })],
+    ["equal cues", "graphics.cues", motion(of("chart"), { id: "m1", cues: [40, 40] })],
+    [
+      "emphasized item past the chart",
+      "graphics.emphasis",
+      motion({ ...(of("chart") as Extract<MotionContent, { model: "chart" }>), emphasize: 2 }, { id: "m1" }),
+    ],
     ["too few cues", "graphics.cues", motion(of("swap"), { id: "m1", cues: [30] })],
     ["cue on a model without any", "graphics.cues", motion(of("quote"), { id: "m1", cues: [30] })],
     [
