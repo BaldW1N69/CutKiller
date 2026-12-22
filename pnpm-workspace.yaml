@@ -11,6 +11,8 @@ overrides:
   cross-spawn: ^7.1.2
   # gl@8 pins node-gyp 10 (tar, glob, minimatch advisories); node-gyp is only its build fallback.
   gl>node-gyp: ^13.2.0
+  # GHSA-rfgr-cjwv-66j6 (semver ReDoS, via canvas and gl build tools).
+  semver@7: ^7.8.6
   # Dev only (vitest): launch-editor / fs.allow advisories (vite <8.3.3), source-map-js DoS (<1.2.2).
   vite: ^8.4.2
   source-map-js: ^1.2.2
