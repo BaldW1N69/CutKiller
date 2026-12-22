@@ -41,6 +41,11 @@ const ABSTRACT = new Set(
   grand grande petit petite bien mieux meilleur autre autres même chaque`.split(/\s+/),
 );
 
+/** Consonants only, but a unit or an abbreviation, not the acronym of a name (« km 12 »). */
+const UNIT = new Set(
+  "km kg cm mm ml hz khz mhz ghz kb mb gb tb kw mph hrs mr mrs dr vs th st nd rd pm".split(" "),
+);
+
 /** Short words that open a place name: « Los Angeles », « New York », « El Paso ». */
 const PLACE_START = new Set("los las san new el la le les st sao são rio fort lake saint santa".split(" "));
 
@@ -152,6 +157,17 @@ export function keywordCandidates(
   const isName = (raw: string) => /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase();
   words.forEach((w, i) => {
     const t = norm(w.text);
+    // « sts 135 »: an acronym and its number name one thing, however they are written.
+    const num = norm(words[i + 1]?.text ?? "");
+    if (
+      /^[b-df-hj-np-tv-xz]{2,5}$/.test(t) &&
+      !UNIT.has(t) &&
+      /^\d{1,4}$/.test(num) &&
+      !SENTENCE_END.test(w.text)
+    ) {
+      add(`${t} ${num}`, `${t.toUpperCase()}-${num}`, 5.5, i, true);
+      return;
+    }
     if (!usable(t) || called.has(t)) return;
     const raw = w.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
     const sentenceStart = i === 0 || SENTENCE_END.test(words[i - 1]?.text ?? "");

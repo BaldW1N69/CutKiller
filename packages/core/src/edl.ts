@@ -278,6 +278,40 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     leftSrc: z.string().min(1).max(1024).optional(),
     rightSrc: z.string().min(1).max(1024).optional(),
   }),
+  z.object({
+    ...GraphicBase,
+    type: z.literal("title"),
+    /**
+     * Animated typography: a phrase the speaker says, set in stacked lines, each word
+     * coming in as it is said. "full": on a panel, in place of the speaker; "side": over
+     * the shot, in the half of a wide frame the speaker leaves free (`x` ≥ 0.5: right).
+     * The captions, which would say the same words twice, step aside while it is on.
+     */
+    style: z.enum(["full", "side"]).default("full"),
+    /** Edge the panel comes in from (it leaves by the opposite one). */
+    enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
+    lines: z
+      .array(
+        z.object({
+          /** The line that matters, in the accent colour. */
+          accent: z.boolean().default(false),
+          words: z
+            .array(
+              z.object({
+                text: z.string().min(1).max(32),
+                /** Frame the word comes in, when it is said. */
+                fromFrame: Frame,
+                /** The word is a quantity: it counts up to this value (`text` once landed). */
+                count: z.number().positive().max(1e12).optional(),
+              }),
+            )
+            .min(1)
+            .max(8),
+        }),
+      )
+      .min(1)
+      .max(5),
+  }),
 ]);
 
 /**

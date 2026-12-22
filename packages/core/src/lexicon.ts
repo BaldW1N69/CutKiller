@@ -7,6 +7,7 @@
  * lists of the language Whisper detected, unless a profile set its own.
  * Adding a language = one entry here and one in workers/cutkiller_workers/languages.py.
  */
+import { saysNumber } from "./numbers";
 import type { StyleProfile } from "./profile";
 
 export interface Lexicon {
@@ -1250,9 +1251,10 @@ export function openingStrength(text: string, wordTexts: readonly string[], lang
   const emphasis = new Set(lex.emphasisWords);
   let score = 4;
   if (/\?["»”)]?$/.test(text)) score += 2;
-  if (words.some((w) => /\d/.test(w))) score += 1.5;
+  if (saysNumber(wordTexts, language)) score += 1.5;
   if (words.some((w) => emphasis.has(w))) score += 1.5;
-  if (words.some((w) => DIRECT.has(w))) score += 1;
+  // « you've », « you're » address the viewer as « you » does.
+  if (words.some((w) => DIRECT.has(w.split(/['’]/)[0] ?? w))) score += 1;
   if (/[.!?…]["»”)]?$/.test(text)) score += 0.5;
   if (words.length < 4) score -= 2;
   // A greeting is not a hook (« Hey, Kristen, how are you? »).
@@ -1263,6 +1265,10 @@ export function openingStrength(text: string, wordTexts: readonly string[], lang
   )
     score -= 3;
   if (words.length > 30) score -= 1.5;
+  // « …, I mean, … »: the speaker starts over, the line has not found its words yet.
+  const restarts = lex.contextualFillers.filter((f) => f.includes(" "));
+  const flat = text.toLowerCase().replace(/[’]/g, "'");
+  if (restarts.some((f) => new RegExp(`(^|, )${f},`).test(flat))) score -= 2;
   score -= 3 * (words.filter((w) => fillers.has(w)).length / words.length);
   return Math.max(0, Math.min(10, score));
 }

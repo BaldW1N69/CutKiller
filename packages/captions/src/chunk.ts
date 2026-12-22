@@ -10,6 +10,10 @@ interface ShownWord extends TimelineWord {
   punct: "strong" | "weak" | undefined;
 }
 
+/** « you've » → « You've »; « iPhone » is left as it is. */
+const capital = (text: string) =>
+  /^\p{Ll}[^\p{Lu}]*$/u.test(text) ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+
 const norm = (text: string) =>
   text
     .toLowerCase()
@@ -171,7 +175,8 @@ export function buildCaptions(
       fromFrame: first.fromFrame,
       toFrame: to,
       words: group.map((w, i) => ({
-        text: w.shown,
+        // An edit that opens mid-sentence still opens on a capital.
+        text: k === 0 && i === 0 ? capital(w.shown) : w.shown,
         fromFrame: w.fromFrame,
         toFrame: Math.max(w.fromFrame + 1, Math.min(w.toFrame, to)),
         line: lines[i] as number,

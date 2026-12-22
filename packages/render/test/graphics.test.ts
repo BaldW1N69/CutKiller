@@ -195,4 +195,64 @@ describe("keyword pictures", () => {
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.diagnostics.map((d) => d.code)).toContain("graphics.range");
   });
+
+  const title = (style: string, extra: object = {}) => ({
+    id: "t",
+    type: "title",
+    style,
+    fromFrame: 0,
+    toFrame: 90,
+    x: style === "side" ? 0.76 : 0.5,
+    accent: "#00FF00",
+    lines: [
+      { accent: true, words: [{ text: "8.5", fromFrame: 10, count: 8.5 }] },
+      {
+        words: [
+          { text: "YEARS", fromFrame: 20 },
+          { text: "AGO", fromFrame: 40 },
+        ],
+      },
+    ],
+    ...extra,
+  });
+
+  it("draws a title: a panel in place of the shot, or a shade beside the speaker", () => {
+    const [W, H] = [192, 108];
+    const wide = (g: unknown) => {
+      const parsed = parseEdl({
+        ...input([g]),
+        output: { ...input([]).output, format: "long", width: W, height: H },
+      });
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+      const painter = new GraphicsPainter(parsed.edl, W, H);
+      return (t: number, x0 = 0, x1 = W) => {
+        const c = createCanvas(W, H);
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, W, H);
+        painter.draw(ctx, t);
+        return ctx.getImageData(x0, 0, x1 - x0, H).data;
+      };
+    };
+    const green = (r: number, g: number, b: number) => g > 150 && r < 110 && b < 110;
+    const white = (r: number, g: number, b: number) => r + g + b > 740;
+    const full = wide(title("full"));
+    // The panel hides the shot; the figure comes in on its word, « ago » on its own.
+    expect(painted(full(30), white)).toBeLessThan(W * H * 0.15);
+    expect(painted(full(9), green)).toBeLessThan(W);
+    expect(painted(full(35), green)).toBeGreaterThan(W * H * 0.03);
+    expect(painted(full(60), white)).toBeGreaterThan(painted(full(38), white));
+    // Beside the speaker: their half of the frame is untouched.
+    const side = wide(title("side"));
+    expect(painted(side(60, 0, 70), white)).toBe(70 * H);
+    expect(painted(side(60, 120, W), green)).toBeGreaterThan(50);
+    // It never stands still: a frozen picture would read as a fault.
+    expect(Buffer.compare(Buffer.from(full(70)), Buffer.from(full(71)))).not.toBe(0);
+  });
+
+  it("refuses a title with a word outside its span", () => {
+    const parsed = parseEdl(input([title("full", { toFrame: 35 })]));
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.diagnostics.map((d) => d.code)).toContain("graphics.range");
+  });
 });
