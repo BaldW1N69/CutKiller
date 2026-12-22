@@ -8,23 +8,63 @@ import {
   COUNTER_START_S,
   counterLandS,
   type Edl,
-  easeProgress,
+  type FontRef,
   type Graphic,
-  type NamedEase,
+  type ThemeParams,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
-import { type CanvasRenderingContext2D, type Image, loadImage, registerFont } from "canvas";
+import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
+import {
+  BlockCache,
+  blockAt,
+  capHeight,
+  clamp01,
+  drawBlock,
+  drawLive,
+  drawText,
+  ease,
+  entrance,
+  fitText,
+  fontCss,
+  formatNumber,
+  inkOn,
+  registerFonts,
+  roundRect,
+  sizeForXHeight,
+  textWidth,
+} from "./motion/kit";
+import {
+  drawTitleOver,
+  drawWord,
+  type Stage,
+  TITLE_COUNT_S,
+  type TitleGraphic,
+  wordText,
+} from "./motion/title-over";
 
-const FONT_FILE = resolve(import.meta.dirname, "../../../assets/fonts/poppins/Poppins-ExtraBold.ttf");
-const FAMILY = "CK Graphics";
-let fontRegistered = false;
+const POPPINS: FontRef = {
+  file: "assets/fonts/poppins/Poppins-ExtraBold.ttf",
+  family: "Poppins",
+  weight: 800,
+  italic: false,
+};
+/** What the newer drawings (label of a counter, title over the shot) use in an edit without a theme. */
+const PLAIN: ThemeParams = {
+  display: POPPINS,
+  accentFont: POPPINS,
+  text: "#FFFFFF",
+  accent: "#FFE14D",
+  ink: "#111111",
+  background: "#111111",
+  tracking: 0,
+  leading: 1,
+  marker: true,
+  pace: "lively",
+};
 
 /** Entry and exit lengths (s), shortened for a graphic shorter than three times that. */
 const ENTER_S = 0.35;
 const EXIT_S = 0.25;
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (name: NamedEase, p: number) => easeProgress(name, clamp01(p), 0.35);
 
 /** Where a graphic is in its life at timeline time t (fractional frame). */
 export interface GraphicPhase {
@@ -47,28 +87,11 @@ export function graphicPhase(g: Graphic, t: number, fps: number): GraphicPhase |
   return { s, d, enter: clamp01(s / enterS), exit: clamp01((s - (d - exitS)) / exitS) };
 }
 
-/** Thousands grouped with a space, `decimals` digits after a point. */
-export function formatCount(v: number, decimals: number): string {
-  const fixed = Math.abs(v).toFixed(decimals);
-  const [int = "0", frac] = fixed.split(".");
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `${v < 0 ? "-" : ""}${grouped}${frac ? `.${frac}` : ""}`;
-}
-
 /** Value a counter shows at a phase: eased count up, landing 0.5 s before the exit. */
 export function counterValue(g: Extract<Graphic, { type: "counter" }>, ph: GraphicPhase): number {
   const p = ease("ease-out-expo", (ph.s - COUNTER_START_S) / (counterLandS(ph.d) - COUNTER_START_S));
   const v = g.from + (g.to - g.from) * p;
   return p >= 1 ? g.to : v;
-}
-
-/** Black or near-white, whichever reads better on a #RRGGBB colour. */
-function inkOn(color: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(color);
-  if (!m) return "#111111";
-  const n = Number.parseInt(m[1] as string, 16);
-  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
-  return lum > 140 ? "#111111" : "#FFFFFF";
 }
 
 type ImageGraphic = Extract<Graphic, { type: "image" }>;
@@ -81,10 +104,8 @@ const VS_VERDICT_S = 0.35;
 const VS_PANEL = "#14161D";
 const VS_STRIKE = "#FF4D4D";
 
-type TitleGraphic = Extract<Graphic, { type: "title" }>;
-/** A word of a title comes in over this long (s); a quantity counts up over the next one. */
+/** A word of a title comes in over this long (s). */
 const TITLE_WORD_S = 0.28;
-const TITLE_COUNT_S = 0.7;
 /** Up to this many, a quantity is also shown as that many blocks filling up. */
 const TITLE_BLOCKS = 12;
 const TITLE_PANEL = ["#222A40", "#0B0D14"] as const;
@@ -109,20 +130,34 @@ export class GraphicsPainter {
   private readonly graphics: Graphic[];
   private readonly fps: number;
   private readonly images = new Map<string, Image>();
+  private readonly cache = new BlockCache();
+  private readonly language: string | undefined;
+  /** Whether things spring and breathe: always in the plain style, only « lively » in a theme. */
+  private readonly springy: boolean;
+  /** Id of the graphic being drawn, which what is kept in the cache belongs to. */
+  private id = "";
 
-  /** Build before the first canvas: the font must be registered before any canvas exists. */
+  /**
+   * Build before the first canvas: the fonts must be registered before any canvas exists.
+   * `theme` is that of `edl.output.theme`, resolved; without it, the plain style.
+   */
   constructor(
     edl: Edl,
     private readonly W: number,
     private readonly H: number,
+    private readonly theme?: ThemeParams,
   ) {
     this.graphics = edl.graphics;
+    this.language = edl.output.language;
+    this.springy = !theme || theme.pace === "lively";
     this.fps = edl.output.fps;
     this.active = this.graphics.length > 0;
-    if (this.active && !fontRegistered) {
-      registerFont(FONT_FILE, { family: FAMILY, weight: "800" });
-      fontRegistered = true;
-    }
+    if (this.active) registerFonts(theme ? [theme.display, theme.accentFont] : [POPPINS]);
+  }
+
+  private get stage(): Stage {
+    const { W, H, fps, language, cache } = this;
+    return { W, H, fps, language, cache, theme: this.theme ?? PLAIN };
   }
 
   /**
@@ -149,7 +184,11 @@ export class GraphicsPainter {
     if (!this.active) return;
     for (const g of this.graphics) {
       const ph = graphicPhase(g, t, this.fps);
-      if (!ph) continue;
+      if (!ph) {
+        this.cache.forget(g.id);
+        continue;
+      }
+      this.id = g.id;
       ctx.save();
       switch (g.type) {
         case "counter":
@@ -177,7 +216,8 @@ export class GraphicsPainter {
           this.versus(ctx, g, ph);
           break;
         case "title":
-          this.title(ctx, g, ph);
+          if (g.style === "over") drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
+          else this.title(ctx, g, ph);
           break;
       }
       ctx.restore();
@@ -185,19 +225,43 @@ export class GraphicsPainter {
   }
 
   private font(px: number): string {
-    return `800 ${px.toFixed(1)}px "${FAMILY}"`;
+    return this.theme ? fontCss(this.theme.display, px) : fontCss(POPPINS, px, 1);
+  }
+
+  /** Width of a text at a size, in the font it is drawn in. */
+  private width(ctx: CanvasRenderingContext2D, text: string, px: number): number {
+    if (this.theme) return textWidth(ctx, text, this.theme.display, px, this.theme.tracking);
+    ctx.font = this.font(px);
+    return ctx.measureText(text).width;
+  }
+
+  /** Bare text in the current fill, centred on (x, y); `dip` (px) sets Poppins right in its button. */
+  private label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, dip: number) {
+    if (this.theme) {
+      const { display: font, tracking } = this.theme;
+      const baseline = y + capHeight(ctx, font, px) / 2;
+      const fill = ctx.fillStyle as string;
+      drawText(ctx, text, x - this.width(ctx, text, px) / 2, baseline, { font, px, tracking, fill });
+      return;
+    }
+    ctx.font = this.font(px);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y + dip);
   }
 
   /** Font size (px) for `text` at `sizeRel`, shrunk to fit 86 % of the width. */
   private fit(ctx: CanvasRenderingContext2D, text: string, sizeRel: number): number {
     let px = sizeRel * this.H;
-    ctx.font = this.font(px);
-    const w = ctx.measureText(text).width;
+    const w = this.width(ctx, text, px);
     if (w > 0.86 * this.W) px *= (0.86 * this.W) / w;
     return px;
   }
 
-  /** Outlined, shadowed text centred on (x, y) px, scaled and rotated about that point. */
+  /**
+   * Text centred on (x, y) px, scaled and rotated about that point: outlined and shadowed,
+   * or over a soft shadow alone in a theme.
+   */
   private text(
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -214,6 +278,19 @@ export class GraphicsPainter {
     ctx.translate(x, y);
     ctx.rotate(((o.rotation ?? 0) * Math.PI) / 180);
     ctx.scale(scale, scale);
+    if (this.theme) {
+      const { display: font, tracking } = this.theme;
+      const shadow = o.outline === false ? {} : { shadow: { cache: this.cache, id: this.id } };
+      const style = { font, tracking, fill, ...shadow };
+      const baseline = capHeight(ctx, font, px) / 2;
+      if (o.width !== undefined) drawLive(ctx, text, -o.width / 2, baseline, { ...style, px });
+      else {
+        const block = blockAt(ctx, text, font, px, tracking);
+        drawBlock(ctx, block, -block.w / 2, baseline - (block.lines[0]?.baseline ?? 0), style);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.font = this.font(px);
     // With a fixed width (a counting number), the left edge stays put while digits change.
     ctx.textAlign = o.width === undefined ? "center" : "left";
@@ -235,34 +312,83 @@ export class GraphicsPainter {
     ctx.restore();
   }
 
-  /** Number that pops in, counts up, then lands in the accent colour with a bump. */
+  /** How a text stands at the theme's pace, on its way in and out; undefined in the plain style. */
+  private paced(ph: GraphicPhase): { scale: number; alpha: number; dy: number } | undefined {
+    if (!this.theme) return undefined;
+    const e = entrance(this.theme.pace, ph.s);
+    const leave = this.springy ? 1 - 0.3 * ease("ease-in-cubic", ph.exit) : 1;
+    return { scale: e.scale * leave, alpha: e.opacity * (1 - ph.exit), dy: e.dy };
+  }
+
+  /**
+   * Number that pops in, counts up, then lands with a bump, what it counts written under it.
+   * It turns to the accent colour as it lands; in a theme it keeps that colour throughout.
+   */
   private counter(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "counter" }>, ph: GraphicPhase) {
     const v = counterValue(g, ph);
     const landed = v === g.to;
-    const label = `${g.prefix}${formatCount(v, g.decimals)}${g.suffix}`;
-    const final = `${g.prefix}${formatCount(g.to, g.decimals)}${g.suffix}`;
+    const write = (n: number) => `${g.prefix}${formatNumber(n, g.decimals, this.language)}${g.suffix}`;
+    const final = write(g.to);
     const px = this.fit(ctx, final, g.sizeRel);
-    let scale = 0.3 + 0.7 * ease("ease-out-back", ph.enter);
-    if (landed) {
+    const paced = this.paced(ph);
+    let scale = paced?.scale ?? 0.3 + 0.7 * ease("ease-out-back", ph.enter);
+    if (landed && this.springy) {
       const k = clamp01((ph.s - counterLandS(ph.d)) / 0.25);
       scale *= 1 + 0.14 * Math.sin(k * Math.PI);
     }
-    scale *= 1 - 0.4 * ease("ease-in-cubic", ph.exit);
-    ctx.font = this.font(px);
-    const width = ctx.measureText(final).width;
-    this.text(ctx, label, g.x * this.W, g.y * this.H, px, landed ? g.accent : g.color, {
+    if (!paced) scale *= 1 - 0.4 * ease("ease-in-cubic", ph.exit);
+    const width = this.width(ctx, final, px);
+    const y = g.y * this.H + (paced?.dy ?? 0) * px;
+    this.text(ctx, write(v), g.x * this.W, y, px, this.theme || landed ? g.accent : g.color, {
       scale,
-      alpha: 1 - ph.exit,
+      alpha: paced?.alpha ?? 1 - ph.exit,
       width,
     });
+    if (g.label) this.counterLabel(ctx, g, g.label, ph, px);
+  }
+
+  /** What a number counts, under it, in the supporting font. */
+  private counterLabel(
+    ctx: CanvasRenderingContext2D,
+    g: Extract<Graphic, { type: "counter" }>,
+    text: string,
+    ph: GraphicPhase,
+    /** Size of the number above it. */
+    numberPx: number,
+  ) {
+    const { accentFont: font, pace } = this.stage.theme;
+    const e = entrance(pace, pace === "still" ? ph.s : ph.s - 0.12);
+    const alpha = e.opacity * (1 - ph.exit);
+    if (alpha <= 0) return;
+    const block = this.cache.get(g.id, "label", () => {
+      // Within the frame around the number, and small beside it.
+      const w = Math.max(0.3, 2 * Math.min(g.x, 1 - g.x) - 0.08) * this.W;
+      const maxPx = sizeForXHeight(ctx, font, Math.max(0.24 * numberPx, 0.012 * this.H));
+      const o = { maxPx, tracking: 0, leading: 1.05, maxLines: 2, align: "center" as const };
+      return fitText(ctx, text, font, { w, h: 3 * maxPx }, o);
+    });
+    const top = g.y * this.H + 0.62 * numberPx + e.dy * block.fontPx;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const shadow = { cache: this.cache, id: g.id };
+    drawBlock(ctx, block, g.x * this.W - block.w / 2, top, { font, tracking: 0, fill: g.color, shadow });
+    ctx.restore();
   }
 
   /** Word that pops with an overshoot, slightly tilted, and shrinks away. */
   private pop(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "pop" }>, ph: GraphicPhase) {
     const px = this.fit(ctx, g.text, g.sizeRel);
-    const scale = (0.2 + 0.8 * ease("ease-out-back", ph.enter)) * (1 - 0.3 * ease("ease-in-cubic", ph.exit));
-    const rotation = -3 - 6 * (1 - ease("ease-out-cubic", ph.enter));
-    this.text(ctx, g.text, g.x * this.W, g.y * this.H, px, g.color, { scale, rotation, alpha: 1 - ph.exit });
+    const paced = this.paced(ph);
+    const scale =
+      paced?.scale ??
+      (0.2 + 0.8 * ease("ease-out-back", ph.enter)) * (1 - 0.3 * ease("ease-in-cubic", ph.exit));
+    const rotation = this.springy ? -3 - 6 * (1 - ease("ease-out-cubic", ph.enter)) : 0;
+    const y = g.y * this.H + (paced?.dy ?? 0) * px;
+    this.text(ctx, g.text, g.x * this.W, y, px, g.color, {
+      scale,
+      rotation,
+      alpha: paced?.alpha ?? 1 - ph.exit,
+    });
   }
 
   /** Text that slides in from an edge with a speed trail, and leaves the same way. */
@@ -281,8 +407,7 @@ export class GraphicsPainter {
       }
     const [x, y] = at(off);
     // Accent bar wiping in under the text.
-    ctx.font = this.font(px);
-    const w = ctx.measureText(g.text).width;
+    const w = this.width(ctx, g.text, px);
     const bar = ease("ease-out-cubic", (ph.s - 0.15) / 0.3) * (1 - ph.exit);
     if (bar > 0) {
       ctx.fillStyle = g.accent;
@@ -551,15 +676,14 @@ export class GraphicsPainter {
       // Label: in the middle of its half; in a vertical frame, clear of the captions (≈ 2/3 down).
       const label = h.text.toUpperCase();
       let px = base;
-      ctx.font = this.font(px);
-      const tw = ctx.measureText(label).width;
+      const tw = this.width(ctx, label, px);
       // Side by side, the « VS » badge on the seam takes room from each label.
       const room = wide ? Math.min(0.82 * pw, pw - 2.8 * Math.min(W, H) * 0.075) : 0.82 * pw;
       if (tw > room) px *= room / tw;
       const lx = x0 + pw / 2;
       const ly = wide ? H * 0.5 : h.side === "left" ? y0 + ph2 * 0.5 : y0 + ph2 * 0.62;
-      const pop = 0.5 + 0.5 * ease("ease-out-back", (h.s - 0.08) / 0.3);
-      const bump = won ? 1 + 0.12 * Math.sin(Math.PI * verdict) : 1;
+      const pop = this.springy ? 0.5 + 0.5 * ease("ease-out-back", (h.s - 0.08) / 0.3) : 1;
+      const bump = won && this.springy ? 1 + 0.12 * Math.sin(Math.PI * verdict) : 1;
       const lit = won && verdict > 0.5;
       this.text(ctx, label, lx, ly, px, lit ? inkOn(g.accent) : g.color, {
         alpha: (lost ? 1 - 0.45 * verdict : 1) * clamp01((h.s - 0.05) / 0.12),
@@ -567,8 +691,7 @@ export class GraphicsPainter {
         outline: !lit || inkOn(g.accent) === "#FFFFFF",
       });
       if (lost && verdict > 0) {
-        ctx.font = this.font(px);
-        const half = ctx.measureText(label).width / 2 + px * 0.15;
+        const half = this.width(ctx, label, px) / 2 + px * 0.15;
         ctx.strokeStyle = VS_STRIKE;
         ctx.lineCap = "round";
         ctx.lineWidth = px * 0.13;
@@ -605,10 +728,7 @@ export class GraphicsPainter {
     ctx.strokeStyle = "#FFFFFF";
     ctx.stroke();
     ctx.fillStyle = inkOn(g.accent);
-    ctx.font = this.font(r * 0.8);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("VS", 0, r * 0.04);
+    this.label(ctx, "VS", 0, 0, r * 0.8, r * 0.04);
     ctx.restore();
   }
 
@@ -694,17 +814,17 @@ export class GraphicsPainter {
     const blockW = W * (side ? 0.36 : wide ? 0.68 : 0.84);
     const blockH = H * (side ? 0.66 : wide ? 0.76 : 0.5);
     const base = Math.min(W, H);
-    ctx.font = this.font(100);
+    const lead = 1.12 * (this.theme?.leading ?? 1);
     const rows = g.lines.map((l) => {
       const text = l.words.map((w) => w.text).join(" ");
-      const unit = ctx.measureText(text).width / 100;
+      const unit = this.width(ctx, text, 100) / 100;
       // A figure alone on its line is the picture: bigger still.
       const figure = l.accent && l.words.length === 1 && /^\d/.test(l.words[0]?.text ?? "");
       const cap = base * (l.accent ? (side ? 0.2 : 0.3) * (figure ? 1.4 : 1) : side ? 0.095 : 0.14);
       const blocks = l.words.find((w) => w.count !== undefined && w.count <= TITLE_BLOCKS);
       return { line: l, px: Math.min(cap, blockW / Math.max(unit, 0.01)), unit, blocks };
     });
-    const rowH = (r: (typeof rows)[number]) => r.px * (1.12 + (r.blocks ? 0.3 : 0));
+    const rowH = (r: (typeof rows)[number]) => r.px * (lead + (r.blocks ? 0.3 : 0));
     const height = rows.reduce((s, r) => s + rowH(r), 0);
     const fit = Math.min(1, blockH / height);
     const cx = side ? (right ? 0.755 : 0.245) * W : 0.5 * W;
@@ -717,26 +837,33 @@ export class GraphicsPainter {
     const alpha = side ? 1 - outP : 1;
     let y = -height / 2;
     for (const r of rows) {
-      const lineH = r.px * 1.12;
+      const lineH = r.px * lead;
       const mid = y + lineH / 2;
       const w0 = r.unit * r.px;
       const left = side ? -blockW / 2 : -w0 / 2;
       ctx.font = this.font(r.px);
-      const space = ctx.measureText(" ").width;
+      const space = ctx.measureText(" ").width + 2 * (this.theme?.tracking ?? 0) * r.px;
       let x = left;
       let lastS = 0;
       for (const w of r.line.words) {
-        const width = ctx.measureText(w.text).width;
+        const width = this.width(ctx, w.text, r.px);
         const s = ph.s - (w.fromFrame - g.fromFrame) / this.fps;
         lastS = Math.max(lastS, (w.fromFrame - g.fromFrame) / this.fps);
-        if (s > 0) {
+        if (this.theme) {
+          const fill = r.line.accent ? g.accent : g.color;
+          const baseline = mid + capHeight(ctx, this.theme.display, r.px) / 2;
+          drawWord(
+            ctx,
+            this.stage,
+            g.id,
+            w,
+            s,
+            { x, baseline, width, px: r.px },
+            { fill, alpha, shadow: side },
+          );
+        } else if (s > 0) {
           const p = s / TITLE_WORD_S;
-          let label = w.text;
-          if (w.count !== undefined) {
-            const decimals = (String(w.count).split(".")[1] ?? "").length;
-            const up = ease("ease-out-cubic", s / TITLE_COUNT_S);
-            if (up < 1) label = formatCount(w.count * up, decimals);
-          }
+          const label = wordText(w, s, this.language);
           ctx.save();
           ctx.globalAlpha = alpha * clamp01(p * 2.5);
           ctx.fillStyle = r.line.accent ? g.accent : g.color;
@@ -824,8 +951,7 @@ export class GraphicsPainter {
     ctx.translate(x, y);
     ctx.scale(p, p);
     ctx.rotate((-2 * Math.PI) / 180);
-    ctx.font = this.font(px);
-    const w = ctx.measureText(text).width + px * 1.2;
+    const w = this.width(ctx, text, px) + px * 1.2;
     const h = px * 1.55;
     ctx.shadowColor = "rgba(0,0,0,0.35)";
     ctx.shadowBlur = px * 0.5;
@@ -834,9 +960,7 @@ export class GraphicsPainter {
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.fillStyle = inkOn(g.accent);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, 0, px * 0.06);
+    this.label(ctx, text, 0, 0, px, px * 0.06);
     ctx.restore();
   }
 
@@ -851,7 +975,7 @@ export class GraphicsPainter {
   ) {
     const px = Math.max(10, this.H * 0.0105);
     ctx.save();
-    ctx.font = `500 ${px.toFixed(1)}px sans-serif`;
+    ctx.font = this.theme ? fontCss(this.theme.accentFont, px) : `500 ${px.toFixed(1)}px sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = "top";
     ctx.lineWidth = px * 0.25;
@@ -868,18 +992,19 @@ export class GraphicsPainter {
   /** Call-to-action button: pops in, breathes, gets "pressed" once with a ripple. */
   private cta(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "cta" }>, ph: GraphicPhase) {
     const px = this.fit(ctx, g.text, g.sizeRel * 0.7);
-    ctx.font = this.font(px);
-    const w = ctx.measureText(g.text).width + px * 1.6;
+    const w = this.width(ctx, g.text, px) + px * 1.6;
     const h = px * 1.7;
     const press = ph.s > 0.9 && ph.s < 1.1 ? Math.sin(((ph.s - 0.9) / 0.2) * Math.PI) : 0;
+    const paced = this.paced(ph);
+    const breath = this.springy ? 1 + 0.035 * Math.sin(2 * Math.PI * 1.4 * ph.s) : 1;
     const scale =
-      ease("ease-out-back", ph.enter) *
-      (1 + 0.035 * Math.sin(2 * Math.PI * 1.4 * ph.s)) *
+      (paced?.scale ?? ease("ease-out-back", ph.enter)) *
+      breath *
       (1 - 0.08 * press) *
-      (1 - 0.3 * ease("ease-in-cubic", ph.exit));
+      (paced ? 1 : 1 - 0.3 * ease("ease-in-cubic", ph.exit));
     const x = g.x * this.W;
-    const y = g.y * this.H;
-    ctx.globalAlpha = 1 - ph.exit;
+    const y = g.y * this.H + (paced?.dy ?? 0) * px;
+    ctx.globalAlpha = paced?.alpha ?? 1 - ph.exit;
     // Ripple after the press.
     const r = clamp01((ph.s - 1.0) / 0.5);
     if (r > 0 && r < 1) {
@@ -909,19 +1034,6 @@ export class GraphicsPainter {
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.fillStyle = inkOn(g.accent);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(g.text, 0, px * 0.04);
+    this.label(ctx, g.text, 0, 0, px, px * 0.04);
   }
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
 }

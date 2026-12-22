@@ -442,6 +442,19 @@ export const StyleProfileSchema = z.object({
           maxPerMin: z.number().positive().default(4),
         })
         .default({ enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 }),
+      /** Designed animations (`motion` graphics) and the theme every graphic is drawn in. */
+      motion: z
+        .object({
+          /** Placed without being asked for, from what is said. */
+          auto: z.boolean().default(false),
+          /** Theme preset (`presets/theme/`); without one, graphics keep their plain style. */
+          theme: z.string().optional(),
+          /** Most graphics per minute of edit, counters, titles and « A vs B » included. */
+          maxPerMin: z.number().positive().default(4),
+          /** No two of them closer than this. */
+          minSpacingS: z.number().nonnegative().default(6),
+        })
+        .default({ auto: false, maxPerMin: 4, minSpacingS: 6 }),
     })
     .default({
       enabled: false,
@@ -463,6 +476,7 @@ export const StyleProfileSchema = z.object({
       },
       versus: { enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 },
       titles: { enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 },
+      motion: { auto: false, maxPerMin: 4, minSpacingS: 6 },
     }),
   audio: z.object({
     integratedLufs: z.number().default(-14),

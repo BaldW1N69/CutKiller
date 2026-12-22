@@ -2,7 +2,13 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type StyleProfile, StyleProfileSchema } from "@cutkiller/core";
+import {
+  type StyleProfile,
+  StyleProfileSchema,
+  type ThemeParams,
+  ThemeParamsSchema,
+  tr,
+} from "@cutkiller/core";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -35,7 +41,7 @@ const SemVer = z.string().regex(/^\d+\.\d+\.\d+$/);
 export const PresetSchema = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   version: SemVer,
-  kind: z.enum(["motion", "transition", "captions", "sfx", "look"]),
+  kind: z.enum(["motion", "transition", "captions", "sfx", "look", "theme"]),
   description: z.string().optional(),
   params: z.record(z.string(), z.unknown()).default({}),
 });
@@ -184,6 +190,16 @@ export function withLook(profile: StyleProfile, registry: PresetRegistry, ref: s
     color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}` },
     texture: { ...profile.texture, ...texture },
   };
+}
+
+/** The theme a reference (`output.theme`, `graphics.motion.theme`) names. */
+export function themeOf(registry: PresetRegistry, ref: string): ThemeParams {
+  const preset = registry.resolve(ref);
+  if (preset.kind !== "theme")
+    throw new Error(
+      tr(`${ref} is not a theme (presets/theme/)`, `${ref} n'est pas un thème (presets/theme/)`),
+    );
+  return ThemeParamsSchema.parse(preset.params);
 }
 
 /** Image styles shipped (look presets), with their description. */

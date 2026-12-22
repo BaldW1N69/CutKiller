@@ -91,3 +91,7 @@ audio:
   sfx:
     transitions: {}
     gainDb: -14
+
+# Thème des graphismes posés à la main ; aucune animation n'est posée d'office.
+graphics:
+  motion: { auto: false, theme: cinema@1 }

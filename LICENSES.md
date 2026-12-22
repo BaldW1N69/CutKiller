@@ -82,6 +82,9 @@ Assets :
   | Police | Fichiers | Source | Licence | sha256 |
   |---|---|---|---|---|
   | Poppins | `Poppins-ExtraBold.ttf`, `Poppins-SemiBold.ttf` | `github.com/google/fonts` (`ofl/poppins`) | SIL OFL 1.1, © 2020 The Poppins Project Authors | `f2ab17c1…f958e1`, `d3bf1bda…a0286` |
+  | Inter | `Inter-Medium.ttf`, `Inter-Bold.ttf`, `Inter-ExtraBold.ttf` | npm `@expo-google-fonts/inter` 0.4.3 (fichiers copiés, pas de dépendance) | SIL OFL 1.1, © 2020 The Inter Project Authors | `f1738576…9f9cd5`, `fbe825cb…e3bc3e`, `1b9fab96…f803c2` |
+  | Instrument Serif | `InstrumentSerif-Regular.ttf`, `InstrumentSerif-Italic.ttf` | npm `@expo-google-fonts/instrument-serif` 0.4.1 (idem) | SIL OFL 1.1, © 2022 The Instrument Serif Project Authors | `56ac3be0…2f8c99`, `9c86e4d5…6f046e` |
+  | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
 
 - SFX **générés procéduralement** par le repo ;
 - LUT **générées** par le repo, aucun pack commercial.

@@ -165,7 +165,7 @@ Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée. Le re
 Autres champs de l'EDL 1.6, tous facultatifs :
 - `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;
 - `counter.label` (40) ;
-- `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut), `highlight` ou `circle`.
+- `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
 
 ## Audio
 

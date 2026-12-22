@@ -1,0 +1,28 @@
+{
+  "name": "magazine",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Magazine vif : titres Inter ExtraBold serrés, appuis en Instrument Serif italique, jaune, marqueur à la main.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/inter/Inter-ExtraBold.ttf",
+      "family": "Inter",
+      "weight": 800,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/instrument-serif/InstrumentSerif-Italic.ttf",
+      "family": "Instrument Serif",
+      "weight": 400,
+      "italic": true
+    },
+    "text": "#FFFFFF",
+    "accent": "#FFE14D",
+    "ink": "#111111",
+    "background": "#111111",
+    "tracking": -0.02,
+    "leading": 1,
+    "marker": true,
+    "pace": "lively"
+  }
+}

@@ -88,3 +88,5 @@ graphics:
     enabled: true
     style: mix
     maxPerMin: 4
+  # Animations dessinées (listes, graphiques, citations…) et thème commun à tous les graphismes.
+  motion: { auto: true, theme: magazine@1, maxPerMin: 4, minSpacingS: 6 }

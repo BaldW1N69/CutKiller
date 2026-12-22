@@ -1196,6 +1196,11 @@
           "minDurationS": 1.8,
           "maxDurationS": 3.6,
           "maxPerMin": 4
+        },
+        "motion": {
+          "auto": false,
+          "maxPerMin": 4,
+          "minSpacingS": 6
         }
       },
       "type": "object",
@@ -1363,6 +1368,33 @@
               "default": 4,
               "type": "number",
               "exclusiveMinimum": 0
+            }
+          }
+        },
+        "motion": {
+          "default": {
+            "auto": false,
+            "maxPerMin": 4,
+            "minSpacingS": 6
+          },
+          "type": "object",
+          "properties": {
+            "auto": {
+              "default": false,
+              "type": "boolean"
+            },
+            "theme": {
+              "type": "string"
+            },
+            "maxPerMin": {
+              "default": 4,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minSpacingS": {
+              "default": 6,
+              "type": "number",
+              "minimum": 0
             }
           }
         }

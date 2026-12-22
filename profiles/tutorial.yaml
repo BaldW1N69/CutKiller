@@ -68,3 +68,7 @@ screenZoom:
   holdS: 2
   moveS: 0.6
   maxFraction: 0.25
+
+# Thème des graphismes posés à la main ; aucune animation n'est posée d'office.
+graphics:
+  motion: { auto: false, theme: minimal@1 }

@@ -9,6 +9,7 @@ export * from "./motion-graphic";
 export * from "./numbers";
 export * from "./pass";
 export * from "./profile";
+export * from "./theme";
 export * from "./time";
 export * from "./timeline";
 export * from "./validate";

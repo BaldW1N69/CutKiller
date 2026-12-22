@@ -1,0 +1,206 @@
+/**
+ * Title over the shot: the phrase in its frame, over the picture with nothing but a soft
+ * shadow behind it, each word coming in as it is said, the line that matters marked by hand.
+ */
+import { type Box, type Graphic, type ThemeParams, TITLE_MARK, TITLE_OVER_BOX } from "@cutkiller/core";
+import type { CanvasRenderingContext2D } from "canvas";
+import { hashString } from "../texture";
+import {
+  type BlockCache,
+  blockAt,
+  drawBlock,
+  drawLive,
+  ease,
+  entrance,
+  formatNumber,
+  inkOn,
+  MARK_ROOM,
+  type MarkKind,
+  marker,
+  textWidth,
+} from "./kit";
+
+export type TitleGraphic = Extract<Graphic, { type: "title" }>;
+export type TitleWord = TitleGraphic["lines"][number]["words"][number];
+
+/** A quantity counts up over this long (s). */
+export const TITLE_COUNT_S = 0.7;
+/** Largest sizes, as fractions of the frame's shorter side: the shot stays the subject. */
+const ACCENT_REL = 0.17;
+const PLAIN_REL = 0.1;
+/** A mark is drawn over this long (s), once its line has been said. */
+const MARK_S = 0.4;
+
+/** What a graphic is drawn with: the frame, the theme, the language, what is kept between frames. */
+export interface Stage {
+  W: number;
+  H: number;
+  fps: number;
+  theme: ThemeParams;
+  language: string | undefined;
+  cache: BlockCache;
+}
+
+/** What a word shows `s` seconds after its cue: its figure on the way up, then its text. */
+export function wordText(w: TitleWord, s: number, language: string | undefined): string {
+  if (w.count === undefined || s >= TITLE_COUNT_S) return w.text;
+  const decimals = (String(w.count).split(".")[1] ?? "").length;
+  return formatNumber(w.count * ease("ease-out-cubic", s / TITLE_COUNT_S), decimals, language);
+}
+
+/** A word of a title in the theme's font, `s` seconds after its cue. */
+export function drawWord(
+  ctx: CanvasRenderingContext2D,
+  stage: Stage,
+  id: string,
+  w: TitleWord,
+  s: number,
+  at: { x: number; baseline: number; width: number; px: number },
+  o: { fill: string; alpha: number; shadow: boolean },
+): void {
+  const { theme, cache } = stage;
+  const { x, baseline, width, px } = at;
+  const e = entrance(theme.pace, s);
+  if (e.opacity * o.alpha <= 0) return;
+  const font = theme.display;
+  const { tracking } = theme;
+  const style = { font, px, tracking, fill: o.fill, ...(o.shadow && { shadow: { cache, id } }) };
+  const mid = baseline - 0.35 * px;
+  ctx.save();
+  ctx.globalAlpha = o.alpha * e.opacity;
+  ctx.translate(x + width / 2, mid + e.dy * px);
+  ctx.scale(e.scale, e.scale);
+  if (w.count === undefined) {
+    const block = cache.get(id, `word|${px}|${w.text}`, () => blockAt(ctx, w.text, font, px, tracking));
+    drawBlock(ctx, block, -width / 2, baseline - mid - (block.lines[0]?.baseline ?? 0), style);
+  } else {
+    // Set to the right: the units stay put while the figure grows.
+    const text = wordText(w, s, stage.language);
+    drawLive(ctx, text, width / 2 - textWidth(ctx, text, font, px, tracking), baseline - mid, style);
+  }
+  ctx.restore();
+}
+
+interface Row {
+  accent: boolean;
+  px: number;
+  baseline: number;
+  /** The text of the line, in pixels of the frame. */
+  box: Box;
+  words: { word: TitleWord; x: number; width: number }[];
+}
+
+/** Lines stacked and centred in the frame, as large as it allows, room for the mark included. */
+function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, mark?: MarkKind): Row[] {
+  const { W, H, theme } = stage;
+  const { display: font, tracking } = theme;
+  const frame = g.box ?? TITLE_OVER_BOX;
+  const [w, h] = [frame.w * W, frame.h * H];
+  const base = Math.min(W, H);
+  const roomOf = (accent: boolean) => (accent && mark ? MARK_ROOM[mark] : { side: 0, up: 0, down: 0 });
+  for (let k = 1; ; ) {
+    // The accent first: the other lines stay smaller than it, however long it is.
+    let largest = Number.POSITIVE_INFINITY;
+    const sized = g.lines.map(() => ({ px: 0, up: 0, down: 0, width: 0 }));
+    for (const accent of [true, false])
+      g.lines.forEach((l, i) => {
+        if (l.accent !== accent) return;
+        const text = l.words.map((x) => x.text).join(" ");
+        let px = Math.min(k * base * (accent ? ACCENT_REL : PLAIN_REL), accent ? Infinity : largest * 0.8);
+        const measure = () => {
+          const width = textWidth(ctx, text, font, px, tracking);
+          const m = ctx.measureText(text);
+          const [up, down] = [m.actualBoundingBoxAscent, Math.max(0, m.actualBoundingBoxDescent)];
+          return { width, up, down, full: width + 2 * roomOf(accent).side * (up + down) };
+        };
+        let m = measure();
+        while (m.full > w && px > 1) {
+          px *= Math.min(0.99, w / m.full);
+          m = measure();
+        }
+        if (accent) largest = Math.min(largest, px);
+        sized[i] = { px, up: m.up, down: m.down, width: m.width };
+      });
+    const gap = (i: number) =>
+      i === 0 ? 0 : 0.22 * theme.leading * Math.max(sized[i - 1]?.px ?? 0, sized[i]?.px ?? 0);
+    const heights = sized.map((r, i) => {
+      const room = roomOf(g.lines[i]?.accent ?? false);
+      return (r.up + r.down) * (1 + room.up + room.down);
+    });
+    const total = heights.reduce((s, x, i) => s + x + gap(i), 0);
+    if (total > h && k > 0.01) {
+      k *= Math.min(0.98, h / total);
+      continue;
+    }
+    let y = frame.y * H + (h - total) / 2;
+    return g.lines.map((l, i) => {
+      const r = sized[i] as (typeof sized)[number];
+      const room = roomOf(l.accent);
+      const [px, tall] = [r.px, r.up + r.down];
+      y += gap(i);
+      const box = { x: frame.x * W + (w - r.width) / 2, y: y + room.up * tall, w: r.width, h: tall };
+      y += heights[i] as number;
+      const space = textWidth(ctx, " ", font, px, 0) + 2 * tracking * px;
+      let x = box.x;
+      const words = l.words.map((word) => {
+        const width = textWidth(ctx, word.text, font, px, tracking);
+        const placed = { word, x, width };
+        x += width + space;
+        return placed;
+      });
+      return { accent: l.accent, px, baseline: box.y + r.up, box, words };
+    });
+  }
+}
+
+export function drawTitleOver(
+  ctx: CanvasRenderingContext2D,
+  g: TitleGraphic,
+  s: number,
+  /** Opacity of the whole, on its way out. */
+  alpha: number,
+  stage: Stage,
+): void {
+  const { theme, cache, fps } = stage;
+  // A theme without a marker says it with size and colour, unless the edit asks for a mark.
+  const mark = g.mark ?? (theme.marker ? TITLE_MARK : undefined);
+  const rows = cache.get(g.id, "rows", () => layout(ctx, g, stage, mark));
+  const since = (w: TitleWord) => s - (w.fromFrame - g.fromFrame) / fps;
+  const grow = (elapsed: number, lengthS: number) =>
+    theme.pace === "still" ? Number(elapsed >= 0) : ease("ease-out-cubic", elapsed / lengthS);
+  const seed = hashString(g.id);
+  const drawMark = (row: Row, p: number) => {
+    if (!mark) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Its own shade, so that a bright stroke holds on a bright picture.
+    if (mark !== "highlight") {
+      const shade = { ...row.box, y: row.box.y + 0.035 * row.box.h };
+      marker(ctx, mark, shade, p, seed, "rgba(0,0,0,0.4)");
+    }
+    marker(ctx, mark, row.box, p, seed, g.accent);
+    ctx.restore();
+  };
+  for (const row of rows) {
+    const lit = row.accent && mark === "highlight";
+    // The highlighter goes under the words and runs along with them, never ahead.
+    if (lit)
+      drawMark(
+        row,
+        row.words.reduce((p, w, i) => {
+          const next = row.words[i + 1]?.x ?? row.box.x + row.box.w;
+          return p + (grow(since(w.word), 0.22) * (next - w.x)) / row.box.w;
+        }, 0),
+      );
+    const fill = lit ? inkOn(g.accent) : row.accent ? g.accent : g.color;
+    for (const w of row.words) {
+      const at = { x: w.x, baseline: row.baseline, width: w.width, px: row.px };
+      drawWord(ctx, stage, g.id, w.word, since(w.word), at, { fill, alpha, shadow: !lit });
+    }
+    // A stroke comes over them, once the whole line has been said.
+    if (row.accent && !lit) {
+      const last = Math.min(...row.words.map((w) => since(w.word)));
+      drawMark(row, grow(last - 0.2, MARK_S));
+    }
+  }
+}

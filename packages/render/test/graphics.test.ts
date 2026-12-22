@@ -1,7 +1,15 @@
-import { parseEdl } from "@cutkiller/core";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseEdl, TITLE_OVER_BOX } from "@cutkiller/core";
+import { ffmpeg } from "@cutkiller/media";
+import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { createCanvas } from "canvas";
 import { describe, expect, it } from "vitest";
 import { counterValue, formatCount, GraphicsPainter, graphicPhase } from "../src";
+import { renderVideo } from "../src/video";
+import { legacyFrames, rasterizer } from "./legacy-frames";
+import reference from "./legacy-frames.json" with { type: "json" };
 
 const input = (graphics: unknown[]) => ({
   version: "1.2.0",
@@ -106,9 +114,6 @@ describe("motion graphics", () => {
 
 describe("keyword pictures", () => {
   it("draws a cutaway and a card from the picture, skips a missing one", async () => {
-    const { mkdtemp, writeFile } = await import("node:fs/promises");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
     const dir = await mkdtemp(join(tmpdir(), "ck-img-"));
     const red = createCanvas(64, 48);
     const rc = red.getContext("2d");
@@ -254,5 +259,269 @@ describe("keyword pictures", () => {
     const parsed = parseEdl(input([title("full", { toFrame: 35 })]));
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.diagnostics.map((d) => d.code)).toContain("graphics.range");
+  });
+});
+
+describe("an EDL without theme nor language", () => {
+  // Hashes taken from the painter as it was before themes (commit 0e72e5a).
+  it.skipIf(rasterizer() !== reference.rasterizer)("draws the very same pixels as before", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-legacy-"));
+    const red = createCanvas(64, 48);
+    const ctx = red.getContext("2d");
+    ctx.fillStyle = "#FF0000";
+    ctx.fillRect(0, 0, 64, 48);
+    await writeFile(join(dir, "red.png"), red.toBuffer("image/png"));
+    expect(await legacyFrames(dir)).toEqual(reference.frames);
+  });
+});
+
+const registry = await PresetRegistry.load();
+
+/** Pixels of one graphic over a plain picture, with an output theme and language. */
+const shot = (
+  graphic: object,
+  t: number,
+  o: { theme?: string; language?: string; W?: number; H?: number; bg?: string } = {},
+) => {
+  const { W = 270, H = 480, bg = "#48607A" } = o;
+  const raw = input([{ id: "g", fromFrame: 0, toFrame: 90, ...graphic }]);
+  const parsed = parseEdl({
+    ...raw,
+    output: {
+      ...raw.output,
+      format: W > H ? "long" : "short",
+      width: W,
+      height: H,
+      ...(o.theme && { theme: o.theme }),
+      ...(o.language && { language: o.language }),
+    },
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+  const painter = new GraphicsPainter(parsed.edl, W, H, o.theme ? themeOf(registry, o.theme) : undefined);
+  const ctx = createCanvas(W, H).getContext("2d");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  painter.draw(ctx, t);
+  return (x0 = 0, y0 = 0, x1 = W, y1 = H) => ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+};
+const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
+  Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+
+const THEMES = ["magazine@1", "minimal@1", "cinema@1", "cinema-bold@1"];
+const yellow = (r: number, g: number, b: number) => r > 200 && g > 170 && b < 130;
+const white = (r: number, g: number, b: number) => r + g + b > 720;
+
+describe("graphics in a theme", () => {
+  it("draws every text in the theme's fonts", () => {
+    const kinds = [
+      { type: "counter", to: 99 },
+      { type: "pop", text: "Wow" },
+      { type: "slide", text: "Go" },
+      { type: "cta", text: "Sub" },
+      { type: "versus", left: "a", right: "b" },
+      { type: "title", lines: [{ accent: true, words: [{ text: "Yes", fromFrame: 0 }] }] },
+    ];
+    for (const k of kinds) {
+      const drawn = [undefined, ...THEMES].map((theme) =>
+        Buffer.from(shot(k, 50, { ...(theme && { theme }) })()).toString("latin1"),
+      );
+      expect(new Set(drawn).size, k.type).toBe(5);
+    }
+  });
+
+  it("keeps one colour from the first digit to the last, with its unit", () => {
+    const g = { type: "counter", to: 80, suffix: " km", color: "#FFFFFF", accent: "#FFE14D" };
+    for (const t of [30, 80]) {
+      const themed = shot(g, t, { theme: "magazine@1" })();
+      expect(painted(themed, yellow)).toBeGreaterThan(200);
+      expect(painted(themed, white)).toBe(0);
+    }
+    expect(painted(shot(g, 30)(), white)).toBeGreaterThan(200);
+  });
+
+  it("writes what the number counts under it", () => {
+    const g = { type: "counter", to: 80, y: 0.4, color: "#00FF00", accent: "#FFE14D" };
+    const green = (r: number, gg: number, b: number) => gg > 180 && r < 120 && b < 120;
+    for (const theme of [undefined, "magazine@1", "cinema@1"]) {
+      const o = theme ? { theme } : {};
+      const labelled = shot({ ...g, label: "élèves par an" }, 80, o);
+      expect(painted(labelled(0, 192, 270, 480), green), theme).toBeGreaterThan(60);
+      expect(painted(labelled(0, 0, 270, 192), green), theme).toBe(0);
+      expect(painted(shot(g, 80, o)(0, 192, 270, 480), green), theme).toBe(0);
+    }
+  });
+
+  it("writes numbers in the language spoken: counters, and titles that count", () => {
+    const counter = { type: "counter", to: 1234.5, decimals: 1 };
+    const title = {
+      type: "title",
+      lines: [{ accent: true, words: [{ text: "1234", fromFrame: 0, count: 1234.5 }] }],
+    };
+    for (const g of [counter, title]) {
+      const [fr, en, none] = ["fr", "en", undefined].map((language) =>
+        shot(g, 12, { ...(language && { language }) })(),
+      ) as [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];
+      expect(same(fr, en), g.type).toBe(false);
+      expect(same(none, en), g.type).toBe(false);
+    }
+  });
+
+  it("does not bounce when the theme is still", () => {
+    const at = (t: number, theme: string) => shot({ type: "pop", text: "Wow" }, t, { theme })();
+    expect(same(at(0, "cinema@1"), at(40, "cinema@1"))).toBe(true);
+    expect(same(at(2, "magazine@1"), at(40, "magazine@1"))).toBe(false);
+  });
+});
+
+describe("a title over the shot", () => {
+  const over = (extra: object = {}) => ({
+    type: "title",
+    style: "over",
+    lines: [
+      {
+        words: [
+          { text: "Le", fromFrame: 0 },
+          { text: "prix", fromFrame: 5 },
+        ],
+      },
+      { accent: true, words: [{ text: "ÉLEVÉ", fromFrame: 10 }] },
+    ],
+    ...extra,
+  });
+
+  it("draws text inside its frame and leaves the rest of the shot untouched", () => {
+    for (const [W, H] of [
+      [270, 480],
+      [480, 270],
+    ] as const)
+      for (const theme of [undefined, ...THEMES])
+        for (const mark of ["underline", "highlight", "circle"])
+          for (const box of [undefined, { x: 0.3, y: 0.1, w: 0.4, h: 0.2 }]) {
+            const px = shot(over({ mark, ...(box && { box }) }), 70, { W, H, ...(theme && { theme }) });
+            const b = box ?? TITLE_OVER_BOX;
+            const name = `${theme} ${mark} ${W}x${H}`;
+            const inside = px(
+              Math.floor(b.x * W),
+              Math.floor(b.y * H),
+              Math.ceil((b.x + b.w) * W),
+              Math.ceil((b.y + b.h) * H),
+            );
+            expect(
+              painted(inside, (r, g, bl) => (r > 180 && g > 180 && bl < 215) || r + g + bl > 700),
+              name,
+            ).toBeGreaterThan(100);
+            // Only a soft shadow may cross the edge: nothing bright outside.
+            const bright = (r: number, g: number, bl: number) =>
+              r > 0x48 + 12 || g > 0x60 + 12 || bl > 0x7a + 12;
+            expect(painted(px(), bright), name).toBe(painted(inside, bright));
+            for (const [x, y] of [
+              [0, 0],
+              [W - 1, 0],
+              [0, H - 1],
+              [W - 1, H - 1],
+            ] as const)
+              expect([...px(x, y, x + 1, y + 1)], name).toEqual([0x48, 0x60, 0x7a, 255]);
+          }
+  });
+
+  it("holds five lines and a very long word in its frame", () => {
+    const line = (accent: boolean, ...texts: string[]) => ({
+      accent,
+      words: texts.map((text) => ({ text, fromFrame: 0 })),
+    });
+    const lines = [
+      line(false, "ÇA", "FAIT"),
+      line(true, "Anticonstitutionnellement"),
+      line(false, "«", "l’œuvre", "»"),
+      line(true, "ÉLEVÉ"),
+      line(false, "gênée"),
+    ];
+    for (const mark of ["underline", "highlight", "circle"]) {
+      const px = shot(over({ lines, mark }), 80, { theme: "magazine@1", bg: "#000000" });
+      const b = TITLE_OVER_BOX;
+      const inside = px(
+        Math.floor(b.x * 270),
+        Math.floor(b.y * 480),
+        Math.ceil((b.x + b.w) * 270),
+        Math.ceil((b.y + b.h) * 480),
+      );
+      expect(painted(inside), mark).toBeGreaterThan(500);
+      expect(painted(px()), mark).toBe(painted(inside));
+    }
+  });
+
+  it("brings each word in when it is said", () => {
+    const n = (t: number) => painted(shot(over(), t, { theme: "cinema@1" })(), (r, g) => r > 200 && g > 180);
+    expect(n(2)).toBeGreaterThan(0);
+    expect(n(7)).toBeGreaterThan(n(2));
+    expect(n(12)).toBeGreaterThan(n(7));
+  });
+
+  it("circles the line that matters in the accent colour", () => {
+    const g = over({ color: "#FFFFFF", accent: "#00FF00", box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 } });
+    const green = (r: number, gg: number, b: number) => gg > 170 && r < 120 && b < 120;
+    const extent = (mark: string) => {
+      const data = shot({ ...g, mark }, 80, { theme: "magazine@1" })();
+      const b = { x0: 270, x1: 0, y0: 480, y1: 0 };
+      for (let i = 0; i < data.length; i += 4) {
+        if (!green(data[i] as number, data[i + 1] as number, data[i + 2] as number)) continue;
+        const [x, y] = [(i / 4) % 270, Math.floor(i / 4 / 270)];
+        b.x0 = Math.min(b.x0, x);
+        b.x1 = Math.max(b.x1, x);
+        b.y0 = Math.min(b.y0, y);
+        b.y1 = Math.max(b.y1, y);
+      }
+      return b;
+    };
+    const [circle, line] = [extent("circle"), extent("underline")];
+    // Wider than tall, and past the word on both sides.
+    expect(circle.x1 - circle.x0).toBeGreaterThan(line.x1 - line.x0);
+    expect(circle.y1 - circle.y0).toBeGreaterThan(line.y1 - line.y0);
+  });
+
+  it("only marks the accent by default in a theme that has a marker", () => {
+    const at = (theme: string, mark?: string) =>
+      shot(over({ ...(mark && { mark }) }), 80, { theme, bg: "#000000" })();
+    expect(same(at("cinema@1"), at("cinema@1", "underline"))).toBe(false);
+    expect(same(at("magazine@1"), at("magazine@1", "underline"))).toBe(true);
+  });
+});
+
+describe("renderVideo", () => {
+  it("draws in the theme of the EDL, and names a theme that does not exist", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-theme-"));
+    const still = createCanvas(108, 192);
+    await writeFile(join(dir, "s.png"), still.toBuffer("image/png"));
+    await ffmpeg(["-v", "error", "-f", "lavfi", "-i", "anullsrc", "-t", "1", join(dir, "a.wav")]);
+    const frame = async (theme?: string) => {
+      const raw = input([{ id: "g", type: "pop", text: "Wow", sizeRel: 0.2, fromFrame: 0, toFrame: 6 }]);
+      const parsed = parseEdl({
+        ...raw,
+        output: { ...raw.output, ...(theme && { theme }) },
+        video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 0.2, at: 0 }] }],
+      });
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+      const out = join(dir, "o.mp4");
+      await renderVideo(parsed.edl, dir, join(dir, "a.wav"), out, registry);
+      const raw8 = join(dir, "f.gray");
+      await ffmpeg([
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        out,
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        raw8,
+      ]);
+      return (await readFile(raw8)).filter((v) => v > 128).length;
+    };
+    // First frame: « still » is already there in full, the unthemed pop has barely started.
+    expect(await frame("cinema@1")).toBeGreaterThan((await frame()) + 50);
+    await expect(frame("absent@1")).rejects.toThrow(/absent@1/);
   });
 });

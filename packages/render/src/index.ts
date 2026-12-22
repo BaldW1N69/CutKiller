@@ -18,7 +18,8 @@ export {
   type StemKind,
 } from "./audio";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
-export { counterValue, formatCount, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
+export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
+export { formatCount, formatNumber } from "./motion/kit";
 export { letterboxBar, TexturePainter } from "./texture";
 export {
   type ClipLog,
