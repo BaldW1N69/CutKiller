@@ -11,10 +11,13 @@ import {
   type FontRef,
   type Graphic,
   type ThemeParams,
+  ThemeParamsSchema,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
-import { drawCounterLabel } from "./motion/counter-label";
+import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
+import { drawMotion } from "./motion";
+import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
   BlockCache,
   blockAt,
@@ -32,6 +35,7 @@ import {
   registerFonts,
   roundRect,
   textWidth,
+  withAlpha,
 } from "./motion/kit";
 import {
   drawTitleOver,
@@ -61,6 +65,9 @@ const PLAIN: ThemeParams = {
   marker: true,
   pace: "lively",
 };
+
+/** The theme of the `motion` graphics of an edit that has none. */
+const MAGAZINE = ThemeParamsSchema.parse(magazine.params);
 
 /** Entry and exit lengths (s), shortened for a graphic shorter than three times that. */
 const ENTER_S = 0.35;
@@ -94,6 +101,9 @@ export function counterValue(g: Extract<Graphic, { type: "counter" }>, ph: Graph
   return p >= 1 ? g.to : v;
 }
 
+/** How much larger a number gets as it lands, in a style that springs. */
+const COUNTER_BUMP = 0.14;
+
 type ImageGraphic = Extract<Graphic, { type: "image" }>;
 type VersusGraphic = Extract<Graphic, { type: "versus" }>;
 
@@ -110,18 +120,11 @@ const TITLE_WORD_S = 0.28;
 const TITLE_BLOCKS = 12;
 const TITLE_PANEL = ["#222A40", "#0B0D14"] as const;
 
-/** #RRGGBB with an alpha; any other colour notation comes back opaque. */
-function withAlpha(color: string, alpha: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(color);
-  if (!m) return color;
-  const n = Number.parseInt(m[1] as string, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${clamp01(alpha).toFixed(3)})`;
-}
-
-/** Picture paths a graphic draws (image: one; versus: up to two). */
+/** Picture paths a graphic draws (image: one; versus: up to two; motion: behind it). */
 function sourcesOf(g: Graphic): string[] {
   if (g.type === "image") return [g.src];
   if (g.type === "versus") return [g.leftSrc, g.rightSrc].filter((x): x is string => x !== undefined);
+  if (g.type === "motion" && g.zone === "full" && g.background) return [g.background];
   return [];
 }
 
@@ -152,7 +155,10 @@ export class GraphicsPainter {
     this.springy = !theme || theme.pace === "lively";
     this.fps = edl.output.fps;
     this.active = this.graphics.length > 0;
-    if (this.active) registerFonts(theme ? [theme.display, theme.accentFont] : [POPPINS]);
+    if (!this.active) return;
+    registerFonts(theme ? [theme.display, theme.accentFont] : [POPPINS]);
+    if (!theme && this.graphics.some((g) => g.type === "motion"))
+      registerFonts([MAGAZINE.display, MAGAZINE.accentFont]);
   }
 
   private get stage(): Stage {
@@ -219,6 +225,11 @@ export class GraphicsPainter {
           if (g.style === "over") drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
           else this.title(ctx, g, ph);
           break;
+        case "motion": {
+          const image = g.background ? this.images.get(g.background) : undefined;
+          drawMotion({ ...this.stage, ctx, g, t, theme: this.theme ?? MAGAZINE, ...(image && { image }) });
+          break;
+        }
       }
       ctx.restore();
     }
@@ -329,22 +340,28 @@ export class GraphicsPainter {
     const landed = v === g.to;
     const write = (n: number) => `${g.prefix}${formatNumber(n, g.decimals, this.language)}${g.suffix}`;
     const final = write(g.to);
-    const px = this.fit(ctx, final, g.sizeRel);
+    const place = this.cache.get(g, "place", () => {
+      const px = this.fit(ctx, final, g.sizeRel);
+      if (!this.theme) return counterAsked(ctx, g, px, this.stage);
+      const grow = this.springy ? 1 + COUNTER_BUMP : 1;
+      return counterInFrame(ctx, g, final, { px, width: this.width(ctx, final, px), grow }, this.stage);
+    });
+    const { px } = place;
     const paced = this.paced(ph);
     let scale = paced?.scale ?? 0.3 + 0.7 * ease("ease-out-back", ph.enter);
     if (landed && this.springy) {
       const k = clamp01((ph.s - counterLandS(ph.d)) / 0.25);
-      scale *= 1 + 0.14 * Math.sin(k * Math.PI);
+      scale *= 1 + COUNTER_BUMP * Math.sin(k * Math.PI);
     }
     if (!paced) scale *= 1 - 0.4 * ease("ease-in-cubic", ph.exit);
     const width = this.width(ctx, final, px);
-    const y = g.y * this.H + (paced?.dy ?? 0) * px;
-    this.text(ctx, write(v), g.x * this.W, y, px, this.theme || landed ? g.accent : g.color, {
+    const y = place.y + (paced?.dy ?? 0) * px;
+    this.text(ctx, write(v), place.x, y, px, this.theme || landed ? g.accent : g.color, {
       scale,
       alpha: paced?.alpha ?? 1 - ph.exit,
       width,
     });
-    if (g.label) drawCounterLabel(ctx, g, g.label, ph, px, this.stage);
+    if (place.label) drawCounterLabel(ctx, g, place.label, ph, place, this.stage);
   }
 
   /** Word that pops with an overshoot, slightly tilted, and shrinks away. */

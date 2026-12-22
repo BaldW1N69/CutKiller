@@ -48,6 +48,24 @@ function entryState(entry: Entry | undefined, dt: number, fps: number): CaptionS
 }
 
 /**
+ * When captions step aside: under a title or a full-frame animation, as long as it lasts; a
+ * caption an animation says it replaces, from its first frame to its last when they meet (cut
+ * in the middle, it would flash). Only the drawing: the captions stay in the EDL and the `.srt`.
+ */
+function hiddenSpans(edl: Edl): [number, number][] {
+  const captions = new Map(edl.captions.map((c) => [c.id, c]));
+  return edl.graphics.flatMap((g): [number, number][] => {
+    if (g.type === "title" || (g.type === "motion" && g.zone === "full")) return [[g.fromFrame, g.toFrame]];
+    if (g.type !== "motion") return [];
+    return g.hides.flatMap((id) => {
+      const c = captions.get(id);
+      const meets = c?.words.some((w) => w.fromFrame < g.toFrame && w.toFrame > g.fromFrame);
+      return c && meets ? [[c.fromFrame, c.toFrame] as [number, number]] : [];
+    });
+  });
+}
+
+/**
  * Captions on screen over time: which one is visible, how far its entry
  * animation is, which word is being spoken. Shared by the renderer (draw,
  * motion blur) and the QA (safe zones, contrast masks, speeds).
@@ -55,7 +73,7 @@ function entryState(entry: Entry | undefined, dt: number, fps: number): CaptionS
 export class CaptionTimeline {
   readonly placed: PlacedCaption[];
   private readonly fps: number;
-  /** Spans where a `title` graphic shows the words itself: no caption under it. */
+  /** Spans where a graphic says the words itself: no caption under it. */
   private readonly hidden: readonly (readonly [number, number])[];
   /** Rasterised caption (outline, shadow, text) per active word, for the caption on screen. */
   private cache: { caption?: PlacedCaption; bitmaps: Map<number, { canvas: Canvas; x: number; y: number }> } =
@@ -64,7 +82,7 @@ export class CaptionTimeline {
   constructor(edl: Edl, presets: PresetResolver) {
     const fps = edl.output.fps;
     this.fps = fps;
-    this.hidden = edl.graphics.filter((g) => g.type === "title").map((g) => [g.fromFrame, g.toFrame]);
+    this.hidden = hiddenSpans(edl);
     const styles = new Map<string, CaptionStyle>();
     const entries = new Map<string, Entry>();
     this.placed = edl.captions.map((caption) => {
@@ -93,7 +111,7 @@ export class CaptionTimeline {
     });
   }
 
-  /** Whether the captions step aside at frame f (animated typography says the words). */
+  /** Whether the captions step aside at frame f (a graphic says the words). */
   hiddenAt(f: number): boolean {
     return this.hidden.some(([a, b]) => f >= a && f < b);
   }

@@ -395,6 +395,37 @@ describe("graphics in a theme", () => {
         }
   });
 
+  it("keeps a counter and its label in the frame, on every side", () => {
+    const ink = (r: number, gg: number, b: number) => (gg > 150 && b < 130) || (r > 150 && b > 150);
+    const g = { type: "counter", to: 1250, suffix: " km", color: "#00FF00", accent: "#FF00FF" };
+    // Landed, then at the top of its bump.
+    for (const [W, H] of [
+      [270, 480],
+      [480, 270],
+    ] as const)
+      for (const theme of THEMES)
+        for (const label of [undefined, "parcourus en un an"])
+          for (const sizeRel of [0.08, 0.3])
+            for (const [x, y] of [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [1, 1],
+              [0.5, 0.99],
+              [0.02, 0.5],
+            ] as const)
+              for (const t of [70, 79]) {
+                const o = { W, H, bg: "#000000", theme, language: "fr" };
+                const b = boundsOf(shot({ ...g, x, y, sizeRel, ...(label && { label }) }, t, o)(), W, ink);
+                const name = `${theme} ${W}x${H} ${label} ${sizeRel} at ${x},${y} t=${t}`;
+                expect(b.n, name).toBeGreaterThan(20);
+                expect(b.x0, name).toBeGreaterThanOrEqual(2);
+                expect(b.y0, name).toBeGreaterThanOrEqual(2);
+                expect(b.x1, name).toBeLessThan(W - 2);
+                expect(b.y1, name).toBeLessThan(H - 2);
+              }
+  });
+
   it("writes that label at half the size of the number at least", () => {
     const g = { type: "counter", to: 8, y: 0.4, sizeRel: 0.075, color: "#00FF00", accent: "#FF00FF" };
     const [W, H] = [540, 960];

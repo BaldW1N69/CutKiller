@@ -76,8 +76,11 @@ function measuring<T>(
   return result;
 }
 
+/** Whether the letters of a text stand apart, and can be moved one by one. */
+export const spaced = (text: string) => SPACED.test(text);
+
 /** Each grapheme and its x from the start of the text, kerning kept. */
-function graphemes(
+export function graphemes(
   ctx: CanvasRenderingContext2D,
   text: string,
   font: FontRef,
@@ -376,13 +379,27 @@ export function inkOn(color: string): string {
   return lum > 140 ? "#111111" : "#FFFFFF";
 }
 
+/** #RRGGBB with an alpha; any other colour notation comes back opaque. */
+export function withAlpha(color: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const n = Number.parseInt(m[1] as string, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${clamp01(alpha).toFixed(3)})`;
+}
+
 /** Backing in the theme's background, rising into place as it fades in (`p` 0 → 1). */
-export function panel(ctx: CanvasRenderingContext2D, box: Box, theme: ThemeParams, p: number): void {
+export function panel(
+  ctx: CanvasRenderingContext2D,
+  box: Box,
+  theme: ThemeParams,
+  p: number,
+  radius = 0.08 * Math.min(box.w, box.h),
+): void {
   if (p <= 0) return;
   ctx.save();
   ctx.globalAlpha *= 0.94 * clamp01(p);
   ctx.fillStyle = theme.background;
-  roundRect(ctx, box.x, box.y + (1 - clamp01(p)) * 0.08 * box.h, box.w, box.h, 0.08 * Math.min(box.w, box.h));
+  roundRect(ctx, box.x, box.y + (1 - clamp01(p)) * 0.08 * box.h, box.w, box.h, radius);
   ctx.fill();
   ctx.restore();
 }

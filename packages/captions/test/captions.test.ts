@@ -1,4 +1,11 @@
-import { type Analysis, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
+import {
+  type Analysis,
+  type Caption,
+  type EdlInput,
+  type MotionGraphic,
+  parseEdl,
+  type Word,
+} from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { createCanvas } from "canvas";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -316,6 +323,60 @@ describe("mise en page et timeline", () => {
     const timeline = new CaptionTimeline({ ...edl, graphics: [title] }, registry);
     expect(timeline.at(c.fromFrame)).toBeUndefined();
     expect(timeline.at(c.fromFrame + 5)?.caption.id).toBe(c.id);
+  });
+
+  describe("sous une animation", () => {
+    const motion = (extra: Partial<MotionGraphic>): MotionGraphic => ({
+      id: "m",
+      type: "motion",
+      fromFrame: 0,
+      toFrame: 10,
+      content: { model: "ring", percent: 50 },
+      cues: [0],
+      zone: "over",
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.3 },
+      origin: "manual",
+      hides: [],
+      ...extra,
+    });
+
+    it("n'écrit pas le sous-titre que l'animation remplace, et le garde dans le .srt", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const srt = toSrt(edl.captions, edl.output.fps);
+      // The graphic leaves before the caption does: no flash of the words it has just said.
+      const g = motion({ fromFrame: a.fromFrame + 2, toFrame: a.toFrame - 2, hides: [a.id] });
+      const hidden = { ...edl, graphics: [g] };
+      const timeline = new CaptionTimeline(hidden, registry);
+      for (const f of [a.fromFrame, a.fromFrame + 3, a.toFrame - 1]) {
+        expect(timeline.at(f)).toBeUndefined();
+        expect(timeline.hiddenAt(f)).toBe(true);
+      }
+      expect(timeline.at(b.fromFrame)?.caption.id).toBe(b.id);
+      expect(toSrt(hidden.captions, hidden.output.fps)).toBe(srt);
+      expect(srt.toLowerCase()).toContain("anticonstitutionnellement");
+    });
+
+    it("garde les sous-titres que l'animation ne cite pas, ou qu'elle ne croise pas", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const over = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame });
+      const away = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame, hides: [b.id] });
+      for (const g of [over, away]) {
+        const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
+        expect(timeline.at(a.fromFrame)?.caption.id).toBe(a.id);
+        expect(timeline.at(b.fromFrame)?.caption.id).toBe(b.id);
+      }
+    });
+
+    it("s'efface tant qu'une animation tient tout l'écran", () => {
+      const edl = shortEdl();
+      const a = edl.captions[0] as Caption;
+      const g = motion({ zone: "full", fromFrame: a.fromFrame, toFrame: a.fromFrame + 5 });
+      const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
+      expect(timeline.at(a.fromFrame)).toBeUndefined();
+      expect(timeline.at(a.fromFrame + 5)?.caption.id).toBe(a.id);
+    });
   });
 
   it("reste dans la safe zone, rebond compris, en réduisant un mot trop long", () => {
