@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-12.
+> Dernière mise à jour : 2026-12-22.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -132,7 +132,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #18 |
+| 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
 | 2026-12-12 (4) | **Ménage du profil long** (`montage.cleanup`) : pannes de son coupées en entier (« can you hear me » + « louder », « testing », « mic check » autour), politesses d'ouverture sautées jusqu'à la 1re phrase qui accroche, fin sur la conclusion ; passages `tNN` raccordés sans SFX de section. Entraînement n°6 (Hurley, long) : éditorial **58,5 → 89**, QA 94,1 ; reste les images hors sujet (§ 6 point 0). | PR #16 |
 | 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |
