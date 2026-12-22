@@ -31,11 +31,17 @@ export interface CounterPlace {
   label?: TextBlock;
 }
 
+/**
+ * Width (px) of what is centred on the counter's place: up to the nearest edge, so that a counter
+ * beside the speaker never comes over them, and near an edge wide enough to be read.
+ */
+const roomAt = (g: Counter, margin: number, { W, H }: Stage) =>
+  Math.max(0.5 * Math.min(W, H), 2 * (Math.min(g.x, 1 - g.x) * W - margin));
+
 function labelBlock(ctx: CanvasRenderingContext2D, g: Counter, text: string, numberPx: number, stage: Stage) {
   const { W, H, theme } = stage;
   const { accentFont: font } = theme;
-  // As wide as it can be centred under the number, and near an edge wide enough to be read.
-  const w = Math.max(0.5 * Math.min(W, H), 2 * (Math.min(g.x, 1 - g.x) - MARGIN) * W);
+  const w = roomAt(g, MARGIN * W, stage);
   const maxPx = sizeForXHeight(ctx, font, Math.max(X_HEIGHT * numberPx, X_HEIGHT_MIN * H));
   const o = { maxPx, tracking: 0, leading: 1.05, maxLines: 2, align: "center" as const };
   return fitText(ctx, text, font, { w, h: 3 * maxPx }, o);
@@ -54,7 +60,7 @@ export function counterAsked(
 
 /**
  * Number and label as a group, pushed back into the frame by whichever side they would leave
- * it, and smaller if they are taller than the frame. `grow` is the largest scale of the number,
+ * it, and smaller if they are taller than the frame or the number wider than its room. `grow` is the largest scale of the number,
  * `width` its width at `px`.
  */
 export function counterInFrame(
@@ -67,7 +73,7 @@ export function counterInFrame(
   const { W, H, theme } = stage;
   const { display: font, pace } = theme;
   const clear = CLEAR * Math.min(W, H);
-  for (let k = 1; ; k *= 0.95) {
+  for (let k = Math.min(1, roomAt(g, clear, stage) / (o.width * o.grow)); ; k *= 0.95) {
     const px = k * o.px;
     const half = capHeight(ctx, font, px) / 2;
     const ink = extents(ctx, [final], font, px);

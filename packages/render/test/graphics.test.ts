@@ -426,6 +426,23 @@ describe("graphics in a theme", () => {
               }
   });
 
+  it("keeps a long number beside the speaker, on the side it was given", () => {
+    const ink = (r: number, gg: number, b: number) => (gg > 150 && b < 130) || (r > 150 && b > 150);
+    const g = { type: "counter", to: 12480.5, decimals: 1, suffix: " km", y: 0.42, sizeRel: 0.2 };
+    const [W, H] = [480, 270];
+    for (const theme of THEMES)
+      for (const label of [undefined, "parcourus à vélo pour les repérages"])
+        for (const t of [70, 79]) {
+          const o = { W, H, bg: "#000000", theme, language: "fr" };
+          const colors = { color: "#00FF00", accent: "#FF00FF", ...(label && { label }) };
+          const at = (x: number) => boundsOf(shot({ ...g, ...colors, x }, t, o)(), W, ink);
+          const [right, left] = [at(0.72), at(0.28)];
+          const name = `${theme} ${label} t=${t}`;
+          expect(right.x0, name).toBeGreaterThan(0.4 * W);
+          expect(left.x1, name).toBeLessThan(0.6 * W);
+        }
+  });
+
   it("writes that label at half the size of the number at least", () => {
     const g = { type: "counter", to: 8, y: 0.4, sizeRel: 0.075, color: "#00FF00", accent: "#FF00FF" };
     const [W, H] = [540, 960];
