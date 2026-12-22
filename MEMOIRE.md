@@ -44,6 +44,7 @@ Graphismes : dessin Cairo `packages/render/src/graphics.ts` (sous les sous-titre
 Images : mots-clés `packages/editorial/src/keywords.ts`, recherche/téléchargement `packages/cli/src/illustrate.ts` et `footage.ts` (vidéos ; avant les passes, `PassContext.illustrations`),
 placement `placeImages` (motion), dessin `image` (render). QA éditoriale : `packages/qa/src/checks/editorial.ts`. Fin des Shorts : `payoffScore` + `metaTalk` du lexique (en, fr).
 Français : mots-clés traduits en anglais sur la machine (tâche worker `translate`, opus-mt-fr-en, ~300 Mo au 1er usage). Images déjà trouvées reprises (`illustrations/found.json`, à supprimer pour chercher de nouveau).
+Requêtes vers l'extérieur : nom générique (`USER_AGENT`, `net.ts`), **jamais le pseudo, le dépôt ni l'e-mail de l'utilisateur** ; un contact seulement s'il le règle lui-même (`CUTKILLER_USER_AGENT`).
 Bibliothèques libres : Wikimedia limite les requêtes (une à la fois, attente demandée respectée) ; Openverse répond 429 depuis le conteneur cloud, donc moins d'images ici que sur le PC.
 Déjà fait, ne pas refaire : **recadrage 9:16 qui suit le visage** (`packages/reframe`), punch-ins sur l'emphase, sous-titres karaoké, ducking, -14 LUFS, L-cuts, 16 langues, export OTIO/XML, Docker, CI Linux/Windows/macOS.
 Détails : `README.fr.md`, `ROADMAP.md` (§ 9 = file d'ambitions A1–A12), `docs/`.

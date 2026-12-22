@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
 import { ffmpeg, ffmpegBin, ffprobeBin, MEDIA_FORMATS, mediaInput, probeSource, run } from "@cutkiller/media";
-import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
+import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD, USER_AGENT } from "./net";
 import { type StockClip, searchCommons, searchPexels, searchPixabay } from "./stock";
 
 /** What the `look` worker says of a picture: how much it looks like each term, and like something else. */
@@ -66,7 +66,7 @@ export interface FootageOptions {
   seconds?: number;
 }
 
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 /** People talking about the thing, not the thing. */
 const TALK =
   /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;

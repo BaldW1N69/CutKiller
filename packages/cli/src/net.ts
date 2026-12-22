@@ -8,6 +8,12 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { tr } from "@cutkiller/core";
 
+/**
+ * Name given to the free libraries: generic, nothing about who runs CutKiller. Some
+ * services ask for a contact: that is the user's choice, in CUTKILLER_USER_AGENT.
+ */
+export const USER_AGENT = process.env.CUTKILLER_USER_AGENT?.trim() || "video-editor/1.0";
+
 export type HostResolver = (host: string) => Promise<string[]>;
 
 const resolveAll: HostResolver = async (host) => (await lookup(host, { all: true })).map((a) => a.address);

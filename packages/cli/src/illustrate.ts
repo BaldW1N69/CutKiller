@@ -25,7 +25,7 @@ import {
   shows,
   VIDEO_PROVIDERS,
 } from "./footage";
-import { commonsJson, fetchPublic, fetchTimed, type HostResolver } from "./net";
+import { commonsJson, fetchPublic, fetchTimed, type HostResolver, USER_AGENT } from "./net";
 
 export interface Picture {
   provider: "pexels" | "commons" | "openverse" | "nasa";
@@ -64,7 +64,7 @@ export interface IllustrateOptions {
   videoProviders?: readonly FootageProvider[];
 }
 
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 const FREE = /^(public domain|pdm|cc0|cc-0|cc[ -]by[ -]\d)/i;
 const MAX_BYTES = 12 * 1024 * 1024;
 const MIN_SIDE = 600;

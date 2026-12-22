@@ -13,7 +13,14 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
 import { ffmpeg, MEDIA_FORMATS } from "@cutkiller/media";
-import { commonsJson, fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
+import {
+  commonsJson,
+  fetchTimed,
+  type HostResolver,
+  publicHttpsUrl,
+  REMOTE_INPUT_GUARD,
+  USER_AGENT,
+} from "./net";
 
 export interface StockClip {
   provider: "pexels" | "pixabay" | "commons";
@@ -37,7 +44,7 @@ export interface StockOptions {
   resolveHost?: HostResolver;
 }
 
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 const FREE = /^(public domain|cc0|cc-0|cc by \d|cc-by-\d|cc by-\d)/i;
 const SHARE_ALIKE = /^(cc by-sa|cc-by-sa)/i;
 
