@@ -48,7 +48,12 @@ describe("keywords", () => {
       expect(terms).not.toContain(t);
     expect(terms.filter((t) => /process|news|opinion/.test(t))).toEqual([]);
     expect(found.find((c) => c.term === "crew dragon")?.proper).toBe(true);
-    expect(found.find((c) => c.term === "angeles")?.proper).toBe(true);
+    // The whole place name: « Angeles » alone finds a bridge or a person.
+    expect(found.find((c) => c.term === "los angeles")).toMatchObject({
+      display: "Los Angeles",
+      proper: true,
+    });
+    expect(terms).not.toContain("angeles");
   });
 
   it("finds what the edit is about", () => {

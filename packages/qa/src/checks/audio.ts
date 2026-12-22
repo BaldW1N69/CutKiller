@@ -276,7 +276,7 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
     let expected: number | undefined;
     if (kind === "transition") expected = edl.transitions.find((t) => t.id === id)?.atFrame;
     else if (kind === "keyframes") expected = edl.keyframes.find((k) => k.target === id)?.keys[0]?.frame;
-    else if (kind === "cut") expected = edl.video[0]?.clips.find((v) => v.id === id)?.at;
+    else if (kind === "cut") expected = edl.video.flatMap((t) => t.clips).find((v) => v.id === id)?.at;
     else if (kind === "graphic") {
       // Same moment as the audio pass: a counter's landing, any other graphic's entry.
       // « id#right »: the second half of an « A vs B » screen, on its word.

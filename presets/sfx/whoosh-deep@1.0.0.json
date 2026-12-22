@@ -1,0 +1,18 @@
+{
+  "name": "whoosh-deep",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Souffle grave et ample pour une image plein cadre : montée lente, bruit sombre (720 ms, impact à 420 ms).",
+  "params": {
+    "type": "whoosh",
+    "durationMs": 720,
+    "hitMs": 420,
+    "lowHz": 180,
+    "highHz": 900,
+    "q": 0.8,
+    "rise": 3.0,
+    "fallMs": 100,
+    "pan": 0.3,
+    "seed": 3
+  }
+}

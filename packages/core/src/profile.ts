@@ -400,8 +400,20 @@ export const StyleProfileSchema = z.object({
           minSpacingS: z.number().nonnegative().default(3),
           /** Most pictures per minute of edit. */
           maxPerMin: z.number().positive().default(12),
+          /** Free footage too (a real launch for « space shuttle »): full frame, in place of the speaker. */
+          videos: z.boolean().default(true),
+          /** Longest time a piece of footage stays on screen. */
+          videoS: z.number().min(2).max(10).default(3.5),
         })
-        .default({ enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 }),
+        .default({
+          enabled: false,
+          style: "mix",
+          durationS: 2.2,
+          minSpacingS: 3,
+          maxPerMin: 12,
+          videos: true,
+          videoS: 3.5,
+        }),
       /**
        * « A vs B » screen when the speaker sets two things against each other
        * (« not X but Y », « X versus Y », « pas X, mais Y »).
@@ -425,7 +437,15 @@ export const StyleProfileSchema = z.object({
       minSpacingS: 4,
       color: "#FFFFFF",
       accent: "#FFE14D",
-      images: { enabled: false, style: "mix", durationS: 2.2, minSpacingS: 3, maxPerMin: 12 },
+      images: {
+        enabled: false,
+        style: "mix",
+        durationS: 2.2,
+        minSpacingS: 3,
+        maxPerMin: 12,
+        videos: true,
+        videoS: 3.5,
+      },
       versus: { enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 },
     }),
   audio: z.object({
@@ -496,8 +516,11 @@ export const StyleProfileSchema = z.object({
         punchIn: z.string().optional(),
         /** SFX when a graphic lands (a counter on its final value, a word popping in). */
         graphic: z.string().optional(),
-        /** A picture coming in (`image` graphics); the `graphic` sound when absent. */
-        image: z.string().optional(),
+        /**
+         * A picture coming in (`image` graphics); the `graphic` sound when absent.
+         * Several presets take turns, so the same sound never plays twice in a row.
+         */
+        image: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
         /**
          * SFX on a change of section: the first cut into each editorial selection
          * after the first (Shorts, --target cut-downs). Several presets play together,

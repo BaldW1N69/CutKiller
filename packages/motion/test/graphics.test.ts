@@ -197,4 +197,111 @@ describe("keyword pictures", () => {
       [288, "illustrations/03.jpg"],
     ]);
   });
+
+  it("replaces the speaker with footage on the word, then shows the photo at the next mention", async () => {
+    const profile = await loadProfile("long");
+    const say = (text: string, at: number) => ({ text, fromFrame: at, toFrame: at + 12 });
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "long",
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", hasAudio: true }, b: { path: "b.mp4", role: "broll" } },
+      video: [
+        { id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 60, at: 0 }] },
+        { id: "broll", clips: [{ id: "b1", source: "b", in: 0, out: 3, at: 900 }] },
+      ],
+      captions: [
+        {
+          id: "k1",
+          style: "karaoke-pop@1",
+          fromFrame: 0,
+          toFrame: 1800,
+          words: [say("SPACE", 60), say("SHUTTLE", 72), say("SHUTTLES", 400), say("SPACE", 500)]
+            .concat([say("SHUTTLE'S", 512), say("DRAGON", 910), say("DRAGON", 1200)])
+            .sort((a, b) => a.fromFrame - b.fromFrame),
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const video = { in: 1.5, out: 4.5, durationS: 7, width: 1920, height: 1080, fps: 25 };
+    const { edl } = graphicsPass.run(parsed.edl, {
+      analysis: { sources: {} },
+      profile,
+      illustrations: [
+        { term: "space shuttle", file: "illustrations/01.mp4", video },
+        { term: "space shuttle", file: "illustrations/02.jpg" },
+        { term: "dragon", file: "illustrations/03.jpg" },
+      ],
+    });
+    const [clip, ...others] = edl.video.find((t) => t.id === "footage")?.clips ?? [];
+    expect(others).toEqual([]);
+    expect(clip).toMatchObject({ at: 58, in: 1.5, out: 4.5, why: { kind: "broll", note: "space shuttle" } });
+    expect(edl.sources[clip?.source as string]).toMatchObject({
+      path: "illustrations/01.mp4",
+      role: "broll",
+      hasAudio: false,
+    });
+    // After a full frame, a card; never over the B-roll cutaway at 900: « dragon » waits for its next mention.
+    expect(
+      edl.graphics.map((g) => [g.fromFrame, g.type === "image" && g.src, g.type === "image" && g.style]),
+    ).toEqual([
+      [498, "illustrations/02.jpg", "card"],
+      [1198, "illustrations/03.jpg", "full"],
+    ]);
+    // Run again on its own result: the same edit, not a second layer.
+    expect(edl.video.map((t) => t.id)).toEqual(["main", "broll", "footage"]);
+  });
+
+  it("opens on the subject and fills long stretches with it, never with a thing named in passing", async () => {
+    const { placeImages } = await import("../src/graphics");
+    const profile = await loadProfile("long");
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "long",
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 60, at: 0 }] }],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const words = Array.from({ length: 120 }, (_, k) => ({
+      text: k === 30 ? "DRAGON" : "word",
+      fromFrame: k * 15,
+      toFrame: k * 15 + 12,
+    }));
+    const { pictures } = placeImages(
+      parsed.edl,
+      words,
+      [],
+      [
+        { term: "los angeles", file: "la.jpg" },
+        { term: "crew dragon", file: "d1.jpg", topic: 6 },
+        { term: "crew dragon", file: "d2.jpg", topic: 6 },
+        { term: "crew dragon", file: "d3.jpg", topic: 6 },
+      ],
+      profile.graphics,
+      8,
+    );
+    const placed = pictures.map((p) => [p.type === "image" && p.src, p.why?.note]);
+    expect(placed).toEqual([
+      ["d1.jpg", "crew dragon (hook)"],
+      ["d2.jpg", "crew dragon"], // « Dragon » alone names it
+      ["d3.jpg", "crew dragon (subject)"],
+    ]);
+    expect(pictures[1]?.fromFrame).toBe(448);
+    // In the longest stretch left (16.7–60 s), around its middle.
+    expect(pictures[2]?.fromFrame).toBeGreaterThan(1000);
+    expect(pictures[2]?.fromFrame).toBeLessThan(1300);
+  });
 });

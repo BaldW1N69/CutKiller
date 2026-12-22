@@ -1,0 +1,18 @@
+{
+  "name": "whoosh-swipe",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Balayage court et clair pour une image qui entre : souffle aigu et rapide, de droite à gauche (320 ms, impact à 150 ms).",
+  "params": {
+    "type": "whoosh",
+    "durationMs": 320,
+    "hitMs": 150,
+    "lowHz": 700,
+    "highHz": 5200,
+    "q": 1.4,
+    "rise": 3,
+    "fallMs": 60,
+    "pan": 0.8,
+    "seed": 41
+  }
+}

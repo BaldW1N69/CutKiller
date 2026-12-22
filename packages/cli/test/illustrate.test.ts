@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -90,6 +90,31 @@ describe("keyword pictures", () => {
     expect(credits).toMatch(/Vehicle of SpaceX on the pad/);
   });
 
+  it("gives no picture to a word said in passing, and a label only to a name", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      [
+        { title: "Road SpaceX expansion", license: "Public domain" },
+        { title: "Vehicle of SpaceX on the pad", license: "Public domain" },
+        { title: "Boeing SpaceX contract", license: "Public domain" },
+      ],
+      calls,
+    );
+    const found = await illustrate(
+      ws(
+        "The vehicle left the road. SpaceX tested the vehicle with Boeing. Then SpaceX tested the vehicle. It is from SpaceX.",
+      ),
+      join(dir, "img"),
+      { fetchImpl, resolveHost: publicHost, providers: ["commons"], language: "en", max: 4 },
+    );
+    expect(found.map((f) => f.term)).toEqual(expect.arrayContaining(["vehicle", "boeing"]));
+    expect(found.map((f) => f.term)).not.toContain("road");
+    expect(calls.some((u) => /road/i.test(decodeURIComponent(u)))).toBe(false);
+    expect(found.find((f) => f.term === "vehicle")?.label).toBeUndefined();
+    expect(found.find((f) => f.term === "boeing")?.label).toBe("Boeing");
+  });
+
   it("finds a free, relevant picture and skips share-alike and small ones", async () => {
     const fetchImpl = fakeFetch([
       { title: "Shuttle bus", license: "CC BY-SA 4.0" },
@@ -139,5 +164,53 @@ describe("keyword pictures", () => {
     await expect(
       downloadPicture(pic, join(dir, "a.jpg"), { fetchImpl: html, resolveHost: async () => ["10.0.0.1"] }),
     ).rejects.toThrow();
+  });
+
+  it("leaves out officials, buildings and dramas named after the thing", () => {
+    expect(relevance("Ambassador visits Boeing", "boeing", [], true)).toBeLessThan(0);
+    expect(relevance("Vehicle Assembly Building at SpaceX", "vehicle", ["spacex"])).toBeLessThan(0);
+    expect(relevance("Space Shuttle Challenger launch and breakup", "space shuttle")).toBeLessThan(0);
+    // Behind something else.
+    expect(relevance("Ares I-X and Space Shuttle Atlantis", "space shuttle")).toBeLessThan(0);
+    expect(relevance("Space Shuttle Atlantis and Mir", "space shuttle")).toBeGreaterThan(0);
+    // Unless that is what is said.
+    expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
+  });
+
+  it("looks at the pictures: the right title on the wrong picture is left out", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const fetchImpl = fakeFetch([
+      { title: "Shuttle electric car", license: "Public domain" },
+      { title: "Shuttle launch", license: "Public domain" },
+      { title: "Boeing person in a mask", license: "Public domain" },
+    ]);
+    const asked: string[][] = [];
+    const base = { fetchImpl, resolveHost: publicHost, providers: ["commons"] as const, language: "en" };
+    const text = ws("We flew the Shuttle with Boeing.");
+    const found = await illustrate(text, join(dir, "a"), {
+      ...base,
+      look: async (images, terms) => {
+        asked.push([...terms]);
+        const boeing = terms[0] === "Boeing";
+        return images.map((_, k) => ({
+          matches: terms.map(() => (boeing || k === 0 ? 0.19 : 0.3)),
+          other: 0.23,
+          otherLabel: "a car",
+        }));
+      },
+    });
+    expect(found.map((f) => [f.term, f.credit])).toEqual([
+      ["shuttle", expect.stringContaining("Shuttle launch")],
+    ]);
+    expect(asked[0]?.[0]).toBe("Shuttle");
+    expect((await readdir(join(dir, "a"))).filter((f) => f.startsWith("."))).toEqual([]);
+    // Without the model, titles decide alone: pictures still come.
+    const blind = await illustrate(text, join(dir, "b"), {
+      ...base,
+      look: async () => {
+        throw new Error("no model");
+      },
+    });
+    expect(blind.map((f) => f.term).sort()).toEqual(["boeing", "shuttle"]);
   });
 });

@@ -33,13 +33,16 @@ const ABSTRACT = new Set(
   nine hundred thousand million billion partnership partnerships administration relationship opportunity
   experience challenge support business company program programs questions away mean means believe imagine
   appreciate
-  long short humble sleek tough real true full high hard easy fast slow quick
+  confident excited ready whirlwind long short humble sleek tough real true full high hard easy fast slow quick
   course sure certainly obviously probably basically literally especially exactly definitely
   chose choses truc trucs gens personne fois temps moment année années jour jours aujourd'hui semaine
   question réponse raison idée façon manière vraiment toujours jamais peut-être aussi encore déjà
   pense pensé sais savoir veux voulu dire dit parler regarder faire fait prendre venir aller donner
   grand grande petit petite bien mieux meilleur autre autres même chaque`.split(/\s+/),
 );
+
+/** Short words that open a place name: « Los Angeles », « New York », « El Paso ». */
+const PLACE_START = new Set("los las san new el la le les st sao são rio fort lake saint santa".split(" "));
 
 const norm = (s: string) =>
   s
@@ -155,7 +158,16 @@ export function keywordCandidates(
     const proper = !sentenceStart && /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase();
     // A gerund or a past participle is an action, rarely a picture, unless it is a name.
     if (!proper && /(ing|ed|ait|aient|ant)$/.test(t)) return;
+    // Nor is a quality: « innovative », « powerful », « dangerous ».
+    if (!proper && /(ative|itive|ful|ous|less)$/.test(t)) return;
     const score = 1 + (t.length >= 7 ? 1 : 0) + (proper ? 2.5 : 0);
+    // « Angeles » alone names nothing: the place is « Los Angeles ».
+    const before = (words[i - 1]?.text ?? "").replace(/^[^\p{L}]+/u, "");
+    const opens = i < 2 || SENTENCE_END.test(words[i - 2]?.text ?? "");
+    if (proper && !opens && /^\p{Lu}[\p{Ll}]*$/u.test(before) && PLACE_START.has(norm(before))) {
+      add(`${norm(before)} ${t}`, `${before} ${raw}`, score + 2, i - 1, true);
+      return;
+    }
     const next = words[i + 1];
     const t2 = next ? norm(next.text) : "";
     if (
