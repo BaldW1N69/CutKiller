@@ -140,6 +140,33 @@ Au rendu :
 
 `render` écrit aussi `<vidéo>.srt` avec les mêmes écrans.
 
+## Animations « motion » (EDL 1.6)
+
+Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée. Le rendu l'ignore pour l'instant.
+
+`{ id, type: "motion", fromFrame, toFrame, content, cues, zone, box, background?, origin, hides, why? }`
+
+- `content` : le modèle (`model`) et ses textes, voir le tableau.
+- `cues` : images de la timeline, croissantes, dans `[fromFrame, toFrame)` ; leur nombre dépend du modèle.
+- `zone` : `over` (sur l'image) ou `full` (à sa place). `box` : `{ x, y, w, h }`, en fractions de l'image depuis le coin haut gauche.
+- `background` : image de fond, chemin relatif à l'EDL. `origin` : `rules`, `claude` ou `manual`. `hides` : identifiants des sous-titres masqués.
+
+| `model` | Champs (longueurs maximales) | Repères |
+|---|---|---|
+| `swap` | `prefix?` 40, `options` 2 à 5 × 24, `suffix?` 40 | un par option |
+| `annotate` | `text` 120, `emphasis` 40 (contenu dans `text`), `note?` 60 | 1 |
+| `chart` | `kind` : `bars` ou `line`, `items` 2 à 6 `{ label 16, value }`, `unit?` 16, `emphasize?` (indice) | un par valeur |
+| `ring` | `percent` 0 à 100, `label?` 40 | 1 |
+| `checklist` | `title?` 40, `items` 2 à 5 × 40 | un par ligne |
+| `quote` | `quote` 200, `name` 40, `role?` 40, `emphasis?` 40 (contenu dans `quote`) | 0 |
+| `lower-third` | `name` 40, `role?` 50 | 0 |
+| `headline` | `lines` 1 à 2 `{ text 40, voice: "display" ou "accent" }`, `kicker?` 30, `caption?` 60, `align` : `center` ou `bottom-left` | un par ligne |
+
+Autres champs de l'EDL 1.6, tous facultatifs :
+- `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;
+- `counter.label` (40) ;
+- `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut), `highlight` ou `circle`.
+
 ## Audio
 
 Le mix est construit à partir de trois stems :
@@ -188,5 +215,9 @@ Chaque clip porte un champ `why: { kind, note?, wordIds? }` qui explique pourquo
 | `captions.range` / `captions.overlap` | Sous-titre vide / qui chevauche le précédent |
 | `captions.word-range` / `captions.word-order` | Mot hors de son sous-titre / mots dans le désordre |
 | `captions.lines` | Lignes qui ne commencent pas à 0 ou sautent une ligne |
+| `graphics.range` | Graphisme vide, au-delà de la timeline, ou mot hors du graphisme |
+| `graphics.cues` | Repères d'une animation : mauvais nombre, désordre ou hors de l'animation |
+| `graphics.box` / `graphics.emphasis` | Cadre hors de l'image / mot mis en valeur absent du texte |
+| `graphics.hides` | Avertissement : sous-titre masqué inconnu |
 | `audio.source` | Clip audio sans source ni asset, ou avec les deux |
 | `audio.duck` | Zone de ducking à l'envers (`toFrame < fromFrame`) |

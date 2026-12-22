@@ -16,6 +16,8 @@ export interface AssembleOptions {
   stillSeconds?: number;
   /** Trim on audio-only inputs (music); their level under the voice is set at render (`output.audio.musicBedLu`). */
   musicGainDb?: number;
+  /** Spoken language (ISO 639-1), written to `output.language`. */
+  language?: string;
 }
 
 /**
@@ -97,6 +99,7 @@ export function assembleEdl(analysis: Analysis, profile: StyleProfile, opts: Ass
     meta: { generator: "cutkiller@0.1.0", profile: `${profile.id}@${profile.version}` },
     output: {
       format: kind,
+      ...(opts.language ? { language: opts.language } : {}),
       width,
       height,
       fps,

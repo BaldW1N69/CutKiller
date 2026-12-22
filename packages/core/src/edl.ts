@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
+import { BoxSchema, MotionContentSchema } from "./motion-graphic";
 
-export const EDL_VERSION = "1.5.0";
+export const EDL_VERSION = "1.6.0";
 
 const Id = z.string().regex(/^[A-Za-z0-9_.-]+$/, "identifiant alphanumérique");
 const Seconds = z.number().nonnegative();
@@ -209,6 +210,10 @@ const GraphicBase = {
 };
 const GraphicText = z.string().min(1).max(80);
 
+/** Frame of an « over » title that has no `box`, and its mark when it has no `mark`. */
+export const TITLE_OVER_BOX = { x: 0.08, y: 0.55, w: 0.84, h: 0.25 } as const;
+export const TITLE_MARK = "underline";
+
 /**
  * Motion graphics drawn over the pictures (under the captions): a number that
  * counts up and pops, a word that pops or slides in, an arrow or a hand-drawn
@@ -223,6 +228,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     decimals: z.number().int().min(0).max(3).default(0),
     prefix: z.string().max(12).default(""),
     suffix: z.string().max(16).default(""),
+    /** What the number counts, shown with it. */
+    label: z.string().max(40).optional(),
   }),
   z.object({ ...GraphicBase, type: z.literal("pop"), text: GraphicText }),
   z.object({
@@ -285,9 +292,14 @@ export const GraphicSchema = z.discriminatedUnion("type", [
      * Animated typography: a phrase the speaker says, set in stacked lines, each word
      * coming in as it is said. "full": on a panel, in place of the speaker; "side": over
      * the shot, in the half of a wide frame the speaker leaves free (`x` ≥ 0.5: right).
+     * "over": over the shot, inside `box`.
      * The captions, which would say the same words twice, step aside while it is on.
      */
-    style: z.enum(["full", "side"]).default("full"),
+    style: z.enum(["full", "side", "over"]).default("full"),
+    /** Frame of the "over" style (default `TITLE_OVER_BOX`). */
+    box: BoxSchema.optional(),
+    /** How the accent is drawn on an "over" title (default `TITLE_MARK`). */
+    mark: z.enum(["underline", "highlight", "circle"]).optional(),
     /** Edge the panel comes in from (it leaves by the opposite one). */
     enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
     lines: z
@@ -312,6 +324,25 @@ export const GraphicSchema = z.discriminatedUnion("type", [
       .min(1)
       .max(5),
   }),
+  /** A designed animation (see `motion-graphic.ts`); it has its own frame, not the anchor and colours above. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("motion"),
+    content: MotionContentSchema,
+    /** Timeline frames something happens on, in order, inside the graphic. */
+    cues: z.array(Frame),
+    /** "over": over the shot; "full": in place of it. */
+    zone: z.enum(["over", "full"]),
+    box: BoxSchema,
+    /** Still picture behind it: path relative to the EDL, or absolute. */
+    background: z.string().min(1).max(1024).optional(),
+    origin: z.enum(["rules", "claude", "manual"]),
+    /** Ids of the captions not shown while it says the same words. */
+    hides: z.array(Id),
+  }),
 ]);
 
 /**
@@ -333,6 +364,13 @@ export const LIMITS = {
 
 export const OutputSchema = z.object({
   format: z.enum(["short", "long"]),
+  /** Theme of the graphics (preset `theme/`). */
+  theme: PresetRefSchema.optional(),
+  /** Spoken language of the edit, ISO 639-1 (a few languages only have a 639-3 code). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2,3}$/)
+    .optional(),
   width: z.number().int().positive().multipleOf(2).max(LIMITS.side),
   height: z.number().int().positive().multipleOf(2).max(LIMITS.side),
   fps: z.number().int().positive().max(LIMITS.fps),
@@ -479,6 +517,10 @@ export type Transition = z.infer<typeof TransitionSchema>;
 export type Caption = z.infer<typeof CaptionSchema>;
 export type CaptionWord = z.infer<typeof CaptionWordSchema>;
 export type Graphic = z.infer<typeof GraphicSchema>;
+export type MotionGraphic = Extract<Graphic, { type: "motion" }>;
+
+/** The strong moment of a motion graphic: its last cue, if it has any. */
+export const peakFrame = (g: MotionGraphic): number | undefined => g.cues.at(-1);
 
 export const SPATIAL_PROPERTIES = new Set(["x", "y", "scale", "opacity"]);
 

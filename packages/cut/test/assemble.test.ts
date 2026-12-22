@@ -28,6 +28,15 @@ describe("assembleEdl", () => {
     expect(edl.output).toMatchObject({ width: 1080, height: 1920, fps: 30, video: { bitrateMbps: 20 } });
     expect(edl.output.audio.cutFadeMs).toBe(7.5);
   });
+
+  it("writes the spoken language in the output, and nothing without speech", async () => {
+    const profile = await loadProfile("short");
+    const analysis = {
+      sources: { a: { path: "/w/a.mp4", durationS: 2, hasVideo: true, hasAudio: true } },
+    };
+    expect(assembleEdl(analysis, profile, { edlDir: "/w", language: "fr" }).output.language).toBe("fr");
+    expect(assembleEdl(analysis, profile, { edlDir: "/w" }).output).not.toHaveProperty("language");
+  });
 });
 
 describe("cadence de sortie", () => {

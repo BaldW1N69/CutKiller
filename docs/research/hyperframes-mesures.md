@@ -1,7 +1,7 @@
 # HyperFrames : mesures (étape 0)
 
 Mesuré le 22 décembre 2026 avec `hyperframes` 0.10.60 et `gsap` 3.14.2. Machine : conteneur Linux, 4 cœurs, 15 Go, sans carte graphique, Node 22.24, FFmpeg 6.1.
-Sonde rejouable : `node packages/hyperframes/probe/probe.mjs "Mes vidéos é"` (code de sortie ≠ 0 si la transparence est fausse).
+**Suite (22 décembre 2026) : tout est dessiné en natif. La sonde `packages/hyperframes/` et son job Windows sont retirés (ils restent dans l'historique Git).**
 
 ## Décision
 

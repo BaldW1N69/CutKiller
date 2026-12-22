@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { isLinearEase } from "./ease";
 import { type Edl, EdlSchema, LIMITS, SPATIAL_PROPERTIES } from "./edl";
 import { tr } from "./i18n";
+import { cueCount } from "./motion-graphic";
 import { clipEnd, clipFrames, mainAudioSpans, sortedClips } from "./timeline";
 
 export interface Diagnostic {
@@ -300,6 +301,55 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `graphics.${k}.lines`,
       );
+  });
+
+  const captionIds = new Set(edl.captions.map((c) => c.id));
+  edl.graphics.forEach((g, k) => {
+    const path = `graphics.${k}`;
+    const box = g.type === "motion" || g.type === "title" ? g.box : undefined;
+    if (box && (box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9))
+      err(
+        "graphics.box",
+        tr(`graphic « ${g.id} »: box outside the frame`, `graphique « ${g.id} » : cadre hors de l'image`),
+        `${path}.box`,
+      );
+    if (g.type !== "motion") return;
+    const c = g.content;
+    const expected = cueCount(c);
+    if (
+      g.cues.length !== expected ||
+      g.cues.some((f, i) => f < g.fromFrame || f >= g.toFrame || f < (g.cues[i - 1] ?? f))
+    )
+      err(
+        "graphics.cues",
+        tr(
+          `graphic « ${g.id} »: ${expected} cue(s) expected, in order, inside the graphic`,
+          `graphique « ${g.id} » : ${expected} repère(s) attendu(s), dans l'ordre et pendant le graphique`,
+        ),
+        `${path}.cues`,
+      );
+    const said = c.model === "annotate" ? c.text : c.model === "quote" ? c.quote : undefined;
+    const emphasis = c.model === "annotate" || c.model === "quote" ? c.emphasis : undefined;
+    if (emphasis !== undefined && !said?.includes(emphasis))
+      err(
+        "graphics.emphasis",
+        tr(
+          `graphic « ${g.id} »: « ${emphasis} » is not in its text`,
+          `graphique « ${g.id} » : « ${emphasis} » absent de son texte`,
+        ),
+        `${path}.content.emphasis`,
+      );
+    for (const id of g.hides)
+      if (!captionIds.has(id))
+        out.push({
+          level: "warning",
+          code: "graphics.hides",
+          message: tr(
+            `graphic « ${g.id} » hides an unknown caption « ${id} »`,
+            `le graphique « ${g.id} » masque un sous-titre inconnu « ${id} »`,
+          ),
+          path: `${path}.hides`,
+        });
   });
 
   // Captions: in order, never overlapping, words inside their caption and in spoken order.

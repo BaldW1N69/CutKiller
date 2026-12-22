@@ -135,7 +135,10 @@ export async function plan(
       );
   }
   const edlDir = dirname(resolve(edlPath));
-  const full = assembleEdl(analysis, profile, { edlDir: dirname(resolve(edlPath)) });
+  const full = assembleEdl(analysis, profile, {
+    edlDir: dirname(resolve(edlPath)),
+    ...(spoken ? { language: spoken } : {}),
+  });
   const cleaned = ranges && ranges.length > 0 ? undefined : cleanup(full, analysis, profile, spoken);
   const selection =
     ranges && ranges.length > 0 ? ranges : (coldOpen(full, analysis, profile, spoken, cleaned) ?? cleaned);

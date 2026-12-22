@@ -1,0 +1,233 @@
+import { describe, expect, it, test } from "vitest";
+import {
+  cueCount,
+  type EdlInput,
+  EdlSchema,
+  GraphicSchema,
+  type MotionContent,
+  MotionContentSchema,
+  type MotionGraphic,
+  motionText,
+  parseEdl,
+  peakFrame,
+  soundFamily,
+  validateEdl,
+} from "../src";
+
+const edl15: EdlInput = {
+  version: "1.5.0",
+  output: { format: "short", width: 1080, height: 1920, fps: 30, video: { bitrateMbps: 20 }, audio: {} },
+  sources: { a: { path: "a.mp4", durationS: 10 } },
+  video: [{ id: "main", clips: [{ id: "c1", source: "a", in: 0, out: 5, at: 0 }] }],
+  graphics: [
+    { id: "n", type: "counter", to: 12, fromFrame: 0, toFrame: 30 },
+    {
+      id: "t",
+      type: "title",
+      fromFrame: 30,
+      toFrame: 60,
+      lines: [{ words: [{ text: "Hi", fromFrame: 30 }] }],
+    },
+  ],
+};
+
+const contents: MotionContent[] = [
+  { model: "swap", prefix: "We make", options: ["videos", "photos", "films"], suffix: "fast" },
+  { model: "annotate", text: "Cut the boring parts", emphasis: "boring", note: "really" },
+  {
+    model: "chart",
+    kind: "bars",
+    items: [
+      { label: "Before", value: 20 },
+      { label: "After", value: 65 },
+    ],
+    unit: "%",
+    emphasize: 1,
+  },
+  { model: "ring", percent: 80, label: "give up" },
+  { model: "checklist", title: "Plan", items: ["Film", "Edit", "Publish"] },
+  { model: "quote", quote: "Life is good", name: "Ada", role: "Engineer", emphasis: "good" },
+  { model: "lower-third", name: "Doug Hurley", role: "Astronaut" },
+  {
+    model: "headline",
+    kicker: "New",
+    lines: [
+      { text: "Launch", voice: "display" },
+      { text: "day", voice: "accent" },
+    ],
+    caption: "May 30",
+    align: "center",
+  },
+];
+
+const motion = (content: MotionContent, patch: Partial<MotionGraphic> = {}): MotionGraphic => ({
+  id: `m-${content.model}`,
+  type: "motion",
+  fromFrame: 30,
+  toFrame: 120,
+  content,
+  cues: Array.from({ length: cueCount(content) }, (_, i) => 30 + 10 * i),
+  zone: "over",
+  box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 },
+  origin: "manual",
+  hides: [],
+  ...patch,
+});
+
+const withMotion = (...graphics: MotionGraphic[]) => EdlSchema.parse({ ...edl15, graphics });
+
+const of = (model: MotionContent["model"]) => contents.find((c) => c.model === model) as MotionContent;
+
+describe("motion graphic", () => {
+  it("reads a 1.5 EDL back unchanged: no field is added to titles, counters or output", () => {
+    const r = parseEdl(edl15);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const [counter, title] = r.edl.graphics;
+    expect(counter).not.toHaveProperty("label");
+    expect(title).not.toHaveProperty("box");
+    expect(title).not.toHaveProperty("mark");
+    expect(title).toMatchObject({ style: "full" });
+    expect(r.edl.output).not.toHaveProperty("theme");
+    expect(r.edl.output).not.toHaveProperty("language");
+  });
+
+  it("takes the new output, counter and title fields", () => {
+    const r = parseEdl({
+      ...edl15,
+      version: "1.6.0",
+      output: { ...edl15.output, theme: "magazine@1", language: "fr" },
+      graphics: [
+        { id: "n", type: "counter", to: 12, label: "clients", fromFrame: 0, toFrame: 30 },
+        {
+          id: "t",
+          type: "title",
+          style: "over",
+          box: { x: 0.08, y: 0.55, w: 0.84, h: 0.25 },
+          mark: "circle",
+          fromFrame: 30,
+          toFrame: 60,
+          lines: [{ words: [{ text: "Hi", fromFrame: 30 }] }],
+        },
+      ],
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("covers the eight models", () => {
+    expect(contents.map((c) => c.model)).toHaveLength(8);
+    expect(MotionContentSchema.options).toHaveLength(8);
+  });
+
+  test.each(contents.map((c) => [c.model, motion(c)] as const))("%s: JSON round trip", (_, g) => {
+    expect(GraphicSchema.parse(JSON.parse(JSON.stringify(g)))).toEqual(g);
+    expect(validateEdl(withMotion(g))).toEqual([]);
+  });
+
+  it("counts cues per model", () => {
+    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2]);
+  });
+
+  it("lists every displayed text, in order", () => {
+    expect(contents.map(motionText)).toEqual([
+      ["We make", "videos", "photos", "films", "fast"],
+      ["Cut the boring parts", "really"],
+      ["Before", "20", "After", "65", "%"],
+      ["80 %", "give up"],
+      ["Plan", "Film", "Edit", "Publish"],
+      ["Life is good", "Ada", "Engineer"],
+      ["Doug Hurley", "Astronaut"],
+      ["New", "Launch", "day", "May 30"],
+    ]);
+  });
+
+  it("peaks on the last cue", () => {
+    expect(peakFrame(motion(of("swap")))).toBe(50);
+    expect(peakFrame(motion(of("quote")))).toBeUndefined();
+  });
+
+  it("sorts models into sound families", () => {
+    expect(contents.map((c) => soundFamily(c.model))).toEqual([
+      "text",
+      "text",
+      "number",
+      "number",
+      "list",
+      "card",
+      "card",
+      "card",
+    ]);
+  });
+
+  const bad: [string, string, MotionGraphic][] = [
+    ["cue past the animation", "graphics.cues", motion(of("ring"), { id: "m1", toFrame: 60, cues: [90] })],
+    ["cue before the animation", "graphics.cues", motion(of("ring"), { id: "m1", cues: [10] })],
+    ["cues going back", "graphics.cues", motion(of("chart"), { id: "m1", cues: [60, 40] })],
+    ["too few cues", "graphics.cues", motion(of("swap"), { id: "m1", cues: [30] })],
+    ["cue on a model without any", "graphics.cues", motion(of("quote"), { id: "m1", cues: [30] })],
+    [
+      "box past the right edge",
+      "graphics.box",
+      motion(of("ring"), { id: "m1", box: { x: 0.5, y: 0, w: 0.6, h: 0.5 } }),
+    ],
+    [
+      "box past the bottom",
+      "graphics.box",
+      motion(of("ring"), { id: "m1", box: { x: 0, y: 0.8, w: 0.5, h: 0.3 } }),
+    ],
+    [
+      "emphasis not in the text",
+      "graphics.emphasis",
+      motion({ model: "annotate", text: "abc", emphasis: "xyz", note: "" }, { id: "m1" }),
+    ],
+    [
+      "emphasis not in the quote",
+      "graphics.emphasis",
+      motion({ model: "quote", quote: "abc", name: "n", emphasis: "xyz" }, { id: "m1" }),
+    ],
+  ];
+  test.each(bad)("%s: error naming the graphic", (_, code, g) => {
+    expect(validateEdl(withMotion(g))).toContainEqual(
+      expect.objectContaining({ level: "error", code, message: expect.stringContaining("m1") }),
+    );
+  });
+
+  it("checks the box of a title shown over the shot", () => {
+    const edl = EdlSchema.parse({
+      ...edl15,
+      graphics: [
+        {
+          id: "t1",
+          type: "title",
+          style: "over",
+          box: { x: 0.3, y: 0.5, w: 0.8, h: 0.2 },
+          fromFrame: 30,
+          toFrame: 60,
+          lines: [{ words: [{ text: "Hi", fromFrame: 30 }] }],
+        },
+      ],
+    });
+    expect(validateEdl(edl)).toContainEqual(expect.objectContaining({ code: "graphics.box" }));
+  });
+
+  it("warns about a hidden caption that does not exist", () => {
+    const r = parseEdl({ ...edl15, graphics: [motion(of("ring"), { id: "m1", hides: ["nope"] })] });
+    expect(r.ok).toBe(true);
+    expect(r.diagnostics).toContainEqual(
+      expect.objectContaining({
+        level: "warning",
+        code: "graphics.hides",
+        message: expect.stringContaining("m1"),
+      }),
+    );
+  });
+
+  test.each([
+    ["unknown model", { model: "spiral" }],
+    ["empty text", { model: "lower-third", name: "" }],
+  ])("%s: the schema points at the content", (_, content) => {
+    const r = parseEdl({ ...edl15, graphics: [{ ...motion(of("ring")), content }] });
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics.map((d) => d.path)).toContainEqual(expect.stringMatching(/^graphics\.0\.content\b/));
+  });
+});
