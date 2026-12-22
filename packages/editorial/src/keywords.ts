@@ -71,8 +71,11 @@ const FRENCH_OTHER = new Set(
   deux trois quatre cinq sept huit neuf onze douze treize quatorze quinze seize vingt trente quarante
   cinquante soixante cent cents mille million millions milliard milliards dizaine dizaines centaine centaines
   profession carrière métier métiers responsabilité responsabilités personnalité personnalités personnes
-  cours connexion connexions communication communications description interaction interactions session
-  sessions différent différente différents différentes grandement ressenti travail curiosité pression intérêt avenir souvenir plaisir espoir`.split(
+  cours cheminement parcours connexion connexions communication communications description interaction interactions session
+  sessions différent différente différents différentes grandement ressenti travail
+  père mère frère frères sœur soeur sœurs soeurs fils fille filles garçon garçons femme femmes mari conjoint
+  conjointe parent parents enfant enfants famille ami amis amie amies collègue collègues professeur professeure
+  professeurs monsieur madame homme hommes voisin voisine curiosité pression intérêt avenir souvenir plaisir espoir`.split(
     /\s+/,
   ),
 );

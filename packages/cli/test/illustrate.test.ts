@@ -2,7 +2,14 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { downloadPicture, findPicture, illustrate, namesTerm, relevance } from "../src/illustrate";
+import {
+  aboutSpace,
+  downloadPicture,
+  findPicture,
+  illustrate,
+  namesTerm,
+  relevance,
+} from "../src/illustrate";
 
 const publicHost = async () => ["93.184.216.34"];
 const ws = (text: string) => text.split(" ").map((t) => ({ text: t }));
@@ -186,7 +193,43 @@ describe("keyword pictures", () => {
         throw new Error("no model");
       },
     });
-    expect(asIs.map((f) => f.term)).toEqual(["satellite"]);
+    expect(asIs).toEqual([]);
+  });
+
+  it("gives no picture to a French quality or notion said in passing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(
+      ws(
+        "Mon père dirige la polyvalente, une polyvalente promotionnelle. On parlait du matelas, un fameux matelas.",
+      ),
+      dir,
+      {
+        fetchImpl: fakeFetch([
+          { title: "Polyvalente armored vehicle", license: "Public domain" },
+          { title: "Promotionnelle ceremony", license: "Public domain" },
+          { title: "Matelas in a shop", license: "Public domain" },
+        ]),
+        resolveHost: publicHost,
+        providers: ["commons"],
+        language: "fr",
+      },
+    );
+    expect(found.map((f) => f.term)).toEqual(["matelas"]);
+  });
+
+  it("asks NASA only when the edit is about space", async () => {
+    expect(aboutSpace(ws("The shuttle left, and the astronauts waved."))).toBe(true);
+    expect(aboutSpace(ws("Les bateaux ont un téléphone satellite, une place dans la cale."))).toBe(false);
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    await illustrate(ws("Les bateaux, les bateaux, encore les bateaux."), dir, {
+      fetchImpl: fakeFetch([], calls),
+      resolveHost: publicHost,
+      language: "fr",
+      env: {},
+    });
+    expect(calls.some((u) => /wikimedia/.test(u))).toBe(true);
+    expect(calls.some((u) => /nasa/.test(u))).toBe(false);
   });
 
   it("refuses what is not a picture, and private addresses", async () => {
@@ -216,6 +259,8 @@ describe("keyword pictures", () => {
     // Behind something else.
     expect(relevance("Ares I-X and Space Shuttle Atlantis", "space shuttle")).toBeLessThan(0);
     expect(relevance("Space Shuttle Atlantis and Mir", "space shuttle")).toBeGreaterThan(0);
+    expect(relevance("Plan de la Baie Saint François", "baie saint-françois", [], true)).toBeLessThan(0);
+    expect(relevance("Naufrage du bateau", "bateau")).toBeLessThan(0);
     // Unless that is what is said.
     expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
   });

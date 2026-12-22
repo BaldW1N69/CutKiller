@@ -5,6 +5,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **French interviews** (first training on a French rush): joining words and verbs are no longer keywords (« Liban puis », « quitter avant »); keywords are translated to English on the machine (worker `translate`, opus-mt-fr-en, Apache-2.0, about 300 MB downloaded once) with their synonyms (« bateaux » → vessels, ships, boats) to search and check the pictures, the label staying as said; titles leave out relative clauses on their own (« qui était bien important »), times of day read as lengths (« à cinq heures ») and « twice » without what was done twice. When the edit names no one, its subject no longer needs a second word in the title of its picture.
+- **Cards and side titles sit where the speaker is not**: left, right, or full frame when the face is in the middle (they were always on the right).
+- Free libraries that answer « too many requests » are asked again after the pause they ask for (20 s at most). News channels (logo, captions, news of the day) no longer provide footage.
 - **Animated titles** (graphic type `title`, profile `long`, `graphics.titles`): where no picture fits, a strong phrase of the speech is written in moving typography, each word on the frame it is said: a duration (« 8.5 years ago », the figure counts up over blocks), a date, a strong statement (« we're beyond excited »). In turn full frame, in place of the speaker, and beside them on a shaded half; the captions step aside. Phrases that say nothing are never used, even to fill a gap. English and French.
 - **Stronger opening**: an abandoned start is cut (« After all of this time, I mean, » → opens on « you've had this nine-year… wait »); « you know », « I mean » set off by commas are cut when there is a breath to cut in.
 - « STS 135 », « Apollo 11 »: an acronym and its number are one name, searched as such, and no longer get a counter.

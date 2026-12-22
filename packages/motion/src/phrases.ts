@@ -144,7 +144,10 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
     subject: set("je j on nous vous tu il elle ils elles c ça"),
     lead: set("et mais donc alors bon ben bah euh oui ouais ok puis après aussi car parce que voilà ou"),
     // A relative clause hangs from what came before, like a preposition (« qui était important »).
-    prepositions: set("à de du des avec pour par dans en sur sous chez vers sans qui dont que où"),
+    prepositions: set(
+      `à de du des avec pour par dans en sur sous chez vers sans qui dont que où si tandis lorsque
+       quand comme pendant avant`,
+    ),
     weak: set(
       `avant après chose choses truc trucs gens façon manière fois parler parlé dit dire voir vu regarder aller allé
        vais venir venu faire fait prendre pris mettre mis donner donné commencer commencé essayer essayé vouloir
@@ -186,7 +189,11 @@ const norm = (t: string) =>
     .replace(/^[-'.,]+|[-'.,]+$/g, "");
 const ends = (t: string) => /[.!?…,;:—–]["»”)]?$/.test(t.trim());
 /** Shown as said, without the punctuation of the transcript. */
-const shown = (t: string) => t.replace(/^[«"“(]+|[.,;:…—–"»”)]+$/g, "").trim();
+const shown = (t: string) =>
+  t
+    .replace(/[«»“”"]/g, "")
+    .replace(/^[«"“(]+|[.,;:…—–"»”)]+$/g, "")
+    .trim();
 const isYear = (w: string) => /^(19|20)\d\d$/.test(w);
 
 interface Token extends SpokenWord {
@@ -371,7 +378,7 @@ export function strongPhrases(
         if (span.some((t, k) => g.time.has(t.b) && measured(from + k))) score += 1.3;
       }
       if (/[.!?]["»”)]?$/.test(last.text.trim())) score += 0.5;
-      if (/[?]["»”)]?$/.test(last.text.trim())) score -= 0.5;
+      if (/[?]["»”)]?$/.test(last.text.trim())) score -= 1.5;
       if (span.length >= 3 && span.length <= 7) score += 0.5;
       if (span.length > 8) score -= 0.5;
       const opening = (span[0] as Token).b;

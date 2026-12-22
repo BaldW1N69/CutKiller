@@ -15,7 +15,15 @@ import { appendFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
 import { keywordCandidates, topicWords } from "@cutkiller/editorial";
-import { type Footage, type FootageProvider, findFootage, type LookFn, margin, shows } from "./footage";
+import {
+  type Footage,
+  type FootageProvider,
+  findFootage,
+  type LookFn,
+  margin,
+  shows,
+  VIDEO_PROVIDERS,
+} from "./footage";
 import { fetchPublic, fetchTimed, type HostResolver } from "./net";
 
 export interface Picture {
@@ -214,6 +222,8 @@ const SEARCH: Record<Picture["provider"], (q: string, o: IllustrateOptions) => P
   nasa: searchNasa,
 };
 
+const PROVIDERS = ["pexels", "commons", "openverse", "nasa"] as const;
+
 const words = (s: string) =>
   s
     .toLowerCase()
@@ -229,15 +239,15 @@ export function namesTerm(title: string, term: string): boolean {
 
 /** Words of a title that say the picture is a detail, a document or a diagram, not the thing. */
 const NOT_THE_THING =
-  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup|illustration|cutaway|cross-section|blueprint|artwork|rendering|concept|infographic|assembly|building|museum|visitor)s?\b/i;
+  /\b(unit|diagram|logo|map|patch|badge|insignia|detail|interior|component|part|model|drawing|schematic|chart|document|page|plaque|label|sign|poster|stamp|coin|toy|replica|icon|seal|emblem|graph|screenshot|seat|imu|panel|instrument|hardware|mockup|mock-up|simulator|inspection|tool|crate|container|box|cable|wiring|equipment|test|tests|testing|sample|specimen|close-up|closeup|illustration|cutaway|cross-section|blueprint|artwork|rendering|concept|infographic|assembly|building|museum|visitor|plan|carte|dessin|gravure|schéma|affiche|timbre|maquette|jouet|écusson|musée|tableau|peinture|engraving|painting)s?\b/i;
 
 /** People gathered around the thing's name, not the thing. */
 const OFFICIAL =
-  /\b(visits?|visiting|announces?|announced|announcement|ambassador|minister|president|senator|governor|mayor|secretary|administrator|delegation|ceremony|signing|conference|briefing|meeting|portrait|headshot|award|awards|speaks|speech|remarks|interview)\b/i;
+  /\b(visits?|visiting|announces?|announced|announcement|ambassador|minister|president|senator|governor|mayor|secretary|administrator|delegation|ceremony|signing|conference|briefing|meeting|portrait|headshot|award|awards|speaks|speech|remarks|interview|ministre|président|présidente|maire|préfet|cérémonie|conférence|réunion|inauguration|discours|visite)\b/i;
 
 /** A drama is never an illustration: « Challenger launch and breakup » for « space shuttle ». */
 const DRAMA =
-  /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide)\b/i;
+  /\b(breakup|disaster|explosion|exploded|explodes|crash|crashed|accident|death|dead|funeral|memorial|victims?|killed|tragedy|wreck|wreckage|debris|corpse|autopsy|massacre|murder|suicide|shipwreck|sinking|catastrophe|naufrage|épave|incendie|morts?|décès|obsèques|victime|guerre)\b/i;
 
 /**
  * Whether a title shows the term itself (named, not a detail, a document or a
@@ -265,6 +275,18 @@ export function relevance(title: string, term: string, topics: readonly string[]
   return onTopic ? 2 : 1;
 }
 
+/**
+ * An edit about space: NASA's library holds little else, and there « ship » is a cargo
+ * spacecraft. « satellite » alone does not count (a phone).
+ */
+const SPACE =
+  /^(nasa|esa|spacex|space|spaceship|spacecrafts?|astronauts?|cosmonauts?|rockets?|shuttles?|orbit|orbital|orbiter|apollo|lunar|galaxy|telescope|spatiale?s?|spatiaux|astronautes?|cosmonautes?|fus[ée]es?|navettes?|orbite|orbitale?|lunaire|galaxie|télescope)$/;
+export const aboutSpace = (spoken: readonly { text: string }[]): boolean =>
+  spoken.filter((w) => words(w.text).some((t) => SPACE.test(t))).length >= 2;
+
+/** « polyvalente », « promotionnelle », « éducation »: a quality or a notion, not a thing. */
+const FRENCH_QUALITY = /(ente|elle|ive|ique|ime|aire|euse|able|ible|(?<!\bsta)tion|sion)s?$/;
+
 /** Terms whose footage is searched ahead. */
 const AHEAD = 2;
 /** Pictures looked at for one term. */
@@ -277,7 +299,7 @@ export async function findPictures(
   opts: IllustrateOptions & { name?: boolean; relevant?: (title: string) => number },
   want = LOOKED_AT,
 ): Promise<Picture[]> {
-  const providers = opts.providers ?? (["pexels", "commons", "openverse", "nasa"] as const);
+  const providers = opts.providers ?? PROVIDERS;
   const found: { pic: Picture; r: number }[] = [];
   const relevant = opts.relevant ?? ((title) => relevance(title, term, opts.topics, opts.name));
   for (const p of providers) {
@@ -371,11 +393,16 @@ export async function illustrate(
     const k = stem(w.text);
     said.set(k, (said.get(k) ?? 0) + 1);
   }
+  const french = /^fr/i.test(opts.language ?? "");
   const worth = (c: { term: string; proper: boolean }) =>
     c.proper ||
     c.term.includes(" ") ||
     (said.get(stem(c.term)) ?? 0) >= 3 ||
-    (c.term.length >= 8 && !c.term.includes("-"));
+    // In French, long words said once are mostly qualities and notions (« promotionnelles »):
+    // said twice, a thing comes back in the story (« matelas »).
+    (french
+      ? (said.get(stem(c.term)) ?? 0) >= 2 && c.term.length >= 6 && !FRENCH_QUALITY.test(c.term)
+      : c.term.length >= 8 && !c.term.includes("-"));
   const candidates = keywordCandidates(spoken, opts.language, max * 3)
     .filter(worth)
     .slice(0, max * 2);
@@ -414,7 +441,10 @@ export async function illustrate(
   const inEnglish = (display: string) => allEnglish(display)[0] ?? display;
   await translateAll([...candidates.map((c) => c.display), ...topicList, ...(context ? [context] : [])]);
   const topicNames = [...new Set([...topicList, ...topicList.map((t) => inEnglish(t).toLowerCase())])];
-  const pictureOpts = { ...opts, topics: topicNames };
+  const space = aboutSpace(spoken);
+  const usable = <P extends string>(list: readonly P[]) => list.filter((p) => space || p !== "nasa");
+  const pictureOpts = { ...opts, topics: topicNames, providers: opts.providers ?? usable(PROVIDERS) };
+  const videoProviders = opts.videoProviders ?? usable(VIDEO_PROVIDERS);
   /** A title may name the thing as it is said, or in English. */
   const titled = (c: { term: string; display: string }, name: boolean) => {
     const names = new Set([c.term, ...allEnglish(c.display).map((t) => t.toLowerCase())]);
@@ -481,6 +511,7 @@ export async function illustrate(
       for (const q of queries) {
         const found = await findFootage(q, shown, file, titled(c, named), safeLook, {
           ...opts,
+          videoProviders,
           seconds: opts.videoS ?? 3.5,
         });
         if (found) return { ...found, file };

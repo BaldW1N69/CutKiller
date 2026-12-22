@@ -44,6 +44,7 @@ export const margin = (l: Look | null | undefined): number =>
 export const shows = (l: Look | null | undefined): l is Look => margin(l) >= 0;
 
 export type FootageProvider = StockClip["provider"] | "nasa";
+export const VIDEO_PROVIDERS = ["pexels", "pixabay", "commons", "nasa"] as const;
 export interface FootageClip extends Omit<StockClip, "provider"> {
   provider: FootageProvider;
   /** NASA: list of the renditions, read only for the clips that are kept. */
@@ -242,7 +243,7 @@ export async function findFootage(
   look: LookFn,
   opts: FootageOptions = {},
 ): Promise<Footage | undefined> {
-  const providers = opts.videoProviders ?? (["pexels", "pixabay", "commons", "nasa"] as const);
+  const providers = opts.videoProviders ?? VIDEO_PROVIDERS;
   const search: Record<FootageProvider, () => Promise<FootageClip[]>> = {
     pexels: () => searchPexels(query, opts),
     pixabay: () => searchPixabay(query, opts),

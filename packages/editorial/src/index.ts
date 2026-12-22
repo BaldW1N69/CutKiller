@@ -61,6 +61,8 @@ export interface ShortsOptions {
 }
 
 const TERMINAL = /[.!?…]["»”)]?$/;
+/** « Before we go on, I'll… »: the line trails off or was cut there. */
+const TRAILS = /(…|\.{2,})["»”)]?$/;
 const PAUSE_S = 0.7;
 
 /** Sentences of each transcript, in time order: split on final punctuation or a long pause. */
@@ -114,7 +116,7 @@ export function payoffScore(s: Sentence, language?: string): number {
   const words = s.words.length;
   if (/\?["»”)]?$/.test(text) || metaTalkIn(text, language) || words < 3) return 0;
   // Cut mid-thought (« and then of course »): no landing.
-  if (!TERMINAL.test(text)) return 1;
+  if (!TERMINAL.test(text) || TRAILS.test(text)) return 1;
   let score = 5;
   if (/!["»”)]?$/.test(text)) score += 1;
   if (words >= 4 && words <= 16) score += 1;
@@ -443,6 +445,7 @@ export interface CleanupOptions {
  *   one, only the leading small talk goes.
  * - **Ending**: when the last line kept lands poorly and a line that concludes
  *   (payoff ≥ 7, two points better) was said in the last `endingS`, the edit ends on it.
+ *   A last line left unfinished (the host's next question, cut) goes: any whole line will do.
  *
  * `undefined` when there is nothing to cut.
  */
@@ -501,7 +504,7 @@ export function cleanupRanges(
         .reverse()
         .find((i) => {
           const p = payoffScore(ss[i] as Sentence, language);
-          return p >= 7 && p >= lastScore + 2;
+          return p >= (lastScore <= 1 ? 5 : 7) && p >= lastScore + 2;
         });
       if (landing !== undefined) for (const i of kept) if (i > landing) reason.set(i, "ending");
     }

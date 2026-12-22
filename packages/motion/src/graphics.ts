@@ -52,6 +52,10 @@ const SUFFIX_UNITS: Record<string, string> = {
   MILES: " miles",
 };
 
+/** Said after a number, shown with it (« 31 minutes »): a bare « 31 » tells nothing. */
+const COUNTED =
+  /^(ANS?|ANNÉES?|MOIS|SEMAINES?|JOURS?|HEURES?|MINUTES?|SECONDES?|PERSONNES|FOIS|YEARS?|MONTHS?|WEEKS?|DAYS?|HOURS?|SECONDS?|PEOPLE|TIMES)$/;
+
 const clean = (w: string) =>
   w
     .toUpperCase()
@@ -111,6 +115,8 @@ export function spokenNumbers(
       decimals = 0;
       used++;
     }
+    // « 780 quelques dollars ».
+    if (next(used) === "QUELQUES") used++;
     const unit = next(used);
     if (PREFIX_UNITS[unit]) {
       prefix = PREFIX_UNITS[unit] as string;
@@ -123,7 +129,16 @@ export function spokenNumbers(
       used += 2;
     }
     const hasUnit = prefix !== "" || suffix !== "" || mult !== undefined || m[3] !== undefined;
-    const year = !hasUnit && Number.isInteger(value) && value >= 1900 && value <= 2100;
+    if (!hasUnit) {
+      // « les années 70 » is a time; « 700, 780 dollars »: the first figure is taken back.
+      const takenBack = /[,…]$/.test(words[i]?.text ?? "") && /^\d/.test(next(1));
+      if (/^ANNÉES?$/.test(clean(words[i - 1]?.text ?? "")) || takenBack) continue;
+      if (COUNTED.test(unit) && value >= 10) {
+        suffix = ` ${(words[i + used]?.text ?? "").replace(/[^\p{L}]/gu, "").toLowerCase()}`;
+        used++;
+      }
+    }
+    const year = !hasUnit && suffix === "" && Number.isInteger(value) && value >= 1900 && value <= 2100;
     if (year || (!hasUnit && (value < 10 || named(i))) || value > 1e12) continue;
     out.push({
       value,
@@ -143,6 +158,8 @@ export function spokenNumbers(
 
 /** The counter starts a little before the word, so the number is climbing as it is said. */
 const LEAD_FRAMES = 3;
+/** Least time between a figure and an amount of money after it (s). */
+const MONEY_AFTER_S = 0.7;
 
 /**
  * Passe « graphics » : chaque nombre prononcé avec du poids (montant, pourcentage,
@@ -168,7 +185,9 @@ export const graphicsPass: Pass = {
       for (const num of spokenNumbers(words, said)) {
         const from = Math.max(0, num.frame - LEAD_FRAMES);
         const to = Math.min(total, from + span);
-        if (from < lastEnd + spacing || to - from < Math.round(0.8 * fps)) continue;
+        // An amount of money is the point of the story: it may follow another figure closely.
+        const near = num.prefix !== "" || num.suffix === " €" ? Math.round(MONEY_AFTER_S * fps) : spacing;
+        if (from < lastEnd + near || to - from < Math.round(0.8 * fps)) continue;
         graphics.push({
           id: `auto-counter-${String(++n).padStart(3, "0")}`,
           type: "counter",

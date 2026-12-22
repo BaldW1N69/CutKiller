@@ -67,6 +67,8 @@ describe("keywords", () => {
       [],
     );
     expect(topicWords(words, "fr").map((t) => t.word)).toEqual(["bateaux"]);
+    // A stranger's picture on « my father » shows no one.
+    expect(keywordCandidates(ws("Mon père parle à ma femme et aux enfants."), "fr")).toEqual([]);
   });
 
   it("finds what the edit is about", () => {
@@ -86,6 +88,9 @@ describe("payoff", () => {
     expect(payoffScore(sentence("Can you hear me OK, guys."), "en")).toBe(0);
     expect(payoffScore(sentence("Yeah."), "en")).toBe(0);
     expect(payoffScore(sentence("and then of course we went back"), "en")).toBe(1);
+    expect(payoffScore(sentence("Avant de poursuivre sur ton cheminement scolaire, je vais..."), "fr")).toBe(
+      1,
+    );
   });
 });
 

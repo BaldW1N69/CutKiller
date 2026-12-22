@@ -41,6 +41,8 @@ interface Grammar {
   lead: ReadonlySet<string>;
 }
 
+/** « avoir », before « pas de ». */
+const HAVE = /^(n')?(ai|as|a|avons|avez|ont|avais|avait|avions|aviez|avaient|aura|auront)$/;
 const VERSUS = new Set(["vs", "vs.", "versus"]);
 const ADDITIVE = new Set(["only", "seulement", "que"]);
 
@@ -229,7 +231,9 @@ export function oppositions(
       if (l && r && push(l, r, "left")) continue;
     }
     // « not only X but also Y » adds, it does not oppose.
-    if (g.negations.has(b) && !ADDITIVE.has(toks[i + 1]?.b ?? "")) {
+    // « ils n'ont pas de connexion. C'est coupé »: what is missing, then what follows from it.
+    const lacks = /^(de$|d')/.test(toks[i + 1]?.b ?? "") && HAVE.test(toks[i - 1]?.b ?? "");
+    if (g.negations.has(b) && !ADDITIVE.has(toks[i + 1]?.b ?? "") && !lacks) {
       const l = forward(i + 1);
       if (!l) continue;
       // The turn comes right after the first side (« not cars, but boats », « not cars. They're boats »).
