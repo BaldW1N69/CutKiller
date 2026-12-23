@@ -169,6 +169,13 @@ describe("graphics exported as transparent layers", () => {
     }
   });
 
+  it("a full-frame animation darkens the shot under its layer instead of hiding it", async () => {
+    const { layers } = await layersOf(edlOf([RING], "magazine@1"));
+    const corner = pixel(decode(layers.get("ring") as string)[20] as Buffer, 4, H / 2)[3] as number;
+    expect(corner).toBeGreaterThan(150);
+    expect(corner).toBeLessThan(250);
+  });
+
   it("one clip per graphic, each alone though others are on screen with it", async () => {
     const top = { ...LETTER, id: "top", y: 0.15 };
     const edl = edlOf([top, { ...LETTER, id: "bottom", y: 0.85 }, RING], "cinema@1");

@@ -144,7 +144,7 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
   const registry = o.registry ?? (await PresetRegistry.load());
   const captions = new CaptionTimeline(edl, registry);
   const theme = edl.output.theme ? themeOf(registry, edl.output.theme) : undefined;
-  const painter = new GraphicsPainter(edl, W, H, theme, captions);
+  const painter = new GraphicsPainter(edl, W, H, theme, captions, "veil");
   let work: string | undefined;
   const written: [key: string, name: string][] = [];
   const picture = () => {
