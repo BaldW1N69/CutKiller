@@ -24,6 +24,14 @@
 >   métal, ni robot, ni glitch : « juste un woosh ». Le nombre suit `maxPerMin` et `minSpacingS`.
 > - Titres (tâche 8) : police du look choisi (`--look`, éditorial par défaut), posés dans le plan visible, jamais sur un fond flou ; une seule famille à l'écran.
 > - Chaque rendu est comparé image par image à ses modèles avant d'être annoncé (règle 9 de `BILANS.md`).
+>
+> **Après les premières mosaïques (tâche 4), comparées à cal1star et miida.etc** : le remplissage case par case est le bon, mais trois écarts restent.
+> - **Vitesse (tâche 7)** : dans une partie `strong`, les cases tombent au demi-temps (si ≥ 0,2 s) et deux mosaïques de formes différentes peuvent s'enchaîner :
+>   la seconde se remplit par-dessus la première, sans plan plein entre les deux. Hors partie `strong` : une case par temps, comme prévu.
+> - **Teinte commune (tâche 9)** : tous les plans d'un montage ramenés vers une même teinte et un même contraste ; test : l'écart de teinte entre
+>   cases voisines baisse d'au moins un tiers, sans virer la peau.
+> - **Cadre des cases (tâche 6)** : à note égale, préférer un sujet qui occupe moins de 60 % de la largeur de la case ; un visage plus large que la case est refusé
+>   (`frameIn` → `undefined`), le moment va dans une case plus large ou en plein cadre.
 
 ## En bref (pour l'utilisateur)
 
