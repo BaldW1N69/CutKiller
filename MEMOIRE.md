@@ -194,7 +194,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
 > avant la plus grosse explosion, et garde les temps de la montée.
 > Montage **Starship** demandé par lui : photos et vidéos NASA animées (vol 2 filmé par l'avion WB-57 : nasa.gov, bibliothèque FOIA ; Wikimedia bloque
-> les téléchargements automatiques). Aucune vidéo de SpaceX, protégée. **Ensuite** : faire valider le plan
+> les téléchargements automatiques). Vidéos : NASA seule. Une partie des images fixes,
+> publiées par la NASA, est créditée SpaceX : à citer, droits à vérifier avant publication commerciale. **Ensuite** : faire valider le plan
 > `2026-12-23-motion-design-pro.md`. Limites connues : genre non reconnu, seulement mesuré ; une personne de dos au premier plan n'est pas vue ;
 > bords noirs de certaines vidéos visibles dans les cases (§ 6.3) ; lecture des cases dans DaVinci non essayée ; rendu 2,1 fois plus long qu'un `auto` (objectif 1,5 :
 > copies réduites des plans pour les cases, à essayer).
