@@ -243,20 +243,39 @@ function loadOf(doc: Json): Load {
 const stylesOf = (t: Json): Json[] =>
   objects(isObject(t.d) ? t.d.k : undefined).flatMap((key) => objects([key.s]));
 
-/** Whether a text is written in a font that is not in the file: neither the font itself nor its letters. */
+/** The layers that are drawn: its own, and those of the compositions they call. */
+function layersOf(doc: Json): Json[] {
+  const assets = byName(objects(doc.assets), "id");
+  const layers = objects(doc.layers);
+  const called = new Set<string>();
+  // The list grows as it is read.
+  for (const { refId } of layers) {
+    const name = String(refId);
+    if (refId === undefined || called.has(name)) continue;
+    called.add(name);
+    for (const asset of assets.get(name) ?? []) for (const l of objects(asset.layers)) layers.push(l);
+  }
+  return layers;
+}
+
+/**
+ * Whether a text is written in a font that is not in the file: neither the font itself nor its
+ * letters. No text is long here: `check` counts at least one item for each letter.
+ */
 function missesFont(doc: Json): boolean {
   const fonts = new Map(
     objects(isObject(doc.fonts) ? doc.fonts.list : undefined).map((f) => [f.fName, f] as const),
   );
   const drawn = new Set(objects(doc.chars).map((c) => `${c.fFamily} ${c.ch}`));
-  const layers = [doc, ...objects(doc.assets)].flatMap((x) => objects(x.layers));
-  return layers.some(
+  return layersOf(doc).some(
     (l) =>
       isObject(l.t) &&
       stylesOf(l.t).some(({ f, t }) => {
         const font = fonts.get(f);
         if (font?.fPath) return false;
-        return [...String(t ?? "").replace(/\s/g, "")].some((c) => !drawn.has(`${font?.fFamily} ${c}`));
+        return [...new Set(String(t ?? "").replace(/\s/g, ""))].some(
+          (c) => !drawn.has(`${font?.fFamily} ${c}`),
+        );
       }),
   );
 }
@@ -433,11 +452,14 @@ export function lottiePicture(g: LottieGraphic, t: number, fps: number, file: Lo
   return file.frameAt(((at - g.fromFrame) / fps) * g.speed, g.loop);
 }
 
-/** All those it shows, each once. */
+/** All those the render draws: one each time the picture changes, so again at each pass of a loop. */
 export function lottiePictures(g: LottieGraphic, fps: number, file: LottieFile): number[] {
-  const shown = new Set<number>();
-  for (let t = g.fromFrame; t < g.toFrame; t++) shown.add(lottiePicture(g, t, fps, file));
-  return [...shown];
+  const drawn: number[] = [];
+  for (let t = g.fromFrame; t < g.toFrame; t++) {
+    const picture = lottiePicture(g, t, fps, file);
+    if (picture !== drawn.at(-1)) drawn.push(picture);
+  }
+  return drawn;
 }
 
 /** A file that was read and checked. */

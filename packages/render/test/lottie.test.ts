@@ -10,6 +10,7 @@ import { createCanvas } from "canvas";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GraphicsPainter } from "../src";
 import { LottieFile, LottieLayer, lottiePicture, lottiePictures } from "../src/lottie";
+import { pixelsOf } from "../src/picture-size";
 import { renderVideo } from "../src/video";
 
 vi.mock(import("node:fs/promises"), async (original) => {
@@ -198,6 +199,7 @@ describe("LottieLayer", () => {
     ["a path that only becomes heavy later", shapes([grown(ring(3000, 1000)), fill]), /lourde/],
     ["absurdly short dashes", shapes([ellipse(180), dashed(1e-4)]), /lourde/],
     ["dashes that become absurdly short", shapes([ellipse(180), dashed([10, 1e-4])]), /lourde/],
+    ["a text just too long", { layers: [text("a".repeat(10_001))] }, /lourde/],
     ["a text without end", { layers: [text("a".repeat(20_000))] }, /lourde/],
     [
       "a heavy mask",
@@ -338,6 +340,17 @@ describe("LottieLayer", () => {
     await expect(checked.open([{ w: 60, h: 60, pictures }])).resolves.toHaveLength(1);
   });
 
+  it("counts a picture each time a loop draws it again", async () => {
+    // A few tenths of a second each: two of them pass, forty-eight do not.
+    const layers = Array.from({ length: 500 }, () => ({
+      ...shapes([ellipse(200), fill]).layers[0],
+      ks: { p: { a: 0, k: [100, 100] }, o: { a: 0, k: 50 } },
+    }));
+    const heavy = await LottieFile.read(await file("loop.json", { layers }));
+    const pictures = Array.from({ length: 48 }, (_, i) => i % 2);
+    await expect(heavy.open([{ w: 1400, h: 1400, pictures }])).rejects.toThrow(/trop longue/);
+  });
+
   it("tries every size it is drawn at", async () => {
     const checked = await LottieFile.read(CHECK);
     const layers = await checked.open([
@@ -396,6 +409,10 @@ describe("LottieLayer", () => {
     expect(await warning({ layers: [text("Hi")], ...inside })).toBeUndefined();
     expect(await warning({ layers: [text("Hi", "Bar")], ...inside })).toMatch(/police/);
     expect(await warning({})).toBeUndefined();
+    // Only what is shown counts, compositions included.
+    const held = (id: string) => ({ assets: [{ id, layers: [text("Hi")] }] });
+    expect(await warning({ layers: [precomp("a")], ...held("a") })).toMatch(/police/);
+    expect(await warning(held("unused"))).toBeUndefined();
   });
 
   it("refuses what is not a file of at most 5 MB, before reading it", async () => {
@@ -475,6 +492,89 @@ describe("LottieLayer", () => {
     ["nothing", "data:image/png;base64,"],
   ])("refuses a picture that cannot be measured: %s", async (_, picture) => {
     await expect(LottieFile.read(await file("odd.json", image(picture)))).rejects.toThrow(/PNG, JPEG/);
+  });
+
+  const marker = (type: number, content: Uint8Array, length = content.length + 2) =>
+    Buffer.concat([Buffer.from([0xff, type, length >> 8, length & 255]), content]);
+  /** Says one point. */
+  const tiny = marker(0xc0, Buffer.from([8, 0, 1, 0, 1, 1, 1, 0x11, 0]));
+  const wide = Buffer.from(jpeg(6000, 6000).split(",")[1] as string, "base64");
+  const [start, body] = [wide.subarray(0, 2), wide.subarray(2)];
+  const chunk = (kind: string, content: Uint8Array) => {
+    const head = Buffer.alloc(8);
+    head.write(kind, "latin1");
+    head.writeUInt32LE(content.length, 4);
+    return Buffer.concat([head, content, Buffer.alloc(content.length % 2)]);
+  };
+  const riff = (...chunks: Buffer[]) => chunk("RIFF", Buffer.concat([Buffer.from("WEBP"), ...chunks]));
+  const canvas = (w: number, h: number, flags = 0) => {
+    const b = Buffer.alloc(10);
+    b[0] = flags;
+    b.writeUIntLE(w - 1, 4, 3);
+    b.writeUIntLE(h - 1, 7, 3);
+    return chunk("VP8X", b);
+  };
+  const frameOf = (url: string) => Buffer.from(url.split(",")[1] as string, "base64").subarray(12);
+  const pngBytes = createCanvas(10, 10).toBuffer("image/png");
+  const bytes = (...b: number[]) => Buffer.from(b);
+
+  it.each<[string, string, Buffer[]]>([
+    // The decoder skips `FF 00`; read as a segment, it leads to the size hidden in the comment.
+    [
+      "a JPEG whose size is hidden behind a false one",
+      "jpeg",
+      [start, bytes(0xff, 0, 0, 6), marker(0xfe, tiny), body],
+    ],
+    ["a JPEG with a stray byte", "jpeg", [start, bytes(0), body]],
+    ["a JPEG with a restart mark first", "jpeg", [start, bytes(0xff, 0xd0), body]],
+    ["a JPEG with two sizes", "jpeg", [start, tiny, body]],
+    ["a JPEG segment without a length", "jpeg", [start, marker(0xfe, bytes(), 1), body]],
+    ["a JPEG segment past the end", "jpeg", [start, marker(0xe1, bytes(1, 2), 60_000)]],
+    ["an arithmetic JPEG", "jpeg", [start, marker(0xc9, tiny.subarray(4)), body]],
+    ["a JPEG cut in its size", "jpeg", [start, tiny.subarray(0, 8)]],
+    [
+      "a PNG that starts with another chunk",
+      "png",
+      [pngBytes.subarray(0, 8), bytes(0, 0, 0, 13), Buffer.from("tEXt"), pngBytes.subarray(16)],
+    ],
+    [
+      "a PNG header of another length",
+      "png",
+      [pngBytes.subarray(0, 8), bytes(0, 0, 0, 12), pngBytes.subarray(12)],
+    ],
+    ["a PNG cut in its size", "png", [pngBytes.subarray(0, 22)]],
+    ["a WebP larger than it says", "webp", [riff(canvas(1, 1), frameOf(webp(8000, 8000)))]],
+    ["a lossless WebP larger than it says", "webp", [riff(canvas(1, 1), frameOf(lossless(8000, 8000)))]],
+    ["an animated WebP", "webp", [riff(canvas(1, 1, 2), frameOf(webp(1, 1)))]],
+    ["a WebP with animation frames", "webp", [riff(canvas(1, 1), chunk("ANMF", Buffer.alloc(16)))]],
+    ["a WebP with two pictures", "webp", [riff(canvas(8, 8), frameOf(webp(1, 1)), frameOf(webp(8, 8)))]],
+    ["a WebP without a picture", "webp", [riff(canvas(8, 8))]],
+    ["a WebP cut in its size", "webp", [Buffer.from(WEBP, "base64").subarray(0, 27)]],
+  ])("refuses a picture that lies about its size: %s", async (_, type, parts) => {
+    const path = await file("lie.json", image(data(type, Buffer.concat(parts))));
+    await expect(LottieFile.read(path)).rejects.toThrow(/PNG, JPEG/);
+  });
+
+  it("reads the size of ordinary pictures of every kind", async () => {
+    const source = createCanvas(30, 20);
+    source.getContext("2d").fillRect(3, 3, 9, 9);
+    await writeFile(join(dir, "in.png"), source.toBuffer("image/png"));
+    const made = async (name: string, ...how: string[]) => {
+      await ffmpeg(["-v", "error", "-y", "-i", join(dir, "in.png"), ...how, join(dir, name)]);
+      return data(name.split(".")[1] as string, await readFile(join(dir, name)));
+    };
+    const pictures = [
+      source.toDataURL("image/png"),
+      source.toDataURL("image/jpeg"),
+      data("jpeg", source.toBuffer("image/jpeg", { progressive: true })),
+      await made("a.png"),
+      await made("a.jpg"),
+      // With and without transparency, with loss and without.
+      await made("a.webp", "-c:v", "libwebp"),
+      await made("b.webp", "-c:v", "libwebp", "-pix_fmt", "yuv420p"),
+      await made("c.webp", "-c:v", "libwebp", "-lossless", "1"),
+    ];
+    for (const picture of pictures) expect(pixelsOf(picture)).toBe(600);
   });
 
   it("does not mind large numbers in what is not drawn", async () => {
@@ -573,8 +673,15 @@ describe("lottie graphics", () => {
       for (let t = 9.5; t < g.toFrame + 0.5; t += 0.05)
         expect(listed).toContain(lottiePicture(g, t, 30, checked));
       expect(Math.max(...listed)).toBeLessThanOrEqual(44);
-      expect(new Set(listed).size).toBe(listed.length);
+      // Each time the picture changes, and no more.
+      expect(listed.some((frame, i) => i > 0 && frame === listed[i - 1])).toBe(false);
     }
+    const count = (extra: object) => {
+      const [g] = input([lottie({ toFrame: 90, ...extra })]).graphics;
+      return g?.type === "lottie" ? lottiePictures(g, 30, checked).length : 0;
+    };
+    // Held, then drawn again at each pass.
+    expect([count({}), count({ loop: true })]).toEqual([45, 90]);
     const { at } = await painter([lottie({ fromFrame: 10, toFrame: 100 })]);
     expect(at(25.3).equals(at(25))).toBe(true);
     expect(at(24.6).equals(at(25))).toBe(true);
