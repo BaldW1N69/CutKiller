@@ -329,11 +329,15 @@ describe("contrôle des animations", () => {
     expect(at(15).status).toBe("pass");
     const late = at(16);
     expect(late.status).toBe("fail");
-    expect(said(late)).toMatch(/écran vide pendant 0\.5 s/);
-    expect(said(at(36))).toMatch(/écran vide pendant 1\.2 s/);
+    expect(said(late)).toMatch(/écran vide pendant 0\.53 s/);
+    expect(said(at(36))).toMatch(/écran vide pendant 1\.20 s/);
     // Quelque chose est là dès le début, ou le plan se voit derrière.
     expect(at(36, { content: { ...headline, kicker: "news" } }).status).toBe("pass");
     expect(at(36, { zone: "over" }).status).toBe("pass");
+    expect(at(36, { background: "office.jpg" }).status).toBe("pass");
+    // Un point seul vient avec chaque mot : il ne remplit pas l'écran.
+    const swap = { model: "swap", prefix: "", options: ["sales", "grew"], suffix: "." };
+    expect(at(36, { content: swap, cues: [36, 45] }).status).toBe("fail");
   });
 
   it("lottie : placement et rythme s'appliquent, pas la vérité ni la lecture", () => {

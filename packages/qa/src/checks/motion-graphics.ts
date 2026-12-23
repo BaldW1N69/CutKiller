@@ -221,12 +221,13 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
           `son dernier élément reste moins de ${LAST_CUE_S} s`,
         ),
       );
+    // Its own picture behind it, if it has one, is there from the start.
     const empty =
-      g.type === "motion" && g.zone === "full"
+      g.type === "motion" && g.zone === "full" && !g.background
         ? (firstDrawn(g.content, g.fromFrame, g.cues) - g.fromFrame) / fps
         : 0;
     if (empty > EMPTY_S)
-      problems.push(tr(`empty screen for ${empty.toFixed(1)} s`, `écran vide pendant ${empty.toFixed(1)} s`));
+      problems.push(tr(`empty screen for ${empty.toFixed(2)} s`, `écran vide pendant ${empty.toFixed(2)} s`));
     return problems.length > 0 ? [violation(g, problems)] : [];
   });
   return graded(id, items.length, violations, { graphics: items.length });

@@ -256,6 +256,8 @@ describe("motion graphic", () => {
   test.each([
     ["unknown model", { model: "spiral" }],
     ["empty text", { model: "lower-third", name: "" }],
+    ["blank text", { ...of("headline"), kicker: " " }],
+    ["blank words", { ...of("annotate"), text: "\u00a0 ", emphasis: " " }],
   ])("%s: the schema points at the content", (_, content) => {
     const r = parseEdl({ ...edl15, graphics: [{ ...motion(of("ring")), content }] });
     expect(r.ok).toBe(false);
@@ -274,6 +276,10 @@ describe("the first thing drawn", () => {
     expect(at({ ...headline, kicker: undefined } as MotionContent)).toBe(40);
     expect(at({ ...swap, prefix: "" } as MotionContent)).toBe(10);
     expect(at({ ...swap, prefix: " ", suffix: "" } as MotionContent)).toBe(40);
+    // Punctuation alone is drawn with each option.
+    for (const suffix of [".", " ", " ?", "…»"])
+      expect(at({ ...swap, prefix: "", suffix } as MotionContent), suffix).toBe(40);
+    expect(at({ ...swap, prefix: "", suffix: ". Then" } as MotionContent)).toBe(10);
     expect(firstDrawn({ ...headline, kicker: undefined } as MotionContent, 10, [])).toBe(10);
   });
 });

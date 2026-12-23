@@ -1,5 +1,5 @@
 /** A sentence with one word that changes: each option leaves upwards as the next one comes from below. */
-import type { Box } from "@cutkiller/core";
+import { type Box, onlyStops } from "@cutkiller/core";
 import { hashString } from "../texture";
 import { ease, extents, graphemes, spaced, type TextBlock, textWidth } from "./kit";
 import {
@@ -120,7 +120,7 @@ function layout(sc: SceneOf<"swap">): Layout {
   const key: Style = { font, tracking, fill: theme.accent, shade };
   // A full stop alone goes with each option: on its own it would wander along the line.
   const [prefix, rest] = [plain(c.prefix), plain(c.suffix)];
-  const stop = /^[.,;:!?…)»”\s]+$/.test(rest) ? rest : "";
+  const stop = onlyStops(rest) ? rest : "";
   const suffix = stop ? "" : rest;
   const options = c.options.map((o) => plain(o) + stop);
   // « l'idée », « idée. »: nothing between them.

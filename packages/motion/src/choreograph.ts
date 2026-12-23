@@ -159,7 +159,10 @@ const shown = (c: ChoiceContent): string[] =>
 const firstShown = (c: ChoiceContent, from: number, cues: readonly number[]): number =>
   isMotion(c) ? firstDrawn(c, from, cues) : c.model === "phrase" ? (cues[0] ?? from) : from;
 
-/** When a content comes in and goes, from its words, or from the time asked for. */
+/**
+ * When a content comes in and goes, from its words, or from the time asked for. What shows nothing
+ * before its first word comes in just before it, over the shot as in full: one rule everywhere.
+ */
 function timed(
   edl: Edl,
   ctx: PassContext,

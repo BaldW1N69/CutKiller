@@ -261,6 +261,8 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
     const bare: MotionContent[] = [
       { ...SAMPLES.headline, kicker: undefined },
       { ...SAMPLES.swap, prefix: "", suffix: "" },
+      { ...SAMPLES.swap, prefix: "", suffix: "." },
+      { ...SAMPLES.swap, prefix: " ", suffix: " " },
     ];
     for (const c of [...EVERY, ...bare]) {
       const g = graphic(c, f.box);

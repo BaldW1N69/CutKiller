@@ -5,7 +5,13 @@ import { z } from "zod";
  * them. Drawing lives in the renderer; nothing here depends on a theme.
  */
 
-const text = (max: number) => z.string().min(1).max(max);
+/** Never blank: what is made of spaces only would hold a place, and the time to come in, for nothing. */
+const text = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((s) => s.trim() !== "", "blank text");
 /** A part of a phrase or a caption that may be left empty. */
 const extra = (max: number) => z.string().max(max).default("");
 
@@ -115,13 +121,16 @@ export function cueCount(c: MotionContent): number {
   }
 }
 
+/** Nothing but punctuation, or nothing at all: a swap draws such a suffix with each option. */
+export const onlyStops = (suffix: string): boolean => /^[.,;:!?…)»”\s]*$/.test(suffix);
+
 /**
  * Frame the first thing of a content is drawn: as soon as it comes in, or at its first cue when
  * it has nothing to show before (a headline without a line above, a swap without its sentence).
  */
 export function firstDrawn(c: MotionContent, fromFrame: number, cues: readonly number[]): number {
   const waits =
-    (c.model === "headline" && !c.kicker) || (c.model === "swap" && !`${c.prefix}${c.suffix}`.trim());
+    (c.model === "headline" && !c.kicker) || (c.model === "swap" && !c.prefix.trim() && onlyStops(c.suffix));
   return waits ? (cues[0] ?? fromFrame) : fromFrame;
 }
 

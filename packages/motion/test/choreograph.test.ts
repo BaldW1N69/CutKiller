@@ -368,11 +368,11 @@ describe("when", () => {
       align: "center",
       ...(caption && { caption }),
     });
-    const swap = (prefix: string): ChoiceContent => ({
+    const swap = (prefix: string, suffix = ""): ChoiceContent => ({
       model: "swap",
       prefix,
       options: ["choisi", "pour voler"],
-      suffix: "",
+      suffix,
     });
     const of = (content: ChoiceContent, o: Partial<MotionChoice> = {}) => {
       const s = set({ said, seconds: 12, face: CENTRE });
@@ -387,7 +387,7 @@ describe("when", () => {
       return { g, empty, before: ((g.cues[0] ?? 0) - g.fromFrame) / FPS };
     };
     // Its words are the 9th and the 10th: 2 s after the first one.
-    for (const c of [headline(), headline("deux"), swap("")]) {
+    for (const c of [headline(), headline("deux"), swap(""), swap("", ".")]) {
       const { g, empty } = of(c);
       expect(empty).toBeCloseTo(0.2, 1);
       expect(g.cues[0]).toBe(3 * FPS);
