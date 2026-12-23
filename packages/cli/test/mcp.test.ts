@@ -227,7 +227,8 @@ describe("Claude chooses the animations", () => {
     });
     expect(text).toMatch(/^- claude-001 lottie, .* s \(the file lasts 1\.5 s\)$/m);
     expect(text).toMatch(/^- choices\[1\] \(lottie\): .* \(the file lasts 1\.5 s\)$/m);
-    expect(text).toMatch(/^- claude-002 lottie, [^(]* s$/m);
+    // Nothing to read a length from: refused, without one.
+    expect(text).toMatch(/^- choices\[2\] \(lottie\): [^(]*absent\.json$/m);
   });
 
   it("a malformed choice does not cancel the others", async () => {
