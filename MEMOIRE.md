@@ -138,7 +138,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 0. **La note QA ne suffit pas : regarder la vidéo.** (Vallée n°10 : 93,9 avec un magasin plein écran et un titre qui changeait le sens ; écarté à l'œil.)
    Prochaine référence = l'avis de l'utilisateur sur les n°9 et n°10, noté dans CORRECTIONS.
-   Restes des Shorts : trous de 12 s quand rien de concret n'est dit, sous-titres posés sur la bouche en gros plan (`captions.placement.y` 0,66).
+   Restes des Shorts : trous de 12 s quand rien de concret n'est dit. Sous-titres descendus sous la bouche (0,66 → 0,715, le plus bas permis par la zone sûre) ; ils la touchent encore quand la personne se penche.
    Restes du n°10 (français) : trous de 22 à 24,5 s quand rien de concret n'est dit, 23,976 → 30 i/s (saccade), pas de carte ni de photo d'archive du lieu.
    Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant.
 1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
@@ -158,6 +158,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-23 | Sous-titres des Shorts descendus sous la bouche (0,66 → 0,715), réglage choisi sur 10 images des Shorts n°11. | PR suivante |
 | 2026-12-23 | **« Teste sur un Short »** : titres animés en 9:16 (hors des boutons ; un chiffre ouvre le Short ; la chute a son titre), compteurs au-dessus des yeux, images toujours plein cadre en vertical (la carte du bas était sous l'interface), mouvement brusque cadré en entier. Entraînement n°11 (Vallée, 2 Shorts de 41 et 20 s) : QA 96 et 97,9, regardés ; la première version avait les mêmes notes avec les compteurs sur les yeux. | PR #23 |
 | 2026-12-23 | **« Un autre rush libre »** : interview française à contre-jour (Pierre Vallée, pilote de bateau, Global Lives Project, CC BY 3.0). Corrigé : mots-clés français traduits, images jugées par le récit (ni violence, ni agence, ni magasin, ni régate), sujet mieux illustré et posé là où l'orateur en parle, visage à contre-jour relevé (+1,2 EV), citations entières, « 780 $ », compteurs à côté du visage, images reprises d'un passage à l'autre, en-tête neutre vers l'extérieur (le dépôt y figurait). Entraînement n°10 (long, 3 min 53) : 9 images + 3 vidéos + 6 titres, tous regardés ; plus long trou 46 → 24,5 s ; QA **95,1** (technique 99,5, éditorial 91,1). | PR #22 |
 | 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |

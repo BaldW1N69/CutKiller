@@ -41,7 +41,8 @@ captions:
   maxDurationS: 1.6
   holdMs: 250
   minDurationMs: 300
-  placement: { anchor: center, y: 0.66 }
+  # Sous la bouche en gros plan, et juste assez haut pour ne jamais buter sur la zone sûre.
+  placement: { anchor: center, y: 0.715 }
   # Zones couvertes par l'interface, en fraction de l'image 1080×1920 (relevés 2026,
   # valeurs indicatives et volontairement prudentes). Les sous-titres restent dans
   # l'intersection des trois zones sûres.
