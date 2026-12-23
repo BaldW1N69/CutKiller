@@ -8,6 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@cutkiller/core": "workspace:*"
+    "@cutkiller/core": "workspace:*",
+    "@cutkiller/motion": "workspace:*",
+    "zod": "4.6.6"
   }
 }

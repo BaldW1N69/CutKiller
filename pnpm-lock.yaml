@@ -199,6 +199,12 @@ importers:
       '@cutkiller/core':
         specifier: workspace:*
         version: link:../core
+      '@cutkiller/motion':
+        specifier: workspace:*
+        version: link:../motion
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
 
   packages/motion:
     dependencies:
