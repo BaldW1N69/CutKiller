@@ -130,7 +130,7 @@ Threshold (all profiles): inside the frame and safe zones, off faces and visible
 
 Weight **2** · measured on EDL
 
-Threshold (all profiles): ≤ 3 words/s, ≥ 1.2 s on screen
+Threshold (all profiles): ≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s
 
 ### `motion.graphic-rhythm` — Animations at the profile's rhythm, never the same model twice
 
@@ -138,11 +138,11 @@ Weight **1** · measured on EDL
 
 | Profile | Threshold |
 |---|---|
-| `short` | ≤ 8 a minute, 3 s apart, never the same model twice in a row |
-| `long` | ≤ 4 a minute, 6 s apart, never the same model twice in a row |
-| `cinematic` | ≤ 4 a minute, 6 s apart, never the same model twice in a row |
-| `cinematic-short` | ≤ 4 a minute, 6 s apart, never the same model twice in a row |
-| `tutorial` | ≤ 4 a minute, 6 s apart, never the same model twice in a row |
+| `short` | ≤ 8 a minute, 3 s apart, never the same model twice in a row (added by hand: not judged) |
+| `long` | ≤ 4 a minute, 6 s apart, never the same model twice in a row (added by hand: not judged) |
+| `cinematic` | ≤ 4 a minute, 6 s apart, never the same model twice in a row (added by hand: not judged) |
+| `cinematic-short` | ≤ 4 a minute, 6 s apart, never the same model twice in a row (added by hand: not judged) |
+| `tutorial` | ≤ 4 a minute, 6 s apart, never the same model twice in a row (added by hand: not judged) |
 
 ## Captions
 

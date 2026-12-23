@@ -664,12 +664,15 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
         "dans l'image et les zones sûres, hors des visages et des sous-titres visibles",
       );
     case "motion.graphic-reading":
-      return tr("≤ 3 words/s, ≥ 1.2 s on screen", "≤ 3 mots/s, ≥ 1,2 s à l'écran");
+      return tr(
+        "≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s",
+        "≤ 3 mots/s, ≥ 1,2 s à l'écran, dernier élément ≥ 0,4 s",
+      );
     case "motion.graphic-rhythm": {
       const { maxPerMin, minSpacingS } = p.graphics.motion;
       return tr(
-        `≤ ${maxPerMin} a minute, ${minSpacingS} s apart, never the same model twice in a row`,
-        `≤ ${maxPerMin} par minute, ${minSpacingS} s d'écart, jamais deux fois de suite le même modèle`,
+        `≤ ${maxPerMin} a minute, ${minSpacingS} s apart, never the same model twice in a row (added by hand: not judged)`,
+        `≤ ${maxPerMin} par minute, ${minSpacingS} s d'écart, jamais deux fois de suite le même modèle (ajouts à la main non jugés)`,
       );
     }
     default:

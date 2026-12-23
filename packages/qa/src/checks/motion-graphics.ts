@@ -25,9 +25,47 @@ import { type CheckResult, graded, notEvaluated, type Violation } from "../repor
 import { spokenSentences } from "./editorial";
 
 type Drawn = Extract<Graphic, { type: "motion" | "title" }>;
+type Placed = Drawn | Extract<Graphic, { type: "lottie" }>;
 
+/** Graphics with words: what truth and reading time are about. */
 const drawn = (edl: Edl): Drawn[] =>
   edl.graphics.filter((g): g is Drawn => g.type === "motion" || (g.type === "title" && g.style === "over"));
+
+/** Those with a box: a Lottie animation shows nothing that could be said, but takes room. */
+const placed = (edl: Edl): Placed[] =>
+  edl.graphics.filter(
+    (g): g is Placed =>
+      g.type === "motion" || g.type === "lottie" || (g.type === "title" && g.style === "over"),
+  );
+
+/** Placed by hand: the author decides. */
+const byAuthor = (g: Graphic) => (g.type === "motion" ? g.origin === "manual" : g.id.startsWith("manual-"));
+
+/** A figure announced this long before the list it counts is still what the list is about. */
+const ANNOUNCED_S = 10;
+/** The last thing to come on screen stays at least this long. */
+const LAST_CUE_S = 0.4;
+
+const wordsIn = (texts: readonly string[]) =>
+  texts
+    .join(" ")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * The captions still drawn during a graphic: not named in its `hides`, and, over a full frame,
+ * not made only of words the graphic shows.
+ */
+function visibleCaptions(edl: Edl, g: Placed): Edl["captions"] {
+  if (g.type !== "motion") return edl.captions;
+  const shown = new Set(g.zone === "full" ? wordsIn(motionText(g.content)) : []);
+  return edl.captions.filter((c) => {
+    if (g.hides.includes(c.id)) return false;
+    const words = wordsIn(c.words.map((w) => w.text));
+    return words.length === 0 || !words.every((w) => shown.has(w));
+  });
+}
 
 const none = (id: string) => notEvaluated(id, tr("no designed animation", "aucune animation dessinée"));
 
@@ -52,6 +90,16 @@ export function checkMotionTruth(edl: Edl, _profile: StyleProfile, analysis?: An
   const words = timelineWords(edl, analysis?.transcripts);
   if (words.length === 0) return notEvaluated(id, tr("no speech", "aucune parole"));
   const language = edl.output.language ?? dominantLanguage(analysis?.transcripts);
+  // A language the tool cannot read: it would find nothing missing, whatever is shown.
+  const probe = [{ text: "…", fromFrame: 0, toFrame: 1 }];
+  if (unspoken({ model: "ring", percent: 97 }, probe, language).length === 0)
+    return notEvaluated(
+      id,
+      tr(
+        `numbers, names and quotes cannot be checked in this language (« ${language} »)`,
+        `chiffres, noms et citations ne peuvent pas être vérifiés dans cette langue (« ${language} »)`,
+      ),
+    );
   const sentences = spokenSentences(words, fps);
   const bad: Violation[] = [];
   const byHand: Violation[] = [];
@@ -61,7 +109,13 @@ export function checkMotionTruth(edl: Edl, _profile: StyleProfile, analysis?: An
     const near = anywhere
       ? words
       : sentences
-          .filter((s) => s.words.some((w) => w.fromFrame < g.toFrame + fps && w.toFrame > g.fromFrame - fps))
+          .filter((s) => {
+            const start = s.words[0]?.fromFrame ?? 0;
+            const announced = start >= g.fromFrame - ANNOUNCED_S * fps && start <= g.fromFrame;
+            return (
+              announced || s.words.some((w) => w.fromFrame < g.toFrame + fps && w.toFrame > g.fromFrame - fps)
+            );
+          })
           .flatMap((s) => s.words);
     // Nothing said there: nothing confirms it (without any word, `unspoken` would check nothing).
     const silence = [{ text: "…", fromFrame: g.fromFrame, toFrame: g.toFrame }];
@@ -86,8 +140,8 @@ const meets = (a: Box, b: Box) =>
 
 /**
  * The box of each graphic stays in the frame and out of the platform's interface; over the
- * shot, it also leaves the faces and the captions on screen free. `registry` gives the
- * captions their real height.
+ * shot, it also leaves the faces free. No caption still on screen runs into it. `registry`
+ * gives the captions their real height.
  */
 export function checkMotionPlacement(
   edl: Edl,
@@ -96,12 +150,12 @@ export function checkMotionPlacement(
   registry?: PresetRegistry,
 ): CheckResult {
   const id = "motion.graphic-placement";
-  const items = drawn(edl);
+  const items = placed(edl);
   if (items.length === 0) return none(id);
   const safe = profileSafeArea(profile);
   const ctx = { profile, presets: registry } as PassContext;
   const violations: Violation[] = [];
-  let unknownFaces = 0;
+  let unchecked = 0;
   for (const g of items) {
     const box = g.box ?? TITLE_OVER_BOX;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
@@ -115,23 +169,27 @@ export function checkMotionPlacement(
     )
       problems.push(tr("under the platform's interface", "sous l'interface de la plateforme"));
     // A "full" animation takes the frame on purpose.
-    if (g.type === "title" || g.zone === "over") {
+    if (g.type !== "motion" || g.zone === "over") {
       const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
-      if (!faces) unknownFaces++;
+      if (!faces) unchecked++;
       else if (faces.some((f) => meets(box, f))) problems.push(tr("on a face", "sur un visage"));
-      // Captions step aside for a title, and for what an animation hides.
-      if (g.type === "motion") {
-        const seen = { ...edl, captions: edl.captions.filter((c) => !g.hides.includes(c.id)) };
-        const zone = captionZone(seen, ctx, g.fromFrame, g.toFrame);
-        if (zone && meets(box, zone)) problems.push(tr("on a caption", "sur un sous-titre"));
-      }
+    }
+    // Captions step aside for a title.
+    if (g.type !== "title") {
+      const seen = { ...edl, captions: visibleCaptions(edl, g) };
+      const zone = captionZone(seen, ctx, g.fromFrame, g.toFrame);
+      if (zone && meets(box, zone)) problems.push(tr("on a caption", "sur un sous-titre"));
     }
     if (problems.length > 0) violations.push(violation(g, problems));
   }
-  const result = graded(id, items.length, violations, { graphics: items.length });
-  return unknownFaces > 0
-    ? { ...result, note: tr("faces not analysed: not checked", "visages non analysés : non vérifiés") }
-    : result;
+  const result = graded(id, items.length, violations, { graphics: items.length, unchecked });
+  if (unchecked === 0) return result;
+  // Said next to the other violations too: a note alone would be hidden by them.
+  const note = tr(
+    `${unchecked} graphic(s) not checked against faces: faces not analysed`,
+    `${unchecked} graphisme(s) non vérifié(s) face aux visages : visages non analysés`,
+  );
+  return { ...result, note, violations: [...result.violations, { message: note }] };
 }
 
 /** On screen long enough to be read: 3 words a second at most, 1.2 s at least. */
@@ -142,16 +200,25 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
   const fps = edl.output.fps;
   const violations = items.flatMap((g) => {
     const need = readingS(g.type === "motion" ? motionText(g.content) : [titleText(g)]);
-    if (g.toFrame - g.fromFrame >= Math.ceil(need * fps)) return [];
-    const on = ((g.toFrame - g.fromFrame) / fps).toFixed(1);
-    return [
-      violation(g, [
+    const problems: string[] = [];
+    if (g.toFrame - g.fromFrame < Math.ceil(need * fps)) {
+      const on = ((g.toFrame - g.fromFrame) / fps).toFixed(1);
+      problems.push(
         tr(
           `on screen ${on} s, ${need.toFixed(1)} s to read`,
           `${on} s à l'écran, ${need.toFixed(1)} s pour lire`,
         ),
-      ]),
-    ];
+      );
+    }
+    const last = g.type === "motion" ? g.cues.at(-1) : undefined;
+    if (last !== undefined && g.toFrame - last < Math.ceil(LAST_CUE_S * fps))
+      problems.push(
+        tr(
+          `its last element stays less than ${LAST_CUE_S} s`,
+          `son dernier élément reste moins de ${LAST_CUE_S} s`,
+        ),
+      );
+    return problems.length > 0 ? [violation(g, problems)] : [];
   });
   return graded(id, items.length, violations, { graphics: items.length });
 }
@@ -159,10 +226,14 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
 /** Spacing, density and variety of `graphics.motion`, counters, « A vs B » and titles included. */
 export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: Analysis): CheckResult {
   const id = "motion.graphic-rhythm";
-  if (drawn(edl).length === 0) return none(id);
+  if (placed(edl).length === 0) return none(id);
   const { maxPerMin, minSpacingS } = profile.graphics.motion;
   const fps = edl.output.fps;
-  const items = edl.graphics.filter((g) => modelOf(g)).sort((a, b) => a.fromFrame - b.fromFrame);
+  const items = edl.graphics
+    .filter((g) => modelOf(g) && !byAuthor(g))
+    .sort((a, b) => a.fromFrame - b.fromFrame);
+  if (items.length === 0)
+    return notEvaluated(id, tr("only graphics added by hand", "seulement des graphismes ajoutés à la main"));
   const most = Math.max(1, Math.floor(maxPerMin));
   const violations = items.flatMap((g, k) => {
     const prev = items[k - 1];

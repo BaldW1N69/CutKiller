@@ -19,8 +19,8 @@ beforeAll(async () => {
 });
 
 /** A 40 s talking head: one clip, one transcript (a word every 0.5 s), a face in the upper half. */
-function edlOf(graphics: unknown[] = [], captions: unknown[] = []) {
-  const words = TEXT.split(" ").map((t, i) => ({
+function edlOf(graphics: unknown[] = [], captions: unknown[] = [], text = TEXT, language = "en") {
+  const words = text.split(" ").map((t, i) => ({
     text: t,
     start: i * 0.5,
     end: i * 0.5 + 0.4,
@@ -30,7 +30,7 @@ function edlOf(graphics: unknown[] = [], captions: unknown[] = []) {
     version: "1.6.0",
     output: {
       format: "short",
-      language: "en",
+      language,
       width: 1080,
       height: 1920,
       fps: 30,
@@ -60,7 +60,7 @@ function edlOf(graphics: unknown[] = [], captions: unknown[] = []) {
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
   const analysis: Analysis = {
     sources: { s: { path: "s.mp4", durationS: 40, hasVideo: true, hasAudio: true } },
-    transcripts: { s: { language: "en", model: "test", durationS: 40, words } },
+    transcripts: { s: { language, model: "test", durationS: 40, words } },
     subjects: {
       s: {
         width: 1080,
@@ -160,7 +160,8 @@ describe("contrôle des animations", () => {
   it("placement : sous le visage et hors de l'interface, ça passe", () => {
     expect(run(checkMotionPlacement, [motion()]).status).toBe("pass");
     expect(run(checkMotionPlacement, [titleOver()]).status).toBe("pass");
-    const full = motion({ zone: "full", box: { x: 0.2, y: 0.2, w: 0.6, h: 0.5 } });
+    // En plein cadre, le visage est couvert exprès ; la bande des sous-titres reste libre.
+    const full = motion({ zone: "full", box: { x: 0.2, y: 0.15, w: 0.6, h: 0.4 } });
     expect(run(checkMotionPlacement, [full], [caption]).status).toBe("pass");
   });
 
@@ -240,5 +241,98 @@ describe("contrôle des animations", () => {
       return buildReport({ video: "v.mp4", profile: "short" }, results).editorialScore as number;
     };
     expect(score(30)).toBeLessThanOrEqual(score(8));
+  });
+
+  it("vérité : non évaluée dans une langue que l'outil ne sait pas lire", () => {
+    const { edl, analysis } = edlOf(
+      [motion({ content: { model: "quote", quote: "never said this", name: "Bob" }, cues: [] })],
+      [],
+      "Hoy hablamos de ventas.",
+      "es",
+    );
+    const r = checkMotionTruth(edl, profile, analysis);
+    expect(r.status).toBe("not-evaluated");
+    expect(r.note).toMatch(/« es »/);
+  });
+
+  const TIPS = "Here are 3 tips. Listen carefully because this really matters a lot to me. Sleep. Eat. Walk.";
+  const checklist = (title: string, from: number) =>
+    motion({
+      fromFrame: from,
+      toFrame: from + 90,
+      cues: [from + 15, from + 30, from + 45],
+      content: { model: "checklist", title, items: ["Sleep", "Eat", "Walk"] },
+    });
+  it("vérité : un chiffre annoncé dans les 10 s avant le graphisme compte comme dit", () => {
+    const truth = (title: string, from: number) => {
+      const { edl, analysis } = edlOf([checklist(title, from)], [], TIPS);
+      return checkMotionTruth(edl, profile, analysis);
+    };
+    expect(truth("3 tips", 210).status).toBe("pass");
+    expect(said(truth("5 tips", 210))).toMatch(/non dit : « 5 »/);
+    // Annoncé plus de 10 s avant : trop loin.
+    expect(truth("3 tips", 450).status).toBe("fail");
+  });
+
+  it("placement : en plein cadre, la boîte n'entre pas dans la bande des sous-titres restés visibles", () => {
+    const full = motion({ zone: "full", box: { x: 0.2, y: 0.2, w: 0.6, h: 0.55 } });
+    expect(said(run(checkMotionPlacement, [full], [caption]))).toMatch(/sous-titre/);
+    // Masqué : nommé, ou tous ses mots sont montrés par le graphisme.
+    expect(run(checkMotionPlacement, [{ ...full, hides: ["k1"] }], [caption]).status).toBe("pass");
+    const shows = { ...full, content: { model: "checklist", items: ["sales", "team"] }, cues: [30, 60] };
+    expect(run(checkMotionPlacement, [shows], [caption]).status).toBe("pass");
+  });
+
+  it("placement : les graphismes non vérifiés sont comptés, même à côté d'autres écarts", () => {
+    const { edl } = edlOf([
+      motion(),
+      motion({ id: "auto-motion-002", box: { x: 0.2, y: 0.8, w: 0.6, h: 0.19 } }),
+    ]);
+    const r = checkMotionPlacement(edl, profile, undefined);
+    expect(r.status).toBe("fail");
+    expect(r.measured).toMatchObject({ unchecked: 2 });
+    expect(said(r)).toMatch(/interface/);
+    expect(said(r)).toMatch(/2 graphisme\(s\) non vérifié/);
+  });
+
+  it("rythme : ce qui est ajouté à la main n'est pas jugé ni compté", () => {
+    const manual = motion({
+      id: "manual-motion-001",
+      origin: "manual",
+      fromFrame: 100,
+      toFrame: 160,
+      cues: [130],
+    });
+    const r = run(checkMotionRhythm, [motion({ toFrame: 60, cues: [30] }), manual]);
+    expect(r).toMatchObject({ status: "pass", score: 1, measured: { graphics: 1 } });
+    expect(run(checkMotionRhythm, [manual]).status).toBe("not-evaluated");
+  });
+
+  it("lecture : le dernier élément reste au moins 0,4 s", () => {
+    expect(run(checkMotionReading, [motion({ cues: [78] })]).status).toBe("pass");
+    const r = run(checkMotionReading, [motion({ cues: [80] })]);
+    expect(r.status).toBe("fail");
+    expect(said(r)).toMatch(/0,4 s|0\.4 s/);
+  });
+
+  it("lottie : placement et rythme s'appliquent, pas la vérité ni la lecture", () => {
+    const lottie = {
+      id: "claude-lottie-001",
+      type: "lottie",
+      src: "check.json",
+      fromFrame: 0,
+      toFrame: 30,
+      box: { x: 0.3, y: 0.5, w: 0.4, h: 0.2 },
+    };
+    expect(run(checkMotionPlacement, [lottie]).status).toBe("pass");
+    expect(run(checkMotionRhythm, [lottie]).status).toBe("pass");
+    expect(run(checkMotionTruth, [lottie]).status).toBe("not-evaluated");
+    expect(run(checkMotionReading, [lottie]).status).toBe("not-evaluated");
+    expect(
+      said(run(checkMotionPlacement, [{ ...lottie, box: { x: 0.3, y: 0.25, w: 0.4, h: 0.2 } }])),
+    ).toMatch(/visage/);
+    expect(
+      said(run(checkMotionRhythm, [lottie, { ...lottie, id: "l2", fromFrame: 60, toFrame: 90 }])),
+    ).toMatch(/moins de 3 s/);
   });
 });
