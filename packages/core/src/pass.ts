@@ -25,6 +25,8 @@ export interface SourceProbe {
   /** Variable frame rate (typical of phone footage). */
   vfr?: boolean;
   still?: boolean;
+  /** When it was shot, as written in the file (ISO 8601). */
+  createdAt?: string;
   /** B-roll (cutaways, montage material): not transcribed, never on the speech track. */
   role?: "broll";
 }

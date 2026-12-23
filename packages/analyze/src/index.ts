@@ -7,6 +7,7 @@ import {
   type Analysis,
   type BeatGrid,
   type Prosody,
+  type ShotQuality,
   type Subjects,
   type Transcript,
   tr,
@@ -27,6 +28,8 @@ export interface AnalyzeOptions {
   log?: (message: string) => void;
   /** Screen recordings: also locate where the picture changes (screen zoom). */
   screen?: boolean;
+  /** Edits cut on music: also rate each instant of the shots. */
+  shots?: boolean;
   /** Inputs that are B-roll (resolved paths): probed and analysed for faces and colour, never transcribed. */
   broll?: ReadonlySet<string>;
 }
@@ -39,6 +42,7 @@ const ANALYZER_VERSION = {
   beats: "4",
   prosody: "1",
   subjects: "3",
+  shots: "1",
 } as const;
 
 /**
@@ -72,6 +76,13 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
           () => runWorker("activity", { path: probe.path }),
         );
         analysis.activity = { ...analysis.activity, [id]: activity };
+      }
+      if (opts.shots) {
+        opts.log?.(tr(`quality of the shots of ${id}…`, `qualité des plans de ${id}…`));
+        const shots = await cached<ShotQuality>(cacheDir, `${key}.shots-${ANALYZER_VERSION.shots}`, () =>
+          runWorker("shots", { path: probe.path }),
+        );
+        analysis.shots = { ...analysis.shots, [id]: shots };
       }
     }
     if (!probe.hasAudio || probe.role === "broll") continue;

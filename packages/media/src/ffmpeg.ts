@@ -87,7 +87,7 @@ export interface FfprobeStream {
 
 export interface FfprobeResult {
   streams: FfprobeStream[];
-  format: { format_name: string; duration?: string; bit_rate?: string };
+  format: { format_name: string; duration?: string; bit_rate?: string; tags?: Record<string, string> };
 }
 
 export async function ffprobe(path: string): Promise<FfprobeResult> {
@@ -111,6 +111,12 @@ export function parseRate(rate: string | undefined): number | undefined {
   return num / den;
 }
 
+/** Phones write the local time of the shot (Apple) or its UTC time; an unset clock reads 1904 or 1970. */
+export function shootingDate(tags: Record<string, string> | undefined): string | undefined {
+  const date = new Date(tags?.["com.apple.quicktime.creationdate"] ?? tags?.creation_time ?? "");
+  return date.getTime() > Date.UTC(1990, 0) ? date.toISOString() : undefined;
+}
+
 const IMAGE_CODECS = new Set(["png", "mjpeg", "webp", "bmp", "tiff"]);
 
 export async function probeSource(path: string): Promise<SourceProbe> {
@@ -132,6 +138,8 @@ export async function probeSource(path: string): Promise<SourceProbe> {
   };
   if (video?.width) probe.width = video.width;
   if (video?.height) probe.height = video.height;
+  const createdAt = shootingDate(info.format.tags);
+  if (createdAt) probe.createdAt = createdAt;
   if (still) probe.still = true;
   else if (avgFps ?? rFps) {
     probe.fps = avgFps ?? rFps;

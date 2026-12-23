@@ -115,10 +115,23 @@ export interface Activity {
   samples: { t: number; fraction: number; cx?: number; cy?: number; w?: number; h?: number }[];
 }
 
+/** What each instant of a shot is worth, for an edit cut on music. */
+export interface ShotQuality {
+  fps: number;
+  /**
+   * `sharp`: detail against the median of its shot (1 = typical); `luma` 0–1; `motion`: camera
+   * move and `shake`: its jolts over one second, both in frame widths per second.
+   */
+  samples: { t: number; sharp: number; luma: number; motion: number; shake: number }[];
+  /** Cuts already in the file, seconds. */
+  cuts: number[];
+}
+
 /** Per-source analyzer results, keyed by source id. */
 export interface AnalyzerResults {
   subjects?: Record<string, Subjects>;
   activity?: Record<string, Activity>;
+  shots?: Record<string, ShotQuality>;
   transcripts?: Record<string, Transcript>;
   prosody?: Record<string, Prosody>;
   vad?: Record<string, VoiceActivity>;
