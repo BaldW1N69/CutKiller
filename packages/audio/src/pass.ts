@@ -1,5 +1,6 @@
 import { timelineWords } from "@cutkiller/captions";
 import {
+  clipEnd,
   counterLandS,
   type Diagnostic,
   type Duck,
@@ -12,6 +13,7 @@ import {
   peakFrame,
   soundFamily,
   tr,
+  type VideoClip,
 } from "@cutkiller/core";
 import { TransitionParamsSchema } from "@cutkiller/motion";
 import { SfxParamsSchema, sfxTiming } from "./sfx";
@@ -66,6 +68,22 @@ function sfxClip(
 
 /** Dialogue loudness the profiles' effect gains are written for. */
 const SFX_VOICE_LUFS = -20;
+
+/** Song-led edits: soft air under the music, never on a mosaic's cells nor in a burst. */
+const MONTAGE_AIR = ["air-short@1", "air-reverse@1", "air-quick@1"];
+const MONTAGE_AIR_DB = -6;
+
+/** What slides over the picture, and the hit of the song: one breath each, landing on the beat. */
+function montageEvents(edl: Edl, refs: readonly string[]): SoundEvent[] {
+  const main = edl.video[0]?.clips ?? [];
+  const landings = new Set(
+    edl.video.find((t) => t.id === "cover")?.clips.map((c) => clipEnd(c, edl.output.fps)),
+  );
+  const bursts = (c: VideoClip | undefined) => c?.why?.kind === "montage-burst";
+  return main
+    .filter((c, i) => landings.has(c.at) || (bursts(c) && !bursts(main[i - 1])))
+    .map((c, i) => ({ ref: refs[i % refs.length] as string, frame: c.at, syncTo: `cut:${c.id}` }));
+}
 
 interface SoundEvent {
   ref: string;
@@ -177,6 +195,7 @@ export const audioPass: Pass = {
 
     // Sound effects, on as many tracks as needed so that none overlaps.
     // `peak`: the second sound of an animation, dropped when it would run into its first.
+    const montage = edl.meta.kind === "music-montage";
     let events: SoundEvent[] = [];
     for (const t of edl.transitions) {
       const preset = ctx.presets?.resolve(t.preset);
@@ -240,8 +259,9 @@ export const audioPass: Pass = {
         if (section)
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
+    if (montage) events = montageEvents(edl, sweeps.length > 0 ? sweeps : MONTAGE_AIR);
     events.sort((x, y) => x.frame - y.frame);
-    if (a.sfx.maxPerMin !== undefined)
+    if (!montage && a.sfx.maxPerMin !== undefined)
       events = strongMoments(events, {
         most: Math.max(1, Math.round((a.sfx.maxPerMin * total) / fps / 60)),
         apart: a.sfx.minSpacingS * fps,
@@ -283,7 +303,7 @@ export const audioPass: Pass = {
         e.syncTo,
         fps,
         total,
-        a.sfx.gainDb,
+        a.sfx.gainDb + (montage ? MONTAGE_AIR_DB : 0),
       );
       if (!clip) continue;
       const end = clip.at + Math.round((clip.out - clip.in) * fps);
