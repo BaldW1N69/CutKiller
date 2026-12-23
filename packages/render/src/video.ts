@@ -273,6 +273,16 @@ export function shutterSamples(f: number, n: number, shutterAngle: number): numb
   return Array.from({ length: n }, (_, i) => f - open / 2 + (open * (i + 0.5)) / n);
 }
 
+/** With a theme, whether a drawing takes the whole frame at `f`. */
+const coversFrame = (edl: Edl, f: number): boolean =>
+  edl.output.theme !== undefined &&
+  edl.graphics.some(
+    (g) =>
+      g.fromFrame <= f &&
+      f < g.toFrame &&
+      ((g.type === "title" && g.style === "full") || (g.type === "motion" && g.zone === "full")),
+  );
+
 /**
  * Frame loop: each visible clip is decoded by its own FFmpeg process (seek + fps
  * conform + static framing), animated and composited on a Cairo canvas, then piped
@@ -437,6 +447,7 @@ export async function renderVideo(
     f: number,
     t: number,
     withCaptions: boolean,
+    withGraphics = true,
   ) => {
     clear(target);
     const shader = timeline.shaderAt(f);
@@ -478,7 +489,7 @@ export async function renderVideo(
       }
       texture.paint(target, seed);
     }
-    graphics.draw(target, t);
+    if (withGraphics) graphics.draw(target, t);
     if (withCaptions) captions.draw(target, f, t);
   };
 
@@ -498,6 +509,8 @@ export async function renderVideo(
       const glitch = timeline.glitchAt(f);
       // A glitch distorts the pictures, never the captions: they go on top afterwards.
       const captionsInDraw = !glitch;
+      // Nor, with a theme, the words of what takes the whole frame: its ground alone is distorted.
+      const graphicsInDraw = !glitch || !coversFrame(edl, f);
       let samples = 1;
       if (v > motionBlur.thresholdPxPerFrame && motionBlur.shutterAngle > 0)
         samples = Math.min(
@@ -529,13 +542,13 @@ export async function renderVideo(
         frame = out.toBuffer("raw");
         motion.blurredFrames++;
       } else if (samples === 1) {
-        draw(ctx, layers, f, f, captionsInDraw);
+        draw(ctx, layers, f, f, captionsInDraw, graphicsInDraw);
         frame = out.toBuffer("raw");
       } else {
         // Exact average of the sub-frame samples, accumulated in 32 bits.
         sum.fill(0);
         for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
-          draw(ctx, layers, f, t, captionsInDraw);
+          draw(ctx, layers, f, t, captionsInDraw, graphicsInDraw);
           const px = out.toBuffer("raw");
           for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
         }
@@ -547,7 +560,7 @@ export async function renderVideo(
       if (glitch) {
         applyGlitch(frame, W, H, glitch.intensity, glitch.seed);
         motion.glitchFrames++;
-        if (caption) {
+        if (caption || !graphicsInDraw) {
           // Raw canvas pixels are BGRA (opaque here), ImageData is RGBA.
           const rgba = glitched.data;
           for (let i = 0; i < frame.length; i += 4) {
@@ -557,7 +570,8 @@ export async function renderVideo(
             rgba[i + 3] = 255;
           }
           ctx.putImageData(glitched, 0, 0);
-          captions.draw(ctx, f);
+          if (!graphicsInDraw) graphics.draw(ctx, f);
+          if (caption) captions.draw(ctx, f);
           frame = out.toBuffer("raw");
         }
       }

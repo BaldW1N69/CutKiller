@@ -460,6 +460,9 @@ const TITLE_OVER_S = 0.3;
 const TITLE_MARGIN_S = 0.7;
 /** At this score a phrase is worth its place even in a stretch that is not too long. */
 const TITLE_WORTH = 4;
+/** The panel of a full-frame title sweeps in, then out: the shot is still seen meanwhile. */
+const PANEL_IN_S = 0.35;
+const PANEL_OUT_S = 0.25;
 /** Most titles tried together in one stretch, and phrases looked at. */
 const TITLES_PER_GAP = 5;
 const PHRASES_PER_GAP = 16;
@@ -542,8 +545,8 @@ export function placeTitles(
   const hidden = (b: (typeof blocked)[number], s: Span) =>
     b.what === "transition" &&
     edl.output.height >= edl.output.width &&
-    s.fromFrame <= b.fromFrame &&
-    b.toFrame <= s.toFrame;
+    s.fromFrame + PANEL_IN_S * fps <= b.fromFrame &&
+    b.toFrame <= s.toFrame - PANEL_OUT_S * fps;
   const refused = (s: Span) =>
     motion &&
     (blocked.some((b) => overlap(b, s) && !hidden(b, s)) ||
