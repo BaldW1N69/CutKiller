@@ -21,7 +21,7 @@ cutkiller export out/edit.edl.json -o edit.xml --no-layers   # without the graph
 
 Titles, numbers, pictures, motion and Lottie animations are written to `<output name>-calques/` next to the timeline (`edit.xml` → `edit-calques/`), one clip per graphic, named after its id: ProRes 4444 with a straight alpha channel, at the size and rate of the edit, exactly as long as the graphic. The render's own drawing code makes them (same theme, same room left for the captions). They sit on `Motion` tracks above the shots: graphics on screen together get one track each, stacked as in the render, so any of them can be moved, trimmed or deleted.
 
-A graphic that cannot be drawn (missing picture, refused Lottie file) is left out and said so; the rest of the export goes on. Exporting again overwrites the clips of the same name. Each clip is rendered and ProRes 4444 is large: count some seconds and some tens of MB or more per graphic. The MCP tool `export_timeline` does the same (`layers: false` to skip them).
+A graphic that cannot be drawn (missing picture, refused Lottie file) is left out and said so; the rest of the export goes on. Exporting again replaces the clips of the same name in the folder: copy or rename a clip you have retouched. Each clip is rendered and ProRes 4444 is large: count some seconds and some tens of MB or more per graphic. The MCP tool `export_timeline` does the same (`layers: false` to skip them).
 
 Media are referenced by absolute `file://` paths: open the timeline on the machine that holds the rushes, or relink.
 

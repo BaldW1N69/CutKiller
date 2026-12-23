@@ -4,15 +4,18 @@
  * graphic at a time.
  */
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rename, rm, rmdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { CaptionTimeline } from "@cutkiller/captions";
-import { type Edl, type Graphic, tr } from "@cutkiller/core";
+import { type Edl, type Graphic, graphicKeys, tr } from "@cutkiller/core";
 import { confinePath, ffmpegBin, waitFor } from "@cutkiller/media";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { GraphicsPainter } from "./graphics";
+
+/** Folders clips are written in before they are moved into place. */
+const WORK_PREFIX = ".tmp-cutkiller-";
 
 export interface LayerOptions {
   /** Directory the EDL's relative paths are relative to. */
@@ -48,13 +51,17 @@ const encoderArgs = (edl: Edl, out: string) => {
   ];
 };
 
+/** Names Windows keeps for its devices, with or without an extension. */
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+
 /** A file name made of the graphic's id, which no other graphic has, whatever the file system. */
 function fileName(id: string, taken: Set<string>): string {
-  const safe =
+  const plain =
     id
       .replace(/[^A-Za-z0-9_.-]+/g, "_")
-      .replace(/^\.+/, "")
-      .slice(0, 100) || "graphic";
+      .slice(0, 100)
+      .replace(/^\.+|[. ]+$/g, "") || "graphic";
+  const safe = RESERVED.test(plain) ? `_${plain}` : plain;
   let name = safe;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${safe}-${n}`;
   taken.add(name.toLowerCase());
@@ -103,6 +110,8 @@ async function writeLayer(
     }
     stdin.end();
     await encoded;
+    // `waitFor` lets a SIGTERM pass: here it is someone else's, and the clip is cut short.
+    if (child.signalCode) throw new Error(`calque ${g.id} : ${child.signalCode}`);
     drawn = true;
     return true;
   } finally {
@@ -114,7 +123,17 @@ async function writeLayer(
   }
 }
 
-/** One transparent clip per graphic in `outDir`: graphic id → file. */
+/** Removes what runs that were killed left in the folder. */
+async function sweep(outDir: string): Promise<void> {
+  for (const e of await readdir(outDir, { withFileTypes: true }))
+    if (e.isDirectory() && e.name.startsWith(WORK_PREFIX))
+      await rm(join(outDir, e.name), { recursive: true, force: true });
+}
+
+/**
+ * One transparent clip per graphic in `outDir`: graphic key (its id, see `graphicKeys`) → file.
+ * The clips replace those of the same name only once all are written.
+ */
 export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Map<string, string>> {
   const layers = new Map<string, string>();
   if (edl.graphics.length === 0) return layers;
@@ -127,24 +146,21 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
   const theme = edl.output.theme ? themeOf(registry, edl.output.theme) : undefined;
   const painter = new GraphicsPainter(edl, W, H, theme, captions);
   let work: string | undefined;
-  try {
-    await painter.load(o.baseDir, warn);
+  const written: [key: string, name: string][] = [];
+  const picture = () => {
     const ctx = createCanvas(W, H).getContext("2d") as CanvasRenderingContext2D;
     ctx.quality = "good";
+    return ctx;
+  };
+  try {
+    await painter.load(o.baseDir, warn);
+    let ctx = picture();
     await mkdir(outDir, { recursive: true });
-    // Written aside then moved: never half a clip, nor a write through a link already there.
-    work = await mkdtemp(join(outDir, ".tmp-"));
+    await sweep(outDir);
+    // Written aside then moved: never half an export, nor a write through a link already there.
+    work = await mkdtemp(join(outDir, WORK_PREFIX));
     const names = new Set<string>();
-    for (const g of edl.graphics) {
-      if (layers.has(g.id)) {
-        warn(
-          tr(
-            `graphic « ${g.id} » left out: another one has the same id`,
-            `graphisme « ${g.id} » laissé de côté : un autre porte le même identifiant`,
-          ),
-        );
-        continue;
-      }
+    for (const [g, key] of graphicKeys(edl.graphics)) {
       if (!painter.canDraw(g)) {
         // An animation has already been told of.
         if (g.type === "image")
@@ -156,11 +172,15 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
           );
         continue;
       }
-      const name = fileName(g.id, names);
-      const part = join(work, name);
-      if (!(await writeLayer(edl, g, painter, ctx, part, warn))) continue;
-      await rename(part, join(outDir, name));
-      layers.set(g.id, join(outDir, name));
+      // The key, so that a repeated id is named after its rank whether the others are drawn or not.
+      const name = fileName(key.replace("#", "_"), names);
+      if (await writeLayer(edl, g, painter, ctx, join(work, name), warn)) written.push([key, name]);
+      // A drawing that threw may have left saves open: nothing of them for the next one.
+      else ctx = picture();
+    }
+    for (const [key, name] of written) {
+      await rename(join(work, name), join(outDir, name));
+      layers.set(key, join(outDir, name));
     }
   } finally {
     painter.close();

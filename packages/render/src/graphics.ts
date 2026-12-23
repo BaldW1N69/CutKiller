@@ -262,50 +262,55 @@ export class GraphicsPainter {
       }
       this.current = g;
       ctx.save();
-      switch (g.type) {
-        case "counter":
-          this.counter(ctx, g, ph);
-          break;
-        case "pop":
-          this.pop(ctx, g, ph);
-          break;
-        case "slide":
-          this.slide(ctx, g, ph);
-          break;
-        case "arrow":
-          this.arrow(ctx, g, ph);
-          break;
-        case "circle":
-          this.circle(ctx, g, ph);
-          break;
-        case "cta":
-          this.cta(ctx, g, ph);
-          break;
-        case "image":
-          this.image(ctx, g, ph);
-          break;
-        case "versus":
-          this.versus(ctx, g, ph);
-          break;
-        case "title":
-          if (g.style === "over") drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
-          else this.title(ctx, g, ph);
-          break;
-        case "motion": {
-          const image = g.background ? this.images.get(g.background) : undefined;
-          const keepOff =
-            g.zone === "full"
-              ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
-              : undefined;
-          const theme = this.theme ?? MAGAZINE;
-          drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, ...(image && { image }) });
-          break;
+      // Restored even when a drawing throws: its transform and alpha are not those of the next one.
+      try {
+        switch (g.type) {
+          case "counter":
+            this.counter(ctx, g, ph);
+            break;
+          case "pop":
+            this.pop(ctx, g, ph);
+            break;
+          case "slide":
+            this.slide(ctx, g, ph);
+            break;
+          case "arrow":
+            this.arrow(ctx, g, ph);
+            break;
+          case "circle":
+            this.circle(ctx, g, ph);
+            break;
+          case "cta":
+            this.cta(ctx, g, ph);
+            break;
+          case "image":
+            this.image(ctx, g, ph);
+            break;
+          case "versus":
+            this.versus(ctx, g, ph);
+            break;
+          case "title":
+            if (g.style === "over")
+              drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
+            else this.title(ctx, g, ph);
+            break;
+          case "motion": {
+            const image = g.background ? this.images.get(g.background) : undefined;
+            const keepOff =
+              g.zone === "full"
+                ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
+                : undefined;
+            const theme = this.theme ?? MAGAZINE;
+            drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, ...(image && { image }) });
+            break;
+          }
+          case "lottie":
+            this.lottie(ctx, g, t, ph);
+            break;
         }
-        case "lottie":
-          this.lottie(ctx, g, t, ph);
-          break;
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 

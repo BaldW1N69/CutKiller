@@ -1,13 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { CaptionTimeline } from "@cutkiller/captions";
 import { type Edl, parseEdl } from "@cutkiller/core";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { createCanvas } from "canvas";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { toFcp7Xml, toOtio } from "../../interchange/src";
 import { GraphicsPainter } from "../src";
 import { renderGraphicLayers } from "../src/layers";
 
@@ -232,5 +233,110 @@ describe("graphics exported as transparent layers", () => {
     const { layers, outDir } = await layersOf(edlOf([]));
     expect(layers.size).toBe(0);
     expect(existsSync(outDir)).toBe(false);
+  });
+
+  it("graphics sharing an id each get their own clip, at their own place in both timelines", async () => {
+    const first = { ...LETTER, fromFrame: 0, toFrame: 6 };
+    const second = { ...LETTER, text: "B", fromFrame: 20, toFrame: 29 };
+    const lost = { id: "letter", type: "image", src: "gone.jpg", style: "full", fromFrame: 0, toFrame: 6 };
+    for (const [head, written] of [
+      [first, ["letter.mov", "letter_2.mov"]],
+      [lost, ["letter_2.mov"]],
+    ] as const) {
+      const edl = edlOf([head, second]);
+      const { layers, outDir, baseDir } = await layersOf(edl);
+      expect((await readdir(outDir)).sort()).toEqual(written);
+      const xml = toFcp7Xml(edl, { baseDir, layers });
+      const clips = [...xml.matchAll(/<start>(\d+)<\/start><end>(\d+)<\/end>.*?<\/clipitem>/g)]
+        .filter(([item]) => item.includes("alphatype"))
+        .map(([item, from, to]) => [Number(from), Number(to), /([^/>]+\.mov)<\/pathurl>/.exec(item)?.[1]]);
+      const otio = JSON.parse(toOtio(edl, { baseDir, layers }));
+      const inOtio = (otio.tracks.children as { name: string; children: unknown[] }[])
+        .filter((t) => t.name.startsWith("Motion"))
+        .flatMap((t) => JSON.stringify(t).match(/[^/"]+\.mov(?=","available_range)/g) ?? []);
+      const expected = written.map((f) => (f === "letter.mov" ? [0, 6, f] : [20, 29, f]));
+      expect(clips).toEqual(expected);
+      expect(inOtio).toEqual(written);
+      expect(probe(join(outDir, "letter_2.mov")).nb_read_frames).toBe("9");
+    }
+  });
+
+  it("names Windows keeps for itself are made safe", async () => {
+    const short = { ...LETTER, fromFrame: 0, toFrame: 2 };
+    const ids = ["con", "NUL.title", "com1", "lpt9", "aux", "prn", "end.", "console"];
+    const { outDir } = await layersOf(edlOf(ids.map((id) => ({ ...short, id }))));
+    expect((await readdir(outDir)).sort()).toEqual(
+      ["_con", "_NUL.title", "_com1", "_lpt9", "_aux", "_prn", "end", "console"]
+        .map((n) => `${n}.mov`)
+        .sort(),
+    );
+  });
+
+  describe("after a failure", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    });
+
+    it("a drawing that throws leaves nothing of its state to the next clip", async () => {
+      const next = { ...LETTER, fromFrame: 0, toFrame: 4 };
+      const clean = await layersOf(edlOf([next]));
+      const painter = GraphicsPainter.prototype as unknown as Record<string, (...a: never[]) => void>;
+      const pop = painter.pop as (...a: unknown[]) => void;
+      vi.spyOn(painter, "pop").mockImplementation(function (this: unknown, ...a: unknown[]) {
+        const [ctx, g] = a as [ReturnType<ReturnType<typeof createCanvas>["getContext"]>, { id: string }];
+        if (g.id !== "bad") return pop.apply(this, a);
+        // A drawing has saves of its own: they are left open too.
+        ctx.translate(60, 60);
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        throw new Error("boom");
+      });
+      const after = await layersOf(edlOf([{ ...next, id: "bad" }, next]));
+      expect(after.problems.join()).toMatch(/« bad ».*boom/);
+      expect([...after.layers.keys()]).toEqual(["letter"]);
+      const raw = (m: Map<string, string>) => Buffer.concat(decode(m.get("letter") as string));
+      expect(raw(after.layers).equals(raw(clean.layers))).toBe(true);
+    });
+
+    it("the painter restores the context when a drawing throws", async () => {
+      const edl = edlOf([LETTER]);
+      const painter = new GraphicsPainter(edl, W, H);
+      vi.spyOn(painter as unknown as { pop: (c: { globalAlpha: number }) => void }, "pop").mockImplementation(
+        (c) => {
+          c.globalAlpha = 0.3;
+          throw new Error("boom");
+        },
+      );
+      const ctx = createCanvas(W, H).getContext("2d");
+      expect(() => painter.draw(ctx, 15)).toThrow("boom");
+      expect(ctx.globalAlpha).toBe(1);
+    });
+
+    it("an encoder that fails half-way leaves the earlier export whole, and no leftovers", async () => {
+      const dir = await workdir();
+      const edl = edlOf([
+        { ...LETTER, fromFrame: 0, toFrame: 4 },
+        { ...LETTER, id: "b", fromFrame: 0, toFrame: 4 },
+      ]);
+      const outDir = join(dir, "edit-calques");
+      // What a killed run left, and what is not ours.
+      await mkdir(join(outDir, ".tmp-cutkiller-old"), { recursive: true });
+      await mkdir(join(outDir, ".tmp-mine"));
+      for (const f of ["letter.mov", "b.mov"]) await writeFile(join(outDir, f), "earlier");
+      const fake = join(dir, "ffmpeg.sh");
+      for (const end of ['echo "No space left on device" >&2; exit 1', "kill -TERM $$"]) {
+        await writeFile(
+          fake,
+          `#!/bin/bash\nfor a; do last="$a"; done\ncase "$last" in */b.mov) echo partial > "$last"; cat >/dev/null; ${end};; *) exec ffmpeg "$@";; esac\n`,
+        );
+        await chmod(fake, 0o755);
+        vi.stubEnv("CUTKILLER_FFMPEG", fake);
+        await expect(layersOf(edl, dir)).rejects.toThrow(/calque b/);
+        expect((await readdir(outDir)).sort()).toEqual([".tmp-mine", "b.mov", "letter.mov"]);
+        for (const f of ["letter.mov", "b.mov"])
+          expect(await readFile(join(outDir, f), "utf8")).toBe("earlier");
+      }
+    });
   });
 });

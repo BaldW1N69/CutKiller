@@ -13,13 +13,13 @@
  */
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AudioClip, Edl, VideoClip } from "@cutkiller/core";
+import { type AudioClip, type Edl, graphicKeys, type VideoClip } from "@cutkiller/core";
 
 export interface ExportOptions {
   /** Directory the EDL's relative source paths are relative to. */
   baseDir: string;
   title?: string;
-  /** Graphics rendered as transparent clips: graphic id → file (see `renderGraphicLayers`). */
+  /** Graphics rendered as transparent clips: key (see `graphicKeys`) → file (see `renderGraphicLayers`). */
   layers?: ReadonlyMap<string, string>;
 }
 
@@ -82,8 +82,8 @@ function placedAudio(edl: Edl, opts: ExportOptions, c: AudioClip): Placed | unde
  */
 function layerTracks(edl: Edl, opts: ExportOptions): Placed[][] {
   const tracks: Placed[][] = [];
-  for (const g of edl.graphics) {
-    const file = opts.layers?.get(g.id);
+  for (const [g, key] of graphicKeys(edl.graphics)) {
+    const file = opts.layers?.get(key);
     if (!file) continue;
     const [at, end] = [g.fromFrame, g.toFrame];
     const level = tracks.findLastIndex((t) => t.some((p) => p.at < end && at < p.at + p.frames)) + 1;
