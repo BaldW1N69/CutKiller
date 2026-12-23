@@ -57,10 +57,26 @@ export function truncatedEdges(vad: VoiceActivity | undefined): { start: boolean
  */
 export const TRUNCATED_ALIGN_SCORE = 0.5;
 
+export interface MusicSection {
+  /** Seconds, borders on a beat. */
+  start: number;
+  end: number;
+  /** Against the rest of the song. */
+  level: "calm" | "medium" | "strong";
+  trend: "up" | "flat" | "down";
+  loudnessDb: number;
+}
+
 export interface BeatGrid {
   tempoBpm: number;
   beats: number[];
   durationS: number;
+  /** First beat of each bar (four beats), a subset of `beats`. */
+  downbeats?: number[];
+  /** Parts covering the song; the quiet ends may hold borders outside `beats`. */
+  sections?: MusicSection[];
+  /** The whole song sits at one level. */
+  steady?: boolean;
 }
 
 /** Per-word prosody, aligned with the transcript's words (same indices). */

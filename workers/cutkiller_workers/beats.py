@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from .audio import load_mono
+from .music import downbeats, sections
 
 RATE = 22_050
 HOP = 256  # 11.6 ms
@@ -22,16 +23,30 @@ def beats(request: dict[str, Any]) -> dict[str, Any]:
     # Snap each tracked beat to the strongest onset within ±60 ms: the tracker
     # smooths the tempo, the onset marks the actual hit.
     radius = round(0.06 * RATE / HOP)
-    refined = []
-    for f in frames:
-        near = onsets[np.abs(onsets - f) <= radius]
-        refined.append(int(near[np.argmax(onset_env[near])]) if len(near) else int(f))
-    times = librosa.frames_to_time(np.array(refined, dtype=int), sr=RATE, hop_length=HOP)
-    times = [_attack(y, t) for t in times]
+
+    def on_hits(tracked: np.ndarray) -> list[float]:
+        refined = []
+        for f in tracked:
+            near = onsets[np.abs(onsets - f) <= radius]
+            refined.append(int(near[np.argmax(onset_env[near])]) if len(near) else int(f))
+        times = librosa.frames_to_time(np.array(refined, dtype=int), sr=RATE, hop_length=HOP)
+        return [round(float(_attack(y, t)), 3) for t in times]
+
+    grid = on_hits(frames)
+    # The tracker drops the weak beats at both ends: a quiet intro or outro would
+    # vanish. The parts are read on the untrimmed grid; `beats` stays as before.
+    _, untrimmed = librosa.beat.beat_track(
+        onset_envelope=onset_env, sr=RATE, hop_length=HOP, units="frames", trim=False
+    )
+    parts = sections(y, on_hits(untrimmed), RATE)
     return {
         "tempoBpm": round(float(np.atleast_1d(tempo)[0]), 2),
-        "beats": [round(float(t), 3) for t in times],
+        "beats": grid,
         "durationS": round(len(y) / RATE, 3),
+        "downbeats": downbeats(y, grid, RATE),
+        "sections": parts,
+        # No contrast to edit against: the whole song sits at one level.
+        "steady": len({p["level"] for p in parts}) == 1,
     }
 
 

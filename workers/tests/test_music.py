@@ -1,0 +1,100 @@
+"""Parts and downbeats of a song, on signals built at 120 BPM."""
+
+from __future__ import annotations
+
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+RATE = 22_050
+BEAT = 0.5  # 120 BPM
+
+
+def _tone(freq: float, decay: float) -> np.ndarray:
+    t = np.arange(int(BEAT * RATE)) / RATE
+    return np.sin(2 * np.pi * freq * t) * np.exp(-t * decay)
+
+
+def _calm(n: int, gain: float = 0.15) -> np.ndarray:
+    return np.tile(gain * _tone(440, 25), n)
+
+
+def _strong(n: int) -> np.ndarray:
+    # The click gives the kick its attack: without it the tracker locks on the off-beat hats.
+    beat = 0.6 * _tone(60, 14) + 0.3 * _tone(1500, 90) + 0.2 * _tone(110, 2)
+    hat = np.random.default_rng(1).standard_normal(int(0.04 * RATE))
+    half = len(beat) // 2
+    beat[half : half + len(hat)] += 0.08 * hat * np.linspace(1, 0, len(hat))
+    return np.tile(beat, n)
+
+
+def _analyze(tmp_path: Path, y: np.ndarray) -> dict:
+    from cutkiller_workers.beats import beats
+
+    path = tmp_path / "song.wav"
+    sf.write(path, y.astype(np.float32), RATE, subtype="FLOAT")
+    return beats({"path": str(path)})
+
+
+def _assert_covers(result: dict) -> None:
+    parts = result["sections"]
+    assert parts[0]["start"] == 0 and parts[-1]["end"] == result["durationS"]
+    for before, after in pairwise(parts):
+        assert before["end"] == after["start"]
+        if result["beats"][0] <= after["start"] <= result["beats"][-1]:
+            assert after["start"] in result["beats"]
+
+
+def test_parts_of_a_calm_strong_calm_song(tmp_path):
+    result = _analyze(tmp_path, np.concatenate([_calm(16), _strong(16), _calm(8)]))
+    _assert_covers(result)
+    parts = result["sections"]
+    assert [p["level"] for p in parts] == ["calm", "strong", "calm"]
+    assert abs(parts[1]["start"] - 8.0) <= BEAT and abs(parts[2]["start"] - 16.0) <= BEAT
+    assert result["steady"] is False
+
+
+def test_a_rising_part_is_told_as_up(tmp_path):
+    ramp = np.concatenate([_calm(1, g) for g in np.geomspace(0.03, 0.3, 16)])
+    result = _analyze(tmp_path, np.concatenate([ramp, _strong(16)]))
+    _assert_covers(result)
+    assert result["sections"][0]["trend"] == "up"
+
+
+def test_an_even_song_is_one_medium_part(tmp_path):
+    result = _analyze(tmp_path, _strong(32))
+    _assert_covers(result)
+    assert [(p["level"], p["trend"]) for p in result["sections"]] == [("medium", "flat")]
+    assert result["steady"] is True
+
+
+def test_noise_and_silence_stay_one_part(tmp_path):
+    noise = 0.1 * np.random.default_rng(2).standard_normal(12 * RATE)
+    for y in (noise, np.zeros(12 * RATE)):
+        result = _analyze(tmp_path, y)
+        _assert_covers(result)
+        assert len(result["sections"]) == 1 and result["steady"] is True
+
+
+def test_downbeats_follow_the_kick():
+    from cutkiller_workers.music import downbeats
+
+    tick = 0.3 * _tone(1500, 60)
+    song = np.concatenate([tick + 0.6 * _tone(60, 14) if i % 4 == 2 else tick for i in range(32)])
+    grid = [i * BEAT for i in range(32)]
+    assert downbeats(song.astype(np.float32), grid, RATE) == grid[2::4]
+
+
+def test_beats_tempo_and_duration_are_unchanged(tmp_path):
+    # The click track of test_analyzers: values read before the parts were added.
+    hits = [0.25 + i * 0.5 for i in range(24)]
+    y = np.zeros(int(12.5 * RATE))
+    for h in hits:
+        n = int(0.03 * RATE)
+        y[int(h * RATE) : int(h * RATE) + n] += 0.8 * np.sin(2 * np.pi * 1000 * np.arange(n) / RATE)
+    result = _analyze(tmp_path, y)
+    assert (result["tempoBpm"], result["durationS"]) == (120.19, 12.5)
+    assert len(result["beats"]) >= 20
+    assert all(min(abs(b - h) for h in hits) < 0.005 for b in result["beats"])

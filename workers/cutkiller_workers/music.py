@@ -1,0 +1,133 @@
+"""Parties et premiers temps d'une musique, lus sur la grille des temps."""
+
+from __future__ import annotations
+
+from itertools import pairwise
+from typing import Any
+
+import numpy as np
+
+BASS_HZ = 150
+FRAME = 2048
+FLOOR_DB = -60.0
+# Smallest spread of each series (dB, bass share, Hz, onsets/s) worth calling a
+# change: below it, the z-score would only magnify the measuring noise.
+SPREAD_FLOOR = (1.5, 0.08, 300.0, 1.0)
+
+
+def _edges(y: np.ndarray, beats: list[float], rate: int) -> np.ndarray:
+    """One segment per beat; what comes before the first beat belongs to it.
+
+    A stub of a beat at the very end joins the one before: half a beat is quieter
+    than a whole one and would read as a new part.
+    """
+    starts = [int(t * rate) for t in beats[1:]]
+    if starts and len(y) - starts[-1] < 0.75 * np.median(np.diff(beats)) * rate:
+        starts.pop()
+    return np.array([0, *starts, len(y)])
+
+
+def _spectrum(seg: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray]:
+    if len(seg) < FRAME:
+        seg = np.pad(seg, (0, FRAME - len(seg)))
+    frames = np.lib.stride_tricks.sliding_window_view(seg, FRAME)[:: FRAME // 2]
+    power = (np.abs(np.fft.rfft(frames * np.hanning(FRAME), axis=1)) ** 2).mean(0)
+    return np.fft.rfftfreq(FRAME, 1 / rate), power
+
+
+def _db(seg: np.ndarray) -> float:
+    power = float(np.mean(np.square(seg, dtype=np.float64))) if len(seg) else 0.0
+    return max(FLOOR_DB, 10 * np.log10(power + 1e-12))
+
+
+def _series(y: np.ndarray, edges: np.ndarray, rate: int) -> np.ndarray:
+    """(4, beats): loudness, bass share, spectral centroid, onset density."""
+    import librosa
+
+    onsets = librosa.onset.onset_detect(y=y, sr=rate, units="samples") if np.any(y) else np.array([])
+    lead = int(0.03 * rate)  # a hit on the beat may be marked just before it
+    rows = []
+    for a, b in pairwise(edges):
+        freqs, power = _spectrum(y[a:b], rate)
+        total = float(power.sum())
+        loud = total > 1e-9
+        hits = int(np.sum((onsets >= a - lead) & (onsets < b - lead)))
+        rows.append(
+            (
+                _db(y[a:b]),
+                float(power[freqs < BASS_HZ].sum()) / total if loud else 0.0,
+                float((freqs * power).sum()) / total if loud else 0.0,
+                hits * rate / max(1, b - a),
+            )
+        )
+    return np.array(rows).T
+
+
+def _borders(series: np.ndarray) -> list[int]:
+    """Beats where the next 8 differ most from the 8 before, sharpest first."""
+    med = np.median(series, axis=1, keepdims=True)
+    iqr = np.subtract(*np.percentile(series, [75, 25], axis=1))
+    z = (series - med) / np.maximum(iqr, SPREAD_FLOOR)[:, None]
+    n = z.shape[1]
+    novelty = np.zeros(n + 1)
+    for k in range(4, n - 3):
+        w = min(8, k, n - k)
+        novelty[k] = np.linalg.norm(z[:, k : k + w].mean(1) - z[:, k - w : k].mean(1))
+    peaks = [k for k in range(4, n - 3) if novelty[k] >= max(1.0, novelty[k - 1], novelty[k + 1])]
+    kept: list[int] = []
+    for k in sorted(peaks, key=lambda k: -novelty[k]):
+        if all(abs(k - other) >= 8 for other in kept):
+            kept.append(k)
+    return sorted(kept)
+
+
+def sections(y: np.ndarray, beats: list[float], rate: int) -> list[dict[str, Any]]:
+    """Parts of the song, borders on beats, covering it from 0 to its end."""
+    duration = round(len(y) / rate, 3)
+    if len(beats) < 2:
+        return [_section(0.0, duration, "medium", "flat", _db(y))]
+    series = _series(y, _edges(y, beats, rate), rate)
+    loud = series[0]
+    low, high = np.percentile(loud, [33, 66])
+    cuts = [0, *_borders(series), len(loud)]
+    parts = []
+    for a, b in pairwise(cuts):
+        part = loud[a:b]
+        # Medians: a beat straddling a border must not tip the level or the slope.
+        typical = float(np.median(part))
+        level = "medium"
+        if len(cuts) > 2 and high - low >= 2:
+            level = "calm" if typical <= low + 0.5 else "strong" if typical >= high - 0.5 else "medium"
+        rise = _slope(part) * (len(part) - 1)
+        trend = "up" if rise >= 3 else "down" if rise <= -3 else "flat"
+        start = beats[a] if a else 0.0
+        end = beats[b] if b < len(loud) else duration
+        parts.append(_section(start, end, level, trend, typical))
+    return parts
+
+
+def _slope(values: np.ndarray) -> float:
+    """Median of the slopes between every pair of beats (Theil-Sen)."""
+    i, j = np.triu_indices(len(values), 1)
+    return float(np.median((values[j] - values[i]) / (j - i))) if len(i) else 0.0
+
+
+def _section(start: float, end: float, level: str, trend: str, db: float) -> dict[str, Any]:
+    return {"start": start, "end": end, "level": level, "trend": trend, "loudnessDb": round(float(db), 2)}
+
+
+def downbeats(y: np.ndarray, beats: list[float], rate: int) -> list[float]:
+    """First beat of each bar: of the 4 phases, the one with the most bass.
+
+    Bars are taken to have four beats. In three time the phase is wrong, but the
+    cuts still fall on beats.
+    """
+    if not beats:
+        return []
+    bass = []
+    for t in beats:
+        a = max(0, int((t - 0.02) * rate))
+        freqs, power = _spectrum(y[a : a + int(0.2 * rate)], rate)
+        bass.append(float(power[freqs < BASS_HZ].sum()))
+    phase = max(range(min(4, len(beats))), key=lambda p: float(np.mean(bass[p::4])))
+    return beats[phase::4]
