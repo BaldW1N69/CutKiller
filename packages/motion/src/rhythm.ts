@@ -74,8 +74,8 @@ export function modelOf(g: Graphic): string | undefined {
 
 /**
  * What the rhythm of the profile says against one more graphic among these: too close to
- * another, too many in some minute, the same model as the one before or after. Undefined when
- * it fits.
+ * another, too many in some minute, the same model as the one before or after (see `repeats`).
+ * Undefined when it fits.
  */
 export function offBeat(
   edl: Edl,
@@ -85,9 +85,17 @@ export function offBeat(
 ): string | undefined {
   const [prev, next] = around(g, among);
   const close = crowded(edl, ctx, g, among);
-  if (close || ![prev, next].some((x) => x && modelOf(x) === modelOf(g))) return close;
+  const far = ctx.profile.montage.maxVisualGapS * edl.output.fps;
+  if (close || !((prev && repeats(prev, g, far)) || (next && repeats(g, next, far)))) return close;
   return tr("the same model twice in a row", "deux fois le même modèle à la suite");
 }
+
+/**
+ * Whether a graphic does again what the one before it did. A title says other words each time:
+ * it only repeats when it comes within `far` frames, the longest stretch without a new picture.
+ */
+export const repeats = (prev: Graphic, g: Graphic, far: number): boolean =>
+  modelOf(prev) === modelOf(g) && (g.type !== "title" || g.fromFrame - prev.toFrame <= far);
 
 /** The counted graphics just before and just after a span. */
 function around(at: Span, among: readonly Graphic[]): [Graphic | undefined, Graphic | undefined] {

@@ -26,7 +26,7 @@ export {
   transitionParams,
   transitionWindow,
 } from "./presets";
-export { busySpans } from "./rhythm";
+export { busySpans, repeats } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";

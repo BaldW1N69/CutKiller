@@ -28,10 +28,27 @@ const READ = 3;
 /** Shorter side of the blurred shot as it is made (px), then laid down in blocks too soft to be seen. */
 const COARSE = 180;
 
+/** What a full-frame drawing stands on, without its picture; `g` only owns what is kept for it. */
+export type Ground = Pick<MotionDraw, "ctx" | "theme" | "W" | "H" | "under" | "cache"> & { g: object };
+
+/** Reads the shot below, before anything is drawn over it, then lays the ground down when called. */
+export function ground(d: Ground): () => void {
+  const { ctx, under } = d;
+  const shot = under === "shot" ? blurredShot(d) : undefined;
+  return () => {
+    ctx.save();
+    if (shot) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.scale(blockSide(d), blockSide(d));
+      ctx.drawImage(shot, 0, 0);
+    } else ctx.drawImage(under === "veil" ? veil(d) : panel(d), 0, 0);
+    ctx.restore();
+  };
+}
+
 export function backdrop(d: MotionDraw, s: number): void {
-  const { ctx, theme, W, H, image, under } = d;
-  // Before anything is drawn over it.
-  const shot = !image && under === "shot" ? blurredShot(d) : undefined;
+  const { ctx, theme, W, H, image } = d;
+  const lay = image ? () => picture(d, image, s) : ground(d);
   ctx.save();
   if (theme.pace === "calm") ctx.globalAlpha *= clamp01(s / COVER_S);
   if (theme.pace === "lively") {
@@ -48,17 +65,12 @@ export function backdrop(d: MotionDraw, s: number): void {
       ctx.clip();
     }
   }
-  if (shot) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.scale(blockSide(d), blockSide(d));
-    ctx.drawImage(shot, 0, 0);
-  } else if (image) picture(d, image, s);
-  else ctx.drawImage(under === "veil" ? veil(d) : panel(d), 0, 0);
+  lay();
   ctx.restore();
 }
 
 /** The theme's panel, lit from above rather than a flat colour. */
-const panel = ({ cache, g, theme, W, H }: MotionDraw): Canvas =>
+const panel = ({ cache, g, theme, W, H }: Ground): Canvas =>
   cache.get(g, "panel", () => {
     const made = createCanvas(W, H);
     // Opaque: faster to lay down.
@@ -103,7 +115,7 @@ const vignette = (x: number, y: number): number => {
 };
 
 /** The panel, half transparent, as dark over a white shot as the blurred one is. */
-const veil = ({ cache, g, theme, W, H }: MotionDraw): Canvas =>
+const veil = ({ cache, g, theme, W, H }: Ground): Canvas =>
   cache.get(g, "veil", () => {
     const made = createCanvas(W, H);
     const c = made.getContext("2d");
@@ -152,7 +164,7 @@ function between(i: number, size: number, cells: number): [cell: number, away: n
   return [cell, at - cell];
 }
 
-function blurredIn({ W, H }: MotionDraw): Blurred {
+function blurredIn({ W, H }: Ground): Blurred {
   const cell = Math.min(W, H) / CELLS;
   const [cols, rows] = [Math.round(W / cell), Math.round(H / cell)];
   const k = blockSide({ W, H });
@@ -183,7 +195,7 @@ function blurredIn({ W, H }: MotionDraw): Blurred {
  * The frame as it is now, blurred, darkened, darker at its corners, `blockSide` times smaller.
  * Made very small, then enlarged: laying it down is most of what it costs.
  */
-function blurredShot(d: MotionDraw): Canvas {
+function blurredShot(d: Ground): Canvas {
   const { ctx, cache, g, theme } = d;
   const b = cache.get(g, "blurred", () => blurredIn(d));
   const { cols, rows, light, spare, out, pixels, left, away, dither } = b;

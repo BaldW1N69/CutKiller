@@ -21,7 +21,7 @@ import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
-import type { Under } from "./motion/backdrop";
+import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
   BlockCache,
@@ -822,6 +822,45 @@ export class GraphicsPainter {
     ctx.restore();
   }
 
+  /** The plain style's panel under a full-frame title: light drifts across it, the accented words behind. */
+  private titlePanel(ctx: CanvasRenderingContext2D, g: TitleGraphic, ph: GraphicPhase) {
+    const { W, H } = this;
+    const bg = ctx.createRadialGradient(0.5 * W, 0.45 * H, 0, 0.5 * W, 0.45 * H, 0.75 * Math.max(W, H));
+    bg.addColorStop(0, TITLE_PANEL[0]);
+    bg.addColorStop(1, TITLE_PANEL[1]);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    // Slanted light that drifts across: the panel lives while the words come in.
+    const drift = (ph.s / ph.d - 0.5) * 0.35 * W;
+    ctx.save();
+    ctx.translate(0.5 * W + drift, 0.5 * H);
+    ctx.rotate((-24 * Math.PI) / 180);
+    const reach = Math.hypot(W, H);
+    for (const [k, at] of [-0.34, 0.02, 0.3].entries()) {
+      const band = (0.1 + 0.05 * k) * W;
+      const light = ctx.createLinearGradient(at * W, 0, at * W + band, 0);
+      light.addColorStop(0, withAlpha(g.accent, 0));
+      light.addColorStop(0.5, withAlpha(g.accent, 0.07));
+      light.addColorStop(1, withAlpha(g.accent, 0));
+      ctx.fillStyle = light;
+      ctx.fillRect(at * W, -reach, band, 2 * reach);
+    }
+    ctx.restore();
+    // The accented words, huge and barely there, sliding behind.
+    const key = (g.lines.find((l) => l.accent) ?? g.lines[0])?.words.map((w) => w.text).join(" ") ?? "";
+    const ghost = Math.min(W, H) * 0.62;
+    ctx.save();
+    ctx.font = this.font(ghost);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = Math.max(1, ghost * 0.008);
+    ctx.strokeStyle = withAlpha(g.color, 0.09);
+    const slide = (g.enter === "left" ? -1 : 1) * (0.5 - ph.s / ph.d) * 0.22 * W;
+    const over = Math.max(0, ctx.measureText(key).width - W);
+    ctx.strokeText(key, -over * 0.15 - 0.04 * W + slide, 0.5 * H);
+    ctx.restore();
+  }
+
   /**
    * Animated typography: stacked lines set to one width, so the short ones are the big
    * ones; each word rises into its line as it is said, the accented ones pop. A quantity
@@ -853,51 +892,22 @@ export class GraphicsPainter {
       const [dx, dy] = [sx * off * W, sy * off * H];
       // A strip of the accent colour leads the panel in, and follows it out.
       const strip = Math.min(W, H) * 0.045;
+      const [mx, my] = [Math.abs(sx) * strip, Math.abs(sy) * strip];
+      const { theme, under, cache } = this;
+      // With a theme, the shot stays there, blurred, as under the other full-frame drawings.
+      const lay = theme && under ? ground({ ctx, g, theme, under, cache, W, H }) : undefined;
       ctx.fillStyle = g.accent;
-      ctx.fillRect(
-        dx - Math.abs(sx) * strip,
-        dy - Math.abs(sy) * strip,
-        W + 2 * Math.abs(sx) * strip,
-        H + 2 * Math.abs(sy) * strip,
-      );
+      ctx.beginPath();
+      ctx.rect(dx - mx, dy - my, W + 2 * mx, H + 2 * my);
+      // Not under what lets it through.
+      if (lay) ctx.rect(dx, dy, W, H);
+      ctx.fill("evenodd");
       ctx.beginPath();
       ctx.rect(dx, dy, W, H);
       ctx.clip();
+      lay?.();
       ctx.translate(dx, dy);
-      const bg = ctx.createRadialGradient(0.5 * W, 0.45 * H, 0, 0.5 * W, 0.45 * H, 0.75 * Math.max(W, H));
-      bg.addColorStop(0, TITLE_PANEL[0]);
-      bg.addColorStop(1, TITLE_PANEL[1]);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-      // Slanted light that drifts across: the panel lives while the words come in.
-      const drift = (ph.s / ph.d - 0.5) * 0.35 * W;
-      ctx.save();
-      ctx.translate(0.5 * W + drift, 0.5 * H);
-      ctx.rotate((-24 * Math.PI) / 180);
-      const reach = Math.hypot(W, H);
-      for (const [k, at] of [-0.34, 0.02, 0.3].entries()) {
-        const band = (0.1 + 0.05 * k) * W;
-        const light = ctx.createLinearGradient(at * W, 0, at * W + band, 0);
-        light.addColorStop(0, withAlpha(g.accent, 0));
-        light.addColorStop(0.5, withAlpha(g.accent, 0.07));
-        light.addColorStop(1, withAlpha(g.accent, 0));
-        ctx.fillStyle = light;
-        ctx.fillRect(at * W, -reach, band, 2 * reach);
-      }
-      ctx.restore();
-      // The accented words, huge and barely there, sliding behind.
-      const key = (g.lines.find((l) => l.accent) ?? g.lines[0])?.words.map((w) => w.text).join(" ") ?? "";
-      const ghost = Math.min(W, H) * 0.62;
-      ctx.save();
-      ctx.font = this.font(ghost);
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = Math.max(1, ghost * 0.008);
-      ctx.strokeStyle = withAlpha(g.color, 0.09);
-      const slide = (g.enter === "left" ? -1 : 1) * (0.5 - ph.s / ph.d) * 0.22 * W;
-      const over = Math.max(0, ctx.measureText(key).width - W);
-      ctx.strokeText(key, -over * 0.15 - 0.04 * W + slide, 0.5 * H);
-      ctx.restore();
+      if (!lay) this.titlePanel(ctx, g, ph);
     }
 
     // Layout: every line fills the block's width, within what its weight allows.

@@ -114,9 +114,14 @@ export function roomFor(
   return box && largeEnough(edl, box, s) ? box : undefined;
 }
 
-/** Room for a title over the shot; the captions step aside while it is on. */
-export const titleRoom = (edl: Edl, ctx: PassContext, at: Span, lines: number): Box | undefined =>
-  roomFor({ ...edl, captions: [] }, ctx, at, { aspect: 1.9, w: 0.5, h: 0.05 + 0.08 * lines });
+/**
+ * Room for a title over the shot; the captions step aside while it is on. In a tall frame, only
+ * for one `marked` on purpose: what is left under the chin is too small to be read on a phone.
+ */
+export const titleRoom = (edl: Edl, ctx: PassContext, at: Span, lines: number, marked = false) =>
+  marked || edl.output.width > edl.output.height
+    ? roomFor({ ...edl, captions: [] }, ctx, at, { aspect: 1.9, w: 0.5, h: 0.05 + 0.08 * lines })
+    : undefined;
 
 /** The name of who is on screen: at the bottom left, above the captions when there are some. */
 function lowerThird(edl: Edl, ctx: PassContext, at: Span): Box | undefined {
@@ -418,7 +423,7 @@ function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undef
       sizeRel: g.sizeRel,
       lines: upperCase(lines, d.fromFrame),
     };
-    const box = titleRoom(edl, ctx, d, lines.length);
+    const box = titleRoom(edl, ctx, d, lines.length, c.mark !== undefined);
     return parse([
       ...(box ? [{ ...title, style: "over", box, ...(c.mark ? { mark: c.mark } : {}) }] : []),
       { ...title, style: "full" },

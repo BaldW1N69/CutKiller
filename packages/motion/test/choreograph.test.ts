@@ -133,7 +133,7 @@ describe("animations off", () => {
 });
 
 describe("where", () => {
-  it("a face in the middle of a vertical frame: the list takes the frame, a phrase goes under the face", () => {
+  it("a face in the middle of a vertical frame: the list and the phrase take the frame", () => {
     const s = set({
       said: [
         [LIST, 1],
@@ -155,8 +155,7 @@ describe("where", () => {
     const { edl, diagnostics } = run(s);
     expect(byModel(edl.graphics, "checklist")).toMatchObject({ zone: "full", origin: "rules" });
     const title = edl.graphics.find((g) => g.type === "title");
-    expect(title).toMatchObject({ style: "over" });
-    expect(title?.type === "title" && title.box?.y).toBeGreaterThan(CENTRE.y + CENTRE.h);
+    expect(title).toMatchObject({ style: "full" });
     expect(edl.graphics.filter((g) => g.id.startsWith("claude-"))).toEqual([]);
     expect(refused(diagnostics)).toEqual(["motionChoices.0", "motionChoices.1"]);
     // For want of room, not because of each other or of what is not said.
@@ -1017,6 +1016,9 @@ it("60 edits drawn at random, with choices: well placed, and the same the second
   );
 });
 
+/** A title goes over the shot in a wide frame with room for it, in its place in a Short. */
+const styleOf = (profile: string) => (profile === "long" ? "over" : "full");
+
 describe("figures and titles at both ends, with a theme", () => {
   const MOON = { ctx: { illustrations: [{ term: "moon", file: "moon.jpg", topic: 2 }] } };
   const what = (graphics: readonly Graphic[]) =>
@@ -1082,7 +1084,7 @@ describe("figures and titles at both ends, with a theme", () => {
         set({ said: [[first, 1], later], seconds: 13, profile, face, ...MOON });
       const s = opening("On voit les mêmes 20-25 personnes.");
       const [title] = only(s, "title");
-      expect(title).toMatchObject({ style: "over", why: { note: "les mêmes 20-25 personnes" } });
+      expect(title).toMatchObject({ style: styleOf(profile), why: { note: "les mêmes 20-25 personnes" } });
       expect(what(run(s).edl.graphics)[0]).toBe("title");
       wellPlaced(s, run(s).edl.graphics);
       // Nothing worth a title there: the picture opens, as before.
@@ -1107,7 +1109,7 @@ describe("figures and titles at both ends, with a theme", () => {
       set({ said, seconds: 12, profile, face, ...(graphics && { graphics }) });
     const last = end([["On l'a payé deux fois.", 10.4]]);
     const [t] = only(last, "title");
-    expect(t).toMatchObject({ style: "over", toFrame: 12 * FPS });
+    expect(t).toMatchObject({ style: styleOf(profile), toFrame: 12 * FPS });
     wellPlaced(last, run(last).edl.graphics);
     // Within the rhythm: not right after another animation, nor over a picture; as it leaves, yes.
     const by = (g: object) => only(end([["On l'a payé deux fois.", 9]], [g] as Talk["graphics"]), "title");
@@ -1117,14 +1119,27 @@ describe("figures and titles at both ends, with a theme", () => {
     expect(by({ id: "p", type: "pop", text: "MATELAS", ...span, toFrame: 300 })).toEqual([]);
   });
 
-  it("titles of a Short stay clear of the platform's buttons, over the shot or in its place", () => {
+  it("in a Short a title takes the frame, whatever room there is off the face", () => {
     const said = [["On l'a payé deux fois.", 2]] as const;
-    const free = set({ said, seconds: 6, face: "none" });
-    const over = only(free, "title");
-    expect(over).toMatchObject([{ style: "over", box: {} }]);
-    wellPlaced(free, over);
-    // No room off the face: in place of the shot, which the painter keeps clear of them.
-    const face = { x: 0.05, y: 0.1, w: 0.9, h: 0.7 };
-    expect(only(set({ said, seconds: 6, face }), "title")[0]).toMatchObject({ style: "full" });
+    for (const face of ["none", CENTRE] as const)
+      expect(only(set({ said, seconds: 6, face }), "title")).toMatchObject([{ style: "full" }]);
+  });
+
+  it("two titles in a row when they are far apart: a hole is worse", () => {
+    const at = (second: number) =>
+      only(
+        set({
+          said: [
+            ["On l'a payé deux fois.", 1],
+            ["On voit les mêmes 20-25 personnes.", second],
+          ],
+          seconds: 20,
+          face: CENTRE,
+        }),
+        "title",
+      );
+    // 4.5 s in the profile, from the end of the first.
+    expect(at(9)).toHaveLength(2);
+    expect(at(6.2)).toHaveLength(1);
   });
 });

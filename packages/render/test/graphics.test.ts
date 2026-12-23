@@ -593,6 +593,50 @@ describe("graphics in a theme", () => {
   });
 });
 
+describe("a full-frame title", () => {
+  const [W, H] = [216, 384];
+  /** The four corners of a frame filled with `color`, under a title drawn mid-life. */
+  const corners = (color: string, under?: "shot" | "veil", theme?: string) => {
+    const edl = base([
+      {
+        id: "t",
+        type: "title",
+        lines: [{ words: [{ text: "Oui", fromFrame: 0 }] }],
+        fromFrame: 0,
+        toFrame: 90,
+      },
+    ]);
+    const painter = new GraphicsPainter(
+      edl,
+      W,
+      H,
+      theme ? themeOf(registry, theme) : undefined,
+      undefined,
+      under,
+    );
+    const ctx = createCanvas(W, H).getContext("2d");
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, W, H);
+    painter.draw(ctx, 45);
+    return [0, W - 1].flatMap((x) =>
+      [0, H - 1].map((y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3)),
+    );
+  };
+
+  it("with a theme, stands on the running shot, blurred and darkened; without one, on its panel", () => {
+    for (const theme of THEMES)
+      for (const under of ["shot", "veil"] as const) {
+        const [red, blue] = [corners("#FF0000", under, theme), corners("#0000FF", under, theme)];
+        for (const [i, [r, , b]] of red.entries()) {
+          expect(r, `${theme} ${under}`).toBeGreaterThan((blue[i]?.[0] as number) + 20);
+          expect(b, `${theme} ${under}`).toBeLessThan((blue[i]?.[2] as number) - 20);
+          expect(r).toBeLessThan(140);
+        }
+      }
+    expect(corners("#FF0000", "shot")).toEqual(corners("#0000FF", "shot"));
+  });
+});
+
 describe("a title over the shot", () => {
   const over = (extra: object = {}) => ({
     type: "title",

@@ -20,7 +20,7 @@ import {
   titleOverBox,
   tr,
 } from "@cutkiller/core";
-import { captionZone, faceBoxes, modelOf, readingS, unspoken } from "@cutkiller/motion";
+import { captionZone, faceBoxes, modelOf, readingS, repeats, unspoken } from "@cutkiller/motion";
 import type { PresetRegistry } from "@cutkiller/style";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 import { spokenSentences } from "./editorial";
@@ -252,7 +252,7 @@ export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: A
       problems.push(
         tr(`less than ${minSpacingS} s after ${prev.id}`, `moins de ${minSpacingS} s après ${prev.id}`),
       );
-    if (prev && modelOf(prev) === modelOf(g))
+    if (prev && repeats(prev, g, profile.montage.maxVisualGapS * fps))
       problems.push(tr("same model as the one before", "même modèle que le précédent"));
     const back = items[k - most];
     if (back && g.fromFrame - back.fromFrame < 60 * fps)
