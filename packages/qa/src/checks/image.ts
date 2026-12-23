@@ -234,7 +234,7 @@ async function filterUnexplained(
   // Source stats of the clips concerned, decoded 4 at a time.
   const clips = [
     ...new Map(frames.flatMap((f) => clipAt(edl, f) ?? []).map((c) => [c.id, c])).values(),
-  ].filter((c) => !edl.sources[c.source]?.still);
+  ].filter((c) => !edl.sources[c.source]?.still && !c.freeze);
   for (let k = 0; k < clips.length; k += 4)
     await Promise.all(
       clips.slice(k, k + 4).map(async (c) => {
@@ -261,7 +261,8 @@ async function sourceFacts(
   cache: Map<string, FrameStats>,
 ): Promise<SourceFrameFacts> {
   const edl = ctx.edl as Edl;
-  if (edl.sources[clip.source]?.still) return { duplicate: local > 0, black: false };
+  // A photo, or a picture held on purpose.
+  if (edl.sources[clip.source]?.still || clip.freeze) return { duplicate: local > 0, black: false };
   let stats = cache.get(clip.id);
   if (!stats) {
     stats = await clipFrameStats(edl, clip, ctx.baseDir, ctx.profile.export.blackPixelThreshold);

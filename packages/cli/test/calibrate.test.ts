@@ -1,5 +1,5 @@
 import { type EdlInput, parseEdl, validateEdl } from "@cutkiller/core";
-import { RULES } from "@cutkiller/qa";
+import { MUSIC_RULES, RULES } from "@cutkiller/qa";
 import { describe, expect, it } from "vitest";
 import { setOut, VARIANTS } from "../src/calibrate";
 
@@ -8,7 +8,9 @@ describe("banc de calibration", () => {
     const targeted = new Set(VARIANTS.filter((v) => v.expect !== "pass").map((v) => v.rule));
     // Les règles éditoriales ont leurs propres tests (packages/qa/test/editorial.test.ts) : le banc
     // de défauts techniques n'a pas encore de défaut éditorial (MEMOIRE § 6).
-    for (const rule of RULES.filter((r) => r.category !== "editorial"))
+    // Celles du montage musical non plus : elles lisent l'EDL seul, défauts injectés dans
+    // packages/qa/test/music.test.ts.
+    for (const rule of RULES.filter((r) => r.category !== "editorial" && !MUSIC_RULES.has(r.id)))
       expect(targeted.has(rule.id), rule.id).toBe(true);
     expect(VARIANTS.filter((v) => v.rule === "control")).toHaveLength(1);
     expect(new Set(VARIANTS.map((v) => v.id)).size).toBe(VARIANTS.length);

@@ -55,13 +55,15 @@ function twoClipEdl(fx: Fixtures, cutFadeMs: number): Edl {
 
 describe("score", () => {
   it("weights the technique 100 points (20 per category) and the editorial as much", () => {
-    expect(RULES).toHaveLength(48);
+    expect(RULES).toHaveLength(52);
     const weight = (cat: string, optional = false) =>
       RULES.filter((r) => r.category === cat && !!r.optional === optional).reduce((s, r) => s + r.weight, 0);
     for (const cat of ["montage", "motion", "captions", "audio", "image"]) expect(weight(cat)).toBe(20);
     expect(weight("editorial")).toBe(100);
     // The rules about designed animations come on top, and only count when there are some.
     expect([weight("motion", true), weight("editorial", true)]).toEqual([5, 3]);
+    // So do those about edits cut on a song.
+    expect(weight("montage", true)).toBe(9);
   });
 
   it("scores only evaluated rules and reports coverage", () => {

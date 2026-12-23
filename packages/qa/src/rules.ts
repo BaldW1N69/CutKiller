@@ -115,6 +115,46 @@ export const RULES: readonly Rule[] = [
     measuredOn: "EDL",
   },
   {
+    id: "montage.music-cues",
+    category: "montage",
+    titleFr: "Montage en musique : coupes, cases et recouvrements sur le temps (±1 image)",
+    titleEn: "Edit cut on music: cuts, cells and landings on the beat (±1 frame)",
+    weight: 3,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.cell-faces",
+    category: "montage",
+    titleFr: "Montage en musique : aucun visage coupé par le bord d'une case",
+    titleEn: "Edit cut on music: no face cut by the edge of a cell",
+    weight: 3,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.no-repeat",
+    category: "montage",
+    titleFr: "Montage en musique : aucun instant montré deux fois",
+    titleEn: "Edit cut on music: no instant shown twice",
+    weight: 2,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.variety",
+    category: "montage",
+    titleFr: "Montage en musique : jamais deux fois de suite le même effet",
+    titleEn: "Edit cut on music: never the same effect twice in a row",
+    weight: 1,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
     id: "motion.no-linear",
     category: "motion",
     titleFr: "Aucune interpolation linéaire (position, échelle, opacité)",
@@ -505,6 +545,17 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return tr(
         `free cut within ±${m.beatToleranceFrames} frame of a beat`,
         `coupe libre à ±${m.beatToleranceFrames} frame d'un beat`,
+      );
+    case "montage.music-cues":
+      return tr("within ±1 frame of a beat or half beat", "à ±1 image d'un temps ou demi-temps");
+    case "montage.cell-faces":
+      return tr("each face whole, or out of the cell", "chaque visage entier, ou hors de la case");
+    case "montage.no-repeat":
+      return tr("each instant of a shot once", "chaque instant d'un plan une seule fois");
+    case "montage.variety":
+      return tr(
+        "no recipe nor mosaic shape twice in a row (held shots may)",
+        "ni recette ni forme de mosaïque deux fois de suite (sauf plans posés)",
       );
     case "montage.jl-cuts":
       return `${range(m.jlCutFrames, " frames")}`;

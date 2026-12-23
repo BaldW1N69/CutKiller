@@ -269,6 +269,9 @@ importers:
       '@cutkiller/fixtures':
         specifier: workspace:*
         version: link:../../fixtures
+      '@cutkiller/montage':
+        specifier: workspace:*
+        version: link:../montage
       '@cutkiller/reframe':
         specifier: workspace:*
         version: link:../reframe

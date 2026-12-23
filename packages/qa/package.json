@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@cutkiller/fixtures": "workspace:*",
+    "@cutkiller/montage": "workspace:*",
     "@cutkiller/captions": "workspace:*",
     "@cutkiller/reframe": "workspace:*"
   }

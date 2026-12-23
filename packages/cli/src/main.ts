@@ -307,9 +307,16 @@ async function main(argv: string[]): Promise<void> {
         ? [...positionals, values.music as string]
         : await withMusic(positionals, values.music, dirOf(resolvePath(video)));
       const edlPath = video.replace(/\.[^.]+$/, ".edl.json");
-      const { edl, board, sheet } = await musicMontage(inputs, await profileOf(), edlPath, options);
+      const profile = await profileOf();
+      const { edl, board, sheet } = await musicMontage(inputs, profile, edlPath, options);
       console.log(storyboardLines(board, sheet).join("\n"));
       await doRender(edl, edlPath, video, values.draft, true);
+      const side = video.replace(/\.[^.]+$/, "");
+      const report = await check(video, profile, edlPath, {
+        json: `${side}.quality.json`,
+        md: `${side}.quality.md`,
+      });
+      gate(report, values["min-score"], values["min-technical"]);
       console.log(`✔ ${video}`);
       return;
     }

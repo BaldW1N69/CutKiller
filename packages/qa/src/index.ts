@@ -65,6 +65,7 @@ import {
   checkMotionRhythm,
   checkMotionTruth,
 } from "./checks/motion-graphics";
+import { checkCellFaces, checkMusicCues, checkNoRepeat, checkVariety, SPEECH_RULES } from "./checks/music";
 import { checkColor, checkReframe } from "./checks/subject";
 import { buildReport, type CheckResult, type Report } from "./report";
 import { checkCaptionSyncTruth, checkFillersTruth, type Label } from "./truth";
@@ -88,6 +89,14 @@ export {
   checkMotionRhythm,
   checkMotionTruth,
 } from "./checks/motion-graphics";
+export {
+  checkCellFaces,
+  checkMusicCues,
+  checkNoRepeat,
+  checkVariety,
+  MUSIC_RULES,
+  SPEECH_RULES,
+} from "./checks/music";
 export { renderSubjects } from "./checks/subject";
 export {
   type Comparison,
@@ -156,12 +165,19 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     const { analysis, video } = input;
     const language = dominantLanguage(analysis?.transcripts) ?? "fr";
     const profile = localizeProfile(input.profile, language);
+    const montage = edl.meta.kind === "music-montage";
+    if (montage) {
+      await run(() => checkMusicCues(edl, analysis));
+      await run(() => checkCellFaces(edl, analysis));
+      await run(() => checkNoRepeat(edl));
+      await run(() => checkVariety(edl));
+    }
     await run(() => checkNoLinear(edl));
     await run(() => checkJlCuts(edl, profile));
     await run(() => checkCutClicks(video, edl, profile));
     await run(() => checkLoudness(video, profile));
     await run(() => checkPhase(video, edl.output.fps));
-    await run(() => checkChannelBalance(video));
+    if (!montage) await run(() => checkChannelBalance(video));
     await run(() => checkClipping(video, edl.output.fps));
     await run(() => checkDropouts(video, edl.output.fps));
     await run(() => checkLoudnessRange(video, profile));
@@ -181,7 +197,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     await run(() => checkMotionPlacement(edl, profile, analysis, registry));
     await run(() => checkMotionReading(edl, profile));
     await run(() => checkMotionRhythm(edl, profile));
-    await run(() => checkBeatCuts(edl, profile, analysis));
+    if (!montage) await run(() => checkBeatCuts(edl, profile, analysis));
     await run(() => checkReframe(video, edl, profile, analysis));
     await run(() => checkColor(video, edl, profile));
     await run(() => checkSharpness(edl, profile));
@@ -216,6 +232,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     {
       profile: input.profile,
       ...(input.edl ? { fps: input.edl.output.fps } : {}),
+      ...(input.edl?.meta.kind === "music-montage" ? { besides: SPEECH_RULES } : {}),
       seconds: (Date.now() - started) / 1000,
     },
   );

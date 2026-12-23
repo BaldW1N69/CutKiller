@@ -120,7 +120,13 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function buildReport(
   meta: { video: string; edl?: string; profile: string },
   results: CheckResult[],
-  opts: { profile?: StyleProfile; fps?: number; seconds?: number } = {},
+  opts: {
+    profile?: StyleProfile;
+    fps?: number;
+    seconds?: number;
+    /** Rules that say nothing of this kind of edit: left out of the totals when not evaluated. */
+    besides?: ReadonlySet<string>;
+  } = {},
 ): Report {
   const byRule = new Map(results.map((r) => [r.ruleId, r]));
   const fps = opts.fps;
@@ -142,7 +148,9 @@ export function buildReport(
   const evaluatedWeight = evaluated.reduce((s, r) => s + r.weight, 0);
   /** A rule about what this edit does not have at all does not lower the coverage. */
   const counted = full.filter(
-    (r) => r.status !== "not-evaluated" || !RULES.find((x) => x.id === r.ruleId)?.optional,
+    (r) =>
+      r.status !== "not-evaluated" ||
+      !(RULES.find((x) => x.id === r.ruleId)?.optional || opts.besides?.has(r.ruleId)),
   );
   const totalWeight = counted.reduce((s, r) => s + r.weight, 0);
   const score =

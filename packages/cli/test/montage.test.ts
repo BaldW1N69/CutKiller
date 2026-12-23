@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ffmpeg, probeSource } from "@cutkiller/media";
 import { frameOf, StoryboardSchema } from "@cutkiller/montage";
+import { MUSIC_RULES } from "@cutkiller/qa";
 import { loadProfile } from "@cutkiller/style";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeTrack } from "../../../fixtures/music";
@@ -69,7 +70,11 @@ describe("commande montage", () => {
     const board = StoryboardSchema.parse(
       JSON.parse(await readFile(join(dir, "film.storyboard.json"), "utf8")),
     );
-    expect(run.stdout.trim().split("\n")).toHaveLength(board.steps.length + 1);
+    expect(run.stdout.match(/^ *[\d.]+ – *[\d.]+ s /gm)).toHaveLength(board.steps.length);
+    const report = JSON.parse(await readFile(join(dir, "film.quality.json"), "utf8"));
+    const music = report.results.filter((r: { ruleId: string }) => MUSIC_RULES.has(r.ruleId));
+    expect(music.filter((r: { status: string }) => r.status === "fail")).toEqual([]);
+    expect(music.find((r: { ruleId: string }) => r.ruleId === "montage.music-cues").status).toBe("pass");
     const edl = await readEdl(edlPath);
     const analysis = await readAnalysis(edlPath);
     if (!analysis) throw new Error("analyse absente");
