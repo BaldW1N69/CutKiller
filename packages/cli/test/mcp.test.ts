@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { ChoiceContentSchema, type EdlInput } from "@cutkiller/core";
@@ -443,6 +443,38 @@ describe("Claude chooses the animations", () => {
         expect(textOf(r)).not.toMatch(/do-not|leak/);
       }
       expect(await readFile(edlPath, "utf8")).toBe(content);
+    }
+  });
+
+  it("export_timeline writes the graphics as clips, unless asked not to, inside the workspace", async () => {
+    const { edlPath } = await planned({
+      edit: (e) => {
+        e.graphics = [
+          { id: "mot", type: "pop", text: "OUI", fromFrame: 30, toFrame: 40 },
+          { id: "gone", type: "image", src: "gone.jpg", style: "full", fromFrame: 60, toFrame: 70 },
+        ];
+      },
+    });
+    const out = join(dirname(edlPath), "cut.xml");
+    const plain = await call("export_timeline", { edlPath, out, layers: false });
+    expect(plain).toBe(`Timeline written: ${out}`);
+    expect(existsSync(join(dirname(edlPath), "cut-calques"))).toBe(false);
+    const text = await call("export_timeline", { edlPath, out });
+    expect(text).toContain(`Graphic layers (1): ${join(dirname(edlPath), "cut-calques")}`);
+    expect(text).toMatch(/⚠ .*« gone »/);
+    expect(await readFile(out, "utf8")).toContain("cut-calques/mot.mov");
+
+    // The folder of the clips is held to the workspace too, a link included.
+    const root = dirname(edlPath);
+    const away = await mkdtemp(join(tmpdir(), "ck-away-"));
+    await symlink(away, join(root, "trap-calques"));
+    vi.stubEnv("CUTKILLER_WORKSPACE", root);
+    try {
+      const refused = await call("export_timeline", { edlPath, out: join(root, "trap.xml") });
+      expect(refused).toMatch(/outside the workspace|hors de l'espace/);
+      expect(await readdir(away)).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

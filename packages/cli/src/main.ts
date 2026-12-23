@@ -4,7 +4,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname as dirOf, join, resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
 import { edlJsonSchema, profileJsonSchema, tr } from "@cutkiller/core";
-import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { ffmpegVersion, probeSource } from "@cutkiller/media";
 import {
   captionLabels,
@@ -21,7 +20,7 @@ import { calibrate, calibrationMarkdown } from "./calibrate";
 import { doctor, doctorReport } from "./doctor";
 import { loadUserEnv } from "./env";
 import { fetchMusic } from "./music";
-import { check, doRender, plan, readEdl } from "./pipeline";
+import { check, doRender, exportTimeline, plan, readEdl } from "./pipeline";
 
 const USAGE_FR = `cutkiller <commande> [options]
 
@@ -32,6 +31,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   validate <edl.json>                       vérifie une EDL (schéma + invariants)
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
+                                            graphismes en calques transparents (--no-layers : sans eux)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
@@ -71,6 +71,7 @@ const USAGE_EN = `cutkiller <command> [options]
   check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
                                             ${RULES.length}-rule quality check
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
+                                            graphics as transparent clips (--no-layers: without them)
   shorts <long video…> -p short -o <dir> [--count 5] [--min 15] [--max 60] [--ai]
                                             one long video → N Shorts chosen for their hook, edited, scored and ranked
                                             (--ai: Claude picks the clips and animations; needs Anthropic credentials)
@@ -158,6 +159,7 @@ async function main(argv: string[]): Promise<void> {
       "min-technical": { type: "string" },
       "no-images": { type: "boolean" },
       "no-motion": { type: "boolean" },
+      "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
@@ -376,23 +378,28 @@ async function main(argv: string[]): Promise<void> {
     case "export": {
       const edlPath = need(positionals[0], "edl");
       const out = need(values.out, "out");
-      const edl = await readEdl(edlPath);
-      const opts = { baseDir: dirOf(resolvePath(edlPath)) };
-      const xml = /\.xml$/i.test(out);
-      if (!xml && !/\.otio$/i.test(out))
+      if (!/\.(xml|otio)$/i.test(out))
         throw new Error(
           tr(
             "export: -o must end with .otio (DaVinci Resolve, Avid…) or .xml (Premiere Pro, Final Cut Pro 7, Resolve)",
             "export : -o doit finir par .otio (DaVinci Resolve, Avid…) ou .xml (Premiere Pro, Final Cut Pro 7, Resolve)",
           ),
         );
-      await writeFile(out, xml ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
+      const done = await exportTimeline(edlPath, out, { layers: !values["no-layers"] });
+      for (const m of done.problems) console.error(`⚠ [graphics.layers] ${m}`);
       console.log(
         tr(
-          `✔ ${out}: ${edl.video.reduce((n, t) => n + t.clips.length, 0)} shot(s) — captions: use the .srt written next to the render`,
-          `✔ ${out} : ${edl.video.reduce((n, t) => n + t.clips.length, 0)} plan(s) — sous-titres : le .srt écrit à côté du rendu`,
+          `✔ ${out}: ${done.shots} shot(s) — captions: use the .srt written next to the render`,
+          `✔ ${out} : ${done.shots} plan(s) — sous-titres : le .srt écrit à côté du rendu`,
         ),
       );
+      if (done.folder)
+        console.log(
+          tr(
+            `✔ ${done.folder}: ${done.clips} transparent graphic clip(s), on their own tracks`,
+            `✔ ${done.folder} : ${done.clips} calque(s) transparent(s), sur leurs pistes`,
+          ),
+        );
       return;
     }
     case "doctor": {

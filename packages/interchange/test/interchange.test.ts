@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -121,4 +121,83 @@ describe("interchange", () => {
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout.trim()).toBe("1 2 135.0 [30.0, 120.0]");
   }, 180_000);
+});
+
+/** The edit above with graphics, two of them on screen together. */
+const animated: Edl = {
+  ...edl,
+  graphics: EdlSchema.parse({
+    ...edl,
+    graphics: [
+      { id: "a", type: "pop", text: "A", fromFrame: 10, toFrame: 70 },
+      { id: "b", type: "pop", text: "B", fromFrame: 40, toFrame: 90 },
+      { id: "c", type: "pop", text: "C", fromFrame: 90, toFrame: 100 },
+      { id: "out", type: "pop", text: "D", fromFrame: 100, toFrame: 120 },
+    ],
+  }).graphics,
+};
+const layers = new Map(["a", "b", "c"].map((id) => [id, `/proj/edit-calques/${id}.mov`]));
+
+/** An export without its machine's file roots and line ends. */
+const portable = (s: string) =>
+  s.replaceAll(pathToFileURL(resolve("/")).href, "file:///").replace(/\r\n/g, "\n");
+const before = async (ext: "otio" | "xml") =>
+  portable(await readFile(join(import.meta.dirname, `before-layers.${ext}`), "utf8"));
+
+describe("graphic layers", () => {
+  it("without layers, the files of before them, byte for byte", async () => {
+    for (const [ext, make] of [
+      ["otio", toOtio],
+      ["xml", toFcp7Xml],
+    ] as const)
+      for (const o of [{}, { layers: new Map<string, string>() }])
+        expect(portable(make(animated, { baseDir: "/proj", ...o }))).toBe(await before(ext));
+  });
+
+  it("OTIO: one Motion track per level of overlap, above the shots, each clip at its frame", () => {
+    const otio = JSON.parse(toOtio(animated, { baseDir: "/proj", layers }));
+    type Item = { OTIO_SCHEMA: string; name: string; source_range: Record<string, { value: number }> };
+    const tracks = otio.tracks.children as { name: string; kind: string; children: Item[] }[];
+    expect(tracks.map((t) => t.name)).toEqual(["V1", "Motion 1", "Motion 2", "A1", "A2 music"]);
+    const placed = (t: (typeof tracks)[number]) => {
+      let at = 0;
+      return t.children.flatMap((x) => {
+        const d = x.source_range.duration?.value as number;
+        const here = at;
+        at += d;
+        return x.OTIO_SCHEMA.startsWith("Clip") ? [[x.name, here, d, x.source_range.start_time?.value]] : [];
+      });
+    };
+    expect(tracks.slice(1, 3).map(placed)).toEqual([
+      [
+        ["a", 10, 60, 0],
+        ["c", 90, 10, 0],
+      ],
+      [["b", 40, 50, 0]],
+    ]);
+    expect(JSON.stringify(tracks[1])).toContain(pathToFileURL(resolve("/proj/edit-calques/a.mov")).href);
+  });
+
+  it("a graphic stays above those on screen with it that the render draws before it", () => {
+    // « late » meets « b » alone, which is already above « a »: the lowest free track would hide it.
+    const graphics = animated.graphics.map((g) => (g.id === "c" ? { ...g, fromFrame: 70 } : g));
+    const otio = JSON.parse(toOtio({ ...animated, graphics }, { baseDir: "/proj", layers }));
+    const names = (otio.tracks.children as { name: string }[]).map((t) => t.name);
+    expect(names).toEqual(["V1", "Motion 1", "Motion 2", "Motion 3", "A1", "A2 music"]);
+  });
+
+  it("FCP7 XML: the same tracks, straight alpha", () => {
+    const xml = toFcp7Xml(animated, { baseDir: "/proj", layers });
+    const video = xml.slice(xml.indexOf("<video><format>"), xml.indexOf("</video><audio><track>"));
+    const tracks = video.split(/<track[ >]/).slice(1);
+    expect(tracks).toHaveLength(3);
+    expect(tracks[1]).toContain('MZ.TrackName="Motion 1"');
+    expect(tracks[2]).toContain('MZ.TrackName="Motion 2"');
+    expect(tracks[1]).toContain("<start>10</start><end>70</end><in>0</in><out>60</out>");
+    expect(tracks[1]).toContain("<start>90</start><end>100</end><in>0</in><out>10</out>");
+    expect(tracks[2]).toContain("<start>40</start><end>90</end><in>0</in><out>50</out>");
+    expect(xml.match(/<alphatype>straight<\/alphatype>/g)).toHaveLength(3);
+    const lint = spawnSync("xmllint", ["--noout", "-"], { input: xml });
+    if (!lint.error) expect(lint.status, lint.stderr?.toString()).toBe(0);
+  });
 });

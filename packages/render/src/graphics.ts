@@ -239,13 +239,25 @@ export class GraphicsPainter {
     return this.graphics.filter((g) => t >= g.fromFrame && t < g.toFrame);
   }
 
-  draw(ctx: CanvasRenderingContext2D, t: number): void {
+  /** Whether what a graphic is made of could be read: without it, nothing of it is drawn. */
+  canDraw(g: Graphic): boolean {
+    if (g.type === "image") return this.images.has(g.src);
+    return g.type !== "lottie" || this.lotties.has(g);
+  }
+
+  /** Frees what is kept for a graphic while it is on screen. */
+  release(g: Graphic): void {
+    this.cache.forget(g);
+    this.lotties.get(g as LottieGraphic)?.close();
+  }
+
+  /** Draws the graphics of time t, or `only` that one of them. */
+  draw(ctx: CanvasRenderingContext2D, t: number, only?: Graphic): void {
     if (!this.active) return;
-    for (const g of this.graphics) {
+    for (const g of only ? [only] : this.graphics) {
       const ph = graphicPhase(g, t, this.fps);
       if (!ph) {
-        this.cache.forget(g);
-        this.lotties.get(g)?.close();
+        this.release(g);
         continue;
       }
       this.current = g;

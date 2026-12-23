@@ -20,7 +20,6 @@ import {
   SUPPORTED_LANGUAGES,
   tr,
 } from "@cutkiller/core";
-import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { confinePath } from "@cutkiller/media";
 import { type Report, RULES } from "@cutkiller/qa";
 import { LottieFile } from "@cutkiller/render";
@@ -30,7 +29,16 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { doctor, doctorReport } from "./doctor";
 import { fetchMusic } from "./music";
-import { analysisPath, applyMotion, check, doRender, motionBrief, plan, readEdl } from "./pipeline";
+import {
+  analysisPath,
+  applyMotion,
+  check,
+  doRender,
+  exportTimeline,
+  motionBrief,
+  plan,
+  readEdl,
+} from "./pipeline";
 
 const VERSION = "1.0.0";
 const PROFILES = ["short", "long", "cinematic", "cinematic-short", "tutorial"] as const;
@@ -543,19 +551,20 @@ export function createServer(): McpServer {
     {
       title: "Export to Premiere / DaVinci / Final Cut",
       description:
-        "Writes the edit as a timeline a pro editor opens: .otio (DaVinci Resolve, Avid, OTIO tools) or .xml (Final Cut Pro 7 XML: Premiere Pro, DaVinci Resolve, Final Cut). Cuts, rushes' audio, music, punch-ins and one marker per edit decision; captions go in the .srt.",
+        "Writes the edit as a timeline a pro editor opens: .otio (DaVinci Resolve, Avid, OTIO tools) or .xml (Final Cut Pro 7 XML: Premiere Pro, DaVinci Resolve, Final Cut). Cuts, rushes' audio, music, punch-ins and one marker per edit decision; every graphic as a transparent ProRes 4444 clip on its own track, written to `<out without extension>-calques/` (layers: false to skip them); captions go in the .srt.",
       inputSchema: {
         edlPath: z.string(),
         out: z.string().regex(/\.(otio|xml)$/i, "ends with .otio or .xml"),
+        layers: z.boolean().default(true).describe("Render the graphics as transparent clips"),
       },
     },
-    async ({ edlPath, out }) => {
-      edlPath = confinePath(edlPath);
+    async ({ edlPath, out, layers }) => {
       out = confinePath(out);
-      const edl = await readEdl(edlPath);
-      const opts = { baseDir: dirname(resolve(edlPath)) };
-      await writeFile(out, /\.xml$/i.test(out) ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
-      return text(`Timeline written: ${out}`);
+      const done = await exportTimeline(confinePath(edlPath), out, { layers });
+      const lines = [`Timeline written: ${out}`];
+      if (done.folder) lines.push(`Graphic layers (${done.clips}): ${done.folder}`);
+      lines.push(...done.problems.map((m) => `⚠ ${m}`));
+      return text(lines.join("\n"));
     },
   );
 

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { captionsPass, toSrt } from "@cutkiller/captions";
@@ -35,6 +35,7 @@ import {
   sentences,
   toRanges,
 } from "@cutkiller/editorial";
+import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import {
   busySpans,
   choreograph,
@@ -47,7 +48,7 @@ import {
 } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
-import { render } from "@cutkiller/render";
+import { render, renderGraphicLayers } from "@cutkiller/render";
 import { listProfiles, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
@@ -661,6 +662,38 @@ export async function directMotion(
     );
     return planned;
   }
+}
+
+export interface TimelineExport {
+  /** Folder of the graphic clips, when some were written. */
+  folder?: string;
+  clips: number;
+  /** Shots of the video tracks. */
+  shots: number;
+  /** Graphics left out or drawn with a reservation. */
+  problems: string[];
+}
+
+/**
+ * Writes the edit as a timeline (.xml: FCP7 XML, else OTIO), each graphic as a transparent clip
+ * in `<out without extension>-calques/` unless `layers` is false.
+ */
+export async function exportTimeline(
+  edlPath: string,
+  out: string,
+  o: { layers: boolean },
+): Promise<TimelineExport> {
+  const edl = await readEdl(edlPath);
+  const baseDir = dirname(resolve(edlPath));
+  const folder = resolve(`${out.slice(0, out.length - extname(out).length)}-calques`);
+  const problems: string[] = [];
+  const layers = o.layers
+    ? await renderGraphicLayers(edl, { baseDir, outDir: folder, onProblem: (m) => problems.push(m) })
+    : new Map<string, string>();
+  const opts = { baseDir, layers };
+  await writeFile(out, /\.xml$/i.test(out) ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
+  const shots = edl.video.reduce((n, t) => n + t.clips.length, 0);
+  return { ...(layers.size > 0 && { folder }), clips: layers.size, shots, problems };
 }
 
 export async function doRender(edl: Edl, edlPath: string, out: string, draft: boolean, keepStems: boolean) {
