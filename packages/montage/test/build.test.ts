@@ -89,6 +89,26 @@ describe("buildMontage", () => {
     expect(titleLines("a | b | c")).toBeUndefined();
   });
 
+  it("titre : jamais par-dessus une mosaïque quand l'ouverture suffit à le lire", () => {
+    const { moments, analysis } = shots(32);
+    const { sheet } = plan(options(SONG, moments));
+    const at = (i: number) => ({ source: moments[i]?.source as string, in: moments[i]?.in as number });
+    const board = {
+      version: 1 as const,
+      variant: 0,
+      title: "Lisbonne",
+      steps: [
+        { id: "a", recipe: "opening" as const, fromBeat: 0, toBeat: 6, shots: [at(0)], every: 1 as const },
+        {
+          ...{ id: "b", recipe: "mosaic" as const, fromBeat: 6, toBeat: 12, every: 1 as const },
+          ...{ shots: [1, 2, 3, 4].map(at), layout: { kind: "columns" as const, count: 4 as const } },
+        },
+        { id: "c", recipe: "ending" as const, fromBeat: 12, toBeat: 16, shots: [at(5)], every: 1 as const },
+      ].map((step) => ({ ...step, enter: "cut" as const })),
+    };
+    expect(build(board, sheet, analysis).edl.graphics[0]?.toFrame).toBe(sheet.beats[6]);
+  });
+
   it("gel : l'image tenue est la dernière du plan d'avant, à la même taille", () => {
     const song = sheetOf([
       [16, "calm"],

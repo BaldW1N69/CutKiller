@@ -192,7 +192,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > (§ 1 bis du design). Essais sur trois musiques envoyés : « **Rythme validé** ».
 > **Aucun bruitage dans un montage en musique** (« c'est la musique qui fait tout », 2026-12-23) : souffles retirés, ne pas en remettre.
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
-> avant la plus grosse explosion, et garde les temps de la montée. **Ensuite** : faire valider le plan
+> avant la plus grosse explosion, et garde les temps de la montée.
+> Montage **Starship** demandé par lui : photos et vidéos NASA animées (vol 2 filmé par l'avion WB-57 : nasa.gov, bibliothèque FOIA ; Wikimedia bloque
+> les téléchargements automatiques). Aucune vidéo de SpaceX, protégée. **Ensuite** : faire valider le plan
 > `2026-12-23-motion-design-pro.md`. Limites connues : genre non reconnu, seulement mesuré ; une personne de dos au premier plan n'est pas vue ;
 > bords noirs de certaines vidéos visibles dans les cases (§ 6.3) ; lecture des cases dans DaVinci non essayée ; rendu 2,1 fois plus long qu'un `auto` (objectif 1,5 :
 > copies réduites des plans pour les cases, à essayer).

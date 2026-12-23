@@ -36,7 +36,7 @@ const PASSAGES = {
 const PUSH = 1.06;
 /** Sound of the shots under the song, when it is kept. */
 const KEPT_SOUND_DB = -20;
-const TITLE = { aspect: 2.2, most: 40, least: 0.45 };
+const TITLE = { aspect: 2.2, most: 40, least: 0.45, readS: 2 };
 const FADE_S = 1.2;
 
 export interface BuildOptions {
@@ -287,7 +287,10 @@ function title(
     });
     return [];
   }
-  const ends = board.steps.slice(0, 2).map((s, i) => {
+  // Over the next step too, unless pictures pop up under the words; an opening too short to be read has no choice.
+  const read = (sheet.beats[board.steps[0]?.toBeat ?? 0] as number) >= TITLE.readS * sheet.fps;
+  const busy = read && ["mosaic", "burst"].includes(board.steps[1]?.recipe ?? "");
+  const ends = board.steps.slice(0, busy ? 1 : 2).map((s, i) => {
     // Gone before the next shot slides over it.
     const covered = board.steps[i + 1]?.enter === "cover" ? SLIDE_FRAMES : 0;
     return (sheet.beats[s.toBeat] as number) - covered;
