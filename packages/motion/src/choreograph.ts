@@ -92,6 +92,13 @@ function shape(c: MotionContent): { aspect: number; w: number; h: number } {
   }
 }
 
+/** Whether a box is at least this large, in shorter sides of the frame. */
+function largeEnough(edl: Edl, box: Box, least: { w: number; h: number }): boolean {
+  const { width: W, height: H } = edl.output;
+  const side = Math.min(W, H);
+  return box.w * W >= least.w * side && box.h * H >= least.h * side;
+}
+
 /** A free box at least this large (in shorter sides of the frame). */
 export function roomFor(
   edl: Edl,
@@ -99,10 +106,8 @@ export function roomFor(
   at: Span,
   s: { aspect: number; w: number; h: number },
 ): Box | undefined {
-  const { width: W, height: H } = edl.output;
-  const side = Math.min(W, H);
   const box = freeBox(edl, ctx, at.fromFrame, at.toFrame, s.aspect);
-  return box && box.w * W >= s.w * side && box.h * H >= s.h * side ? box : undefined;
+  return box && largeEnough(edl, box, s) ? box : undefined;
 }
 
 /** Room for a title over the shot; the captions step aside while it is on. */
@@ -394,10 +399,12 @@ function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undef
   const box = c.model === "lower-third" ? lowerThird(seen, ctx, d) : roomFor(seen, ctx, d, shape(c));
   if (box) return parse([{ ...motion, zone: "over", box }]);
   if (NEVER_FULL.has(c.model)) return noRoom;
+  const captions = captionZone(seen, ctx, d.fromFrame, d.toFrame);
+  const whole = fullBox(ctx.profile, captions);
+  if (captions && !largeEnough(edl, whole, shape(c)))
+    return no("no room beside the captions", "pas de place à côté des sous-titres");
   const background = subjectPicture(ctx);
-  return parse([
-    { ...motion, zone: "full", box: fullBox(ctx.profile), ...(background ? { background } : {}) },
-  ]);
+  return parse([{ ...motion, zone: "full", box: whole, ...(background ? { background } : {}) }]);
 }
 
 /** Lines of a title as they are shown. */

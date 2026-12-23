@@ -13,6 +13,7 @@ import { profileSafeArea, validateEdl } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { captionZone, choreograph, faceBoxes, graphicsPass, modelOf } from "../src";
+import { CAPTION_GAP, fullBox } from "../src/zone";
 import { CENTRE, FPS, meet, type Talk, talk } from "./speech";
 
 const profiles: Record<string, StyleProfile> = {};
@@ -78,7 +79,12 @@ function wellPlaced({ edl, ctx }: Set, graphics: readonly Graphic[]) {
       during.map((x) => x.id),
       g.id,
     ).toEqual([]);
-    if (g.type === "motion" && g.zone === "full") inside(g.id, g.box);
+    if (g.type === "motion" && g.zone === "full") {
+      inside(g.id, g.box);
+      const left = { ...edl, captions: edl.captions.filter((c) => !g.hides.includes(c.id)) };
+      const zone = captionZone(left, ctx, g.fromFrame, g.toFrame);
+      expect(zone && meet(g.box, zone), `${g.id} on a caption`).not.toBe(true);
+    }
     const box = drawnOver(g, H, W);
     const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame);
     // Faces not known: a counter keeps its usual place.
@@ -702,6 +708,72 @@ describe("other languages", () => {
     expect((g?.toFrame ?? 0) - (g?.fromFrame ?? 0)).toBeGreaterThanOrEqual(1.2 * FPS);
     expect(g?.toFrame).toBeLessThanOrEqual((s.edl.captions[1]?.toFrame ?? 0) + 0.6 * FPS);
     wellPlaced(s, edl.graphics);
+  });
+});
+
+describe("an animation that takes the frame", () => {
+  const QUOTE = "Il faut filmer tous les jours sans jamais rien lâcher vraiment";
+  const BIG = { x: 0.1, y: 0.05, w: 0.8, h: 0.9 };
+  const full = (s: Set) => {
+    const { edl, diagnostics } = run(s);
+    expect(run({ edl, ctx: s.ctx }).edl).toEqual(edl);
+    wellPlaced({ edl, ctx: s.ctx }, edl.graphics);
+    return { g: motionOf(edl.graphics)[0], refused: refused(diagnostics), diagnostics };
+  };
+  const asked = (content: ChoiceContent, o: Partial<Talk> & { profile: string }) =>
+    set({
+      said: [[QUOTE, 1]],
+      seconds: 10,
+      face: BIG,
+      ...o,
+      ctx: { motionChoices: [choice(content, { wordFrom: 0, wordTo: 11, origin: "manual" })] },
+    });
+  const list = (n: number): ChoiceContent => ({
+    model: "checklist",
+    ...(n > 3 && { title: "Le programme" }),
+    items: ["Filmer", "tous les jours", "lâcher", "vraiment", "encore"].slice(0, n),
+  });
+
+  it.each(["short", "long"])("%s: beside the captions that stay, on their larger side", (profile) => {
+    const s = asked(list(3), { profile });
+    const { g } = full(s);
+    expect(g).toMatchObject({ zone: "full" });
+    if (!g) return;
+    const during = s.edl.captions.filter((c) => c.fromFrame < g.toFrame && g.fromFrame < c.toFrame);
+    // Some of them only are hidden.
+    expect(during.length).toBeGreaterThan(g.hides.length);
+    const left = { ...s.edl, captions: during.filter((c) => !g.hides.includes(c.id)) };
+    const zone = captionZone(left, s.ctx, g.fromFrame, g.toFrame) as Box;
+    const whole = fullBox(s.ctx.profile);
+    const above = zone.y - CAPTION_GAP - whole.y;
+    const below = whole.y + whole.h - (zone.y + zone.h + CAPTION_GAP);
+    expect(g.box.h).toBeCloseTo(Math.max(above, below), 9);
+    expect([g.box.x, g.box.w]).toEqual([whole.x, whole.w]);
+  });
+
+  it.each(["short", "long"])("%s: no caption stays, the whole height", (profile) => {
+    const none = asked(list(3), { profile });
+    none.edl.captions = [];
+    none.ctx.motionChoices = [choice(list(3), { atS: 1, durationS: 3, origin: "manual" })];
+    expect(full(none).g).toMatchObject({ zone: "full", box: fullBox(none.ctx.profile) });
+    // All of them hidden: they say what it shows.
+    const all = asked({ model: "quote", quote: QUOTE, name: "Anna" }, { profile });
+    const { g } = full(all);
+    expect(g?.hides).toEqual(all.edl.captions.map((c) => c.id));
+    expect(g).toMatchObject({ zone: "full", box: fullBox(all.ctx.profile) });
+  });
+
+  it("too little left beside the captions: refused, and it says so", () => {
+    const middle = (content: ChoiceContent) => {
+      const s = asked(content, { profile: "short" });
+      s.edl.output.captions.placement = { anchor: "center", y: 0.45 };
+      return full(s);
+    };
+    expect(middle(list(3)).g).toMatchObject({ zone: "full" });
+    const { g, refused, diagnostics } = middle(list(5));
+    expect(g).toBeUndefined();
+    expect(refused).toEqual(["motionChoices.0"]);
+    expect(diagnostics[0]?.message).toMatch(/captions|sous-titres/);
   });
 });
 

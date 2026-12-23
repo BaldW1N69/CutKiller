@@ -213,9 +213,19 @@ export function freeBox(
   return best;
 }
 
-/** The whole frame inside the interface's margins, centred: where a graphic that takes the frame is. */
-export function fullBox(profile: PassContext["profile"]): Box {
+/**
+ * Where a graphic that takes the frame is: all of it inside the interface's margins, centred, or
+ * the larger side of the captions that stay on screen meanwhile (`captionZone`).
+ */
+export function fullBox(profile: PassContext["profile"], captions?: Box): Box {
   const safe = profileSafeArea(profile);
   const side = Math.max(safe.left, safe.right);
-  return { x: side, y: safe.top, w: 1 - 2 * side, h: 1 - safe.top - safe.bottom };
+  const box = { x: side, y: safe.top, w: 1 - 2 * side, h: 1 - safe.top - safe.bottom };
+  if (!captions) return box;
+  const bottom = box.y + box.h;
+  const above = Math.min(bottom, captions.y - CAPTION_GAP);
+  const below = Math.max(box.y, captions.y + captions.h + CAPTION_GAP);
+  return above - box.y >= bottom - below
+    ? { ...box, h: Math.max(0, above - box.y) }
+    : { ...box, y: below, h: bottom - below };
 }
