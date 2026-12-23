@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StyleProfile } from "@cutkiller/core";
 import type { ClaudeLike } from "@cutkiller/editorial";
-import { loadProfile } from "@cutkiller/style";
+import { applyLooks, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Talk, talk } from "../../motion/test/speech";
 import { directMotion, readEdl } from "../src/pipeline";
@@ -16,7 +16,7 @@ const RING = { content: { model: "ring", percent: 65, label: "clients fidèles" 
 const UNSAID = { content: { model: "number", value: 900, suffix: " €" }, wordFrom: 8, wordTo: 16 };
 
 /** A planned edit on disk, its analysis next to it, and a fake client that answers `choices`. */
-async function setup(choices: unknown[] | Error, said = SPOKEN, seconds = 26) {
+async function setup(choices: unknown[] | Error, said = SPOKEN, seconds = 26, look?: string) {
   const profile = await loadProfile("short");
   const { edl, analysis } = talk(profile, { said, seconds, face: "none" });
   for (const [id, x] of Object.entries(edl.sources))
@@ -28,7 +28,7 @@ async function setup(choices: unknown[] | Error, said = SPOKEN, seconds = 26) {
   const planned = await readEdl(edlPath);
   const create = vi.fn(async (_: { messages: { content: string }[] }) => {
     if (choices instanceof Error) throw choices;
-    return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ choices }) }] };
+    return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ choices, look }) }] };
   });
   const client = { beta: { messages: { create } } } as unknown as ClaudeLike;
   const logs: string[] = [];
@@ -62,6 +62,22 @@ describe("an edit with --ai", () => {
     expect(await t.run()).toBe(t.planned);
     expect(await t.file()).toBe(t.before);
     expect(t.logs.length).toBeGreaterThan(0);
+  });
+
+  it("takes the look Claude picks, captions included, even without any animation", async () => {
+    const t = await setup([], SPOKEN, 26, "modern");
+    const edl = await t.run();
+    expect(edl.output.theme).toBe("modern@1");
+    expect(edl.captions[0]?.style).toBe("look-modern@1.0.0");
+    expect(t.create.mock.calls[0]?.[0].messages[0]?.content).toContain("editorial: story, interview");
+  });
+
+  it("a look forced with --look stays, whatever Claude picks", async () => {
+    const t = await setup([RING], SPOKEN, 26, "modern");
+    const forced = applyLooks(t.profile, await PresetRegistry.load(), "classic");
+    const edl = await t.run(forced);
+    expect(edl.output.theme).not.toBe("modern@1");
+    expect(edl.captions[0]?.style).not.toBe("look-modern@1.0.0");
   });
 
   it("no call with --no-motion, without a theme, or without speech", async () => {

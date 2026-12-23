@@ -455,6 +455,8 @@ export const StyleProfileSchema = z.object({
           auto: z.boolean().default(false),
           /** Theme preset (`presets/theme/`); without one, graphics keep their plain style. */
           theme: z.string().optional(),
+          /** The user asked for this look (`--look`): its captions win over the profile's style. */
+          themeChosen: z.boolean().optional(),
           /** Most graphics per minute of edit, counters, titles and « A vs B » included. */
           maxPerMin: z.number().positive().default(4),
           /** No two of them closer than this. */

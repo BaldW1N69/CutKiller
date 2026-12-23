@@ -33,5 +33,27 @@ export const ThemeParamsSchema = z.object({
   marker: z.boolean(),
   /** "lively" springs in, "calm" fades up, "still" is there at once. */
   pace: z.enum(["lively", "calm", "still"]),
+  /** Caption style (`presets/captions/`) that goes with the theme; without one, the profile's. */
+  captions: z.string().optional(),
 });
 export type ThemeParams = z.infer<typeof ThemeParamsSchema>;
+
+/**
+ * The looks: themes that bring their captions, one pair of fonts per video. A preset name is
+ * unique across kinds, and « clean » is already an image style: its theme is `clean-type`.
+ */
+export const FONT_LOOKS = [
+  { name: "editorial", theme: "editorial@1", for: "story, interview, travel, premium" },
+  { name: "modern", theme: "modern@1", for: "tech, business, energetic" },
+  { name: "classic", theme: "classic@1", for: "history, culture, long read" },
+  { name: "clean", theme: "clean-type@1", for: "product, tutorial" },
+] as const;
+
+export const isFontLook = (name: string): boolean => FONT_LOOKS.some((l) => l.name === name);
+
+/** The theme preset of a look. */
+export const fontLookTheme = (name: string): string | undefined =>
+  FONT_LOOKS.find((l) => l.name === name)?.theme;
+
+/** « - editorial: story, interview… », a line per look, for whoever chooses one. */
+export const fontLookLines = (): string[] => FONT_LOOKS.map((l) => `- ${l.name}: ${l.for}`);

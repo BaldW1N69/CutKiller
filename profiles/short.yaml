@@ -96,7 +96,7 @@ graphics:
     enabled: true
     maxPerMin: 3
   # Animations dessinées (listes, graphiques, citations…) et thème commun à tous les graphismes.
-  motion: { auto: true, theme: magazine@1, maxPerMin: 8, minSpacingS: 3 }
+  motion: { auto: true, theme: editorial@1, maxPerMin: 8, minSpacingS: 3 }
   # Typographie animée là où aucune image ne convient : par-dessus le plan s'il y a la place hors du
   # visage, sinon plein cadre ; jamais à côté de l'orateur en vertical.
   titles:

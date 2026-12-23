@@ -101,4 +101,4 @@ graphics:
     maxDurationS: 4.6
     maxPerMin: 4
   # Animations dessinées (listes, graphiques, citations…) et thème commun à tous les graphismes.
-  motion: { auto: true, theme: magazine@1, maxPerMin: 4, minSpacingS: 6 }
+  motion: { auto: true, theme: editorial@1, maxPerMin: 4, minSpacingS: 6 }

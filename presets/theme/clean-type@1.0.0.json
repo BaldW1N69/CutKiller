@@ -1,0 +1,29 @@
+{
+  "name": "clean-type",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Net : titres Geist ExtraBold serrés, sous-titres Geist Bold, jaune.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/geist/Geist-ExtraBold.ttf",
+      "family": "Geist",
+      "weight": 800,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/geist/Geist-Bold.ttf",
+      "family": "Geist",
+      "weight": 700,
+      "italic": false
+    },
+    "text": "#FFFFFF",
+    "accent": "#FFE14D",
+    "ink": "#111111",
+    "background": "#111111",
+    "tracking": -0.04,
+    "leading": 1,
+    "marker": false,
+    "pace": "lively",
+    "captions": "look-clean@1"
+  }
+}

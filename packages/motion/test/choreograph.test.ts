@@ -117,7 +117,7 @@ describe("animations off", () => {
     expect(run({ edl: on.edl, ctx: { ...on.ctx, noMotion: true } }).edl).toEqual(before);
     // And with them, the theme is written and its colours are used.
     const after = run(on).edl;
-    expect(after.output.theme).toBe("magazine@1");
+    expect(after.output.theme).toBe("editorial@1");
     expect(byModel(after.graphics, "checklist")).toBeDefined();
   });
 

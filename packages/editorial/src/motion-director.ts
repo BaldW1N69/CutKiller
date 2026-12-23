@@ -6,6 +6,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
   ChoiceContentSchema,
+  FONT_LOOKS,
+  fontLookLines,
+  isFontLook,
   type MotionBrief,
   type MotionChoice,
   MotionContentSchema,
@@ -23,12 +26,13 @@ const Content = z.discriminatedUnion("model", [
 ]);
 
 const Asked = z.object({
+  look: z.enum(FONT_LOOKS.map((l) => l.name)),
   choices: z.array(
     z.object({ content: Content, wordFrom: z.number().int(), wordTo: z.number().int(), note: z.string() }),
   ),
 });
 /** Each choice is read on its own: one bad choice never costs the others. */
-const Answer = z.object({ choices: z.array(z.unknown()) });
+const Answer = z.object({ choices: z.array(z.unknown()), look: z.unknown().optional() });
 
 /** Limits the API's structured output does not take (the catalogue says them in words). */
 const UNSUPPORTED = new Set([
@@ -77,6 +81,8 @@ function message(b: MotionBrief): string {
     .join("\n")
     .replace(/<(?=\/?video_data)/gi, "‹");
   return [
+    "## Looks (`look`: the fonts of the video, one, from its subject and mood)",
+    ...fontLookLines(),
     "## Limits",
     b.limits,
     "## Models (`content` of a choice; lengths in characters)",
@@ -93,7 +99,7 @@ function message(b: MotionBrief): string {
  */
 export async function claudeMotion(
   brief: MotionBrief,
-  o: { client?: ClaudeLike; log?: (m: string) => void } = {},
+  o: { client?: ClaudeLike; log?: (m: string) => void; onLook?: (name: string) => void } = {},
 ): Promise<MotionChoice[] | undefined> {
   const fallback = (en: string, fr: string): undefined => {
     o.log?.(tr(`[motion] ${en}; the rules alone choose`, `[motion] ${fr} ; les règles choisissent seules`));
@@ -117,6 +123,8 @@ export async function claudeMotion(
     const parsed = Answer.safeParse(JSON.parse(text));
     if (!parsed.success)
       return fallback("the answer did not match the schema", "la réponse ne suit pas le format");
+    const { look } = parsed.data;
+    if (typeof look === "string" && isFontLook(look)) o.onLook?.(look);
     const choices = parsed.data.choices.flatMap((input, i) => {
       const read = parseClaudeChoice(input);
       const why =
