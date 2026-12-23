@@ -4,7 +4,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
-import { captionsPass, toSrt } from "@cutkiller/captions";
+import { captionsPass, restyleCaptions, toSrt } from "@cutkiller/captions";
 import { colorPass } from "@cutkiller/color";
 import {
   type Analysis,
@@ -12,8 +12,11 @@ import {
   dominantLanguage,
   type Edl,
   edlDurationFrames,
+  FONT_LOOKS,
+  fontLookTheme,
   type Graphic,
   type Illustration,
+  isFontLook,
   lexicon,
   localizeProfile,
   type MotionBrief,
@@ -50,7 +53,7 @@ import {
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render, renderGraphicLayers } from "@cutkiller/render";
-import { listProfiles, loadProfile, PresetRegistry } from "@cutkiller/style";
+import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkiller/style";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
 
@@ -571,6 +574,8 @@ export async function applyMotion(
   edlPath: string,
   profile: StyleProfile | undefined,
   choices: readonly MotionChoice[],
+  /** One of the `FONT_LOOKS` for the whole edit: captions, titles and animations. */
+  look?: string,
 ): Promise<{
   edl: Edl;
   placed: number;
@@ -578,7 +583,18 @@ export async function applyMotion(
   /** Sounds already in the edit were replaced. */
   soundsReplaced: boolean;
 }> {
-  const { edl: before, ctx } = await forMotion(edlPath, profile);
+  if (look !== undefined && !isFontLook(look)) {
+    const names = FONT_LOOKS.map((l) => l.name).join(", ");
+    throw new Error(tr(`unknown look « ${look} »: ${names}`, `look inconnu « ${look} » : ${names}`));
+  }
+  const planned = await forMotion(edlPath, profile);
+  const ctx = look ? { ...planned.ctx, profile: withFontLook(planned.ctx.profile, look) } : planned.ctx;
+  let before = planned.edl;
+  if (look && !ctx.noMotion && ctx.presets) {
+    const theme = fontLookTheme(look) as string;
+    before = { ...before, output: { ...before.output, theme } };
+    before = restyleCaptions(before, ctx.presets, ctx.analysis.transcripts, theme);
+  }
   const theme = ctx.profile.graphics.motion.theme;
   if (!theme || ctx.noMotion) {
     const reason = theme
@@ -661,6 +677,7 @@ export async function directMotion(
   // No words, nothing to illustrate.
   if (!theme || process.env.CUTKILLER_NO_MOTION === "1" || planned.captions.length === 0) return planned;
   const rules = await readFile(edlPath, "utf8");
+  let look: string | undefined;
   try {
     const brief = await motionBrief(edlPath, profile);
     if (/^\[Cut here:/m.test(brief.words))
@@ -670,12 +687,29 @@ export async function directMotion(
           "[motion] montage long : Claude n'en lit que les premiers mots",
         ),
       );
-    const choices = await claudeMotion({ ...brief, catalogue: catalogue({ files: false }) }, { ...o, log });
+    const choices = await claudeMotion(
+      { ...brief, catalogue: catalogue({ files: false }) },
+      {
+        ...o,
+        log,
+        onLook: (name) => {
+          // Not over the user's own.
+          if (!profile.graphics.motion.themeChosen && fontLookTheme(name) !== theme) look = name;
+        },
+      },
+    );
     if (!choices) return planned;
-    const result = choices.length > 0 ? await applyMotion(edlPath, profile, choices) : undefined;
+    let result = choices.length > 0 || look ? await applyMotion(edlPath, profile, choices, look) : undefined;
     for (const r of result?.refused ?? []) {
       const model = choices[r.index]?.content.model;
       log(tr(`[motion] ${model} refused: ${r.reason}`, `[motion] ${model} refusé : ${r.reason}`));
+    }
+    if (look && (!result || result.placed === 0)) {
+      // Its look holds all the same.
+      await writeFile(edlPath, rules);
+      result = await applyMotion(edlPath, profile, [], look);
+      log(tr(`[motion] look chosen by Claude: ${look}`, `[motion] look choisi par Claude : ${look}`));
+      return result.edl;
     }
     if (!result || result.placed === 0) {
       // Placing none still goes over the edit again.

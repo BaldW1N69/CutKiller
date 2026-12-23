@@ -121,8 +121,8 @@ describe("graphics.motion of the profiles", () => {
         (await listProfiles()).map(async (id) => [id, (await loadProfile(id)).graphics.motion] as const),
       ),
     );
-    expect(motion.short).toEqual({ auto: true, theme: "magazine@1", maxPerMin: 8, minSpacingS: 3 });
-    expect(motion.long).toEqual({ auto: true, theme: "magazine@1", maxPerMin: 4, minSpacingS: 6 });
+    expect(motion.short).toEqual({ auto: true, theme: "editorial@1", maxPerMin: 8, minSpacingS: 3 });
+    expect(motion.long).toEqual({ auto: true, theme: "editorial@1", maxPerMin: 4, minSpacingS: 6 });
     expect(motion.tutorial).toMatchObject({ auto: false, theme: "minimal@1" });
     expect(motion.cinematic).toMatchObject({ auto: false, theme: "cinema@1" });
     expect(motion["cinematic-short"]).toMatchObject({ auto: false, theme: "cinema@1" });

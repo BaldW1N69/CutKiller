@@ -8,7 +8,7 @@ export {
   type Rect,
   safeRect,
 } from "./layout";
-export { captionsPass } from "./pass";
+export { captionsPass, restyleCaptions } from "./pass";
 export { toSrt } from "./srt";
 export {
   type CaptionStyle,

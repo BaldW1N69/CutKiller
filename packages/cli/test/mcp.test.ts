@@ -203,13 +203,34 @@ describe("Claude chooses the animations", () => {
     expect(text).toMatch(/2 .*3/);
     expect(text).toMatch(/choices\[1\] \(number\): non dit : « 900 »/);
     const edl = await read();
-    expect(edl.output.theme).toBe("magazine@1");
+    expect(edl.output.theme).toBe("editorial@1");
     expect(edl.graphics.map((g) => [g.id, g.type === "motion" && g.content.model])).toEqual([
       ["claude-001", "ring"],
       ["claude-002", "checklist"],
     ]);
     const synced = edl.audio.flatMap((t) => t.clips.map((c) => c.syncTo));
     expect(synced).toEqual(expect.arrayContaining(["graphic:claude-001", "graphic:claude-002"]));
+  });
+
+  it("motion_brief offers the four looks, and place_motion re-styles the edit in the one asked for", async () => {
+    const { edlPath, read } = await planned();
+    const brief = await call("motion_brief", { edlPath });
+    for (const name of ["editorial", "modern", "classic", "clean"]) expect(brief).toContain(`- ${name}: `);
+    expect(brief).toMatch(/history, culture, long read/);
+    await call("place_motion", { edlPath, choices: [RING], look: "classic" });
+    const edl = await read();
+    expect(edl.output.theme).toBe("classic@1");
+    expect(new Set(edl.captions.map((c) => c.style))).toEqual(new Set(["look-classic@1.0.0"]));
+    expect(edl.captions[0]?.words[0]?.text).toBe("On");
+    expect(ids(edl)).toEqual(["claude-001"]);
+    // Without `look`, the edit keeps its own.
+    await call("place_motion", { edlPath, choices: [RING] });
+    expect((await read()).output.theme).toBe("classic@1");
+    const before = await read();
+    expect(await call("place_motion", { edlPath, choices: [RING], look: "gothic" })).toMatch(
+      /gothic.*editorial, modern, classic, clean/s,
+    );
+    expect(await read()).toEqual(before);
   });
 
   it("place_motion says how long a Lottie file lasts, placed or refused", async () => {

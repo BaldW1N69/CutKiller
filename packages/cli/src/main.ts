@@ -3,7 +3,7 @@ import "@cutkiller/render/preload";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname as dirOf, join, resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
-import { edlJsonSchema, profileJsonSchema, tr } from "@cutkiller/core";
+import { edlJsonSchema, fontLookLines, profileJsonSchema, tr } from "@cutkiller/core";
 import { ffmpegVersion, probeSource } from "@cutkiller/media";
 import {
   captionLabels,
@@ -15,7 +15,7 @@ import {
   RULES,
   reportJsonSchema,
 } from "@cutkiller/qa";
-import { listLooks, loadProfile, PresetRegistry, withLook } from "@cutkiller/style";
+import { applyLooks, listLooks, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { calibrate, calibrationMarkdown } from "./calibrate";
 import { doctor, doctorReport } from "./doctor";
 import { loadUserEnv } from "./env";
@@ -51,7 +51,7 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue).
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
---look  : style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
+--look  : polices (editorial, modern, classic, clean) et/ou style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
           teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
@@ -96,7 +96,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --music : "<query>" adds free music found on Openverse (CC0 / CC BY), credit in credits.txt.
 --draft : fast encode (veryfast preset) to iterate.
 --fast  : no speech or beat analysis (raw assembly).
---look  : image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
+--look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
@@ -168,7 +168,7 @@ async function main(argv: string[]): Promise<void> {
       against: { type: "string" },
       truth: { type: "string" },
       broll: { type: "string", multiple: true },
-      look: { type: "string" },
+      look: { type: "string", multiple: true },
       lang: { type: "string" },
       music: { type: "string" },
       count: { type: "string" },
@@ -180,12 +180,13 @@ async function main(argv: string[]): Promise<void> {
       "broll-search": { type: "string" },
     },
   });
-  /** The profile named by -p, with the image style of --look if any. */
+  /** The profile named by -p, with the looks of --look if any. */
   const profileOf = async () => {
     const profile = await loadProfile(need(values.profile, "profile"));
-    return values.look ? withLook(profile, await PresetRegistry.load(), values.look) : profile;
+    return values.look ? applyLooks(profile, await PresetRegistry.load(), values.look) : profile;
   };
-  if (values.look === "list" || command === "looks") {
+  if (values.look?.includes("list") || command === "looks") {
+    console.log(`${fontLookLines().join("\n")}\n`);
     for (const l of listLooks(await PresetRegistry.load()))
       console.log(`${l.ref.padEnd(16)} ${l.description}`);
     return;

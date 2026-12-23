@@ -3,6 +3,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  FONT_LOOKS,
+  fontLookTheme,
+  isFontLook,
   type StyleProfile,
   StyleProfileSchema,
   type ThemeParams,
@@ -189,6 +192,41 @@ export function withLook(profile: StyleProfile, registry: PresetRegistry, ref: s
     ...profile,
     color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}` },
     texture: { ...profile.texture, ...texture },
+  };
+}
+
+/**
+ * The profile with what `--look` names, several separated by commas: a pair of fonts
+ * (`FONT_LOOKS`), an image style (`presets/look/`), or both when a name is both.
+ */
+export function applyLooks(
+  profile: StyleProfile,
+  registry: PresetRegistry,
+  names: string | readonly string[],
+): StyleProfile {
+  const images = listLooks(registry).map((l) => l.ref.replace(/@.*/, ""));
+  let out = profile;
+  for (const ref of [names].flat().flatMap((n) => n.split(","))) {
+    const name = ref.trim().replace(/@.*/, "");
+    if (!isFontLook(name) && !images.includes(name))
+      throw new Error(
+        tr(
+          `unknown look « ${name} ». Fonts: ${FONT_LOOKS.map((l) => l.name).join(", ")}. Image: ${images.join(", ")}`,
+          `look inconnu « ${name} ». Polices : ${FONT_LOOKS.map((l) => l.name).join(", ")}. Image : ${images.join(", ")}`,
+        ),
+      );
+    if (images.includes(name)) out = withLook(out, registry, ref.trim());
+    if (isFontLook(name)) out = withFontLook(out, name);
+  }
+  return out;
+}
+
+/** The profile in one of the `FONT_LOOKS`, asked for by name. */
+export function withFontLook(profile: StyleProfile, name: string): StyleProfile {
+  const g = profile.graphics;
+  return {
+    ...profile,
+    graphics: { ...g, motion: { ...g.motion, theme: fontLookTheme(name) as string, themeChosen: true } },
   };
 }
 

@@ -519,3 +519,56 @@ describe("validation EDL", () => {
     expect(codes).toContain("captions.word-range");
   });
 });
+
+describe("the caption style of a look", () => {
+  /** Two words on one clip, in an edit of this theme. */
+  const run = (theme: string | undefined, profile = short) => {
+    const edl = edlOf({
+      version: "1.6.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        video: { bitrateMbps: 16 },
+        audio: {},
+        ...(theme ? { theme } : {}),
+      },
+      sources: { s: { path: "s.mp4", durationS: 4, hasAudio: true, width: 1080, height: 1920 } },
+      video: [
+        {
+          id: "main",
+          clips: [{ id: "c1", source: "s", in: 0, out: 4, at: 0, why: { kind: "cut", wordIds: [0, 1] } }],
+        },
+      ],
+    });
+    const words: Word[] = [
+      { text: "Bonjour", start: 0.5, end: 0.9, timing: "forced" },
+      { text: "Paris", start: 1, end: 1.4, timing: "forced" },
+    ];
+    const analysis = {
+      sources: {},
+      transcripts: { s: { language: "fr", durationS: 4, words } },
+    } as unknown as Analysis;
+    const out = captionsPass.run(edl, { analysis, profile, presets: registry }).edl.captions;
+    return [out[0]?.style, out[0]?.words[0]?.text];
+  };
+  const own = (style: string) => ({ ...short, captions: { ...short.captions, style } });
+
+  it("the theme of the edit decides it; without one, the profile as before", () => {
+    expect(run("editorial@1")).toEqual(["look-editorial@1.0.0", "Bonjour"]);
+    expect(run("modern@1")[0]).toBe("look-modern@1.0.0");
+    expect(run(undefined)).toEqual(["karaoke-pop@1.0.0", "BONJOUR"]);
+    expect(run("magazine@1")[0]).toBe("karaoke-pop@1.0.0");
+  });
+
+  it("a style of the user's own stays, unless they asked for the look", () => {
+    const mine = own("cinema-caption@1");
+    expect(run("editorial@1", mine)[0]).toBe("cinema-caption@1.0.0");
+    const chosen = {
+      ...mine,
+      graphics: { ...mine.graphics, motion: { ...mine.graphics.motion, themeChosen: true } },
+    };
+    expect(run("classic@1", chosen)[0]).toBe("look-classic@1.0.0");
+  });
+});
