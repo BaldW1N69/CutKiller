@@ -194,6 +194,12 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/montage:
+    dependencies:
+      '@cutkiller/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/motion:
     dependencies:
       '@cutkiller/core':
