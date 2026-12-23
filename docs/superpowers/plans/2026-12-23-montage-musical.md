@@ -14,6 +14,10 @@
 
 **Départ :** après la fin du chantier 1 (motion design). Ses noms et fichiers sont supposés en place (`headline`, `freeBox`, EDL 1.6).
 
+> **Exécution économe (demandée par l'utilisateur le 2026-12-23)** : un seul agent à la fois, neuf à chaque tâche, consigne d'une page ;
+> une relecture et un tour de correction par tâche, le reste noté pour plus tard ; un rendu montré à l'utilisateur toutes les 2 à 3 tâches ;
+> une seule relecture d'ensemble à la fin.
+
 ## En bref (pour l'utilisateur)
 
 1. **Tâches 1 et 2 :** lire la musique, choisir le bon extrait.
