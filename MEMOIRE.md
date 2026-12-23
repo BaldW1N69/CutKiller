@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-22.
+> Dernière mise à jour : 2026-12-23.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -188,7 +188,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > le 2026-12-23**, juste après le motion design ; les autres suivent dans l'ordre ci-dessus. Approche « recettes musicales » choisie par lui ;
 > design **validé par lui le 2026-12-23** : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Plan en 13 tâches, **validé par lui le 2026-12-23**, par sous-agents :
 > `docs/superpowers/plans/2026-12-23-montage-musical.md`. **À faire maintenant, sans nouvelle question** ;
-> première mosaïque réelle à lui envoyer à la fin de la tâche 4, 3 montages d'essai à la fin.
+> **Tâches 1 à 8 faites le 2026-12-23** (`packages/montage` : parties du morceau, meilleurs moments, déroulé, montage). Mosaïque puis deux premiers montages
+> complets envoyés (20 s, 16:9 et 9:16, plans NASA), son avis attendu. Reste : 9 sons et teinte commune, 10 commande `montage`, 11 conversation,
+> 12 contrôles, 13 export et 3 montages d'essai à comparer.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
 > avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.
