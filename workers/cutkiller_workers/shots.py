@@ -66,6 +66,28 @@ def _layout(thumb: np.ndarray) -> np.ndarray:
     return (thumb - thumb.mean()) / (thumb.std() + 4)
 
 
+def _middle(weights: np.ndarray) -> float:
+    """Where half of the weight lies on each side, 0 to 1."""
+    total = np.cumsum(weights)
+    return float((np.searchsorted(total, total[-1] / 2) + 0.5) / len(weights)) if total[-1] > 0 else 0.5
+
+
+def _focus(frame: np.ndarray, gray: np.ndarray, prior: np.ndarray) -> tuple[float, float]:
+    """What catches the eye when no face does: a detailed spot of unusual colour.
+
+    A rocket on a plain sky, the sun behind a tower. `prior` favours the centre and
+    leaves out the edges, where files often carry a black line.
+    """
+    import cv2
+
+    lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB).astype(np.float32)
+    unusual = ((cv2.GaussianBlur(lab, (0, 0), 3) - lab.mean((0, 1))) ** 2).sum(2)
+    soft = cv2.GaussianBlur(gray.astype(np.float32), (0, 0), 1)
+    edges = np.hypot(cv2.Sobel(soft, cv2.CV_32F, 1, 0), cv2.Sobel(soft, cv2.CV_32F, 0, 1))
+    weight = (unusual * cv2.GaussianBlur(edges, (0, 0), 6)) ** 1.5 * prior
+    return _middle(weight.sum(0)), _middle(weight.sum(1))
+
+
 def shots(request: dict[str, Any]) -> dict[str, Any]:
     import cv2
 
@@ -73,6 +95,8 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
     sw, sh = _probe_size(path)
     w, h = WIDTH, max(2, round(WIDTH * sh / sw / 2) * 2)
     window = cv2.createHanningWindow((w, h), cv2.CV_32F)
+    prior = np.sqrt(np.outer(np.hanning(h), np.hanning(w)))
+    prior[: h // 25] = prior[-(h // 25) :] = 0
 
     def apart(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndarray]) -> bool:
         """Two pictures too different to belong to one shot."""
@@ -84,6 +108,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
 
     sharp: list[float] = []
     luma: list[float] = []
+    focus: list[tuple[float, float]] = []
     speed: list[tuple[float, float]] = []  # frame widths per second
     recent: list[tuple[np.ndarray, np.ndarray]] = []  # the last four pictures
     cuts: list[int] = []
@@ -91,6 +116,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         sharp.append(float(cv2.Laplacian(gray, cv2.CV_32F).var()))
         luma.append(float(gray.mean()) / 255)
+        focus.append(_focus(frame, gray, prior))
         picture = (gray.astype(np.float32), _thumbnail(frame))
         if recent:
             (dx, dy), match = cv2.phaseCorrelate(recent[-1][0], picture[0], window)
@@ -124,6 +150,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
                     "sharp": round(sharp[start + i] / typical, 3),
                     "luma": round(luma[start + i], 3),
                     "motion": round(float(np.hypot(*v[i])), 4),
+                    "focus": [round(focus[start + i][0], 3), round(focus[start + i][1], 3)],
                     "shake": round(float(np.sqrt(near.var(axis=0).sum())), 4),
                 }
             )

@@ -107,3 +107,16 @@ def test_a_photo_and_a_very_short_file(tmp_path):
     short = shots({"path": write(tmp_path / "short.mp4", [view(scene(8))] * 9)})
     assert len(short["samples"]) in (2, 3)
     assert short["cuts"] == []
+
+
+def test_the_eye_goes_to_the_odd_spot_not_to_the_centre(tmp_path):
+    import cv2
+
+    sky = np.full((H, W, 3), (150, 120, 90), np.uint8)
+    cv2.rectangle(sky, (70, 60), (86, 120), (40, 140, 255), -1)
+    r = shots({"path": write(tmp_path / "rocket.mp4", [sky] * 12)})
+    x, y = r["samples"][1]["focus"]
+    assert x == pytest.approx(78 / W, abs=0.05)
+    assert y == pytest.approx(0.5, abs=0.1)
+    plain = shots({"path": write(tmp_path / "plain.mp4", [np.full_like(sky, 90)] * 12)})
+    assert plain["samples"][1]["focus"] == [pytest.approx(0.5, abs=0.02)] * 2

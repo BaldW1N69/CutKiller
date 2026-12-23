@@ -120,9 +120,17 @@ export interface ShotQuality {
   fps: number;
   /**
    * `sharp`: detail against the median of its shot (1 = typical); `luma` 0–1; `motion`: camera
-   * move and `shake`: its jolts over one second, both in frame widths per second.
+   * move and `shake`: its jolts over one second, both in frame widths per second;
+   * `focus`: what catches the eye apart from faces (fractions of the frame).
    */
-  samples: { t: number; sharp: number; luma: number; motion: number; shake: number }[];
+  samples: {
+    t: number;
+    sharp: number;
+    luma: number;
+    motion: number;
+    shake: number;
+    focus: [number, number];
+  }[];
   /** Cuts already in the file, seconds. */
   cuts: number[];
 }
