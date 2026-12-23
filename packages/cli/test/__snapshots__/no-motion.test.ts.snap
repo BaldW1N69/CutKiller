@@ -4116,7 +4116,7 @@ exports[`an edit without animations > short: the same as before, with --no-motio
    },
    "placement": {
     "anchor": "center",
-    "y": 0.66
+    "y": 0.715
    }
   },
   "audio": {
