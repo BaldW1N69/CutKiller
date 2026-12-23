@@ -71,5 +71,5 @@ it("montage musical : un souffle par recouvrement et au temps fort, rien sur les
     analysis: { sources: {}, beats: { song: grid } } as never,
   });
   const gains = heard.edl.audio.flatMap((t) => t.clips.filter((c) => c.asset).map((c) => c.gainDb));
-  expect(gains).toEqual([-8, 7].map((g) => profile.audio.sfx.gainDb + g));
+  expect(gains).toEqual([-8, 5].map((g) => profile.audio.sfx.gainDb + g));
 });

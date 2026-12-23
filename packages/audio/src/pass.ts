@@ -75,7 +75,7 @@ const MONTAGE_AIRS = ["air-short@1", "air-reverse@1", "air-quick@1"];
  * A breath at the usual level is as loud as a song at this one (dB); it follows the song from there,
  * within limits: a fixed level was lost under a guitar and stood out of the strings.
  */
-const MONTAGE_AIR = { songDb: -20.5, min: -8, max: 8 };
+const MONTAGE_AIR = { songDb: -20.5, min: -8, max: 5 };
 
 /** What slides over the picture, and the hit of the song: one breath each, landing on the beat. */
 function montageEvents(edl: Edl, refs: readonly string[]): SoundEvent[] {

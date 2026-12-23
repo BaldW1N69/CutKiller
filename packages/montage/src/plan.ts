@@ -470,7 +470,7 @@ function cast(
         shot.in >= m.in - 1e-3 &&
         shot.in + s.run + more <= m.out + 1e-3 &&
         !steps.some((t) =>
-          t.shots.some(
+          [...t.shots, ...(t.under ? [t.under] : [])].some(
             (u) =>
               u !== shot &&
               u.source === shot.source &&
@@ -483,7 +483,14 @@ function cast(
     const step = steps[i] as Step;
     const before = steps[i - 1];
     const shot = before?.shots.at(-1);
-    if (before?.recipe === "freeze" || (shot && lasts(shot, slots[i - 1]?.at(-1) as Slot, more))) continue;
+    if (before?.recipe === "freeze") continue;
+    const last = slots[i - 1]?.at(-1) as Slot;
+    if (shot && lasts(shot, last, more)) {
+      // What goes on behind is no longer free for another mosaic.
+      const until = shot.in + last.run + more;
+      pool = pool.filter((m) => m.source !== shot.source || m.out <= shot.in || m.in >= until);
+      continue;
+    }
     const slot = { lead: 0, run: more, aspect: full };
     const m = best(pool, slot, (x) => x.score);
     if (!m) return undefined;

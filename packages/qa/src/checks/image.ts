@@ -129,13 +129,23 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
   );
 }
 
-/** Timeline windows [start, end) of the dip-to-black and negative flash transitions. */
-function darkWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
-  return resolveTransitions(edl, registry).flatMap((t) =>
+/** Timeline windows [start, end) of the dip-to-black and negative flash transitions, and of a fade to black. */
+export function darkWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
+  const main = new Set(edl.video[0]?.clips.map((c) => `${c.id}.opacity`));
+  const fades = edl.keyframes
+    .filter((k) => main.has(k.target))
+    .flatMap(({ keys }) =>
+      keys.slice(1).flatMap((key, i): [number, number][] => {
+        const before = keys[i] as (typeof keys)[number];
+        return (key.value === 0) !== (before.value === 0) ? [[before.frame, key.frame + 1]] : [];
+      }),
+    );
+  const passages = resolveTransitions(edl, registry).flatMap((t) =>
     t.params.type === "invert" || (t.params.type === "dissolve" && t.params.via === "black")
       ? [t.window]
       : [],
   );
+  return [...passages, ...fades];
 }
 
 /** Luma MAD under which two consecutive frames count as the same picture. */

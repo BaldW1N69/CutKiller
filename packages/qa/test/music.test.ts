@@ -15,6 +15,7 @@ import {
   RULES,
   SPEECH_RULES,
 } from "../src";
+import { darkWindows } from "../src/checks/image";
 
 let base: Omit<PassContext, "analysis">;
 beforeAll(async () => {
@@ -165,5 +166,18 @@ describe("règles du montage musical", () => {
         RULES.some((r) => r.id === id),
         id,
       ).toBe(true);
+  });
+
+  it("le fondu au noir de fin est voulu", () => {
+    const fading = sheetOf([
+      [16, "medium"],
+      [8, "calm", "down"],
+    ]);
+    const made = edit(fading, shots(32));
+    if (!made) throw new Error("aucun montage");
+    const last = made.edl.video[0]?.clips.at(-1);
+    const end = last ? clipEnd(last, made.edl.output.fps) : 0;
+    const windows = darkWindows(made.edl, base.presets as PresetRegistry);
+    expect(windows.some(([a, b]) => a < end - 10 && b >= end)).toBe(true);
   });
 });

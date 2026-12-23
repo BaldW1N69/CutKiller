@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkStoryboard, frameOf, placements, planStoryboard, type Storyboard } from "../src";
+import {
+  checkStoryboard,
+  frameOf,
+  type PlanOptions,
+  placements,
+  planStoryboard,
+  type Storyboard,
+} from "../src";
 import { options, plan, randomCases, sheetOf, shots } from "./helpers";
 
 const recipes = (b: Storyboard) => b.steps.map((s) => s.recipe);
@@ -101,10 +108,16 @@ describe("planStoryboard", () => {
     expect(new Set([one, ...variants]).size).toBe(4);
   });
 
-  it("300 morceaux et lots de plans au hasard : aucun trou, aucune répétition, aucune image manquante", () => {
+  /** Faces do not hold in every cell. */
+  const picky: PlanOptions["frame"] = (m, aspect) =>
+    (m.order * 7 + Math.round(aspect * 10)) % 5 === 0
+      ? undefined
+      : { axis: "x", centre: 0.5, fill: (m.order % 4) / 8 };
+
+  it("1400 morceaux et lots de plans au hasard : aucun trou, aucune répétition, aucune image manquante", () => {
     let none = 0;
-    for (const [n, { sheet, moments, analysis, where, wide }] of randomCases(300).entries()) {
-      const made = planStoryboard(options(sheet, moments, { wide, variant: n % 3 }));
+    for (const [n, { sheet, moments, analysis, where, wide }] of randomCases(1400).entries()) {
+      const made = planStoryboard(options(sheet, moments, { wide, variant: n % 3, frame: picky }));
       if (!made) {
         none++;
         continue;

@@ -25,7 +25,11 @@ export function sheetOf(
   };
 }
 
-export function shots(count: number, lengthS = 6): { moments: Moment[]; analysis: Analysis } {
+export function shots(
+  count: number,
+  lengthS: number | (() => number) = 6,
+): { moments: Moment[]; analysis: Analysis } {
+  const lengths = Array.from({ length: count }, () => (typeof lengthS === "number" ? lengthS : lengthS()));
   const moments = Array.from(
     { length: count },
     (_, i): Moment => ({
@@ -33,7 +37,7 @@ export function shots(count: number, lengthS = 6): { moments: Moment[]; analysis
       source: `p${i}`,
       still: false,
       in: 0.3,
-      out: 0.3 + lengthS,
+      out: 0.3 + (lengths[i] as number),
       score: 1 + ((i * 7) % 5) / 10,
       motion: ((i * 3) % 4) / 10,
       luma: 0.3 + ((i * 5) % 4) / 10,
@@ -47,7 +51,7 @@ export function shots(count: number, lengthS = 6): { moments: Moment[]; analysis
       m.source,
       {
         path: `${m.source}.mp4`,
-        durationS: lengthS + 0.6,
+        durationS: m.out + 0.3,
         hasVideo: true,
         hasAudio: false,
         width: 1920,
@@ -91,8 +95,25 @@ export function randomCases(count: number) {
       total += length;
     }
     const sheet = { ...sheetOf(parts, beatS, rand() < 0.2), drive: rand() };
-    const lot = shots(1 + Math.floor(rand() * 45), 1 + rand() * 8);
+    const lot = lotOf(rand);
     const where = `cas ${n} (${sheet.drive.toFixed(2)}) : ${JSON.stringify(parts)} ${beatS} ${lot.moments.length}`;
     return { ...lot, sheet, where, wide: rand() < 0.5 };
   });
+}
+
+/** Many short shots or a few long ones; some files hold several, as real rushes do. */
+function lotOf(rand: () => number) {
+  const few = rand() < 0.5;
+  const length = few ? 6 + rand() * 14 : 1 + rand() * 11;
+  const lot = shots(1 + Math.floor(rand() * (few ? 20 : 45)), () => length * (0.4 + rand() * 0.6));
+  const { sources } = lot.analysis;
+  lot.moments.forEach((m, i) => {
+    const before = lot.moments[i - 1];
+    const file = before && sources[before.source];
+    if (!before || !file || rand() < 0.6) return;
+    const shift = before.out - m.in;
+    Object.assign(m, { source: before.source, in: before.out, out: m.out + shift });
+    file.durationS = m.out + 0.3;
+  });
+  return lot;
 }
