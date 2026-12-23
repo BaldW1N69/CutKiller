@@ -11,10 +11,12 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 5. Modèle le moins coûteux par défaut, le plus capable seulement pour un vrai jugement.
 6. Vérifier la branche principale au début de chaque journée : d'autres sessions y fusionnent.
 7. Une nouvelle règle automatique ne doit jamais faire moins bien que l'ancienne version sur la même vidéo : rejouer le placement (1 s) avant de rendre.
+8. Quand l'utilisateur envoie une banque ou des modèles, tout analyser, même ce qui semble hors sujet, puis proposer un choix à voir ou à écouter.
 
 ## Bilans (le plus récent en haut)
 
 | Date | Réalisation | Conforme à la demande ? | Mieux ou plus vite | Avec moins | Structure retenue |
 |---|---|---|---|---|---|
+| 2026-12-23 | Bruitages : moments forts, vrais sons, dossier personnel | En partie : 15 sons ramenés à 6, tous calés ; jugement à l'oreille de l'utilisateur attendu. Première sélection trop étroite : une soixantaine de ses fichiers mesurés d'après leur nom, il voulait tout passer au crible | Mesurer toute la banque d'un coup (602 sons en 1 min) avant de trier ; mesurer aussi le volume contre la voix : c'était un vrai défaut, invisible dans la note | Ne refaire que le son d'un montage : 13 s contre 4 min de rendu | Règle 8 |
 | 2026-12-23 | Motion design, fin : avant/après du Short Hurley | Oui, « Après est mieux » dit l'utilisateur, avec les animations choisies par Claude. Le mode automatique, lui, faisait moins bien que l'ancienne version ; corrigé avant de finir | Comparer à l'ancienne version sur la même vidéo dès qu'une règle de placement change : deux règles justes sur le papier avaient supprimé un titre | Rejouer le placement sur un montage enregistré prend 1 s, contre 5 min pour un rendu complet : chercher ainsi, ne rendre qu'une fois à la fin | Règle 7 |
 | 2026-12-23 | Motion design, étape intermédiaire (11 tâches sur 12) | En partie : tout fonctionne, mais aucune vidéo finie n'a été montrée ; le premier vrai rendu a révélé en fin de parcours un écran vide et des textes trop petits, que 1 119 tests ne voyaient pas | Rendre le Short Hurley dès les premiers dessins | 4 agents gardés trop longtemps ont pris environ 36 % de la consommation, 25 relectures 16 % | Règles 1 à 6 |

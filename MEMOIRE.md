@@ -42,7 +42,7 @@ Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/B
 Sous Linux sans écran : `xvfb-run -a` (sinon repli en fondu enchaîné, signalé). `gl` doit être chargé avant `canvas` (`render/preload`).
 Docker : affichage lancé par `docker/with-display.sh` (**jamais `xvfb-run` en PID 1 : il bloque**). Sources GLSL passées en ASCII.
 Graphismes : dessin Cairo `packages/render/src/graphics.ts` (sous les sous-titres, dans le flou de mouvement), passe `graphics`
-`packages/motion/src/graphics.ts` (après `captions`, SFX `audio.sfx.graphic` à l'atterrissage du compteur, `audio.sfx.image` à l'entrée d'une image).
+`packages/motion/src/graphics.ts` (après `captions`, SFX aux moments forts, `docs/SONS.md` ; `audio.sfx.graphic` à l'atterrissage du compteur, `audio.sfx.image` à l'entrée d'une image).
 Images : mots-clés `packages/editorial/src/keywords.ts`, recherche/téléchargement `packages/cli/src/illustrate.ts` et `footage.ts` (vidéos ; avant les passes, `PassContext.illustrations`),
 placement `placeImages` (motion), dessin `image` (render). QA éditoriale : `packages/qa/src/checks/editorial.ts`. Fin des Shorts : `payoffScore` + `metaTalk` du lexique (en, fr).
 Français : mots-clés traduits en anglais sur la machine (tâche worker `translate`, opus-mt-fr-en, ~300 Mo au 1er usage). Images déjà trouvées reprises (`illustrations/found.json`, à supprimer pour chercher de nouveau).
@@ -171,6 +171,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 >   qu'il peut imposer ; bruitages aux **moments forts seulement** (5 ou 6 pour 40 s) ; sons libres **et** les siens ; lui faire écouter avant d'adopter.
 > - Sa banque : 4 archives (« Ultimate », « Random », « My favorite », voix d'anime ; 1 607 fichiers), sans licence, avec des sons Epidemic Sound,
 >   Zapsplat et Mixkit, des extraits d'anime et des chansons. **Jamais dans le dépôt** ; lues dans la session cloud, à garder sur son PC.
+> - **Bruitages FAITS le 2026-12-23** (`docs/SONS.md`) : `audio.sfx.maxPerMin` + `minSpacingS` (6 sons au lieu de 15 sur Hurley), 12 vrais sons CC0,
+>   dossier personnel `%APPDATA%\cutkiller\sons\{passage,titre,detail,montee,chute}`, volume qui suit la voix. Il a demandé de **tout passer au crible,
+>   même le hors sujet** (sabres, voix, ambiances : « des choses qui nous différencient ») : écoutes 1 à 71 envoyées, puis trois versions du Short
+>   (anciens sons, libres, les siens). « Choisis pour moi » : sons libres par défaut. Son verdict à l'oreille est attendu.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
@@ -196,7 +200,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 3. **Bandes noires des sources** : `cropdetect` à l'analyse (Hurley : 6 px en haut) puis `crop` en tête de `decoderChain` (render/video.ts).
    « you know » en milieu de phrase encore gardés (8 dans l'entraînement n°1).
 4. **Graphismes, suite** : placement qui évite le visage, mots-clés en `pop`, CTA de fin, nombres en toutes lettres, barre de progression.
-5. **SFX enregistrés** (Freesound) à la place des SFX synthétisés, calés sur chaque animation.
+5. ~~SFX enregistrés à la place des SFX synthétisés~~ : fait le 2026-12-23.
 6. **Courbe de tension** avant le montage (accroche, relances 3–5 s, fausse résolution, payoff) ; zooms motivés seulement (`emphasis.ts`).
 7. **Qualité de sortie** : source ≥ 1080p (Hurley = 720p agrandi ×2,7), agrandissement IA en option.
 8. **Leçons des 3 références du 2026-12-12** (§ 3), par impact : (a) cold open et (b) écran « A vs B » **faits** (PR #15) ;

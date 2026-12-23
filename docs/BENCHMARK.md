@@ -112,3 +112,18 @@ The second batch (pt … el) found six engine bugs, each fixed with a test and r
 - **Last caption on screen 17 frames**, cut by the end of the edit (pt): it now joins the previous screen.
 
 Left as measured: Russian « ее » and Japanese « の » are placed on the rush with confidence 0.999, but the quality check re-aligns them on the render with confidence 0.5, 5.1 and 3.4 frames later, on an ambiguous boundary (« забыть ее »). Finnish p95 is 1.8 frames (limit 1), max 2.55. These are measurement limits of short words on the render more than wrong captions; no threshold was tuned to pass them.
+
+## Motion design and sounds on the Hurley Short (2026-12-23)
+
+Same 42.5 s Short, 4 cores. "Automatic" places the animations by rule, "Claude" had them chosen in conversation.
+
+| | Before | Claude's choice | Automatic |
+|---|---|---|---|
+| Quality score | 97.6 | 98.3 | 98.8 |
+| Editorial score | 99.4 | 98.6 | 99.4 |
+| Longest stretch without an event | 5.3 s | 6.5 s | 5.3 s |
+| Render | 139 s | 129 s | 128 s |
+
+The user preferred Claude's choice, which does not have the best score: the score does not judge taste.
+
+Sound effects on the same edit: 12 (automatic) to 15 (Claude) before, **6** now (`maxPerMin` 8, 4 s apart). Loudest 0.4 s of each effect against the voice around it, on the stems: up to 6 LU **above** the voice before, because effect gains ignored a quiet recording (voice at -26 LUFS); now at or under it for the shipped sounds (-13 to 0 LU). All six land on their event (0 frame of error).
