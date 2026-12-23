@@ -11,7 +11,7 @@
  * (markers at their impact frames): the editor finishes those by hand. Graphics
  * travel as transparent clips on their own tracks when they were rendered (`layers`).
  */
-import { isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type AudioClip, type Edl, graphicKeys, type VideoClip } from "@cutkiller/core";
 
@@ -148,7 +148,7 @@ function otioTrack(name: string, kind: "Video" | "Audio", clips: Placed[], rate:
         DEFAULT_MEDIA: p.path
           ? {
               OTIO_SCHEMA: "ExternalReference.1",
-              name: p.path.split("/").pop() ?? p.name,
+              name: basename(p.path),
               target_url: pathToFileURL(p.path).href,
               available_range: p.sourceFrames ? range(0, p.sourceFrames, rate) : null,
               available_image_bounds: null,
@@ -262,7 +262,7 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
         : kind === "video"
           ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video><audio><channelcount>2</channelcount></audio></media>`
           : "<media><audio><channelcount>2</channelcount></audio></media>";
-    return `<file id="${id}"><name>${esc(p.path.split("/").pop() ?? id)}</name><pathurl>${esc(pathToFileURL(p.path).href)}</pathurl>${xRate(fps)}${p.sourceFrames ? `<duration>${p.sourceFrames}</duration>` : ""}${media}</file>`;
+    return `<file id="${id}"><name>${esc(basename(p.path))}</name><pathurl>${esc(pathToFileURL(p.path).href)}</pathurl>${xRate(fps)}${p.sourceFrames ? `<duration>${p.sourceFrames}</duration>` : ""}${media}</file>`;
   };
   let n = 0;
   const clipitem = (p: Placed, kind: "video" | "audio") => {
