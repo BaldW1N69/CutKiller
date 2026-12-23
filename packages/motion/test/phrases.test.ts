@@ -79,6 +79,26 @@ describe("phrases worth a title", () => {
     expect(strongPhrases(stopped, "fr", FPS)).toEqual([]);
   });
 
+  it("reads a range as a figure, and money as a stake", () => {
+    const [p] = strongPhrases(
+      say("On est toujours en interaction avec les mêmes 20-25 personnes pendant des longues périodes."),
+      "fr",
+      FPS,
+    );
+    expect(p?.kind).toBe("quantity");
+    expect(p?.words.map((w) => w.text).join(" ")).toBe("les mêmes 20-25 personnes");
+    // The figure alone on its line, as big as the frame allows.
+    expect(
+      titleLines(p as NonNullable<typeof p>, "fr").map((l) => l.words.map((w) => w.text).join(" ")),
+    ).toEqual(["les mêmes", "20-25", "personnes"]);
+    expect(shown("It took 10-15 minutes, no more.")).toContain("10-15 minutes");
+    expect(shown("J'avais quoi, 16-17 ans?", "fr")).toEqual([]);
+    const [money] = strongPhrases(say("Et puis, ça coûtait 10$ la minute."), "fr", FPS);
+    const [plain] = strongPhrases(say("Et puis, ça coûtait cher la minute."), "fr", FPS);
+    expect(money?.score ?? 0).toBeGreaterThan(4);
+    expect(money?.score ?? 0).toBeGreaterThan(plain?.score ?? 0);
+  });
+
   it("breaks a phrase into lines without losing a word", () => {
     for (const p of strongPhrases(
       say("every test pilot's dream is to fly a new spaceship, and it's been a long road, for sure."),
@@ -101,6 +121,14 @@ describe("quotations", () => {
     );
     expect(got.some((t) => t.includes("ennuie") && !t.includes("aime"))).toBe(false);
     expect(got.some((t) => /10-15 minutes à dire je m'ennuie,? je t'aime$/.test(t))).toBe(true);
+    // No line ends on « je », away from its verb.
+    const quoted = strongPhrases(
+      say("après 10-15 minutes à dire« je m'ennuie, je t'aime», je me rappelais"),
+      "fr",
+      FPS,
+    ).find((p) => p.words.some((w) => w.text === "dire"));
+    const lines = titleLines(quoted as NonNullable<typeof quoted>, "fr");
+    expect(lines.map((l) => l.words.at(-1)?.text)).not.toContain("je");
   });
 });
 
@@ -231,5 +259,78 @@ describe("titles in the gaps", () => {
     const { edl, analysis } = build(pictures);
     const kinds = graphicsPass.run(edl, { analysis, profile }).edl.graphics.map((g) => g.type);
     expect(kinds).not.toContain("title");
+  });
+});
+
+describe("titles of a Short", () => {
+  const build = (said: { at: number; text: string }[], durationS: number, graphics: unknown[] = []) => {
+    const words = said.flatMap((s) => say(s.text, s.at));
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: FPS,
+        video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+        audio: {},
+      },
+      sources: { s: { path: "s.mp4", durationS, hasAudio: true } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: durationS, at: 0 }] }],
+      captions: words.map((w, k) => ({
+        id: `c${k}`,
+        style: "karaoke-pop@1",
+        fromFrame: w.fromFrame,
+        toFrame: w.toFrame,
+        words: [{ ...w, text: w.text.toUpperCase().replace(/[.,]/g, ""), source: "s", wordId: k }],
+      })),
+      graphics,
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const tw = words.map((w) => ({
+      text: w.text,
+      start: w.fromFrame / FPS,
+      end: w.toFrame / FPS,
+      timing: "forced" as const,
+    }));
+    const transcripts = { s: { language: "fr", model: "t", durationS, words: tw } };
+    return { edl: parsed.edl, analysis: { sources: {}, transcripts } };
+  };
+
+  it("opens on what is said, not on a picture of something said later", async () => {
+    const profile = await loadProfile("short");
+    const { edl, analysis } = build(
+      [
+        { at: 1, text: "On voit les mêmes 20-25 personnes." },
+        { at: 12, text: "C'était le téléphone satellite." },
+      ],
+      16,
+    );
+    const illustrations = [{ term: "téléphone satellite", file: "illustrations/01.jpg" }];
+    const run = (words: typeof analysis, e: typeof edl) =>
+      graphicsPass.run(e, { analysis: words, profile, illustrations }).edl.graphics;
+    const got = run(analysis, edl).sort((a, b) => a.fromFrame - b.fromFrame);
+    expect(got.map((g) => g.type)).toEqual(["title", "image"]);
+    // The picture waits for its word.
+    expect(got[1]?.fromFrame).toBeGreaterThan(12 * FPS);
+    // Nothing worth a title in the first seconds: the picture opens, as before.
+    const bare = build([{ at: 1, text: "On était là." }], 16);
+    expect(run(bare.analysis, bare.edl).map((g) => [g.type, g.fromFrame])).toEqual([["image", 18]]);
+  });
+
+  it("shows the punch line, even right after a picture and in a short last stretch", async () => {
+    const profile = await loadProfile("short");
+    const pop = { id: "p", type: "pop", text: "MATELAS", fromFrame: 60, toFrame: 126 };
+    const { edl, analysis } = build([{ at: 4.1, text: "On l'a payé deux fois." }], 8, [pop]);
+    const titles = graphicsPass
+      .run(edl, { analysis, profile })
+      .edl.graphics.filter((g) => g.type === "title");
+    expect(titles.map((g) => g.why?.note)).toEqual(["On l'a payé 2 fois"]);
+    // Said on the last words, it stays to the end.
+    const last = build([{ at: 6.6, text: "On l'a payé deux fois." }], 8);
+    const [t] = graphicsPass
+      .run(last.edl, { analysis: last.analysis, profile })
+      .edl.graphics.filter((g) => g.type === "title");
+    expect(t?.toFrame).toBe(8 * FPS);
   });
 });
