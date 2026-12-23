@@ -19,8 +19,8 @@ export {
 } from "./audio";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
 export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
-export { LottieFile } from "./lottie";
 export { type LayerOptions, renderGraphicLayers } from "./layers";
+export { LottieFile } from "./lottie";
 export { formatCount, formatNumber } from "./motion/kit";
 export { letterboxBar, TexturePainter } from "./texture";
 export {
