@@ -18,6 +18,13 @@
 > une relecture et un tour de correction par tâche, le reste noté pour plus tard ; un rendu montré à l'utilisateur toutes les 2 à 3 tâches ;
 > une seule relecture d'ensemble à la fin.
 
+> **Lancé le 2026-12-23 par l'utilisateur (« Musique d'abord »), avant le plan `2026-12-23-motion-design-pro.md`.** Ajustements tirés de ses retours :
+> - Ordre : tâches 3 et 4 d'abord, pour lui montrer une vraie mosaïque au plus tôt ; puis 1, 2, 5, 6 et la suite.
+> - Sons (tâche 9) : souffles et tissu seulement (`air-short`, `air-quick`, `air-reverse`, ou son dossier `passage`), jamais les `whoosh*` synthétisés, ni
+>   métal, ni robot, ni glitch : « juste un woosh ». Le nombre suit `maxPerMin` et `minSpacingS`.
+> - Titres (tâche 8) : police du look choisi (`--look`, éditorial par défaut), posés dans le plan visible, jamais sur un fond flou ; une seule famille à l'écran.
+> - Chaque rendu est comparé image par image à ses modèles avant d'être annoncé (règle 9 de `BILANS.md`).
+
 ## En bref (pour l'utilisateur)
 
 1. **Tâches 1 et 2 :** lire la musique, choisir le bon extrait.

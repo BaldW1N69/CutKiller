@@ -180,7 +180,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > - **Polices FAITES le 2026-12-23** : quatre paires (`--look editorial|modern|classic|clean`), éditoriale par défaut, choisie selon le ton, sous-titres de la
 >   même famille. Un sous-titre qui répète une animation à moitié ou plus disparaît (il a montré « Selected to fly » + « FLIGHT ABOUT TWO » : « c'est pas beau »).
 > **« Est-ce qu'on est au niveau pro ou des noobs ? » (2026-12-23)** : jugé sur planches, exécution propre mais mise en scène débutante (le plan caché
-> par un fond flou, comme une diapositive ; aucune profondeur). Plan en 8 tâches, maquette envoyée, **à valider par lui** :
+> par un fond flou, comme une diapositive ; aucune profondeur). Plan en 8 tâches, maquette envoyée ; il a choisi « **Musique d'abord** », ce plan vient donc après :
 > `docs/superpowers/plans/2026-12-23-motion-design-pro.md`. MODNet (Apache-2.0, 25 Mo) essayé : 0,53 s par image, sans carte graphique.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.

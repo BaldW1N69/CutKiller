@@ -1,6 +1,6 @@
 # Motion design : du « correct » au niveau des modèles
 
-**Statut : à valider par l'utilisateur.** Demande du 2026-12-23 : dire franchement si le niveau est pro, sinon un plan pour atteindre
+**Statut : après le montage en musique (choix de l'utilisateur, 2026-12-23) ; à valider par lui avant de commencer.** Demande du 2026-12-23 : dire franchement si le niveau est pro, sinon un plan pour atteindre
 celui de ses vidéos (§ 3 de `MEMOIRE.md`, `docs/research/references-montage-musical.md`).
 
 **But :** un Short parlé dont les titres font partie du plan filmé, au lieu de l'interrompre.
