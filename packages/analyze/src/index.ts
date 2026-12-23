@@ -36,7 +36,7 @@ const ANALYZER_VERSION = {
   activity: "1",
   transcribe: "14",
   vad: "5",
-  beats: "3",
+  beats: "4",
   prosody: "1",
   subjects: "3",
 } as const;
