@@ -23,6 +23,8 @@ export interface PlanOptions {
   sheet: CueSheet;
   moments: readonly Moment[];
   wide: boolean;
+  /** Share of the height left between letterbox bars. */
+  band?: number;
   title?: string;
   variant: number;
   music?: Storyboard["music"];
@@ -265,7 +267,8 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
         (l) => (l.kind !== shape?.kind || l.count !== shape.count) && (o.moments.length >= 5 || l.count <= 4),
       );
       // Rather a full mosaic than a small one held for long.
-      const large = Math.max(...free.map((l) => l.count)) - 2;
+      const largest = Math.max(...free.map((l) => l.count));
+      const large = Math.max(largest - 2, Math.min(largest, room - 4));
       const choice = free.filter((l) => l.count >= large);
       shape = choice[Math.floor(rand() * choice.length)];
       if (!shape) return undefined;
@@ -279,7 +282,7 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
   // How long each shot shows, read from the timeline itself.
   const slots: Slot[][] = steps.map((s) => {
     const cell = s.layout && cells(s.layout)[0];
-    const aspect = cell ? (full * cell.w) / cell.h : full;
+    const aspect = cell ? (full * cell.w) / cell.h / (o.band ?? 1) : full;
     return s.shots.map(() => ({ lead: 0, run: 0, aspect }));
   });
   const behind = new Map<number, number>();
@@ -343,34 +346,17 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
   // The best shots go where they count: first, on the hit, last.
   const drop = steps.findIndex((s) => s.recipe === "burst");
   const heroes = new Set([0, steps.length - 1]);
-  if (
-    !give(
-      0,
-      0,
-      reserve(0, pool, (m) => m.score - (m.close && o.title ? 0.5 : 0)),
-    )
-  )
-    return undefined;
-  if (steps.length > 1) {
-    const latest = [...pool].reverse();
-    if (
-      !give(
-        steps.length - 1,
-        0,
-        reserve(steps.length - 1, latest, (m) => m.score - Math.min(0.3, m.motion)),
-      )
-    )
-      return undefined;
-  }
-  if (
-    drop > 0 &&
-    !give(
-      drop,
-      0,
-      best(pool, slots[drop]?.[0] as Slot, (m) => m.score + Math.min(0.3, m.motion)),
-    )
-  )
-    return undefined;
+  // A trip opens and closes on places rather than faces, near its start and its end.
+  const latestOrder = Math.max(1, ...o.moments.map((m) => m.order));
+  const place = (m: Moment) => m.score - (m.face ? 0.5 : 0);
+  const opens = (m: Moment, f: Framed) =>
+    place(m) - (0.3 * m.order) / latestOrder - (o.title ? 2 * f.fill : 0);
+  const closes = (m: Moment) => place(m) + (0.3 * m.order) / latestOrder - Math.min(0.3, m.motion);
+  const hits = (m: Moment) => m.score + Math.min(0.1, m.motion / 2);
+  const end = steps.length - 1;
+  if (!give(0, 0, reserve(0, pool, opens))) return undefined;
+  if (end > 0 && !give(end, 0, reserve(end, [...pool].reverse(), closes))) return undefined;
+  if (drop > 0 && !give(drop, 0, best(pool, slots[drop]?.[0] as Slot, hits))) return undefined;
 
   // The rest tells the trip in order: each step draws from its own stretch of the shots.
   let left = steps.reduce(
@@ -385,14 +371,19 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
     if (count === 0) continue;
     if (from.length < left) return undefined;
     const chosen: Moment[] = [];
-    for (let size = Math.floor((count * from.length) / left); ; size++) {
-      if (size > from.length - (left - count)) return undefined;
+    // A burst flashes the whole trip; the rest follows its order.
+    const anywhere = step.recipe === "burst";
+    const most = anywhere ? from.length : from.length - (left - count);
+    for (let size = anywhere ? most : Math.floor((count * from.length) / left); ; size++) {
+      if (size > most) return undefined;
       const window = from.slice(0, Math.max(size, count));
       chosen.length = 0;
       for (let k = start; k < step.shots.length; k++) {
         const before = chosen.at(-1);
         const value = (m: Moment) => {
-          const seen = chosen.filter((c) => c.source === m.source).length;
+          const seen =
+            chosen.filter((c) => c.source === m.source).length +
+            (start > 0 && step.shots[0]?.source === m.source ? 1 : 0);
           const contrast = before
             ? (before.close !== m.close ? 0.15 : 0) + Math.abs(before.luma - m.luma) / 2
             : 0;
@@ -412,9 +403,9 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
     chosen.forEach((m, n) => {
       take(step, start + n, m, slots[i]?.[start + n] as Slot);
     });
-    const furthest = Math.max(...chosen.map((m) => from.indexOf(m)));
     pool = pool.filter((m) => !chosen.includes(m));
-    from = from.slice(furthest + 1);
+    // What it left is offered to the next steps first: the order holds by large.
+    from = from.filter((m) => !chosen.includes(m));
     left -= count;
   }
 

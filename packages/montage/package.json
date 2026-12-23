@@ -9,7 +9,9 @@
   },
   "dependencies": {
     "@cutkiller/core": "workspace:*",
+    "@cutkiller/cut": "workspace:*",
     "@cutkiller/motion": "workspace:*",
+    "@cutkiller/style": "workspace:*",
     "zod": "4.6.6"
   }
 }

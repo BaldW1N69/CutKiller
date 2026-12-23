@@ -129,9 +129,8 @@ describe("cadrage dans une case", () => {
     return { a, m };
   };
   /** Left and right edges of the crop, in fractions of the source. */
-  const span = (x: number, aspect: number) => {
+  const span = (middle: number, aspect: number) => {
     const w = aspect / (16 / 9);
-    const middle = 0.5 + x * w;
     return [middle - w / 2, middle + w / 2] as const;
   };
 
@@ -139,7 +138,7 @@ describe("cadrage dans une case", () => {
     const { a, m } = at(() => [face(0.1)]);
     const framed = frameIn(m, a, column, 2);
     if (!framed) throw new Error("refusé");
-    const [left, right] = span(framed.transform.x, column);
+    const [left, right] = span(framed.centre, column);
     const w = right - left;
     expect(left).toBeLessThanOrEqual(0.1 - 0.05 * w + 1e-9);
     expect(right).toBeGreaterThanOrEqual(0.2 + 0.05 * w - 1e-9);
@@ -148,11 +147,11 @@ describe("cadrage dans une case", () => {
 
   it("deux visages éloignés : le plus grand entier, l'autre dehors ; les deux dès que ça tient", () => {
     const { a, m } = at(() => [face(0.1, 0.06), face(0.8, 0.1)]);
-    const [left, right] = span(frameIn(m, a, column, 2)?.transform.x ?? 9, column);
+    const [left, right] = span(frameIn(m, a, column, 2)?.centre ?? 9, column);
     expect(left).toBeGreaterThan(0.16);
     expect(left).toBeLessThan(0.8);
     expect(right).toBeGreaterThan(0.9);
-    const [from, to] = span(frameIn(m, a, 1.6, 2)?.transform.x ?? 9, 1.6);
+    const [from, to] = span(frameIn(m, a, 1.6, 2)?.centre ?? 9, 1.6);
     expect(from).toBeLessThan(0.1);
     expect(to).toBeGreaterThan(0.9);
   });
@@ -167,7 +166,7 @@ describe("cadrage dans une case", () => {
   it("suit un visage qui bouge : entier du début à la fin, sinon refusé", () => {
     const slow = at((t) => [face(0.3 + 0.01 * t, 0.08)]);
     const framed = frameIn(slow.m, slow.a, column, 2);
-    const [left, right] = span(framed?.transform.x ?? 9, column);
+    const [left, right] = span(framed?.centre ?? 9, column);
     expect(left).toBeLessThan(0.3);
     expect(right).toBeGreaterThan(0.38 + 0.02);
     const fast = at((t) => [face(0.1 + 0.15 * t, 0.08)]);
@@ -178,13 +177,13 @@ describe("cadrage dans une case", () => {
   it("sans visage : ce qui attire l'œil, sans sortir de l'image ; sinon le centre", () => {
     const rocket = of(4, () => ({ focus: [0.25, 0.5] }));
     const m = one(rocket).usable[0] as Moment;
-    const [left, right] = span(frameIn(m, rocket, column, 2)?.transform.x ?? 9, column);
+    const [left, right] = span(frameIn(m, rocket, column, 2)?.centre ?? 9, column);
     expect((left + right) / 2).toBeCloseTo(0.25);
     const edge = of(4, () => ({ focus: [0.01, 0.5] }));
-    expect(span(frameIn(m, edge, column, 2)?.transform.x ?? 9, column)[0]).toBeCloseTo(0);
+    expect(span(frameIn(m, edge, column, 2)?.centre ?? 9, column)[0]).toBeCloseTo(0);
     const bare: Analysis = { sources: { a: clip(4) } };
     const b = one(bare).usable[0] as Moment;
     expect(b.close).toBe(false);
-    expect(frameIn(b, bare, column, 2)).toEqual({ transform: { scale: 1, x: 0, y: 0 }, fill: 0 });
+    expect(frameIn(b, bare, column, 2)).toEqual({ axis: "x", centre: 0.5, fill: 0 });
   });
 });

@@ -1,84 +1,8 @@
-import type { Analysis } from "@cutkiller/core";
-import { rng } from "@cutkiller/motion";
 import { describe, expect, it } from "vitest";
-import {
-  type CueSheet,
-  checkStoryboard,
-  frameOf,
-  type Moment,
-  type PlanOptions,
-  placements,
-  planStoryboard,
-  type Storyboard,
-} from "../src";
+import { checkStoryboard, frameOf, placements, planStoryboard, type Storyboard } from "../src";
+import { options, plan, randomCases, sheetOf, shots } from "./helpers";
 
-type Part = CueSheet["sections"][number];
-
-function sheetOf(parts: [number, Part["level"], Part["trend"]?][], beatS = 0.5, steady = false): CueSheet {
-  const sections: Part[] = [];
-  let beat = 0;
-  for (const [length, level, trend = "flat"] of parts) {
-    sections.push({ fromBeat: beat, toBeat: beat + length, level, trend });
-    beat += length;
-  }
-  const beats = Array.from({ length: beat + 1 }, (_, i) => Math.round(i * beatS * 30));
-  return {
-    beats,
-    downbeats: beats.map((_, i) => i).filter((i) => i % 4 === 0 && i < beat),
-    sections,
-    steady,
-    fps: 30,
-  };
-}
-
-function shots(count: number, lengthS = 6): { moments: Moment[]; analysis: Analysis } {
-  const moments = Array.from(
-    { length: count },
-    (_, i): Moment => ({
-      id: `p${i}@0.3`,
-      source: `p${i}`,
-      still: false,
-      in: 0.3,
-      out: 0.3 + lengthS,
-      score: 1 + ((i * 7) % 5) / 10,
-      motion: ((i * 3) % 4) / 10,
-      luma: 0.3 + ((i * 5) % 4) / 10,
-      close: i % 3 === 0,
-      order: i,
-    }),
-  );
-  const sources = Object.fromEntries(
-    moments.map((m) => [
-      m.source,
-      {
-        path: `${m.source}.mp4`,
-        durationS: lengthS + 0.6,
-        hasVideo: true,
-        hasAudio: false,
-        width: 1920,
-        height: 1080,
-        fps: 30,
-      },
-    ]),
-  );
-  return { moments, analysis: { sources } as unknown as Analysis };
-}
-
-const options = (sheet: CueSheet, moments: Moment[], more: Partial<PlanOptions> = {}): PlanOptions => ({
-  sheet,
-  moments,
-  wide: true,
-  variant: 0,
-  frame: () => ({ transform: { scale: 1, x: 0, y: 0 }, fill: 0 }),
-  ...more,
-});
 const recipes = (b: Storyboard) => b.steps.map((s) => s.recipe);
-
-function plan(o: PlanOptions) {
-  const made = planStoryboard(o);
-  if (!made) throw new Error("no storyboard");
-  return made;
-}
 
 const SONG = sheetOf([
   [8, "calm"],
@@ -145,26 +69,13 @@ describe("planStoryboard", () => {
   });
 
   it("300 morceaux et lots de plans au hasard : aucun trou, aucune répétition, aucune image manquante", () => {
-    const rand = rng(7);
-    const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)] as T;
     let none = 0;
-    for (let n = 0; n < 300; n++) {
-      const beatS = 0.32 + rand() * 0.7;
-      const parts: Parameters<typeof sheetOf>[0] = [];
-      let total = 0;
-      while (total * beatS < 8 || (rand() < 0.75 && total * beatS < 45)) {
-        const length = pick([4, 4, 8, 8, 12, 16, 5, 7]);
-        parts.push([length, pick(["calm", "medium", "strong"]), pick(["up", "flat", "down"])]);
-        total += length;
-      }
-      const sheet = sheetOf(parts, beatS, rand() < 0.2);
-      const { moments, analysis } = shots(1 + Math.floor(rand() * 45), 1 + rand() * 8);
-      const made = planStoryboard(options(sheet, moments, { wide: rand() < 0.5, variant: n }));
+    for (const [n, { sheet, moments, analysis, where, wide }] of randomCases(300).entries()) {
+      const made = planStoryboard(options(sheet, moments, { wide, variant: n }));
       if (!made) {
         none++;
         continue;
       }
-      const where = `cas ${n} : ${JSON.stringify(parts)} ${beatS} ${moments.length}`;
       expect(checkStoryboard(made.board, made.sheet, analysis), where).toEqual([]);
       const { steps } = made.board;
       expect(steps.filter((s) => s.recipe === "freeze").length, where).toBeLessThanOrEqual(1);

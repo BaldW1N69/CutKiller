@@ -10,6 +10,8 @@ export interface Moment {
   score: number;
   motion: number;
   luma: number;
+  /** A clear face is there most of the time. */
+  face: boolean;
   /** A face fills much of the picture. */
   close: boolean;
   /** A photo: it lasts as long as wanted. */
@@ -24,7 +26,9 @@ export interface Rejected {
 }
 
 export interface Framed {
-  transform: { scale: number; x: number; y: number };
+  /** The one axis the crop slides on, and its centre there (fraction of the source). */
+  axis: "x" | "y";
+  centre: number;
   /** Width of the faces against the cell's: a face that fills its cell reads badly. 0 without a face. */
   fill: number;
 }
@@ -129,6 +133,7 @@ function rate(a: Analysis, source: string, order: number, still: boolean, from: 
     score: sharp + (clear ? 0.5 : 0) + (lit ? 0.3 : 0) - of("shake"),
     motion: of("motion"),
     luma,
+    face: clear,
     close: clear && tallest > FACE.close,
     still,
     order,
@@ -157,19 +162,21 @@ function facesDuring(
  * of the cell, never cut, and at least one is there. Without: what catches the eye.
  * Undefined when no crop does it.
  */
-export function frameIn(m: Moment, a: Analysis, aspect: number, durationS: number): Framed | undefined {
+export function frameIn(
+  m: Pick<Moment, "source" | "in" | "out" | "still">,
+  a: Analysis,
+  aspect: number,
+  durationS: number,
+): Framed | undefined {
   const probe = a.sources[m.source];
-  if (!probe?.width || !probe.height) return { transform: { scale: 1, x: 0, y: 0 }, fill: 0 };
+  if (!probe?.width || !probe.height) return { axis: "x", centre: 0.5, fill: 0 };
   // The largest crop of that shape is as wide or as high as the source: it slides on one axis only.
   const shape = probe.width / probe.height;
   const slidesX = aspect < shape;
   const size = slidesX ? aspect / shape : shape / aspect;
   const end = m.still ? m.out : Math.min(m.out, m.in + durationS);
   const seen = (facesDuring(a, m.source, m.still, m.in, end) ?? []).filter((faces) => faces.length > 0);
-  const framed = (centre: number, fill: number): Framed => {
-    const shift = (centre - 0.5) / size || 0;
-    return { transform: { scale: 1, x: slidesX ? shift : 0, y: slidesX ? 0 : shift }, fill };
-  };
+  const framed = (centre: number, fill: number): Framed => ({ axis: slidesX ? "x" : "y", centre, fill });
   const clamp = (centre: number) => Math.min(Math.max(centre, size / 2), 1 - size / 2);
 
   if (seen.length === 0) {
