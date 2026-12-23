@@ -8,6 +8,10 @@
 
 ## Bilan à chaque réalisation (demandé par l'utilisateur le 2026-12-23)
 
+**Cadrer d'abord** (demandé par l'utilisateur le 2026-12-23) : quand un choix de goût, de périmètre ou de priorité n'est pas clair, lui poser les
+questions **avant** de démarrer, groupées (4 au plus), avec un exemple à regarder ou à écouter si possible et une option conseillée. Pas de question
+dont la réponse est déjà dans `MEMOIRE.md` ou se vérifie dans le code.
+
 **Avant**, en 3 lignes : la demande avec ses mots ; la preuve visible que ce sera réussi ; la structure la plus légère qui suffit
 (qui fait quoi, combien d'étapes, quand montrer un résultat). Lis d'abord les règles de `docs/review/BILANS.md`.
 

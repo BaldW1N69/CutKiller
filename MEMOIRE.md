@@ -161,6 +161,12 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > l'utilisateur : « **Après est mieux** », avec les animations choisies par Claude (`place_motion`). Mesures : `docs/BENCHMARK.md` ; restes :
 > `docs/review/MOTION-RESTE.md` (d'abord : refuser cartons de texte et collages comme illustrations). Design et plan : `docs/superpowers/`.
 > **Exécution économe demandée par lui** : règles dans `docs/review/BILANS.md`, elles priment sur les skills.
+> **Polices et sons, demandé le 2026-12-23** (« edits les plus smooth et engageants possible, sans friction ») ; questions posées avant de coder.
+> - Module de choix des polices. Texte : Geist, Satoshi, Manrope, IBM Plex Sans ; titres : Bricolage Grotesque, Clash Display, Instrument Serif,
+>   DM Serif Display. Licences lues à la source : six sont sous OFL, copiables dans le dépôt ; **Satoshi et Clash Display non** (licence ITF 2.0 du
+>   2026-08-17 : ni dépôt public, ni police proposée au choix dans un outil) ; seule voie : une police que l'utilisateur installe lui-même.
+> - Bruitages : « pas 50 à la seconde », pas répétitifs, s'inspirer de ses vidéos. Mesure (Short Hurley, 42 s) : 12 à 15 bruitages, soit 17 à 21 par
+>   minute, tirés de 8 sons synthétisés. S'il faut une grande bibliothèque, la lui demander.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
