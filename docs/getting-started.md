@@ -67,6 +67,19 @@ CutKiller splits the transcript into sentences, finds the passages that open on 
 
 With `--ai`, Claude chooses the clips instead (it can move the hook to the front and drop digressions). It needs Anthropic credentials where CutKiller runs (`ANTHROPIC_API_KEY`); without them, or if the request fails, CutKiller uses the offline planner and says so.
 
+## Motion design
+
+The `short` and `long` profiles draw designed animations on the words they go with: key phrase, figure, ring, chart, checklist, quote… Every figure, name and quote shown is said in the video; faces and captions stay clear; two animations are never closer than 3 s (`short`) or 6 s (`long`).
+
+| You want | Do |
+|---|---|
+| Animations placed by the rules | Nothing: `cutkiller auto interview.mp4 -p short -o out` |
+| Claude to choose them, in a conversation | Connect the MCP server (see [agents](agents.md)) and ask: "add animations to this edit". No API key needed |
+| Claude to choose them, from the command line | `--ai` (needs `ANTHROPIC_API_KEY`; anything going wrong keeps those of the rules) |
+| None | `--no-motion` |
+| To change one | Edit `graphics` in `edit.edl.json` ([fields](EDL.md)), then `cutkiller render` |
+| To move them in DaVinci Resolve or Premiere | `cutkiller export`: each one is a transparent clip on its own track ([export](export.md)) |
+
 ## A short version of a long video
 
 ```sh

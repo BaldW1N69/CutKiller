@@ -39,6 +39,7 @@ Other AI video tools generate clips or cut silences. CutKiller edits **your real
 | **Rhythm** | Free cuts snapped to the music's beats, zoom cuts and animated punch-ins on emphasised words, motion blur on fast moves |
 | **Vertical** | 16:9 → 9:16 with a virtual camera that follows the face (dead zone, anticipated glides, bounded acceleration) |
 | **Captions** | Word-by-word karaoke captions inside each platform's safe zones, WCAG contrast, plus an `.srt` file |
+| **Motion design** | Animations drawn on the words they go with (key phrase, figure, ring, chart, checklist, quote, headline), one theme per profile; nothing shown that was not said, never over a face; chosen by rules or by Claude; exported as transparent layers |
 | **Sound** | Voice at -14 LUFS, true peak ≤ -1 dBTP after AAC encoding, music ducked under speech, SFX synced to the frame |
 | **Image** | Skin matched shot to shot, six looks (film-print, bleach-grit, neon-80s, teal-orange, noir, clean), grain, letterbox |
 | **B-roll** | Cutaways placed over speech, framed for vertical, or a music-driven montage when there is no speech |
@@ -115,7 +116,7 @@ cutkiller reference reference.mp4 --against out/final.mp4
 
 ```
 rushes ─► analyze ─► plan passes (pure EDL → EDL) ─► render ─► quality-check
-          Whisper     cut → broll → reframe → color    FFmpeg      39 rules,
+          Whisper     cut → broll → reframe → color    FFmpeg      48 rules,
           CTC align   → motion → captions → audio      + Cairo     score /100
           VAD, beats,
           faces, skin
@@ -127,7 +128,7 @@ rushes ─► analyze ─► plan passes (pure EDL → EDL) ─► render ─►
 | EDL | `@cutkiller/core` | Schema, validator, integer frame times ([reference](docs/EDL.md), [JSON Schema](schema/edl-1.schema.json)) |
 | Planning | `cut`, `broll`, `reframe`, `color`, `motion`, `captions`, `audio` | Pure `EDL → EDL` passes in a fixed order |
 | Render | `@cutkiller/render` | Per-clip FFmpeg decode, 3D LUT grading, Cairo compositor (animations, motion blur, captions), CFR encode; stem mix with EBU R128 loudness and limiter |
-| QA | `@cutkiller/qa` | 39 rules, each measured on the render, the EDL or the render log |
+| QA | `@cutkiller/qa` | 48 rules, each measured on the render, the EDL or the render log |
 
 ## Development
 

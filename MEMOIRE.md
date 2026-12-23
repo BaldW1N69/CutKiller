@@ -14,7 +14,7 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 44 règles** (score /100 :
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 48 règles** (score /100 :
 **moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
@@ -27,13 +27,15 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
+| Motion design (EDL 1.6) | auto (`short`, `long`) ; `--no-motion` pour s'en passer ; `--ai` ou MCP `motion_brief` → `place_motion` : Claude choisit. 8 modèles `motion` (`swap, annotate, chart, ring, checklist, quote, lower-third, headline`) + phrase et nombre, fichiers `lottie`, thèmes `presets/theme/` (`magazine, minimal, cinema, cinema-bold`), transition `flash-invert`. Moments : `packages/motion/src/moments.ts` ; placement : `choreograph.ts` ; dessins : `packages/render/src/motion/`. **Un faux graphique est pire que rien** : rien qui ne soit dit |
+| Animations dans DaVinci / Premiere | `export` écrit chaque graphisme en clip transparent (ProRes 4444) dans `<sortie>-calques/`, pistes « Motion » ; `--no-layers` pour s'en passer |
 | Images et vidéos des mots-clés | auto (profils short/long) : mots-clés concrets → **vidéo libre plein cadre à la place de l'orateur** (NASA, Commons ; Pexels/Pixabay si clé ; piste `footage`), sinon image (plein cadre ou carte) ; **chaque image est regardée par CLIP** (tâche worker `look`, ~600 Mo au 1er usage, recherche ≈ 2 min) ; le sujet du montage revient dans les trous ; 3 sons d'entrée qui alternent ; `--no-images` pour couper |
 | Ménage d'un montage complet | auto (profil `long`, `montage.cleanup`) : pannes de son coupées en entier, politesses d'ouverture sautées, faux départ de la 1re phrase coupé (« After all of this time, I mean, »), fin sur la conclusion ; `ℹ [editorial.cleanup]` liste chaque coupe |
 | Titres animés (typo cinétique) | auto (profil `long`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
 | Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
 | Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
 | Diagnostic | `pnpm cutkiller doctor` |
-| Piloté par Claude | `pnpm cutkiller mcp` (11 outils, dont `find_sound`) |
+| Piloté par Claude | `pnpm cutkiller mcp` (13 outils, dont `find_sound`, `motion_brief`, `place_motion`) |
 
 Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, noir, clean.
 Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/BSD) rendue par headless-gl (`packages/render/src/gl.ts`).

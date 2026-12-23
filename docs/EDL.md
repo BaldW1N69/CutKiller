@@ -142,7 +142,7 @@ Au rendu :
 
 ## Animations « motion » (EDL 1.6)
 
-Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée. Le rendu l'ignore pour l'instant.
+Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée par le moteur de rendu, dans le thème du profil.
 
 `{ id, type: "motion", fromFrame, toFrame, content, cues, zone, box, background?, origin, hides, why? }`
 
