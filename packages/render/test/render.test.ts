@@ -407,6 +407,17 @@ describe("transition négatif (flash-invert)", () => {
   const gray = (p: Buffer, i: number) =>
     0.2126 * (p[i] as number) + 0.7152 * (p[i + 1] as number) + 0.0722 * (p[i + 2] as number);
 
+  it("le sous-titre ne bouge pas d'un rendu à l'autre, un titre dans la même police ou non", () => {
+    // The last caption's frames, away from the cuts: the first render of the process against the second.
+    const size = W * H * 3;
+    for (const f of [36, 44, 50]) {
+      let off = 0;
+      for (let i = f * size; i < (f + 1) * size; i += 3)
+        if (Math.abs(gray(flashed, i) - gray(plain, i)) > 40) off++;
+      expect(off, `image ${f}`).toBeLessThan(20);
+    }
+  });
+
   it("inverse les 2 images autour de chaque coupe, titres et sous-titres compris, et elles seules", () => {
     const size = W * H * 3;
     expect(flashed.length).toBe(64 * size);

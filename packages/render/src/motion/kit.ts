@@ -3,13 +3,10 @@
  * hand-drawn marks, paces. Everything is a pure function of its arguments; lengths
  * and boxes are in pixels of the current transform.
  */
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { type Box, easeProgress, type FontRef, type NamedEase, type ThemeParams, tr } from "@cutkiller/core";
+import { fontFace } from "@cutkiller/captions";
+import { type Box, easeProgress, type FontRef, type NamedEase, type ThemeParams } from "@cutkiller/core";
 import { rng } from "@cutkiller/motion";
-import { type Canvas, type CanvasRenderingContext2D, createCanvas, registerFont } from "canvas";
-
-const ROOT = resolve(import.meta.dirname, "../../../..");
+import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 export const ease = (name: NamedEase, p: number) => easeProgress(name, clamp01(p), 0.35);
@@ -21,32 +18,22 @@ export const MIN_PX = 1;
 /** A size a font can be set at, whatever was computed. */
 const sound = (px: number, min = MIN_PX) => (px > min && Number.isFinite(px) ? px : min);
 
-/** Fonts the canvas knows, by file: the first description of a file is the one it goes by. */
-const registered = new Map<string, FontRef>();
-const pathOf = (f: FontRef) => resolve(ROOT, f.file);
-const faceOf = (f: FontRef) => registered.get(pathOf(f)) ?? f;
-
 /** A name of its own per file, so that no system font or other weight answers in its place. */
-const familyOf = (f: FontRef) => `CK ${f.file.replace(/[^a-z0-9]+/gi, " ")} Graphics`;
-const styleOf = (f: FontRef) => (f.italic ? "italic" : "normal");
+const faceOf = (f: FontRef) =>
+  fontFace(f.file, {
+    family: `CK ${f.file.replace(/[^a-z0-9]+/gi, " ")} Graphics`,
+    weight: String(f.weight),
+    style: f.italic ? "italic" : "normal",
+  });
 
-/**
- * Makes fonts known to the canvas. Call it before the first canvas is created. A file is
- * registered once: a second name for it would shift the metrics of the first.
- */
+/** Makes fonts known to the canvas. Call it before the first canvas is created. */
 export function registerFonts(fonts: readonly FontRef[]): void {
-  for (const f of fonts) {
-    const path = pathOf(f);
-    if (registered.has(path)) continue;
-    if (!existsSync(path)) throw new Error(tr(`font not found: ${f.file}`, `police introuvable : ${f.file}`));
-    registerFont(path, { family: familyOf(f), weight: String(f.weight), style: styleOf(f) });
-    registered.set(path, f);
-  }
+  for (const f of fonts) faceOf(f);
 }
 
 export function fontCss(font: FontRef, px: number, decimals = 2): string {
   const f = faceOf(font);
-  return `${styleOf(f)} ${f.weight} ${sound(px, 10 ** -decimals).toFixed(decimals)}px "${familyOf(f)}"`;
+  return `${f.style} ${f.weight} ${sound(px, 10 ** -decimals).toFixed(decimals)}px "${f.family}"`;
 }
 
 // ---------------------------------------------------------------- text

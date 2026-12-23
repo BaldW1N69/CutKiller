@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { PresetResolver } from "@cutkiller/core";
+import { type PresetResolver, tr } from "@cutkiller/core";
 import { registerFont } from "canvas";
 import { z } from "zod";
 
@@ -45,23 +45,35 @@ export function captionStyle(presets: PresetResolver, ref: string): CaptionStyle
   return CaptionStyleSchema.parse(preset.params);
 }
 
-const registered = new Set<string>();
+/** How the canvas knows a font file. */
+export interface FontFace {
+  family: string;
+  weight: string;
+  style: "normal" | "italic";
+}
+const faces = new Map<string, FontFace>();
 
-/** Family name the canvas knows the style's font by (registered once per file). */
-export function fontFamily(style: CaptionStyle): string {
-  const family = `CK ${style.font.family} ${style.font.weight}`;
-  if (!registered.has(family)) {
-    const path = resolve(ASSETS_ROOT, style.font.file);
-    if (!existsSync(path)) throw new Error(`police introuvable : ${style.font.file}`);
-    registerFont(path, { family, weight: style.font.weight });
-    registered.add(family);
-  }
-  return family;
+/**
+ * Makes a font file known to the canvas, once for captions, titles and animations alike:
+ * a second name for the same file moves the text drawn with the first. The first caller
+ * names it.
+ */
+export function fontFace(file: string, wanted: FontFace): FontFace {
+  const path = resolve(ASSETS_ROOT, file);
+  const known = faces.get(path);
+  if (known) return known;
+  if (!existsSync(path)) throw new Error(tr(`font not found: ${file}`, `police introuvable : ${file}`));
+  registerFont(path, { ...wanted });
+  faces.set(path, wanted);
+  return wanted;
 }
 
 /** CSS font shorthand for a size in pixels. */
-export const fontCss = (style: CaptionStyle, px: number) =>
-  `${style.font.weight} ${px.toFixed(2)}px "${fontFamily(style)}"`;
+export function fontCss(style: CaptionStyle, px: number): string {
+  const { file, family, weight } = style.font;
+  const face = fontFace(file, { family: `CK ${family} ${weight}`, weight: String(weight), style: "normal" });
+  return `${face.style} ${face.weight} ${px.toFixed(2)}px "${face.family}"`;
+}
 
 const STRONG = /[.?!…]["»”)]*$/;
 const WEAK = /[,;:]["»”)]*$/;

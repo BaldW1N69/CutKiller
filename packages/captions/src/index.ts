@@ -15,8 +15,9 @@ export {
   CaptionStyleSchema,
   captionStyle,
   displayText,
+  type FontFace,
   fontCss,
-  fontFamily,
+  fontFace,
   punctuationAfter,
 } from "./style";
 export { type CaptionState, CaptionTimeline, type PlacedCaption } from "./timeline";
