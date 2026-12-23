@@ -53,16 +53,19 @@ interface Layout {
 }
 
 export function drawSwap(sc: SceneOf<"swap">): void {
-  const { ctx, theme, area, s } = sc;
+  const { ctx, theme, area } = sc;
   const { pace } = theme;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const n = made.options.length;
+  const s = sc.hurried(sc.s, 0.68);
+  // Each one is there, and the last one underlined, before all of it leaves.
+  const sinceTurn = (i: number) => sc.since(i, 0.88);
   // The slot goes from the width of an option to that of the next, and already has that of the first.
   let slot = made.options[0]?.w ?? 0;
   let moving = false;
   made.options.forEach((o, i) => {
     // Quick to make room, slower to close up: the letters leaving have to be gone.
-    const t = sc.since(i);
+    const t = sinceTurn(i);
     const p = o.w > slot ? climbs(t, 0.4) : draws(t - 0.22, 0.4);
     slot += (o.w - slot) * p;
     if (p > 0 && p < 1) moving = true;
@@ -87,7 +90,7 @@ export function drawSwap(sc: SceneOf<"swap">): void {
   const { px, rise, leave } = made;
   made.options.forEach((o, i) => {
     const [before, after] = [made.options[i - 1], made.options[i + 1]];
-    const [since, next] = [sc.since(i), after ? sc.since(i + 1) : -1];
+    const [since, next] = [sinceTurn(i), after ? sinceTurn(i + 1) : -1];
     if (since < 0 || next > TURN_S + SPREAD_S) return;
     const x = startOf(o);
     // Later further right, whichever option it is of: what is above another stays above it.
@@ -106,7 +109,7 @@ export function drawSwap(sc: SceneOf<"swap">): void {
   const last = made.options[n - 1];
   if (theme.marker && last) {
     const box = { ...last.ink, x: left + beside + last.ink.x };
-    markOver(sc, "underline", box, draws(sc.since(n - 1) - 0.45, 0.4), hashString(sc.g.id), theme.accent);
+    markOver(sc, "underline", box, draws(sinceTurn(n - 1) - 0.45, 0.4), hashString(sc.g.id), theme.accent);
   }
 }
 

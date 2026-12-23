@@ -30,30 +30,32 @@ const NOTE_AT_S = 0.6;
 
 interface Layout {
   text: Placed;
-  /** Ink of the words that matter. */
-  key: Box;
+  /** Ink of the words that matter, if there are any. */
+  key?: Box;
   note?: { card: Box; text: Placed; line: [number, number][] };
 }
 
 export function drawAnnotate(sc: SceneOf<"annotate">): void {
   const { ctx, theme } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
-  const since = sc.since(0);
-  lay(ctx, [rising(sc, made.text, sc.s)]);
-  markOver(sc, "circle", made.key, draws(since, CIRCLE_S), hashString(sc.g.id), theme.accent);
-  const { note } = made;
+  const { key, note } = made;
+  const since = sc.since(0, note ? NOTE_AT_S + 0.58 : CIRCLE_S);
+  lay(ctx, [rising(sc, made.text, sc.hurried(sc.s, 0.58))]);
+  if (key) markOver(sc, "circle", key, draws(since, CIRCLE_S), hashString(sc.g.id), theme.accent);
   if (!note) return;
-  const p = draws(since - LINE_AT_S, LINE_S);
-  const width = Math.max(2, 0.055 * made.key.h);
-  if (sc.over)
-    strokeReveal(
-      ctx,
-      note.line.map(([x, y]) => [x, y + 0.03 * made.key.h] as const),
-      p,
-      width,
-      "rgba(0,0,0,0.4)",
-    );
-  strokeReveal(ctx, note.line, p, width, theme.accent);
+  if (key) {
+    const p = draws(since - LINE_AT_S, LINE_S);
+    const width = Math.max(2, 0.055 * key.h);
+    if (sc.over)
+      strokeReveal(
+        ctx,
+        note.line.map(([x, y]) => [x, y + 0.03 * key.h] as const),
+        p,
+        width,
+        "rgba(0,0,0,0.4)",
+      );
+    strokeReveal(ctx, note.line, p, width, theme.accent);
+  }
   if (since >= NOTE_AT_S)
     // On a backdrop too the note has its card.
     onCard({ ...sc, over: true, s: since - NOTE_AT_S }, note.card, () => lay(ctx, [note.text]));
@@ -77,8 +79,12 @@ function layout(sc: SceneOf<"annotate">): Layout {
     const px = k * scale * base;
     const small = asideScale(k) * scale * base;
     const maxPx = 0.088 * px;
-    // Room for the ellipse, should it stand at the end of a line.
+    // Room for the ellipse, should it stand at the end of a line; half of a narrow box at most.
     const side = 0.42 * maxPx;
+    if (2 * side > 0.45 * area.w && k > 0.02) {
+      k = smaller(k, 2 * side, 0.45 * area.w);
+      continue;
+    }
     const block = balanced(
       ctx,
       text,
@@ -93,16 +99,15 @@ function layout(sc: SceneOf<"annotate">): Layout {
       },
     );
     const piece = pieces(ctx, block, text, held, said)[0];
-    if (!piece) throw new Error(`« ${key} » absent de « ${whole} »`);
-    const l = block.lines[piece.line] as (typeof block.lines)[number];
+    const l = block.lines[piece?.line ?? 0] as (typeof block.lines)[number];
     const size = extents(ctx, [held], said.font, block.fontPx);
     const [inkTop, inkFoot] = inkOf(ctx, block, said.font);
     const h0 = size.up + Math.max(0, size.down);
     const ring = 0.36 * h0;
     const keyTop = l.baseline - size.up;
     // Above everything the text and its ellipse draw, and under it.
-    const top = Math.min(inkTop, keyTop - ring);
-    const foot = Math.max(inkFoot, keyTop + h0 + ring);
+    const top = piece ? Math.min(inkTop, keyTop - ring) : inkTop;
+    const foot = piece ? Math.max(inkFoot, keyTop + h0 + ring) : inkFoot;
     const pad = 0.024 * small;
     const words = note
       ? balanced(
@@ -126,25 +131,27 @@ function layout(sc: SceneOf<"annotate">): Layout {
     }
 
     // The note goes on the side of the text its words are nearest to.
-    const up = words !== undefined && block.lines.length > 1 && piece.line === 0;
+    const up = words !== undefined && block.lines.length > 1 && piece?.line === 0;
     const y0 = area.y + (area.h - h) / 2 + (up ? cardH + reach : 0) - top;
     const [x, y] = [Math.round(area.x + (area.w - block.w) / 2), Math.round(y0)];
     // The ellipse stays close: it must not touch the words next to it.
-    const box = { x: x + piece.x + 0.14 * h0, y: y + keyTop, w: piece.w - 0.28 * h0, h: h0 };
-    const made: Layout = { text: { sprite: sprite(block, said), x, y }, key: box };
+    const box = piece && { x: x + piece.x + 0.14 * h0, y: y + keyTop, w: piece.w - 0.28 * h0, h: h0 };
+    const made: Layout = { text: { sprite: sprite(block, said), x, y }, ...(box && { key: box }) };
     if (!words) return made;
     const cardW = words.w + 2.4 * pad;
-    const centre = box.x + box.w / 2;
+    const centre = box ? box.x + box.w / 2 : area.x + area.w / 2;
     const card = {
       x: Math.round(Math.min(Math.max(centre - cardW / 2, area.x), area.x + area.w - cardW)),
       y: Math.round(up ? y + top - reach - cardH : y + foot + reach),
       w: Math.round(cardW),
       h: Math.round(cardH),
     };
-    const last = piece.line === block.lines.length - 1;
+    const last = piece?.line === block.lines.length - 1;
     const edge = 0.27 * h0;
-    let line: [number, number][];
-    if (up || last) {
+    let line: [number, number][] = [];
+    if (!box) {
+      // Nothing to join the note to.
+    } else if (up || last) {
       const from: [number, number] = [centre, up ? box.y - edge : box.y + h0 + edge];
       const to: [number, number] = [centre + 0.12 * reach, up ? card.y + card.h : card.y];
       line = bend(from, [centre - 0.35 * reach, (from[1] + to[1]) / 2], to);
@@ -159,11 +166,14 @@ function layout(sc: SceneOf<"annotate">): Layout {
       card.x = Math.round(
         Math.min(Math.max(out - (right ? cardW + 0.3 * h0 : -0.3 * h0), area.x), area.x + area.w - cardW),
       );
-      const to: [number, number] = [right ? card.x + card.w : card.x, card.y + card.h / 2];
-      line = [
-        ...bend(from, [out, from[1]], [out, (from[1] + to[1]) / 2]),
-        ...bend([out, (from[1] + to[1]) / 2], [out, to[1]], to),
-      ];
+      // To the side of the note; onto it when it is too wide to leave room there.
+      const end = right ? card.x + card.w : card.x;
+      const beside = side1 * (out - end) > 0.2 * h0;
+      const to: [number, number] = beside
+        ? [end, card.y + card.h / 2]
+        : [side1 * Math.min(side1 * out, side1 * end - 0.3 * card.h), card.y];
+      const mid = (from[1] + to[1]) / 2;
+      line = [...bend(from, [out, from[1]], [out, mid]), ...bend([out, mid], [out, to[1]], to)];
     }
     made.note = {
       card,

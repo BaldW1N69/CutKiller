@@ -31,15 +31,20 @@ interface Layout {
 }
 
 export function drawHeadline(sc: SceneOf<"headline">): void {
-  const { ctx, c, theme, s } = sc;
+  const { ctx, c, theme } = sc;
   const still = theme.pace === "still";
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
+  const last = c.lines.length - 1;
+  // Its words one after the other, then the caption under the last line.
+  const needs = (i: number) =>
+    Math.max(0.58 + 0.05 * ((made.lines[i]?.length ?? 1) - 1), made.caption && i === last ? 0.75 : 0);
   const items = made.lines.flatMap((words, i) =>
-    words.map((w, k) => rising(sc, w, sc.since(i) - (still ? 0 : 0.05 * k))),
+    words.map((w, k) => rising(sc, w, sc.since(i, needs(i)) - (still ? 0 : 0.05 * k))),
   );
+  const s = sc.hurried(sc.s, 0.72);
   if (made.kicker) items.push(rising(sc, made.kicker, s - (still ? 0 : 0.05)));
   if (made.caption) {
-    const said = sc.since(c.lines.length - 1);
+    const said = sc.since(last, needs(last));
     items.push({ ...made.caption, alpha: fade(theme.pace, said - (still ? 0 : 0.35)) });
   }
   const grown = still ? 1 : climbs(s - 0.12, 0.6);
@@ -70,7 +75,9 @@ function layout(sc: SceneOf<"headline">): Layout {
       : Math.min(1.35, sizeForXHeight(ctx, theme.accentFont, low) / 100);
   const kick: Style = { font: theme.display, tracking: KICKER_TRACKING, fill: theme.accent, shade };
   const foot: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade };
-  const rule = { w: 0.055 * base * scale, h: Math.max(2, 0.0035 * base * scale), gap: 0.022 * base * scale };
+  // The rules beside the line above: a third of the width at most.
+  const slim = Math.min(1, (0.3 * area.w) / ((centre ? 2 : 1) * 0.077 * base * scale));
+  const [ruleW, ruleGap] = [0.055 * base * scale * slim, 0.022 * base * scale * slim];
   const kickerText = c.kicker?.toLocaleUpperCase(sc.language ?? "fr");
   for (let k = 1; ; ) {
     const px = k * scale * base;
@@ -88,7 +95,7 @@ function layout(sc: SceneOf<"headline">): Layout {
           ctx,
           kickerText,
           kick,
-          { w: area.w - (centre ? 2 : 1) * (rule.w + rule.gap), h: area.h },
+          { w: area.w - (centre ? 2 : 1) * (ruleW + ruleGap), h: area.h },
           { maxPx: 0.038 * small, maxLines: 1 },
         )
       : undefined;
@@ -119,6 +126,12 @@ function layout(sc: SceneOf<"headline">): Layout {
     let y = area.y + (centre ? Math.max(0, room - stack) / 2 : Math.max(0, room - stack));
     const made: Layout = { lines: [], rules: [] };
     if (kicker) {
+      // No longer than suits its letters, when these are small.
+      const rule = {
+        w: Math.min(ruleW, 2.2 * kicker.fontPx),
+        h: Math.max(1, Math.min(Math.max(2, 0.0035 * base * scale), 0.2 * kicker.fontPx)),
+        gap: Math.min(ruleGap, kicker.fontPx),
+      };
       const shift = centre ? 0 : rule.w + rule.gap;
       const x = xOf(kicker.w) + Math.round(shift);
       made.kicker = { sprite: sprite(kicker, kick), x, y: Math.round(y) };

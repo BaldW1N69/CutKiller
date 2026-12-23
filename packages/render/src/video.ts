@@ -300,7 +300,7 @@ export async function renderVideo(
   if (!stdin) throw new Error("encodeur sans stdin");
 
   // Before any canvas: it registers the graphics fonts.
-  const graphics = new GraphicsPainter(edl, W, H, theme);
+  const graphics = new GraphicsPainter(edl, W, H, theme, captions);
   await graphics.load(baseDir, (m) => console.error(`⚠ [graphics.image] ${m}`));
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;

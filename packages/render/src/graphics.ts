@@ -4,6 +4,7 @@
  * so motion blur samples and re-renders give the same picture.
  */
 import { resolve } from "node:path";
+import type { CaptionTimeline } from "@cutkiller/captions";
 import {
   COUNTER_START_S,
   counterLandS,
@@ -149,6 +150,8 @@ export class GraphicsPainter {
     private readonly W: number,
     private readonly H: number,
     private readonly theme?: ThemeParams,
+    /** Where captions are written between two frames: what stands in place of the shot leaves it free. */
+    private readonly captions?: Pick<CaptionTimeline, "band">,
   ) {
     this.graphics = edl.graphics;
     this.language = edl.output.language;
@@ -227,7 +230,12 @@ export class GraphicsPainter {
           break;
         case "motion": {
           const image = g.background ? this.images.get(g.background) : undefined;
-          drawMotion({ ...this.stage, ctx, g, t, theme: this.theme ?? MAGAZINE, ...(image && { image }) });
+          const keepOff =
+            g.zone === "full"
+              ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
+              : undefined;
+          const theme = this.theme ?? MAGAZINE;
+          drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, ...(image && { image }) });
           break;
         }
       }

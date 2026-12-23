@@ -25,11 +25,16 @@ export function drawRing(sc: SceneOf<"ring">): void {
   const { ctx, c, theme, s, language, over } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const { disc, card, x, y, r, thick, number } = made;
-  const said = s - sc.since(0);
-  const length = Math.max(0.3, Math.min(CLIMB_S, said));
+  // Landed at the cue, or just before it leaves when the cue is too late to be read.
+  const cue = s - sc.since(0);
+  const latest = Math.max(0.05, cue + sc.room(0));
+  const said = Math.min(cue, latest);
+  const length = Math.min(latest, Math.max(0.3, Math.min(CLIMB_S, said)));
   const p = easeProgress(CLIMB, clamp01((s - Math.max(0, said - length)) / length), length);
   // Late enough to be seen coming in after the ring.
-  const label = made.label && [rising(sc, made.label, s - (theme.pace === "still" ? 0 : 0.15))];
+  const label = made.label && [
+    rising(sc, made.label, sc.hurried(s, 0.75) - (theme.pace === "still" ? 0 : 0.15)),
+  ];
   onCard({ ...sc, over: card !== undefined }, card ?? disc, () => {
     if (label && card) lay(ctx, label);
     if (over && !card) {
@@ -58,7 +63,7 @@ export function drawRing(sc: SceneOf<"ring">): void {
       ctx.stroke();
     }
     const text = withUnit(c.percent * p, number.decimals, "", language);
-    const k = theme.pace === "lively" ? 1 + 0.07 * Math.sin(Math.PI * clamp01(sc.since(0) / 0.3)) : 1;
+    const k = theme.pace === "lively" ? 1 + 0.07 * Math.sin(Math.PI * clamp01(sc.since(0, 0.3) / 0.3)) : 1;
     ctx.translate(x, y);
     ctx.scale(k, k);
     const style = { font: theme.display, tracking: theme.tracking, fill: theme.accent };
@@ -105,9 +110,10 @@ function layout(sc: SceneOf<"ring">): Layout {
     // On the card, no shadow is needed.
     shade: over ? 0 : shade,
   };
-  const pad = c.label !== undefined && over ? 0.05 * base : 0;
-  const between = 0.05 * base;
+  // In a low or narrow box, margins are a share of it: the ring and its label keep the rest.
+  const pad = c.label !== undefined && over ? Math.min(0.05 * base, 0.12 * Math.min(area.w, area.h)) : 0;
   const inner = area.w - 2 * pad;
+  const between = Math.min(0.05 * base, 0.1 * inner);
   const beside = Math.min(area.h - 2 * pad, (over ? 0.5 : 0.42) * inner, 0.62 * base);
   const label = c.label
     ? balanced(
@@ -124,7 +130,7 @@ function layout(sc: SceneOf<"ring">): Layout {
         },
       )
     : undefined;
-  const gap = label && !wide ? 0.035 * base : 0;
+  const gap = label && !wide ? Math.min(0.035 * base, 0.08 * area.h) : 0;
   const d = wide
     ? beside
     : Math.min(inner, area.h - 2 * pad - (label?.h ?? 0) - gap, (over ? 0.56 : 0.66) * base);

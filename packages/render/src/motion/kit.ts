@@ -163,8 +163,8 @@ export function extents(
     return {
       up: Math.max(...all.map((m) => m.actualBoundingBoxAscent)),
       down: Math.max(...all.map((m) => m.actualBoundingBoxDescent)),
-      // Past the point they start from, to the left; negative when the ink starts after it.
-      left: Math.max(...all.map((m) => m.actualBoundingBoxLeft)),
+      // From the point they start from to their ink, as node-canvas gives it: negative when it starts before.
+      left: Math.min(...all.map((m) => m.actualBoundingBoxLeft)),
     };
   });
 }
