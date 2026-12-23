@@ -1,8 +1,11 @@
 import {
+  type Box,
   type Caption,
   type Edl,
   easeProgress,
   framesToSeconds,
+  type MotionGraphic,
+  motionText,
   type PresetResolver,
   secondsToFrames,
 } from "@cutkiller/core";
@@ -47,21 +50,41 @@ function entryState(entry: Entry | undefined, dt: number, fps: number): CaptionS
   return state;
 }
 
+/** Words to compare: case, punctuation and the shape of apostrophes aside. */
+const wordsIn = (texts: readonly string[]) =>
+  texts
+    .flatMap((t) => t.split(/\s+/))
+    .map((w) =>
+      w
+        .toLowerCase()
+        .replace(/’/g, "'")
+        .replace(/[^\p{L}\p{N}'-]+/gu, ""),
+    )
+    .filter((w) => w !== "");
+
+/** The captions an animation writes itself: those it names, and in place of the shot those whose every word it shows. */
+function replacedBy(g: MotionGraphic, captions: readonly Caption[]): Caption[] {
+  const named = new Set(g.hides);
+  const shown = new Set(g.zone === "full" ? wordsIn(motionText(g.content)) : []);
+  return captions.filter((c) => {
+    if (named.has(c.id)) return true;
+    const words = wordsIn(c.words.map((w) => w.text));
+    return words.length > 0 && words.every((w) => shown.has(w));
+  });
+}
+
 /**
- * When captions step aside: under a title or a full-frame animation, as long as it lasts; a
- * caption an animation says it replaces, from its first frame to its last when they meet (cut
- * in the middle, it would flash). Only the drawing: the captions stay in the EDL and the `.srt`.
+ * When captions step aside: under a title, as long as it lasts; a caption an animation
+ * replaces, from its first frame to its last when they meet (cut in the middle, it would
+ * flash). Only the drawing: the captions stay in the EDL and the `.srt`.
  */
 function hiddenSpans(edl: Edl): [number, number][] {
-  const captions = new Map(edl.captions.map((c) => [c.id, c]));
   return edl.graphics.flatMap((g): [number, number][] => {
-    if (g.type === "title" || (g.type === "motion" && g.zone === "full")) return [[g.fromFrame, g.toFrame]];
+    if (g.type === "title") return [[g.fromFrame, g.toFrame]];
     if (g.type !== "motion") return [];
-    return g.hides.flatMap((id) => {
-      const c = captions.get(id);
-      const meets = c?.words.some((w) => w.fromFrame < g.toFrame && w.toFrame > g.fromFrame);
-      return c && meets ? [[c.fromFrame, c.toFrame] as [number, number]] : [];
-    });
+    return replacedBy(g, edl.captions)
+      .filter((c) => c.words.some((w) => w.fromFrame < g.toFrame && w.toFrame > g.fromFrame))
+      .map((c) => [c.fromFrame, c.toFrame]);
   });
 }
 
@@ -73,6 +96,8 @@ function hiddenSpans(edl: Edl): [number, number][] {
 export class CaptionTimeline {
   readonly placed: PlacedCaption[];
   private readonly fps: number;
+  private readonly height: number;
+  private readonly width: number;
   /** Spans where a graphic says the words itself: no caption under it. */
   private readonly hidden: readonly (readonly [number, number])[];
   /** Rasterised caption (outline, shadow, text) per active word, for the caption on screen. */
@@ -82,6 +107,8 @@ export class CaptionTimeline {
   constructor(edl: Edl, presets: PresetResolver) {
     const fps = edl.output.fps;
     this.fps = fps;
+    this.width = edl.output.width;
+    this.height = edl.output.height;
     this.hidden = hiddenSpans(edl);
     const styles = new Map<string, CaptionStyle>();
     const entries = new Map<string, Entry>();
@@ -129,6 +156,27 @@ export class CaptionTimeline {
       else return p;
     }
     return undefined;
+  }
+
+  /**
+   * Where captions are written from frame `from` to `to` (excluded), in fractions of the frame:
+   * a graphic in place of the shot leaves it free. Undefined when none is on screen.
+   */
+  band(from: number, to: number): Box | undefined {
+    let [x0, y0, x1, y1] = [1, 1, 0, 0];
+    for (const p of this.placed) {
+      const [a, b] = [Math.max(from, p.caption.fromFrame), Math.min(to, p.caption.toFrame)];
+      let seen = false;
+      for (let f = a; f < b && !seen; f++) seen = !this.hiddenAt(f);
+      if (!seen) continue;
+      const { cx, cy, box } = p.layout;
+      const [halfW, halfH] = [(box.w / 2) * p.maxScale, (box.h / 2) * p.maxScale];
+      x0 = Math.min(x0, (cx - halfW) / this.width);
+      x1 = Math.max(x1, (cx + halfW) / this.width);
+      y0 = Math.min(y0, (cy - halfH) / this.height);
+      y1 = Math.max(y1, (cy + halfH) / this.height);
+    }
+    return y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
   }
 
   /** Entry animation state at a fractional frame t. */

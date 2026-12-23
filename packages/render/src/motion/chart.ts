@@ -30,6 +30,11 @@ const QUIET = 0.34;
 const GROW_S = 0.75;
 /** The line takes this long (s) from a value to the next. */
 const REACH_S = 0.45;
+/** From the cue of a point to its dot (s), then the climb of its number (s). */
+const DOT_S = 0.7 * REACH_S;
+const COUNT_S = 0.6;
+/** With less time left than this (s), a number does not climb: it could be read on its way. */
+const LEGIBLE_S = 0.3;
 
 interface Column {
   /** Middle of the column. */
@@ -45,6 +50,8 @@ interface Column {
 
 interface Layout {
   card: Box;
+  /** What gaps, strokes and dots are fractions of: smaller than the frame's in a small box. */
+  base: number;
   unit?: Placed;
   /** Written after every number. */
   suffix: string;
@@ -66,7 +73,7 @@ export function drawChart(sc: SceneOf<"chart">): void {
       ctx,
       made.columns.map((col, i) => ({
         ...col.label,
-        alpha: 0.55 + 0.45 * fade(theme.pace, sc.since(i)),
+        alpha: 0.55 + 0.45 * fade(theme.pace, sc.since(i, GROW_S)),
       })),
     );
   });
@@ -74,26 +81,32 @@ export function drawChart(sc: SceneOf<"chart">): void {
 
 /** The level every value starts from. */
 function zeroLine(sc: SceneOf<"chart">, made: Layout): void {
-  const { ctx, theme, base } = sc;
+  const { ctx, theme } = sc;
+  const { base } = made;
   ctx.fillStyle = withAlpha(theme.text, 0.4);
   const thick = Math.max(1, 0.0022 * base);
   ctx.fillRect(made.left, made.zero, made.right - made.left, thick);
 }
 
 function bars(sc: SceneOf<"chart">, made: Layout): void {
-  const { ctx, c, theme, base } = sc;
+  const { ctx, c, theme } = sc;
+  const { base } = made;
   zeroLine(sc, made);
   made.columns.forEach((col, i) => {
-    const since = sc.since(i);
+    const since = sc.since(i, GROW_S);
     if (since < 0) return;
     const value = c.items[i]?.value ?? 0;
     const p = theme.pace === "lively" ? settle("lively", since, GROW_S) : climbs(since, GROW_S);
     const tip = made.zero + (col.y - made.zero) * p;
     ctx.fillStyle = col.strong ? col.color : withAlpha(col.color, QUIET);
     rounded(ctx, col.x - made.bar / 2, made.zero, made.bar, tip - made.zero, 0.01 * base);
-    figure(sc, made, col, value, climbs(since, GROW_S), tip, value < 0 ? "under" : "over");
+    figure(sc, made, col, value, counts(sc, i, since, GROW_S), tip, value < 0 ? "under" : "over");
   });
 }
+
+/** How far a number has climbed, `since` its moment: at once to its value when there is no time to. */
+const counts = (sc: SceneOf<"chart">, i: number, since: number, lengthS: number) =>
+  sc.room(i) < LEGIBLE_S ? 1 : climbs(since, lengthS);
 
 /** A bar from its foot, rounded at the other end only; `h` negative goes up. */
 function rounded(
@@ -129,7 +142,8 @@ function figure(
   side: "over" | "under",
   lean = 0,
 ): void {
-  const { ctx, theme, language, base } = sc;
+  const { ctx, theme, language } = sc;
+  const { base } = made;
   const text = withUnit(p >= 1 ? value : value * p, col.decimals, made.suffix, language);
   const { display: font, tracking } = theme;
   const width = textWidth(ctx, text, font, col.px, tracking);
@@ -143,14 +157,17 @@ function figure(
 }
 
 function line(sc: SceneOf<"chart">, made: Layout): void {
-  const { ctx, c, theme, base } = sc;
+  const { ctx, c, theme } = sc;
+  // Dots stay apart, however close the columns.
+  const base = Math.min(made.base, (12 * (made.right - made.left)) / made.columns.length);
   zeroLine(sc, made);
   const points = made.columns.map((col) => [col.x, col.y] as const);
   const curve = smooth(points);
   // How far along the line has come: it reaches each value just after its cue.
+  const sinceCue = (i: number) => sc.since(i, DOT_S + COUNT_S);
   let reach = 0;
   points.forEach((_, i) => {
-    if (i > 0) reach += draws(sc.since(i), REACH_S);
+    if (i > 0) reach += draws(sinceCue(i), REACH_S);
   });
   const n = Math.floor(reach);
   const shown = curve.slice(0, n * STEPS + 1);
@@ -190,7 +207,7 @@ function line(sc: SceneOf<"chart">, made: Layout): void {
     ctx.stroke();
   }
   made.columns.forEach((col, i) => {
-    const since = sc.since(i) - (i === 0 ? 0 : 0.7 * REACH_S);
+    const since = sinceCue(i) - (i === 0 ? 0 : DOT_S);
     if (since < 0) return;
     const value = c.items[i]?.value ?? 0;
     const size = (col.strong ? 0.0165 : 0.0115) * base * settle(theme.pace, since, 0.35);
@@ -216,7 +233,7 @@ function line(sc: SceneOf<"chart">, made: Layout): void {
       made,
       col,
       value,
-      climbs(since, 0.6),
+      counts(sc, i, since, COUNT_S),
       col.y + (under ? off : -off),
       under ? "under" : "over",
       lean,
@@ -254,8 +271,22 @@ function smooth(points: readonly (readonly [number, number])[]): [number, number
   });
 }
 
+/** The plot has at least this share of the height in a box too low for the usual sizes. */
+const PLOT_MIN = 0.3;
+
 function layout(sc: SceneOf<"chart">): Layout {
-  const { ctx, c, theme, area, base, over, language } = sc;
+  const { area } = sc;
+  for (let k = 1; ; k *= 0.94) {
+    const { made, left, most } = layoutAt(sc, k * sc.base);
+    // As designed when it fits; otherwise everything smaller together, for the bars to be seen.
+    const fits = k === 1 ? Math.min(left, most) >= 0.04 * sc.base : left >= Math.min(most, PLOT_MIN * area.h);
+    if (fits || k < 0.02) return made();
+  }
+}
+
+/** The chart at the sizes that go with `base`: the height left for its plot, and the most it takes. */
+function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; left: number; most: number } {
+  const { ctx, c, theme, area, over, language } = sc;
   const scale = over ? 1 : 1.35;
   const shade = over ? 0 : sc.shade;
   const n = c.items.length;
@@ -312,16 +343,20 @@ function layout(sc: SceneOf<"chart">): Layout {
   const lower = stepped ? 0.88 * Math.max(...labels.map((l) => l.h)) : 0;
   const foot = Math.max(...labels.map((l) => l.h)) + lower;
   const top = caption ? capsHeight(ctx, caption, small) + 0.035 * base : 0;
-  const fixed = 2 * pad + top + above + below + 0.022 * base + foot - 0.2 * (labels[0]?.fontPx ?? 0);
-  const plot = Math.max(0.04 * base, Math.min(area.h - fixed, (over ? 0.4 : 0.62) * base, 0.95 * inner));
+  // The tails of the labels may hang in the margin of a card.
+  const tails = over ? 0.2 * (labels[0]?.fontPx ?? 0) : 0;
+  const fixed = 2 * pad + top + above + below + 0.022 * base + foot - tails;
+  const [left, most] = [area.h - fixed, Math.min((over ? 0.4 : 0.62) * base, 0.95 * inner)];
+  const plot = Math.max(1, Math.min(left, most));
   const card = centred(area, w, fixed + plot);
   const y0 = card.y + pad + top + above;
   const span = max - min || 1;
   const yOf = (v: number) => y0 + ((max - v) / span) * plot;
   const x0 = card.x + pad;
   const labelTop = y0 + plot + below + 0.022 * base;
-  return {
+  const made = (): Layout => ({
     card,
+    base,
     ...(caption && {
       unit: {
         sprite: sprite(caption, small),
@@ -351,5 +386,6 @@ function layout(sc: SceneOf<"chart">): Layout {
         },
       };
     }),
-  };
+  });
+  return { made, left, most };
 }

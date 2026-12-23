@@ -369,13 +369,43 @@ describe("mise en page et timeline", () => {
       }
     });
 
-    it("s'efface tant qu'une animation tient tout l'écran", () => {
+    it("en plein écran, n'écrit pas deux fois les mêmes mots et garde les autres", () => {
       const edl = shortEdl();
-      const a = edl.captions[0] as Caption;
-      const g = motion({ zone: "full", fromFrame: a.fromFrame, toFrame: a.fromFrame + 5 });
-      const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
-      expect(timeline.at(a.fromFrame)).toBeUndefined();
-      expect(timeline.at(a.fromFrame + 5)?.caption.id).toBe(a.id);
+      const [a, b] = edl.captions as [Caption, Caption];
+      const said = a.words.map((w) => w.text).join(" ");
+      const at = { fromFrame: a.fromFrame + 2, toFrame: b.toFrame };
+      const full = (text: string, extra: Partial<MotionGraphic> = {}) =>
+        motion({
+          ...at,
+          zone: "full",
+          content: { model: "headline", lines: [{ text, voice: "display" }], align: "center" },
+          ...extra,
+        });
+      const shown = (g: MotionGraphic) => {
+        const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
+        return [a, b].map((c) => timeline.at(c.fromFrame)?.caption.id === c.id);
+      };
+      // Case and punctuation aside; the caption goes from its first frame to its last.
+      expect(shown(full(`« ${said.toLowerCase()} », ou presque.`))).toEqual([false, true]);
+      expect(shown(full("Tout autre chose"))).toEqual([true, true]);
+      expect(shown(full("Tout autre chose", { hides: [b.id] }))).toEqual([true, false]);
+      // Over the shot, only what it says it replaces.
+      expect(shown(full(said, { zone: "over" }))).toEqual([true, true]);
+    });
+
+    it("donne la bande où des sous-titres restent, et rien quand il n'y en a pas", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const band = (graphics: MotionGraphic[], from: number, to: number) =>
+        new CaptionTimeline({ ...edl, graphics }, registry).band(from, to);
+      const seen = band([], a.fromFrame, a.toFrame);
+      const { box } = new CaptionTimeline(edl, registry).placed[0]!.layout;
+      expect(seen!.y * 1920).toBeLessThanOrEqual(box.y);
+      expect((seen!.y + seen!.h) * 1920).toBeGreaterThanOrEqual(box.y + box.h);
+      expect(seen!.h).toBeLessThan(0.2);
+      const g = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame, hides: [a.id] });
+      expect(band([g], a.fromFrame, a.toFrame)).toBeUndefined();
+      expect(band([g], a.fromFrame, b.toFrame)).toBeDefined();
     });
   });
 

@@ -14,11 +14,13 @@ import {
 } from "./scene";
 
 export function drawLowerThird(sc: SceneOf<"lower-third">): void {
-  const { ctx, c, theme, area, base, over, s } = sc;
+  const { ctx, c, theme, area, base, over } = sc;
   const { pace } = theme;
   const made = sc.cache.get(sc.g, "layout", () => {
     const k = over ? 1 : 1.5;
-    const [bar, gap] = [0.009 * k * base, 0.026 * k * base];
+    // The stroke and the space after it: no more than an eighth of a narrow box.
+    const start = Math.min(0.035 * k * base, area.w / 8);
+    const [bar, gap] = [(0.009 / 0.035) * start, (0.026 / 0.035) * start];
     const w = area.w - bar - gap;
     const first: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade: 2 };
     const second: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade: 2 };
@@ -53,6 +55,7 @@ export function drawLowerThird(sc: SceneOf<"lower-third">): void {
     return { texts, x, bar: { x: area.x, y: from, w: bar, h: to - from }, gap };
   });
   const { bar } = made;
+  const s = sc.hurried(sc.s, 0.9);
   const grown = pace === "still" ? 1 : climbs(s, 0.45);
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.45)";

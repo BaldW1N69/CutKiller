@@ -53,8 +53,15 @@ export interface Scene {
   /** Seconds since it appeared, and how long it stays. */
   s: number;
   d: number;
-  /** Seconds since its i-th cue, negative before. */
-  since: (i: number) => number;
+  /** Seconds since its i-th cue, negative before; on a clock that `hurried` sets when it `needs` some time. */
+  since: (i: number, needs?: number) => number;
+  /** Seconds from its i-th cue to the moment all must be in place, just before it leaves. */
+  room: (i: number) => number;
+  /**
+   * Time `elapsed` since a moment, on a clock that runs faster when what follows that moment
+   * `needs` more seconds than are left before it leaves: all is seen in its place.
+   */
+  hurried: (elapsed: number, needs: number) => number;
 }
 
 /** A scene and what it says. */
@@ -202,9 +209,10 @@ export function evened(
 ): TextBlock {
   let best = block;
   const n = best.lines.length;
-  for (let w = best.w * 0.96; n > 1; w *= 0.96) {
+  for (let w = best.w * 0.96; n > 1 && w >= 1; w *= 0.96) {
     const tighter = fitted(ctx, text, o, { w, h: Infinity }, { ...f, maxPx: best.fontPx, maxLines: n });
-    if (tighter.fontPx < best.fontPx) break;
+    // At its smallest a text no longer shrinks: it comes back too long or too wide.
+    if (tighter.fontPx < best.fontPx || tighter.lines.length > n || tighter.w > w) break;
     best = tighter;
   }
   return best;
@@ -346,7 +354,8 @@ export function onCard(sc: Scene, box: Box, content: () => void): void {
   ctx.scale(k, k);
   ctx.translate(-cx, -cy);
   if (sc.over) {
-    const r = 0.026 * base;
+    // Less round when small: the corners stay clear of what it holds.
+    const r = Math.min(0.026 * base, 0.12 * Math.min(box.w, box.h));
     panel(ctx, box, theme, 1, r);
     // A hairline: without it the card melts into a dark picture.
     ctx.strokeStyle = withAlpha(theme.text, 0.14);

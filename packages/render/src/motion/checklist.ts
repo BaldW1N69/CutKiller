@@ -21,6 +21,8 @@ import {
 
 /** How present a line is before its turn. */
 const WAITING = 0.42;
+/** A line takes this long to light up (s). */
+const LIT_S = 0.5;
 
 export function drawChecklist(sc: SceneOf<"checklist">): void {
   const { ctx, theme } = sc;
@@ -29,7 +31,7 @@ export function drawChecklist(sc: SceneOf<"checklist">): void {
   onCard(sc, made.card, () => {
     if (made.title) lay(ctx, [made.title]);
     made.rows.forEach((row, i) => {
-      const since = sc.since(i);
+      const since = sc.since(i, LIT_S);
       const lit = fade(pace, since);
       const alpha = ctx.globalAlpha;
       const { x, y, r } = row.tick;
@@ -73,12 +75,18 @@ function layout(sc: SceneOf<"checklist">): Layout {
   const shade = over ? 0 : sc.shade;
   const head: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade };
   const item: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade };
-  const step = 0.012 * base * scale;
   for (let k = 1; ; ) {
     const px = k * scale * base;
     const pad = over ? 0.052 * k * base : 0;
     const size = 0.069 * px;
     const lead = 1.5 * size;
+    const step = Math.min(0.012 * base * scale, 0.25 * lead);
+    // Margins and ticks leave at least half of a narrow box to the words.
+    const taken = 2 * pad + lead + step;
+    if (taken > 0.5 * area.w && k > 0.02) {
+      k = smaller(k, taken, 0.5 * area.w);
+      continue;
+    }
     const room = area.w - 2 * pad;
     const f = { maxPx: size, maxLines: 2, leading: 1.12 };
     const blocks = c.items.map((text) =>

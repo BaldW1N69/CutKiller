@@ -30,6 +30,8 @@ import {
 /** Words that come in together, and the time from a group to the next (s). */
 const GROUP = 3;
 const GROUP_S: [number, number] = [0.1, 0.3];
+/** A text is in its place this long after its moment (s), at any pace. */
+const LANDS_S = 0.58;
 /** How present the rest of the text is once the part that matters is said, without a marker. */
 const REST = 0.7;
 
@@ -48,7 +50,7 @@ interface Layout {
 }
 
 export function drawQuote(sc: SceneOf<"quote">): void {
-  const { ctx, theme, s, d } = sc;
+  const { ctx, theme, d } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const still = theme.pace === "still";
   const start = still ? 0 : 0.2;
@@ -57,7 +59,11 @@ export function drawQuote(sc: SceneOf<"quote">): void {
   const at = (group: number) => start + group * every;
   const markAt = at(made.said) + 0.35;
   const signed = Math.max(at(made.groups - 1), made.marked.length > 0 ? markAt : 0) + (still ? 0 : 0.35);
-  onCard(sc, made.card, () => {
+  // On for a second or so, all of it goes faster: it must be read, and known who said it.
+  const signedBy = signed + (still ? 0 : 0.16 + LANDS_S);
+  const markedBy = made.marked.length > 0 ? markAt + 0.3 * (made.marked.length - 1) + 0.4 : 0;
+  const s = sc.hurried(sc.s, Math.max(signedBy, markedBy) + Math.min(0.3, 0.2 * d));
+  onCard({ ...sc, s }, made.card, () => {
     lay(ctx, [rising(sc, made.mark, s)]);
     const dimmed = theme.marker || made.marked.length === 0 ? 1 : 1 - (1 - REST) * draws(s - markAt, 0.4);
     lay(
@@ -112,8 +118,8 @@ function layout(sc: SceneOf<"quote">): Layout {
     const px = k * scale * base;
     // What signs it shrinks less than what is said: it must still be read.
     const small = asideScale(k) * scale * base;
-    const pad = over ? 0.05 * k * base : 0;
-    const mark = lineSprite(ctx, "“", (wide ? 0.27 : 0.3) * px, {
+    const pad = over ? Math.min(0.05 * k * base, 0.09 * area.w) : 0;
+    const mark = lineSprite(ctx, "“", wide ? 0.27 * px : Math.min(0.3 * px, 0.6 * area.w), {
       font: theme.display,
       tracking: 0,
       fill: theme.accent,
@@ -122,8 +128,14 @@ function layout(sc: SceneOf<"quote">): Layout {
     const [markTop, markFoot] = inkOf(ctx, mark.block, theme.display);
     // Its ink, not the room around it, stands on the margin.
     const edge = extents(ctx, ["“"], theme.display, mark.block.fontPx).left;
-    const hang = wide ? mark.block.w + 0.03 * px : 0;
-    const room = area.w - 2 * pad - hang;
+    const hang = wide ? mark.block.w - 2 * edge + 0.03 * px : 0;
+    // Margins leave more than half of a narrow box to the words.
+    const taken = 2 * pad + hang;
+    if (taken > 0.45 * area.w && k > 0.02) {
+      k = smaller(k, taken, 0.45 * area.w);
+      continue;
+    }
+    const room = area.w - taken;
     const quote = balanced(
       ctx,
       text,
@@ -169,7 +181,7 @@ function layout(sc: SceneOf<"quote">): Layout {
       k = smaller(k, h, area.h);
       continue;
     }
-    const w = Math.max(quote.w, name.w, role?.w ?? 0, 0.3 * base) + hang + 2 * pad;
+    const w = Math.max(quote.w, name.w, role?.w ?? 0, Math.min(0.3 * k * base, room)) + hang + 2 * pad;
     const card = centred(area, w, h);
     const x = card.x + pad + hang;
     let y = card.y + pad;
@@ -178,7 +190,7 @@ function layout(sc: SceneOf<"quote">): Layout {
       x: Math.round(x),
       y: Math.round(top),
     });
-    const markPlace = { ...at(mark, y - markTop), x: Math.round(card.x + pad + edge) };
+    const markPlace = { ...at(mark, y - markTop), x: Math.round(card.x + pad - edge) };
     y += heights.mark;
     const top = Math.round(y - capsTop(ctx, quote, voice));
     y += heights.quote;

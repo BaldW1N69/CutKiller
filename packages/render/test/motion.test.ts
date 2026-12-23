@@ -10,8 +10,8 @@ import {
   parseEdl,
 } from "@cutkiller/core";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
-import { createCanvas } from "canvas";
-import { describe, expect, it } from "vitest";
+import { type CanvasRenderingContext2D, createCanvas } from "canvas";
+import { afterEach, describe, expect, it } from "vitest";
 import { GraphicsPainter } from "../src";
 import { drawMotion } from "../src/motion";
 import { BlockCache, registerFonts } from "../src/motion/kit";
@@ -109,6 +109,12 @@ const shot = (
   });
   return ctx.getImageData(0, 0, W, H).data;
 };
+/**
+ * Canvases are only given back once the event loop turns: a test that draws many pictures in
+ * one go would hold gigabytes of them.
+ */
+const breathe = () => new Promise<void>((done) => setImmediate(done));
+afterEach(breathe);
 const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
   Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 
@@ -144,18 +150,23 @@ const yellow = (px: Uint8ClampedArray, i: number) =>
   (px[i + 3] as number) > 200;
 
 describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
-  it.each(EVERY.map((c) => [nameOf(c), c] as const))("%s: only while it is on, in its box", (name, c) => {
-    const g = graphic(c, f.box);
-    for (const t of [0, FROM - 0.01, TO, TO + 10])
-      expect(
-        shot(g, t, f).every((v) => v === 0),
-        `${name} t=${t}`,
-      ).toBe(true);
-    for (const theme of THEMES)
-      for (const t of [FROM + 17, FROM + 22, 140, TO - 3])
-        expectHeldOrFaint(shot(g, t, f, { theme }), f, `${theme} ${name} t=${t}`);
-    for (const theme of THEMES) expectHeld(shot(g, 140, f, { theme }), f, f.box, `${theme} ${name}`);
-  });
+  it.each(EVERY.map((c) => [nameOf(c), c] as const))(
+    "%s: only while it is on, in its box",
+    async (name, c) => {
+      const g = graphic(c, f.box);
+      for (const t of [0, FROM - 0.01, TO, TO + 10])
+        expect(
+          shot(g, t, f).every((v) => v === 0),
+          `${name} t=${t}`,
+        ).toBe(true);
+      for (const theme of THEMES) {
+        for (const t of [FROM + 17, FROM + 22, 140, TO - 3])
+          expectHeldOrFaint(shot(g, t, f, { theme }), f, `${theme} ${name} t=${t}`);
+        expectHeld(shot(g, 140, f, { theme }), f, f.box, `${theme} ${name}`);
+        await breathe();
+      }
+    },
+  );
 
   it.each(EVERY.map((c) => [nameOf(c), c] as const))("%s: the same picture for the same time", (_, c) => {
     const g = graphic(c, f.box);
@@ -167,14 +178,16 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
     }
   });
 
-  it.each(EVERY.map((c) => [nameOf(c), c] as const))("%s: something happens at each cue", (name, c) => {
+  it.each(EVERY.map((c) => [nameOf(c), c] as const))("%s: something happens at each cue", async (name, c) => {
     const g = graphic(c, f.box);
-    for (const theme of THEMES)
+    for (const theme of THEMES) {
       for (const cue of g.cues)
         expect(
           same(shot(g, cue - 1, f, { theme }), shot(g, cue + 0.3 * FPS, f, { theme })),
           `${theme} ${name} cue ${cue}`,
         ).toBe(false);
+      await breathe();
+    }
   });
 
   const long = "anticonstitutionnellement";
@@ -223,20 +236,23 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
       }),
     ),
   ];
-  it("holds the longest texts, the longest word, accents and emoji", () => {
+  it("holds the longest texts, the longest word, accents and emoji", async () => {
     for (const [k, c] of HARD.entries())
-      for (const theme of ["magazine@1", "cinema-bold@1"])
+      for (const theme of ["magazine@1", "cinema-bold@1"]) {
         for (const t of [70, 145])
           expectHeld(shot(graphic(c, f.box), t, f, { theme }), f, f.box, `${k} ${c.model} ${theme} t=${t}`);
+        await breathe();
+      }
   });
 
-  it("covers the whole frame in place of the shot", () => {
+  it("covers the whole frame in place of the shot", async () => {
     for (const c of EVERY)
       for (const theme of THEMES) {
         const px = shot(graphic(c, { x: 0, y: 0, w: 1, h: 1 }, { zone: "full" }), 140, f, { theme });
         let clear = 0;
         for (let i = 3; i < px.length; i += 4) if ((px[i] as number) < 255) clear++;
         expect(clear, `${theme} ${nameOf(c)}`).toBe(0);
+        await breathe();
       }
   });
 
@@ -246,6 +262,254 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
     expect(s.outside, `${name}: outside`).toBe(0);
     expect(s.edge, `${name}: edge`).toBeLessThan(48);
   }
+});
+
+/**
+ * A timeout cannot stop a loop that never gives the hand back: a drawing that measures texts
+ * this many times is one, and fails.
+ */
+const MEASURES = 60_000;
+const guarded = (W: number, H: number) => {
+  const ctx = createCanvas(W, H).getContext("2d");
+  const measure = ctx.measureText.bind(ctx);
+  let n = 0;
+  ctx.measureText = (text) => {
+    if (++n > MEASURES) throw new Error("never-ending layout");
+    return measure(text);
+  };
+  return ctx;
+};
+const paint = (
+  ctx: CanvasRenderingContext2D,
+  g: MotionGraphic,
+  t: number,
+  o: { theme?: string; keepOff?: Box; cache?: BlockCache } = {},
+) =>
+  drawMotion({
+    ctx,
+    g,
+    theme: themeOf(registry, o.theme ?? "magazine@1"),
+    t,
+    W: ctx.canvas.width,
+    H: ctx.canvas.height,
+    fps: FPS,
+    language: "fr",
+    cache: o.cache ?? new BlockCache(),
+    ...(o.keepOff && { keepOff: o.keepOff }),
+  });
+
+const MORE: MotionContent[] = [
+  { model: "ring", percent: 42 },
+  { model: "quote", quote: "Le silence fait la moitié du travail.", name: "Une monteuse" },
+  { model: "lower-third", name: "Maximilienne Exemple-Lefèvre", role: "Réalisatrice et étalonneuse" },
+  {
+    model: "annotate",
+    text: "Un raccord dans le mouvement se coupe pendant le geste, jamais une fois la main posée",
+    emphasis: "pendant le geste",
+    note: "L’œil suit la main : il ne voit pas la coupe",
+  },
+  {
+    model: "checklist",
+    title: "À vérifier avant chaque tournage",
+    items: ["Écouter le micro au casque", "Régler la balance des blancs", "Éteindre le réfrigérateur"],
+  },
+  {
+    model: "chart",
+    kind: "line",
+    items: [1200, 900, 1650, 2100, 1480, 2875].map((value, i) => ({ label: `mois ${i + 1}`, value })),
+    unit: "minutes montées",
+  },
+];
+
+describe("motion drawings in small boxes", { timeout: 120_000 }, () => {
+  const SMALL = [
+    { w: 0.74, h: 0.14 },
+    { w: 0.74, h: 0.08 },
+    { w: 0.74, h: 0.04 },
+    { w: 0.5, h: 0.2 },
+    { w: 0.25, h: 0.4 },
+    { w: 0.12, h: 0.4 },
+    { w: 0.12, h: 0.05 },
+    { w: 0.05, h: 0.03 },
+  ];
+  const all = [...EVERY, ...MORE].map((c, i) => [`${i} ${nameOf(c)}`, c] as const);
+
+  /** The box and a little around it: what is drawn, and the strongest pixel along its edge. */
+  const held = (ctx: CanvasRenderingContext2D, box: Box) => {
+    const { width: W, height: H } = ctx.canvas;
+    const out = 4;
+    const [x0, y0] = [Math.floor(box.x * W) - out, Math.floor(box.y * H) - out];
+    const [w, h] = [Math.ceil((box.x + box.w) * W) + out - x0, Math.ceil((box.y + box.h) * H) + out - y0];
+    const px = ctx.getImageData(x0, y0, w, h).data;
+    const r = { outside: 0, inside: 0, edge: 0 };
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const a = px[(y * w + x) * 4 + 3] as number;
+        const near = Math.min(x, y, w - 1 - x, h - 1 - y) - out;
+        if (near < 0) r.outside = Math.max(r.outside, a);
+        else {
+          if (a > 128) r.inside++;
+          if (near < 2) r.edge = Math.max(r.edge, a);
+        }
+      }
+    return r;
+  };
+
+  it.each(all)("%s: whole in its box, however small", async (_, c) => {
+    for (const { W, H } of FRAMES)
+      for (const size of SMALL)
+        for (const theme of ["magazine@1", "cinema-bold@1"]) {
+          await breathe();
+          const box = { x: 0.08, y: 0.5, ...size };
+          const ctx = guarded(W, H);
+          const name = `${theme} ${W}x${H} ${size.w} x ${size.h}`;
+          expect(() => paint(ctx, graphic(c, box), 145, { theme }), name).not.toThrow();
+          const r = held(ctx, box);
+          expect(r.outside, `${name}: outside`).toBe(0);
+          expect(r.inside, `${name}: inside`).toBeGreaterThan(0.005 * size.w * W * size.h * H);
+          expect(r.edge, `${name}: edge`).toBeLessThan(64);
+        }
+  });
+
+  it.each(all)("%s: all there before it leaves, on for a second or so", async (_, c) => {
+    const f = FRAMES[0] as Frame;
+    for (const theme of THEMES) {
+      const long = guarded(f.W, f.H);
+      paint(long, graphic(c, f.box), 170, { theme });
+      const whole = long.getImageData(0, 0, f.W, f.H).data;
+      for (const length of [30, 36]) {
+        await breathe();
+        const n = cueCount(c);
+        const cues = Array.from({ length: n }, (_, i) => FROM + 2 + Math.floor((0.3 * length * i) / n));
+        const ctx = guarded(f.W, f.H);
+        paint(ctx, graphic(c, f.box, { toFrame: FROM + length, cues }), FROM + length - 8, { theme });
+        const px = ctx.getImageData(0, 0, f.W, f.H).data;
+        expect(same(px, whole), `${theme} ${length} frames`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("quote", () => {
+  it("stands its mark on the margin of the words", () => {
+    // In a tall box the mark is above the words: yellow, and nothing else is.
+    const box = { x: 0.1, y: 0.2, w: 0.7, h: 0.5 };
+    const { W, H } = FRAMES[0] as Frame;
+    const content: MotionContent = { model: "quote", quote: "HHHH HHHH HHHH", name: "HHHH" };
+    const px = shot(graphic(content, box), 140, { W, H });
+    const first = { mark: W, words: W };
+    for (let i = 0; i < px.length; i += 4) {
+      const x = (i / 4) % W;
+      if ((px[i + 3] as number) < 250) continue;
+      if (yellow(px, i)) first.mark = Math.min(first.mark, x);
+      else if ((px[i] as number) > 230 && (px[i + 2] as number) > 230) first.words = Math.min(first.words, x);
+    }
+    expect(Math.abs(first.mark - first.words)).toBeLessThan(12);
+  });
+});
+
+describe("cues close to the end", () => {
+  const f = FRAMES[0] as Frame;
+  /** The numbers written at a frame: the only text drawn as it goes. */
+  const written = (g: MotionGraphic, t: number) => {
+    const ctx = guarded(f.W, f.H);
+    let said = "";
+    const fill = ctx.fillText.bind(ctx);
+    ctx.fillText = (text, x, y) => {
+      said += text;
+      fill(text, x, y);
+    };
+    paint(ctx, g, t);
+    return said;
+  };
+
+  it("never leaves on a number that is not the one given", () => {
+    for (const kind of ["bars", "line"] as const) {
+      const c: MotionContent = {
+        model: "chart",
+        kind,
+        items: [
+          { label: "avant", value: 2 },
+          { label: "après", value: 8 },
+        ],
+        unit: "",
+      };
+      // On screen from 0 to 150, on its way out from 142.5.
+      for (const last of [90, 110, 120, 128, 135, 140, 144, 149]) {
+        const g = graphic(c, f.box, { fromFrame: 0, toFrame: 150, cues: [10, last] });
+        for (let t = 140; t < 150; t++)
+          expect(["2", "28"], `${kind} ${last} at ${t}`).toContain(written(g, t));
+        if (last <= 135) expect(written(g, 142), `${kind} ${last}`).toBe("28");
+      }
+    }
+    for (const cue of [5, 60, 135, 142, 149]) {
+      const g = graphic({ model: "ring", percent: 42 }, f.box, { fromFrame: 0, toFrame: 150, cues: [cue] });
+      for (const t of [142, 146, 149]) expect(written(g, t), `ring ${cue} at ${t}`).toBe("42%");
+    }
+  });
+});
+
+describe("annotate", () => {
+  it("circles nothing when the words that matter are only spaces", () => {
+    const f = FRAMES[0] as Frame;
+    const content: MotionContent = { model: "annotate", text: "Deux mots", emphasis: " ", note: "une note" };
+    for (const box of [f.box, { x: 0.1, y: 0.5, w: 0.12, h: 0.05 }]) {
+      const ctx = guarded(f.W, f.H);
+      paint(ctx, graphic(content, box), 140);
+      const px = ctx.getImageData(0, 0, f.W, f.H).data;
+      expect(px.some((v) => v > 0)).toBe(true);
+      for (let i = 0; i < px.length; i += 4) if (yellow(px, i)) expect.fail("something is circled");
+    }
+  });
+});
+
+describe("in place of the shot, with captions", () => {
+  it("is told where they are, for as long as it is on", () => {
+    const g = graphic(SAMPLES.quote, { x: 0, y: 0, w: 1, h: 1 }, { zone: "full" });
+    const parsed = parseEdl({
+      version: "1.6.0",
+      output: { format: "short", width: 1080, height: 1920, fps: FPS, video: { bitrateMbps: 4 }, audio: {} },
+      sources: { s: { path: "s.png", still: true, hasAudio: false } },
+      video: [{ id: "m", clips: [{ id: "c", source: "s", in: 0, out: 8, at: 0 }] }],
+      graphics: [g],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const band = { x: 0.1, y: 0.3, w: 0.8, h: 0.1 };
+    const asked: number[][] = [];
+    const captions = {
+      band: (from: number, to: number) => {
+        asked.push([from, to]);
+        return band;
+      },
+    };
+    const theme = themeOf(registry, "magazine@1");
+    const ctx = createCanvas(1080, 1920).getContext("2d");
+    new GraphicsPainter(parsed.edl, 1080, 1920, theme, captions).draw(ctx, 140);
+    expect(asked).toEqual([[FROM, TO]]);
+    const alone = createCanvas(1080, 1920).getContext("2d");
+    paint(alone, g, 140, { keepOff: band });
+    const all = [0, 0, 1080, 1920] as const;
+    expect(same(ctx.getImageData(...all).data, alone.getImageData(...all).data)).toBe(true);
+  });
+
+  it("keeps what it draws off them", async () => {
+    for (const { W, H } of FRAMES) {
+      const band = W < H ? { x: 0.06, y: 0.6, w: 0.75, h: 0.09 } : { x: 0.05, y: 0.78, w: 0.9, h: 0.16 };
+      const [y0, y1] = [Math.round(band.y * H), Math.round((band.y + band.h) * H)];
+      for (const c of [...EVERY, ...MORE])
+        for (const theme of ["magazine@1", "cinema-bold@1"]) {
+          await breathe();
+          const g = graphic(c, { x: 0, y: 0, w: 1, h: 1 }, { zone: "full" });
+          const ctx = guarded(W, H);
+          paint(ctx, g, 145, { theme, keepOff: band });
+          const px = ctx.getImageData(0, y0, W, y1 - y0).data;
+          let bright = 0;
+          for (let i = 0; i < px.length; i += 4)
+            if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) > 90) bright++;
+          expect(bright, `${theme} ${W}x${H} ${nameOf(c)}`).toBe(0);
+        }
+    }
+  });
 });
 
 describe("chart", () => {
