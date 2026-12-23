@@ -74,8 +74,10 @@ const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: Choice
   },
 };
 
-export const catalogue = (): string =>
+/** `files`: whether animations made of a file of the user are offered. */
+export const catalogue = ({ files = true } = {}): string =>
   Object.entries(CATALOGUE)
+    .filter(([model]) => files || model !== "lottie")
     .map(([model, { use, example }]) => `- ${model}: ${use}\n  e.g. ${JSON.stringify(example)}`)
     .join("\n");
 

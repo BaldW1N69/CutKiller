@@ -80,7 +80,7 @@ export async function makeShorts(
     console.error(`▶ ${i + 1}/${plans.length} « ${p.title} » (${p.durationS} s)`);
     const edlPath = join(dir, "edit.edl.json");
     const video = join(dir, "final.mp4");
-    const edl = await plan(inputs, profile, edlPath, true, [], run.language, p.ranges);
+    const edl = await plan(inputs, profile, edlPath, true, [], run.language, p.ranges, run.ai);
     if (run.render === false) {
       results.push({ rank: i + 1, plan: p, edl: edlPath });
       continue;

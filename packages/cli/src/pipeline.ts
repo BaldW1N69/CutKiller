@@ -27,6 +27,8 @@ import {
 import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
 import {
   applySelection,
+  type ClaudeLike,
+  claudeMotion,
   cleanupRanges,
   coldOpenPick,
   type Range,
@@ -107,6 +109,8 @@ export async function plan(
   language?: string,
   /** Editorial selection: only these source ranges, in this order (see @cutkiller/editorial). */
   ranges?: readonly Range[],
+  /** --ai: Claude chooses the animations of the planned edit. */
+  ai = false,
 ): Promise<Edl> {
   const all = [...inputs, ...broll.filter((b) => !inputs.includes(b))];
   const t0 = performance.now();
@@ -188,7 +192,7 @@ export async function plan(
   printDiagnostics(diagnostics);
   timing("planning", tPlan);
   await writeEdl(edlPath, edl);
-  return edl;
+  return ai ? directMotion(edlPath, profile, edl) : edl;
 }
 
 async function writeEdl(edlPath: string, edl: Edl): Promise<void> {
@@ -595,6 +599,68 @@ export async function applyMotion(
     refused,
     soundsReplaced: soundsReplaced(before, edl),
   };
+}
+
+/**
+ * `--ai`: one call to Claude with the brief of the edit just planned, its choices placed as
+ * `place_motion` places them. Whatever goes wrong, the edit of the rules stays as it is.
+ */
+export async function directMotion(
+  edlPath: string,
+  profile: StyleProfile,
+  planned: Edl,
+  o: { client?: ClaudeLike; log?: (m: string) => void } = {},
+): Promise<Edl> {
+  const log = o.log ?? ((m: string) => console.error(`ℹ ${m}`));
+  const theme = planned.output.theme ?? profile.graphics.motion.theme;
+  // No words, nothing to illustrate.
+  if (!theme || process.env.CUTKILLER_NO_MOTION === "1" || planned.captions.length === 0) return planned;
+  const rules = await readFile(edlPath, "utf8");
+  try {
+    const brief = await motionBrief(edlPath, profile);
+    if (/^\[Cut here:/m.test(brief.words))
+      log(
+        tr(
+          "[motion] a long edit: Claude only reads its first words",
+          "[motion] montage long : Claude n'en lit que les premiers mots",
+        ),
+      );
+    const choices = await claudeMotion({ ...brief, catalogue: catalogue({ files: false }) }, { ...o, log });
+    if (!choices) return planned;
+    const result = choices.length > 0 ? await applyMotion(edlPath, profile, choices) : undefined;
+    for (const r of result?.refused ?? []) {
+      const model = choices[r.index]?.content.model;
+      log(tr(`[motion] ${model} refused: ${r.reason}`, `[motion] ${model} refusé : ${r.reason}`));
+    }
+    if (!result || result.placed === 0) {
+      // Placing none still goes over the edit again.
+      await writeFile(edlPath, rules);
+      log(
+        tr(
+          "[motion] none of Claude's animations to place; the rules' edit stays",
+          "[motion] aucune animation de Claude à poser ; le montage des règles reste",
+        ),
+      );
+      return planned;
+    }
+    log(
+      tr(
+        `[motion] ${result.placed} animation(s) chosen by Claude`,
+        `[motion] ${result.placed} animation(s) choisie(s) par Claude`,
+      ),
+    );
+    return result.edl;
+  } catch (err) {
+    await writeFile(edlPath, rules);
+    const why = err instanceof Error ? err.message : String(err);
+    log(
+      tr(
+        `[motion] Claude's animations could not be placed (${why}); the rules' edit stays`,
+        `[motion] animations de Claude impossibles à poser (${why}) ; le montage des règles reste`,
+      ),
+    );
+    return planned;
+  }
 }
 
 export async function doRender(edl: Edl, edlPath: string, out: string, draft: boolean, keepStems: boolean) {

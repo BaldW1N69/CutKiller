@@ -48,7 +48,8 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --music : « <recherche> » ajoute une musique libre trouvée sur Openverse (CC0 / CC BY), crédit dans credits.txt.
 --draft : encodage rapide (preset veryfast) pour itérer.
 --lang  : langue parlée (fr, en, es, de, it, pt, nl…) ; par défaut détectée automatiquement.
---target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue) ; --ai : choisies par Claude.
+--target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue).
+--ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
 --look  : style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
           teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
@@ -72,7 +73,7 @@ const USAGE_EN = `cutkiller <command> [options]
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
   shorts <long video…> -p short -o <dir> [--count 5] [--min 15] [--max 60] [--ai]
                                             one long video → N Shorts chosen for their hook, edited, scored and ranked
-                                            (--ai: Claude picks the clips; needs Anthropic credentials)
+                                            (--ai: Claude picks the clips and animations; needs Anthropic credentials)
   music <query> [-o <dir>]                  downloads free music (CC0 / CC BY: Jamendo with JAMENDO_CLIENT_ID, Openverse) and writes its credit
   sfx <query> [-o <dir>]                    downloads a recorded sound effect from Freesound (CC0 / CC BY, needs FREESOUND_API_KEY)
   validate <edl.json>                       checks an EDL (schema + invariants)
@@ -89,7 +90,8 @@ const USAGE_EN = `cutkiller <command> [options]
 
 Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), tutorial (16:9 screen recordings), or a path to a .yaml.
 --lang  : spoken language (en, fr, es, de, it, pt, nl…); detected by default.
---target: <seconds> keeps only the strongest sentences up to that length (a 60 s version of a long video); --ai: chosen by Claude.
+--target: <seconds> keeps only the strongest sentences up to that length (a 60 s version of a long video).
+--ai    : Claude picks the clips (shorts, --target) and the animations (auto, plan, shorts); needs Anthropic credentials.
 --music : "<query>" adds free music found on Openverse (CC0 / CC BY), credit in credits.txt.
 --draft : fast encode (veryfast preset) to iterate.
 --fast  : no speech or beat analysis (raw assembly).
@@ -229,6 +231,7 @@ async function main(argv: string[]): Promise<void> {
         await withBroll(values.broll, values["broll-search"], dirOf(resolvePath(out))),
         values.lang,
         ranges,
+        values.ai,
       );
       console.log(`✔ ${out} : ${edl.video[0]?.clips.length ?? 0} clip(s)`);
       return;
@@ -259,6 +262,7 @@ async function main(argv: string[]): Promise<void> {
         await withBroll(values.broll, values["broll-search"], dir),
         values.lang,
         ranges,
+        values.ai,
       );
       await doRender(edl, edlPath, video, values.draft, true);
       const report = await check(video, profile, edlPath, {

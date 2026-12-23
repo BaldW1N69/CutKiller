@@ -446,7 +446,7 @@ export function createServer(): McpServer {
     {
       title: "Long video → ranked Shorts",
       description:
-        "Finds the passages of a long recording that make the best standalone Shorts (strongest opening line, complete idea, requested duration), then edits, renders and scores each one. Returns them ranked with their hook and quality score. ai=true lets Claude choose the clips (needs Anthropic credentials where CutKiller runs; otherwise the offline planner is used). render=false stops at the EDLs: choose the animations of each with motion_brief and place_motion, then render_edl and quality_check.",
+        "Finds the passages of a long recording that make the best standalone Shorts (strongest opening line, complete idea, requested duration), then edits, renders and scores each one. Returns them ranked with their hook and quality score. ai=true lets Claude choose the clips and their animations (needs Anthropic credentials where CutKiller runs; otherwise the offline planner is used). render=false stops at the EDLs: choose the animations of each with motion_brief and place_motion, then render_edl and quality_check.",
       inputSchema: {
         inputs: z.array(z.string()).min(1).describe("The long recording(s), plus an optional music file"),
         outDir: z.string(),
