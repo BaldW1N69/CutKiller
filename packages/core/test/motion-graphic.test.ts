@@ -4,6 +4,7 @@ import {
   cueCount,
   type EdlInput,
   EdlSchema,
+  firstDrawn,
   GraphicSchema,
   type MotionContent,
   MotionContentSchema,
@@ -259,5 +260,20 @@ describe("motion graphic", () => {
     const r = parseEdl({ ...edl15, graphics: [{ ...motion(of("ring")), content }] });
     expect(r.ok).toBe(false);
     expect(r.diagnostics.map((d) => d.path)).toContainEqual(expect.stringMatching(/^graphics\.0\.content\b/));
+  });
+});
+
+describe("the first thing drawn", () => {
+  it("is there from the start, unless the content waits for its first cue", () => {
+    const at = (c: MotionContent) => firstDrawn(c, 10, [40, 50]);
+    const [swap, headline] = [
+      contents.find((c) => c.model === "swap"),
+      contents.find((c) => c.model === "headline"),
+    ] as MotionContent[];
+    for (const c of contents) expect(at(c), c.model).toBe(10);
+    expect(at({ ...headline, kicker: undefined } as MotionContent)).toBe(40);
+    expect(at({ ...swap, prefix: "" } as MotionContent)).toBe(10);
+    expect(at({ ...swap, prefix: " ", suffix: "" } as MotionContent)).toBe(40);
+    expect(firstDrawn({ ...headline, kicker: undefined } as MotionContent, 10, [])).toBe(10);
   });
 });

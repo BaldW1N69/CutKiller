@@ -130,7 +130,7 @@ Threshold (all profiles): inside the frame and safe zones, off faces and visible
 
 Weight **2** · measured on EDL
 
-Threshold (all profiles): ≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s
+Threshold (all profiles): ≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s, full frame never empty for more than 0.5 s
 
 ### `motion.graphic-rhythm` — Animations at the profile's rhythm, never the same model twice
 

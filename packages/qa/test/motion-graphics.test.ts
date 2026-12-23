@@ -315,6 +315,21 @@ describe("contrôle des animations", () => {
     expect(said(r)).toMatch(/0,4 s|0\.4 s/);
   });
 
+  it("lecture : en plein cadre, rien à voir pendant plus de 0,5 s échoue", () => {
+    const lines = [{ text: "sales grew", voice: "display" }];
+    const headline = { model: "headline", lines, align: "center" };
+    const at = (cue: number, over: Record<string, unknown> = {}) =>
+      run(checkMotionReading, [motion({ zone: "full", content: headline, cues: [cue], ...over })]);
+    expect(at(15).status).toBe("pass");
+    const late = at(16);
+    expect(late.status).toBe("fail");
+    expect(said(late)).toMatch(/écran vide pendant 0\.5 s/);
+    expect(said(at(36))).toMatch(/écran vide pendant 1\.2 s/);
+    // Quelque chose est là dès le début, ou le plan se voit derrière.
+    expect(at(36, { content: { ...headline, kicker: "news" } }).status).toBe("pass");
+    expect(at(36, { zone: "over" }).status).toBe("pass");
+  });
+
   it("lottie : placement et rythme s'appliquent, pas la vérité ni la lecture", () => {
     const lottie = {
       id: "claude-lottie-001",

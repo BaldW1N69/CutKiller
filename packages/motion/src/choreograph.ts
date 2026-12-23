@@ -11,6 +11,7 @@ import {
   dominantLanguage,
   type Edl,
   edlDurationFrames,
+  firstDrawn,
   type Graphic,
   GraphicSchema,
   type Moment,
@@ -52,6 +53,8 @@ const LEAD_S = 0.2;
 const COUNTER_LEAD_S = 0.1;
 /** …no sooner than this before its first cue… */
 const EARLY_S = 1;
+/** …nor this long before the first thing it draws: a panel with nothing on it is a hole… */
+const EMPTY_S = 0.35;
 /** …and stays this long after its last word, or its last cue. */
 const HOLD_S = 0.5;
 const CUE_HOLD_S = 0.8;
@@ -151,6 +154,10 @@ const shown = (c: ChoiceContent): string[] =>
         ? []
         : [`${c.prefix}${c.value}${c.suffix}`, ...(c.label ? [c.label] : [])];
 
+/** Frame the first thing of a content is drawn, when it comes in at `from`. */
+const firstShown = (c: ChoiceContent, from: number, cues: readonly number[]): number =>
+  isMotion(c) ? firstDrawn(c, from, cues) : c.model === "phrase" ? (cues[0] ?? from) : from;
+
 /** When a content comes in and goes, from its words, or from the time asked for. */
 function timed(
   edl: Edl,
@@ -191,7 +198,7 @@ function timed(
     from = isMotion(content)
       ? Math.max(first, cue - frames(EARLY_S)) - frames(LEAD_S)
       : cue - frames(content.model === "number" ? COUNTER_LEAD_S : LEAD_S);
-    from = Math.max(0, from);
+    from = Math.max(0, from, firstShown(content, from, cues) - frames(LEAD_S));
   }
   let to = from + frames(MANUAL_S);
   if (durationS !== undefined) to = from + frames(durationS);
@@ -236,6 +243,9 @@ function timed(
     if ((cues.at(-1) ?? from) >= to)
       return no("too short for what it shows", "trop court pour ce qu'elle montre");
   }
+  // In sooner to be read, or at a time asked for: its first part does not wait for its word.
+  const empty = Math.floor(EMPTY_S * fps);
+  if (firstShown(content, from, cues) - from > empty) cues[0] = from + empty;
   const note =
     asked.note ??
     (range

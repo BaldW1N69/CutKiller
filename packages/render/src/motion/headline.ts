@@ -1,4 +1,4 @@
-/** A big tight headline, a line per cue; a small line above it, another at the bottom. */
+/** A big tight headline, a line per cue; a small line above it, another just under it. */
 import type { CanvasRenderingContext2D } from "canvas";
 import { capHeight, sizeForXHeight } from "./kit";
 import {
@@ -113,17 +113,18 @@ function layout(sc: SceneOf<"headline">): Layout {
     const heights = inks.map(([a, b]) => b - a);
     const middle = heights.reduce((sum, h) => sum + h, 0) + gap * (blocks.length - 1);
     const head = kicker ? kicker.h + 1.2 * gap : 0;
-    const tail = caption ? caption.h + 1.6 * gap : 0;
+    // The caption is part of the title: no further from it than the size of its letters.
+    const air = caption ? capHeight(ctx, foot.font, caption.fontPx) : 0;
+    const [footTop, footEnd] = caption ? inkOf(ctx, caption, foot.font) : [0, 0];
+    const tail = air + footEnd - footTop;
     if (head + middle + tail > area.h && k > 0.02) {
       k = smaller(k, head + middle + tail, area.h);
       continue;
     }
 
     const xOf = (w: number) => Math.round(centre ? area.x + (area.w - w) / 2 : area.x);
-    // On a backdrop the caption goes to the foot of the frame; over the shot it stays with the lines.
-    const room = over ? area.h : area.h - tail;
-    const stack = head + middle + (over ? tail : 0);
-    let y = area.y + (centre ? Math.max(0, room - stack) / 2 : Math.max(0, room - stack));
+    const left = Math.max(0, area.h - head - middle - tail);
+    let y = area.y + (centre ? left / 2 : left);
     const made: Layout = { lines: [], rules: [] };
     if (kicker) {
       // No longer than suits its letters, when these are small.
@@ -142,19 +143,19 @@ function layout(sc: SceneOf<"headline">): Layout {
       y += head;
     }
     blocks.forEach((block, i) => {
-      const left = xOf(block.w);
+      const x = xOf(block.w);
       const top = Math.round(y - (inks[i]?.[0] ?? 0));
       made.lines.push(
         wordsOf(ctx, block, styles[i] as Style).map((w) => ({
           ...w,
-          x: Math.round(left + w.x),
+          x: Math.round(x + w.x),
           y: Math.round(top + w.y),
         })),
       );
       y += (heights[i] ?? 0) + gap;
     });
     if (caption) {
-      const top = over ? y - gap + 1.6 * gap : area.y + area.h - caption.h;
+      const top = y - gap + air - footTop;
       made.caption = { sprite: sprite(caption, foot), x: xOf(caption.w), y: Math.round(top) };
     }
     return made;

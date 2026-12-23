@@ -9,10 +9,10 @@ import type {
   PassContext,
   StyleProfile,
 } from "@cutkiller/core";
-import { profileSafeArea, validateEdl } from "@cutkiller/core";
+import { firstDrawn, profileSafeArea, validateEdl } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { captionZone, choreograph, faceBoxes, graphicsPass, modelOf } from "../src";
+import { captionZone, choreograph, faceBoxes, graphicsPass, modelOf, readingS } from "../src";
 import { CAPTION_GAP, fullBox } from "../src/zone";
 import { CENTRE, FPS, meet, type Talk, talk } from "./speech";
 
@@ -357,6 +357,52 @@ describe("when", () => {
     expect(found[0]?.wordFrom).toBe(6);
     expect(choreograph(s.edl, s.ctx, found, []).graphics).toEqual([]);
     expect(of(choice(long, { wordFrom: 6, wordTo: 7, origin: "manual" })).graphics).toHaveLength(1);
+  });
+
+  it("never an empty screen: what waits for its first word comes in just before it", () => {
+    const said = [["Cela fait deux ans déjà que je suis choisi pour voler.", 1]] as const;
+    const line = (text: string) => ({ text, voice: "display" as const });
+    const headline = (caption?: string): ChoiceContent => ({
+      model: "headline",
+      lines: [line("choisi"), line("pour voler")],
+      align: "center",
+      ...(caption && { caption }),
+    });
+    const swap = (prefix: string): ChoiceContent => ({
+      model: "swap",
+      prefix,
+      options: ["choisi", "pour voler"],
+      suffix: "",
+    });
+    const of = (content: ChoiceContent, o: Partial<MotionChoice> = {}) => {
+      const s = set({ said, seconds: 12, face: CENTRE });
+      const asked = choice(content, { wordFrom: 0, wordTo: 11, ...o });
+      const { graphics, diagnostics } = choreograph(s.edl, { ...s.ctx, motionChoices: [asked] }, [], []);
+      expect(refused(diagnostics)).toEqual([]);
+      wellPlaced(s, graphics);
+      const g = motionOf(graphics)[0];
+      if (!g) throw new Error("not placed");
+      expect(g.toFrame - g.fromFrame).toBeGreaterThanOrEqual(readingS(["choisi pour voler"]) * FPS);
+      const empty = (firstDrawn(g.content, g.fromFrame, g.cues) - g.fromFrame) / FPS;
+      return { g, empty, before: ((g.cues[0] ?? 0) - g.fromFrame) / FPS };
+    };
+    // Its words are the 9th and the 10th: 2 s after the first one.
+    for (const c of [headline(), headline("deux"), swap("")]) {
+      const { g, empty } = of(c);
+      expect(empty).toBeCloseTo(0.2, 1);
+      expect(g.cues[0]).toBe(3 * FPS);
+    }
+    // Read slowly, it comes in sooner, and shows its first line without waiting for the word.
+    const slow = of(headline("deux ans"));
+    expect(slow.empty).toBeLessThanOrEqual(0.36);
+    expect(slow.g.cues[0]).toBeLessThan(3 * FPS);
+    // At a time asked for, it is that time.
+    const asked = { origin: "manual" as const, atS: 1, durationS: 4, wordFrom: undefined, wordTo: undefined };
+    const hand = of(headline(), asked);
+    expect(hand.g).toMatchObject({ fromFrame: FPS, toFrame: 5 * FPS });
+    expect(hand.empty).toBeLessThanOrEqual(0.36);
+    // What shows something at once still comes in sooner.
+    expect(of(swap("je suis"))).toMatchObject({ empty: 0, before: 1.2 });
   });
 
   it("as strong, the moment in a long hole goes first; a hole without a moment stays empty", () => {

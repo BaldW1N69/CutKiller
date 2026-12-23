@@ -11,6 +11,7 @@ import {
   type ChoiceContent,
   dominantLanguage,
   type Edl,
+  firstDrawn,
   type Graphic,
   motionText,
   type PassContext,
@@ -45,6 +46,8 @@ const byAuthor = (g: Graphic) => (g.type === "motion" ? g.origin === "manual" : 
 const ANNOUNCED_S = 10;
 /** The last thing to come on screen stays at least this long. */
 const LAST_CUE_S = 0.4;
+/** What takes the frame shows something by then. */
+const EMPTY_S = 0.5;
 
 const wordsIn = (texts: readonly string[]) =>
   texts
@@ -192,7 +195,7 @@ export function checkMotionPlacement(
   return { ...result, note, violations: [...result.violations, { message: note }] };
 }
 
-/** On screen long enough to be read: 3 words a second at most, 1.2 s at least. */
+/** On screen long enough to be read (3 words a second at most, 1.2 s at least), and never empty. */
 export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?: Analysis): CheckResult {
   const id = "motion.graphic-reading";
   const items = drawn(edl);
@@ -218,6 +221,12 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
           `son dernier élément reste moins de ${LAST_CUE_S} s`,
         ),
       );
+    const empty =
+      g.type === "motion" && g.zone === "full"
+        ? (firstDrawn(g.content, g.fromFrame, g.cues) - g.fromFrame) / fps
+        : 0;
+    if (empty > EMPTY_S)
+      problems.push(tr(`empty screen for ${empty.toFixed(1)} s`, `écran vide pendant ${empty.toFixed(1)} s`));
     return problems.length > 0 ? [violation(g, problems)] : [];
   });
   return graded(id, items.length, violations, { graphics: items.length });

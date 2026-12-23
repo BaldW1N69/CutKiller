@@ -115,6 +115,16 @@ export function cueCount(c: MotionContent): number {
   }
 }
 
+/**
+ * Frame the first thing of a content is drawn: as soon as it comes in, or at its first cue when
+ * it has nothing to show before (a headline without a line above, a swap without its sentence).
+ */
+export function firstDrawn(c: MotionContent, fromFrame: number, cues: readonly number[]): number {
+  const waits =
+    (c.model === "headline" && !c.kicker) || (c.model === "swap" && !`${c.prefix}${c.suffix}`.trim());
+  return waits ? (cues[0] ?? fromFrame) : fromFrame;
+}
+
 const SOUND_FAMILIES: Record<MotionModel, "text" | "number" | "list" | "card"> = {
   swap: "text",
   annotate: "text",

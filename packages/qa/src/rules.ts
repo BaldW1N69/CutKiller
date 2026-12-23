@@ -665,8 +665,8 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       );
     case "motion.graphic-reading":
       return tr(
-        "≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s",
-        "≤ 3 mots/s, ≥ 1,2 s à l'écran, dernier élément ≥ 0,4 s",
+        "≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s, full frame never empty for more than 0.5 s",
+        "≤ 3 mots/s, ≥ 1,2 s à l'écran, dernier élément ≥ 0,4 s, plein cadre jamais vide plus de 0,5 s",
       );
     case "motion.graphic-rhythm": {
       const { maxPerMin, minSpacingS } = p.graphics.motion;

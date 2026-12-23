@@ -21,6 +21,7 @@ import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
+import type { Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
   BlockCache,
@@ -158,6 +159,8 @@ export class GraphicsPainter {
     private readonly theme?: ThemeParams,
     /** Where captions are written between two frames: what stands in place of the shot leaves it free. */
     private readonly captions?: Pick<CaptionTimeline, "band">,
+    /** What it is drawn over: « shot » the running shot, « veil » nothing, for a layer; else a plain panel. */
+    private readonly under?: Under,
   ) {
     this.graphics = edl.graphics;
     this.language = edl.output.language;
@@ -301,7 +304,8 @@ export class GraphicsPainter {
                 ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
                 : undefined;
             const theme = this.theme ?? MAGAZINE;
-            drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, ...(image && { image }) });
+            const { under } = this;
+            drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, under, ...(image && { image }) });
             break;
           }
           case "lottie":

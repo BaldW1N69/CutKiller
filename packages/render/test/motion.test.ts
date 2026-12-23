@@ -4,13 +4,14 @@ import { join } from "node:path";
 import {
   type Box,
   cueCount,
+  firstDrawn,
   type MotionContent,
   type MotionGraphic,
   type MotionModel,
   parseEdl,
 } from "@cutkiller/core";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
-import { type CanvasRenderingContext2D, createCanvas } from "canvas";
+import { type CanvasRenderingContext2D, createCanvas, type Image, loadImage } from "canvas";
 import { afterEach, describe, expect, it } from "vitest";
 import { GraphicsPainter } from "../src";
 import { drawMotion } from "../src/motion";
@@ -254,6 +255,20 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
         expect(clear, `${theme} ${nameOf(c)}`).toBe(0);
         await breathe();
       }
+  });
+
+  it("draws its first thing when it says it does", () => {
+    const bare: MotionContent[] = [
+      { ...SAMPLES.headline, kicker: undefined },
+      { ...SAMPLES.swap, prefix: "", suffix: "" },
+    ];
+    for (const c of [...EVERY, ...bare]) {
+      const g = graphic(c, f.box);
+      const first = firstDrawn(c, g.fromFrame, g.cues);
+      const blank = (t: number) => shot(g, t, f).every((v) => v === 0);
+      if (first > FROM) expect(blank(first - 1), nameOf(c)).toBe(true);
+      expect(blank(first + 0.3 * FPS), nameOf(c)).toBe(false);
+    }
   });
 
   /** On the way in and out: in the box as well, whatever is moving. */
@@ -616,6 +631,198 @@ describe("ring", () => {
     };
     expect([0, 25, 50, 100].map((p) => lit(p))).toEqual([0, 5, 10, 20]);
     expect(lit(100, FROM + 9)).toBeLessThan(20);
+  });
+});
+
+describe("in place of the shot, on what is under it", () => {
+  const [W, H] = [270, 480];
+  const box = { x: 0.2, y: 0.4, w: 0.6, h: 0.3 };
+  const g = graphic(SAMPLES.checklist, box, { zone: "full" });
+  type Under = "shot" | "veil";
+  /** The graphic over a picture. */
+  const over = (
+    picture: ((ctx: CanvasRenderingContext2D) => void) | undefined,
+    o: { theme?: string; under?: Under; t?: number; image?: Image; cache?: BlockCache } = {},
+  ) => {
+    const ctx = createCanvas(W, H).getContext("2d");
+    picture?.(ctx);
+    drawMotion({
+      ctx,
+      g,
+      theme: themeOf(registry, o.theme ?? "magazine@1"),
+      t: o.t ?? 140,
+      W,
+      H,
+      fps: FPS,
+      cache: o.cache ?? new BlockCache(),
+      ...(o.under && { under: o.under }),
+      ...(o.image && { image: o.image }),
+    });
+    return ctx.getImageData(0, 0, W, H).data;
+  };
+  const plainOf = (fill: string) => (ctx: CanvasRenderingContext2D) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, W, H);
+  };
+  /** Bright on the left, dark on the right, with fine stripes. */
+  const stripes = (ctx: CanvasRenderingContext2D) => {
+    plainOf("#000000")(ctx);
+    ctx.fillStyle = "#FFFFFF";
+    for (let y = 0; y < H; y += 8) ctx.fillRect(0, y, W / 2, 4);
+  };
+  const at = (px: Uint8ClampedArray, x: number, y: number) => {
+    const i = (Math.round(y * (H - 1)) * W + Math.round(x * (W - 1))) * 4;
+    return [...px.slice(i, i + 4)] as [number, number, number, number];
+  };
+  const luminance = ([r, g, b]: readonly number[]) => {
+    const lin = (v = 0) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+  it("the shot, blurred and darkened: it follows the picture under it, and nothing else", () => {
+    const px = over(stripes, { under: "shot" });
+    expect(same(over(stripes, { under: "shot" }), px)).toBe(true);
+    expect(same(over(plainOf("#808080"), { under: "shot" }), px)).toBe(false);
+    // The same whatever was drawn before with the same cache.
+    const cache = new BlockCache();
+    over(plainOf("#FF0000"), { under: "shot", t: 130, cache });
+    expect(same(over(stripes, { under: "shot", cache }), px)).toBe(true);
+    // Opaque, still bright on one side; the stripes cannot be told, nor the edge between the sides.
+    const [left, right] = [at(px, 0.1, 0.25), at(px, 0.9, 0.25)];
+    expect([left[3], right[3]]).toEqual([255, 255]);
+    expect(left[0]).toBeGreaterThan(right[0] + 20);
+    for (let x = 1; x < W; x++)
+      expect(Math.abs((px[(120 * W + x) * 4] ?? 0) - (px[(120 * W + x - 1) * 4] ?? 0))).toBeLessThan(5);
+    for (let y = 40; y < 180; y++)
+      expect(Math.abs((px[(y * W + 20) * 4] ?? 0) - (px[((y - 1) * W + 20) * 4] ?? 0))).toBeLessThan(4);
+  });
+
+  it("keeps white, yellow and the theme's colours above 4.5:1 on a white shot, darker at the corners", async () => {
+    const white = plainOf("#FFFFFF");
+    for (const theme of THEMES)
+      for (const under of ["shot", "veil"] as const) {
+        const px = over(white, { theme, under });
+        const { text, accent } = themeOf(registry, theme);
+        const middle = luminance(at(px, 0.5, 0.36));
+        for (const colour of ["#FFFFFF", "#FFE14D", text, accent])
+          expect(
+            (luminance(rgb(colour)) + 0.05) / (middle + 0.05),
+            `${theme} ${under} ${colour}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        for (const [x, y] of [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+          [1, 1],
+        ] as const)
+          expect(luminance(at(px, x, y))).toBeLessThan(0.8 * middle);
+        await breathe();
+      }
+  });
+
+  it("comes in and goes as the panel does", () => {
+    const grey = plainOf("#C0C0C0");
+    for (const under of ["shot", "veil"] as const) {
+      // Up from the bottom behind its strip, then the shot again.
+      const rising = over(grey, { under, t: FROM + 1 });
+      expect(at(rising, 0.02, 0.02)).toEqual([192, 192, 192, 255]);
+      expect(at(rising, 0.5, 0.99)[0]).toBeLessThan(130);
+      expect(at(over(grey, { under, t: TO - 0.01 }), 0.02, 0.5)[0]).toBeGreaterThan(185);
+      const calm = at(over(grey, { under, theme: "minimal@1", t: FROM + 6 }), 0.5, 0.3)[0];
+      expect(calm).toBeLessThan(180);
+      expect(calm).toBeGreaterThan(at(over(grey, { under, theme: "minimal@1" }), 0.5, 0.3)[0]);
+    }
+  });
+
+  it("a half-transparent darkening alone, for a layer laid over the shot later", () => {
+    const px = over(undefined, { under: "veil" });
+    const [, , , alpha] = at(px, 0.5, 0.36);
+    expect(alpha).toBeGreaterThan(150);
+    expect(alpha).toBeLessThan(230);
+    // Without being told, it takes nothing for granted: a plain panel.
+    expect(at(over(undefined), 0.5, 0.36)[3]).toBe(255);
+  });
+
+  it("a picture of the subject, when there is one, keeps its place", async () => {
+    const image = await loadImage(
+      (() => {
+        const canvas = createCanvas(64, 48);
+        const c = canvas.getContext("2d");
+        c.fillStyle = "#FF0000";
+        c.fillRect(0, 0, 64, 48);
+        return canvas.toBuffer("image/png");
+      })(),
+    );
+    expect(same(over(stripes, { under: "shot", image }), over(undefined, { image }))).toBe(true);
+  });
+
+  it("the painter is told what is under it", () => {
+    const parsed = parseEdl({
+      version: "1.6.0",
+      output: { format: "short", width: W, height: H, fps: FPS, video: { bitrateMbps: 4 }, audio: {} },
+      sources: { s: { path: "s.png", still: true, hasAudio: false } },
+      video: [{ id: "m", clips: [{ id: "c", source: "s", in: 0, out: 8, at: 0 }] }],
+      graphics: [g],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const painted = (under?: Under) => {
+      const ctx = createCanvas(W, H).getContext("2d");
+      stripes(ctx);
+      const theme = themeOf(registry, "magazine@1");
+      new GraphicsPainter(parsed.edl, W, H, theme, undefined, under).draw(ctx, 140);
+      return ctx.getImageData(0, 0, W, H).data;
+    };
+    for (const under of [undefined, "shot", "veil"] as const)
+      expect(same(painted(under), over(stripes, under && { under }))).toBe(true);
+  });
+});
+
+describe("the caption of a headline", () => {
+  const caption = "Une leçon de rythme";
+  const lines = [{ text: "HHH", voice: "display" as const }];
+  /** First and last rows of ink in each group of rows, over the shot's place left empty. */
+  const groups = (c: MotionContent, zone: "over" | "full", f: Frame) => {
+    const { W, H } = f;
+    const g = graphic(c, { x: 0.1, y: 0.2, w: 0.8, h: 0.5 }, { zone });
+    const ctx = createCanvas(W, H).getContext("2d");
+    drawMotion({
+      ctx,
+      g,
+      theme: { ...themeOf(registry, "cinema-bold@1"), background: "#000000", text: "#00FF00" },
+      t: 150,
+      W,
+      H,
+      fps: FPS,
+      cache: new BlockCache(),
+    });
+    const px = ctx.getImageData(0, 0, W, H).data;
+    const found: [number, number][] = [];
+    let gap = 99;
+    for (let y = 0; y < H; y++) {
+      let ink = false;
+      for (let x = 0; x < W && !ink; x++) ink = (px[(y * W + x) * 4 + 1] ?? 0) > 200;
+      if (!ink) gap++;
+      else {
+        if (gap > 12) found.push([y, y]);
+        (found.at(-1) as [number, number])[1] = y;
+        gap = 0;
+      }
+    }
+    return found;
+  };
+
+  it.each(FRAMES)("stays with the title in $W x $H, the group in the middle", (f) => {
+    const c: MotionContent = { model: "headline", lines, caption, align: "center" };
+    for (const zone of ["full", "over"] as const) {
+      const [title, foot, ...rest] = groups(c, zone, f) as [[number, number], [number, number]];
+      expect(rest).toEqual([]);
+      // About the size of its text: its ink, from the capital to the tail of the « y », is as high.
+      const size = foot[1] - foot[0];
+      expect((foot[0] - title[1]) / size, zone).toBeGreaterThan(0.6);
+      expect((foot[0] - title[1]) / size, zone).toBeLessThan(1.5);
+      expect(Math.abs((title[0] + foot[1]) / 2 - 0.45 * f.H), zone).toBeLessThan(0.02 * f.H);
+    }
   });
 });
 
