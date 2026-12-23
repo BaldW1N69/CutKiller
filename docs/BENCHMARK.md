@@ -127,3 +127,18 @@ Same 42.5 s Short, 4 cores. "Automatic" places the animations by rule, "Claude" 
 The user preferred Claude's choice, which does not have the best score: the score does not judge taste.
 
 Sound effects on the same edit: 12 (automatic) to 15 (Claude) before, **6** now (`maxPerMin` 8, 4 s apart). Loudest 0.4 s of each effect against the voice around it, on the stems: up to 6 LU **above** the voice before, because effect gains ignored a quiet recording (voice at -26 LUFS); now at or under it for the shipped sounds (-13 to 0 LU). All six land on their event (0 frame of error).
+
+## Edit cut on music (2026-12-23)
+
+19 NASA shots, 20 s excerpts, 4 cores, 1920×1080. Same shots, three songs: the pace comes from the song.
+
+| | Strings | Folk guitar | Drums and bass |
+|---|---|---|---|
+| Measured drive (0–1) | 0.18 | 0.44 | 0.91 |
+| Cuts | 9, of which 3 dissolves | 20 | 40 |
+| Bursts | none | none here (too short to be one) | 1 |
+| Quality score, 16:9 / 9:16 | 98.5 / 98.5 | 98.5 / 100 | 99.9 / 100 |
+
+Flashes: 0.5 per second at most (limit 3). Before, `auto` showed each shot for its whole length: 3 shots in the same 20 s.
+
+**Render: 159 s against 76 s for 20 s of `auto`, 2.1 times as long; the design aimed for 1.5.** Mosaics decode and draw up to six shots at once. Smaller copies of the shots for the cells are the next thing to try.

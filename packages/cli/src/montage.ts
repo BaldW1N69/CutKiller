@@ -246,8 +246,8 @@ const PACE_WORDS: Record<Pace, () => string> = {
     tr("soft: long shots melting into each other, no burst", "doux : plans longs en fondu, pas de rafale"),
   moderate: () =>
     tr(
-      "moderate: a cell or a shot every beat, a burst",
-      "modéré : une case ou un plan par temps, une rafale",
+      "moderate: a cell or a shot every beat, one burst at most",
+      "modéré : une case ou un plan par temps, une rafale au plus",
     ),
   driving: () => tr("driving: cells on the half beat, bursts", "entraînant : cases au demi-temps, rafales"),
 };
