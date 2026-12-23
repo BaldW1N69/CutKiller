@@ -83,6 +83,7 @@ export interface FfprobeStream {
   bit_rate?: string;
   sample_rate?: string;
   channels?: number;
+  disposition?: { attached_pic?: number };
 }
 
 export interface FfprobeResult {
@@ -121,7 +122,8 @@ const IMAGE_CODECS = new Set(["png", "mjpeg", "webp", "bmp", "tiff"]);
 
 export async function probeSource(path: string): Promise<SourceProbe> {
   const info = await ffprobe(path);
-  const video = info.streams.find((s) => s.codec_type === "video");
+  // The cover of a song is a picture, not a shot.
+  const video = info.streams.find((s) => s.codec_type === "video" && !s.disposition?.attached_pic);
   const audio = info.streams.find((s) => s.codec_type === "audio");
   const still =
     video !== undefined &&

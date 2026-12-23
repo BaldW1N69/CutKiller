@@ -201,7 +201,7 @@ export async function plan(
   return ai ? directMotion(edlPath, profile, edl) : edl;
 }
 
-async function writeEdl(edlPath: string, edl: Edl): Promise<void> {
+export async function writeEdl(edlPath: string, edl: Edl): Promise<void> {
   await mkdir(dirname(resolve(edlPath)), { recursive: true });
   await writeFile(
     edlPath,

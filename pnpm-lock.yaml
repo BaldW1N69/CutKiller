@@ -119,6 +119,9 @@ importers:
       '@cutkiller/media':
         specifier: workspace:*
         version: link:../media
+      '@cutkiller/montage':
+        specifier: workspace:*
+        version: link:../montage
       '@cutkiller/motion':
         specifier: workspace:*
         version: link:../motion

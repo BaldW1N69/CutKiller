@@ -28,7 +28,7 @@ export interface AnalyzeOptions {
   log?: (message: string) => void;
   /** Screen recordings: also locate where the picture changes (screen zoom). */
   screen?: boolean;
-  /** Edits cut on music: also rate each instant of the shots. */
+  /** Edits cut on music: also rate each instant of the shots, whose speech is not transcribed. */
   shots?: boolean;
   /** Inputs that are B-roll (resolved paths): probed and analysed for faces and colour, never transcribed. */
   broll?: ReadonlySet<string>;
@@ -85,7 +85,7 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
         analysis.shots = { ...analysis.shots, [id]: shots };
       }
     }
-    if (!probe.hasAudio || probe.role === "broll") continue;
+    if (!probe.hasAudio || probe.role === "broll" || (opts.shots && probe.hasVideo)) continue;
     if (probe.hasVideo && !probe.still) {
       opts.log?.(tr(`transcribing ${id}…`, `transcription de ${id}…`));
       const transcript = await cached<Transcript>(

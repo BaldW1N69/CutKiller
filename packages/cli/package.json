@@ -15,6 +15,7 @@
     "@cutkiller/cut": "workspace:*",
     "@cutkiller/reframe": "workspace:*",
     "@cutkiller/color": "workspace:*",
+    "@cutkiller/montage": "workspace:*",
     "@cutkiller/motion": "workspace:*",
     "@cutkiller/captions": "workspace:*",
     "@cutkiller/audio": "workspace:*",

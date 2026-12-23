@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import "@cutkiller/render/preload";
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname as dirOf, join, resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
@@ -37,6 +38,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  montage <plans…> --music <fichier|recherche> [--title "A | B"] [--duration 20] [--variant 1] [--keep-sound] -p <profil> -o <video.mp4>
+                                            montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
@@ -64,6 +67,8 @@ const USAGE_EN = `cutkiller <command> [options]
 
   auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
+  montage <shots…> --music <file|query> [--title "A | B"] [--duration 20] [--variant 1] [--keep-sound] -p <profile> -o <video.mp4>
+                                            edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
@@ -178,6 +183,10 @@ async function main(argv: string[]): Promise<void> {
       target: { type: "string" },
       port: { type: "string" },
       "broll-search": { type: "string" },
+      title: { type: "string" },
+      duration: { type: "string" },
+      variant: { type: "string" },
+      "keep-sound": { type: "boolean", default: false },
     },
   });
   /** The profile named by -p, with the looks of --look if any. */
@@ -273,6 +282,35 @@ async function main(argv: string[]): Promise<void> {
         md: join(dir, "quality.md"),
       });
       gate(report, values["min-score"], values["min-technical"]);
+      return;
+    }
+    case "montage": {
+      const video = need(values.out, "out");
+      if (!/\.(mp4|mov|mkv)$/i.test(video))
+        throw new Error(
+          tr("montage: -o names the video (.mp4)", "montage : -o est le nom de la vidéo (.mp4)"),
+        );
+      const { checkOptions, musicMontage, storyboardLines } = await import("./montage");
+      const options = {
+        ...(values.title ? { title: values.title } : {}),
+        ...(values.duration ? { durationS: Number(values.duration) } : {}),
+        ...(values.variant ? { variant: Number(values.variant) } : {}),
+        keepSound: values["keep-sound"],
+      };
+      // Before looking for a song or reading an hour of rushes.
+      checkOptions(options);
+      const file = values.music !== undefined && existsSync(values.music);
+      // A mistyped path is not a search to send out.
+      if (values.music && !file && /[\\/]|\.[a-z0-9]{2,4}$/i.test(values.music))
+        throw new Error(tr(`music not found: ${values.music}`, `musique introuvable : ${values.music}`));
+      const inputs = file
+        ? [...positionals, values.music as string]
+        : await withMusic(positionals, values.music, dirOf(resolvePath(video)));
+      const edlPath = video.replace(/\.[^.]+$/, ".edl.json");
+      const { edl, board, sheet } = await musicMontage(inputs, await profileOf(), edlPath, options);
+      console.log(storyboardLines(board, sheet).join("\n"));
+      await doRender(edl, edlPath, video, values.draft, true);
+      console.log(`✔ ${video}`);
       return;
     }
     case "annotate": {
