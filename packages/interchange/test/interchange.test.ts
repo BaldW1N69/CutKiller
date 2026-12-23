@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type Edl, EdlSchema } from "@cutkiller/core";
 import { describe, expect, it } from "vitest";
-import { editMarkers, timelineFrames, toFcp7Xml, toOtio } from "../src/index";
+import { editMarkers, leftOut, timelineFrames, toFcp7Xml, toOtio } from "../src/index";
 
 const edl: Edl = EdlSchema.parse({
   version: "1.5.0",
@@ -199,5 +199,89 @@ describe("graphic layers", () => {
     expect(xml.match(/<alphatype>straight<\/alphatype>/g)).toHaveLength(3);
     const lint = spawnSync("xmllint", ["--noout", "-"], { input: xml });
     if (!lint.error) expect(lint.status, lint.stderr?.toString()).toBe(0);
+  });
+});
+
+/** An edit cut on music: a cell on a portrait of the frame, a frozen shot, a shot that slides in. */
+const montage: Edl = EdlSchema.parse({
+  version: "1.7.0",
+  meta: { title: "Lisbonne", kind: "music-montage" },
+  output: { ...edl.output, format: "long", width: 1920, height: 1080 },
+  sources: {
+    a: { path: "a.mp4", durationS: 10, fps: 30, width: 3840, height: 2160, hasAudio: false },
+    b: { path: "b.mp4", durationS: 10, fps: 30, width: 1080, height: 1920, hasAudio: true },
+  },
+  video: [
+    {
+      id: "main",
+      clips: [
+        { id: "full", source: "b", in: 0, out: 2, at: 0 },
+        { id: "held", source: "a", in: 3, out: 5, at: 60, freeze: true },
+      ],
+    },
+    {
+      id: "cell-1",
+      clips: [
+        {
+          id: "cell",
+          source: "a",
+          in: 1,
+          out: 2,
+          at: 60,
+          box: { x: 0.25, y: 0, w: 0.25, h: 1 },
+          reframe: { axis: "x", keys: [{ frame: 60, value: 0.25 }] },
+        },
+      ],
+    },
+  ],
+  keyframes: [
+    {
+      target: "held.y",
+      keys: [
+        { frame: 60, value: 1 },
+        { frame: 68, value: 0, ease: "ease-out-cubic" },
+      ],
+    },
+  ],
+});
+
+describe("montage en musique", () => {
+  const value = (xml: string, clip: string, name: string) => {
+    const item = xml.slice(xml.indexOf(`<name>${clip}</name>`)).split("</clipitem>")[0] as string;
+    const found = new RegExp(
+      `<parameterid>${name}</parameterid><name>\\w+</name>(?:<valuemin>0</valuemin><valuemax>100</valuemax>)?<value>(.*?)</value>`,
+    ).exec(item)?.[1];
+    return (found?.match(/-?[\d.]+/g) ?? []).map(Number);
+  };
+
+  it("XML : une case est recadrée, mise à l'échelle et placée comme au rendu", () => {
+    const xml = toFcp7Xml(montage, { baseDir: "/proj" });
+    // 4K in full HD: half the size. The cell shows 480 × 1080, so 960 × 2160 of the source around x = 960.
+    expect(value(xml, "cell", "scale")).toEqual([50]);
+    expect([value(xml, "cell", "left"), value(xml, "cell", "right")]).toEqual([[12.5], [62.5]]);
+    expect([value(xml, "cell", "top"), value(xml, "cell", "bottom")]).toEqual([[0], [0]]);
+    // Middle of the cell: 720. The middle of the source is 960 source pixels right of it: 1200, 240 off centre.
+    expect(value(xml, "cell", "center")).toEqual([240 / 3840, 0]);
+    // A portrait shot fills the width, its middle in the middle.
+    expect(value(xml, "full", "scale")).toEqual([177.778]);
+    expect(value(xml, "full", "center")).toEqual([0, 0]);
+    expect(xml).toContain("<width>3840</width><height>2160</height>");
+    const lint = spawnSync("xmllint", ["--noout", "-"], { input: xml });
+    if (!lint.error) expect(lint.status, lint.stderr?.toString()).toBe(0);
+  });
+
+  it("un plan figé est une image fixe de la bonne durée", () => {
+    const stills = new Map([["held", "/proj/edit-calques/held.png"]]);
+    const xml = toFcp7Xml(montage, { baseDir: "/proj", stills });
+    expect(xml).toMatch(/<name>held<\/name>.*?<start>60<\/start><end>120<\/end><in>0<\/in><out>60<\/out>/);
+    expect(xml).toContain("held.png</pathurl>");
+    const otio = toOtio(montage, { baseDir: "/proj", stills });
+    expect(otio).toContain("held.png");
+  });
+
+  it("dit ce qui ne passe pas", () => {
+    expect(leftOut(montage, "xml")).toHaveLength(1);
+    expect(leftOut(montage, "otio")).toHaveLength(2);
+    expect(leftOut(edl, "otio")).toEqual([]);
   });
 });

@@ -39,7 +39,8 @@ import {
   sentences,
   toRanges,
 } from "@cutkiller/editorial";
-import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
+import { leftOut, toFcp7Xml, toOtio } from "@cutkiller/interchange";
+import { confinePath, ffmpeg, mediaInput } from "@cutkiller/media";
 import {
   busySpans,
   choreograph,
@@ -747,6 +748,23 @@ export async function directMotion(
   }
 }
 
+/** The picture each frozen shot holds, as the render picks it, in the folder of the layers. */
+async function freezeFrames(edl: Edl, baseDir: string, folder: string): Promise<Map<string, string>> {
+  const stills = new Map<string, string>();
+  for (const c of edl.video.flatMap((t) => t.clips)) {
+    const source = edl.sources[c.source];
+    if (!c.freeze || !source || source.still) continue;
+    const file = join(folder, `${c.id}.png`);
+    await mkdir(folder, { recursive: true });
+    await ffmpeg([
+      ...["-v", "error", "-ss", c.in.toFixed(6), ...mediaInput(confinePath(resolve(baseDir, source.path)))],
+      ...["-vf", `fps=${edl.output.fps}:start_time=0:round=near`, "-frames:v", "1", "-y", file],
+    ]);
+    stills.set(c.id, file);
+  }
+  return stills;
+}
+
 export interface TimelineExport {
   /** Folder of the graphic clips, when some were written. */
   folder?: string;
@@ -773,8 +791,11 @@ export async function exportTimeline(
   const layers = o.layers
     ? await renderGraphicLayers(edl, { baseDir, outDir: folder, onProblem: (m) => problems.push(m) })
     : new Map<string, string>();
-  const opts = { baseDir, layers };
-  await writeFile(out, /\.xml$/i.test(out) ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
+  const stills = await freezeFrames(edl, baseDir, folder);
+  const opts = { baseDir, layers, stills };
+  const xml = /\.xml$/i.test(out);
+  problems.push(...leftOut(edl, xml ? "xml" : "otio"));
+  await writeFile(out, xml ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
   const shots = edl.video.reduce((n, t) => n + t.clips.length, 0);
   return { ...(layers.size > 0 && { folder }), clips: layers.size, shots, problems };
 }

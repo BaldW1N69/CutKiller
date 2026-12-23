@@ -432,7 +432,7 @@ async function main(argv: string[]): Promise<void> {
           ),
         );
       const done = await exportTimeline(edlPath, out, { layers: !values["no-layers"] });
-      for (const m of done.problems) console.error(`⚠ [graphics.layers] ${m}`);
+      for (const m of done.problems) console.error(`⚠ ${m}`);
       console.log(
         tr(
           `✔ ${out}: ${done.shots} shot(s) — captions: use the .srt written next to the render`,

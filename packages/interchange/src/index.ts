@@ -10,10 +10,23 @@
  * captions (use the .srt written next to the render) and synthesized SFX
  * (markers at their impact frames): the editor finishes those by hand. Graphics
  * travel as transparent clips on their own tracks when they were rendered (`layers`).
+ *
+ * The shots of an edit cut on music, and any clip in a box, are also placed (.xml): cropped,
+ * scaled and positioned as in the render, at rest. A frozen shot is a still picture when it was
+ * written (`stills`). `leftOut` says what an edit loses on the way.
  */
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type AudioClip, type Edl, graphicKeys, type VideoClip } from "@cutkiller/core";
+import {
+  type AudioClip,
+  clipFraming,
+  clipRect,
+  clipUpscale,
+  type Edl,
+  graphicKeys,
+  tr,
+  type VideoClip,
+} from "@cutkiller/core";
 
 export interface ExportOptions {
   /** Directory the EDL's relative source paths are relative to. */
@@ -21,6 +34,21 @@ export interface ExportOptions {
   title?: string;
   /** Graphics rendered as transparent clips: key (see `graphicKeys`) → file (see `renderGraphicLayers`). */
   layers?: ReadonlyMap<string, string>;
+  /** The picture a frozen clip holds: clip id → image file. */
+  stills?: ReadonlyMap<string, string>;
+}
+
+/** Where the picture of a clip is on screen, from its own size. */
+interface Placement {
+  width: number;
+  height: number;
+  /** Output pixels per source pixel. */
+  scale: number;
+  /** Offset of its centre from the middle of the screen, in shares of its own size. */
+  x: number;
+  y: number;
+  /** Shares of the source hidden on each side. */
+  crop: { left: number; right: number; top: number; bottom: number };
 }
 
 interface Placed {
@@ -39,6 +67,80 @@ interface Placed {
   note?: string;
   /** A clip with a straight alpha and no sound. */
   alpha?: boolean;
+  placement?: Placement;
+  silent?: boolean;
+}
+
+const placedOnScreen = (edl: Edl, c: VideoClip) => !!c.box || edl.meta.kind === "music-montage";
+
+/** The framing of a clip at its first frame, slides and pushes at rest. */
+function placementOf(edl: Edl, c: VideoClip): Placement | undefined {
+  const src = edl.sources[c.source];
+  const scale = clipUpscale(edl, c);
+  if (!src?.width || !src.height || !scale) return undefined;
+  const { width: sw, height: sh } = src;
+  const rect = clipRect(edl, c);
+  // The part of the source that shows, and its centre, in source pixels.
+  const shown = { w: Math.min(sw, rect.w / scale), h: Math.min(sh, rect.h / scale) };
+  const framing = clipFraming(edl, c);
+  const cover = { w: Math.min(sw, (sh * rect.w) / rect.h), h: Math.min(sh, (sw * rect.h) / rect.w) };
+  const inside = (v: number, size: number, all: number) => Math.min(all - size / 2, Math.max(size / 2, v));
+  const [cx, cy] =
+    c.fit === "contain"
+      ? [sw / 2, sh / 2]
+      : framing?.axis === "x"
+        ? [framing.centreAt(c.at), sh / 2]
+        : framing
+          ? [sw / 2, framing.centreAt(c.at)]
+          : [
+              inside(sw / 2 + c.transform.x * cover.w, shown.w, sw),
+              inside(sh / 2 + c.transform.y * cover.h, shown.h, sh),
+            ];
+  return {
+    width: sw,
+    height: sh,
+    scale,
+    x: (rect.x + rect.w / 2 + (sw / 2 - cx) * scale - edl.output.width / 2) / sw,
+    y: (rect.y + rect.h / 2 + (sh / 2 - cy) * scale - edl.output.height / 2) / sh,
+    crop: {
+      left: (cx - shown.w / 2) / sw,
+      right: 1 - (cx + shown.w / 2) / sw,
+      top: (cy - shown.h / 2) / sh,
+      bottom: 1 - (cy + shown.h / 2) / sh,
+    },
+  };
+}
+
+/** What the timeline does not say of the edit, for the person who opens it. */
+export function leftOut(edl: Edl, kind: "xml" | "otio"): string[] {
+  const clips = edl.video.flatMap((t) => t.clips);
+  const out: string[] = [];
+  if (kind === "otio" && clips.some((c) => c.box))
+    out.push(
+      tr(
+        "the shots of the mosaics are full frame: .otio has no position nor crop; export to .xml to keep them",
+        "les plans des mosaïques sont en plein écran : .otio ne connaît ni position ni recadrage ; exportez en .xml pour les garder",
+      ),
+    );
+  if (edl.meta.kind !== "music-montage") return out;
+  const moves = new Set(edl.keyframes.map((k) => k.target.split(".").at(-1)));
+  if (moves.has("x") || moves.has("y"))
+    out.push(
+      tr(
+        "shots that slide in are at rest from their first frame",
+        "les plans qui arrivent en glissant sont en place dès leur première image",
+      ),
+    );
+  if (moves.has("scale"))
+    out.push(tr("the slow pushes in are not exported", "les poussées lentes ne sont pas exportées"));
+  if (edl.transitions.length > 0)
+    out.push(
+      tr(
+        `${edl.transitions.length} animated passage(s) are plain cuts`,
+        `${edl.transitions.length} passage(s) animé(s) deviennent des coupes franches`,
+      ),
+    );
+  return out;
 }
 
 const clipFrames = (c: { in: number; out: number }, fps: number) => Math.round((c.out - c.in) * fps);
@@ -46,14 +148,19 @@ const clipFrames = (c: { in: number; out: number }, fps: number) => Math.round((
 function placedVideo(edl: Edl, opts: ExportOptions, c: VideoClip): Placed {
   const fps = edl.output.fps;
   const src = edl.sources[c.source];
-  const path = src ? (isAbsolute(src.path) ? src.path : resolve(opts.baseDir, src.path)) : undefined;
+  const still = opts.stills?.get(c.id);
+  const file = still ?? src?.path;
+  const path = file ? (isAbsolute(file) ? file : resolve(opts.baseDir, file)) : undefined;
+  const placement = placedOnScreen(edl, c) ? placementOf(edl, c) : undefined;
+  const sourceFrames = still ? clipFrames(c, fps) : Math.round((src?.durationS ?? 0) * fps);
   return {
     name: c.id,
     ...(path ? { path } : {}),
     at: c.at,
     frames: clipFrames(c, fps),
-    inFrame: Math.round(c.in * fps),
-    ...(src?.durationS ? { sourceFrames: Math.round(src.durationS * fps) } : {}),
+    inFrame: still ? 0 : Math.round(c.in * fps),
+    ...(sourceFrames ? { sourceFrames } : {}),
+    ...(placement ? { placement, silent: !!still || !src?.hasAudio } : {}),
     scale: c.transform?.scale ?? 1,
     gainDb: c.gainDb ?? 0,
     ...(c.why?.note ? { note: c.why.note } : {}),
@@ -198,7 +305,7 @@ export function toOtio(edl: Edl, opts: ExportOptions): string {
     "A1",
     "Audio",
     (edl.video[0]?.clips ?? [])
-      .filter((c) => edl.sources[c.source]?.hasAudio)
+      .filter((c) => edl.sources[c.source]?.hasAudio && !opts.stills?.has(c.id))
       .map((c) => placedVideo(edl, opts, c)),
     rate,
   );
@@ -259,18 +366,43 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
     const media =
       kind === "video" && p.alpha
         ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video></media>`
-        : kind === "video"
-          ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video><audio><channelcount>2</channelcount></audio></media>`
-          : "<media><audio><channelcount>2</channelcount></audio></media>";
+        : kind === "video" && p.placement
+          ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${p.placement.width}</width><height>${p.placement.height}</height></samplecharacteristics></video>${p.silent ? "" : "<audio><channelcount>2</channelcount></audio>"}</media>`
+          : kind === "video"
+            ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video><audio><channelcount>2</channelcount></audio></media>`
+            : "<media><audio><channelcount>2</channelcount></audio></media>";
     return `<file id="${id}"><name>${esc(basename(p.path))}</name><pathurl>${esc(pathToFileURL(p.path).href)}</pathurl>${xRate(fps)}${p.sourceFrames ? `<duration>${p.sourceFrames}</duration>` : ""}${media}</file>`;
   };
+  const filter = (name: string, id: string, parameters: string) =>
+    `<filter><effect><name>${name}</name><effectid>${id}</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype>${parameters}</effect></filter>`;
+  /** Scale in % of the source, centre in shares of its size (as Premiere writes it), crop in %. */
+  const placed = ({ scale, x, y, crop }: Placement) =>
+    filter(
+      "Basic Motion",
+      "basic",
+      `<parameter><parameterid>scale</parameterid><name>Scale</name><value>${(scale * 100).toFixed(3)}</value></parameter><parameter><parameterid>center</parameterid><name>Center</name><value><horiz>${x.toFixed(6)}</horiz><vert>${y.toFixed(6)}</vert></value></parameter>`,
+    ) +
+    (Object.values(crop).some((v) => v > 1e-4)
+      ? filter(
+          "Crop",
+          "crop",
+          Object.entries(crop)
+            .map(
+              ([side, v]) =>
+                `<parameter><parameterid>${side}</parameterid><name>${side}</name><valuemin>0</valuemin><valuemax>100</valuemax><value>${Math.max(0, v * 100).toFixed(3)}</value></parameter>`,
+            )
+            .join(""),
+        )
+      : "");
   let n = 0;
   const clipitem = (p: Placed, kind: "video" | "audio") => {
     n++;
     const motion =
-      kind === "video" && p.scale && p.scale !== 1
-        ? `<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype><parameter><parameterid>scale</parameterid><name>Scale</name><value>${(p.scale * 100).toFixed(2)}</value></parameter></effect></filter>`
-        : "";
+      kind === "video" && p.placement
+        ? placed(p.placement)
+        : kind === "video" && p.scale && p.scale !== 1
+          ? `<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype><parameter><parameterid>scale</parameterid><name>Scale</name><value>${(p.scale * 100).toFixed(2)}</value></parameter></effect></filter>`
+          : "";
     const level =
       kind === "audio" && p.gainDb
         ? `<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><value>${(10 ** (p.gainDb / 20)).toFixed(4)}</value></parameter></effect></filter>`
@@ -287,7 +419,7 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
     )
     .join("");
   const main = (edl.video[0]?.clips ?? [])
-    .filter((c) => edl.sources[c.source]?.hasAudio)
+    .filter((c) => edl.sources[c.source]?.hasAudio && !opts.stills?.has(c.id))
     .map((c) => placedVideo(edl, opts, c));
   const atracks = [
     `<track>${main.map((p) => clipitem(p, "audio")).join("")}</track>`,
