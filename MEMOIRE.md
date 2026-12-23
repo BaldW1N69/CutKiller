@@ -161,7 +161,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
 > le 2026-12-23**, juste après le motion design ; les autres suivent dans l'ordre ci-dessus. Approche « recettes musicales » choisie par lui ;
-> design écrit le 2026-12-23, à valider : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Aucun code avant son accord.
+> design **validé par lui le 2026-12-23** : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Plan en 13 tâches, à valider :
+> `docs/superpowers/plans/2026-12-23-montage-musical.md`. Aucun code avant la fin du chantier 1.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
 > avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.

@@ -1,6 +1,6 @@
 # Montage en musique, sans parole : design
 
-Statut : à valider par l'utilisateur. Aucun code avant son accord, ni avant la fin du chantier 1 (motion design).
+Statut : **validé par l'utilisateur le 2026-12-23**. Plan : `docs/superpowers/plans/2026-12-23-montage-musical.md`. Aucun code avant la fin du chantier 1 (motion design).
 « Mon choix » = décidé par Claude, à corriger si besoin.
 
 ## Pourquoi
