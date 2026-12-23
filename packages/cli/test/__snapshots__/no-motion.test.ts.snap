@@ -1488,22 +1488,6 @@ exports[`an edit without animations > long without pictures: the same as before,
       "kind": "sfx",
       "note": "impact sur la frame 316"
      }
-    },
-    {
-     "id": "fx003",
-     "asset": "whoosh-deep@1.0.0",
-     "in": 0.003333,
-     "out": 0.77,
-     "at": 569,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t002",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 583"
-     }
     }
    ]
   }
@@ -2861,70 +2845,6 @@ exports[`an edit without animations > long: the same as before, with --no-motion
     },
     {
      "id": "fx002",
-     "asset": "whoosh-swipe@1.0.0",
-     "in": 0,
-     "out": 0.37,
-     "at": 117,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-versus-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 123"
-     }
-    },
-    {
-     "id": "fx003",
-     "asset": "whoosh-swipe@1.0.0",
-     "in": 0,
-     "out": 0.37,
-     "at": 144,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-versus-001#right",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 150"
-     }
-    },
-    {
-     "id": "fx004",
-     "asset": "punch-tick@1.0.0",
-     "in": 0.020667,
-     "out": 0.21,
-     "at": 299,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-counter-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 300"
-     }
-    },
-    {
-     "id": "fx005",
-     "asset": "whoosh-deep@1.0.0",
-     "in": 0.003333,
-     "out": 0.77,
-     "at": 305,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "cut:footage-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 319"
-     }
-    },
-    {
-     "id": "fx006",
      "asset": "punch-tick@1.0.0",
      "in": 0.020667,
      "out": 0.21,
@@ -2937,43 +2857,6 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "why": {
       "kind": "sfx",
       "note": "impact sur la frame 476"
-     }
-    },
-    {
-     "id": "fx008",
-     "asset": "whoosh-swipe@1.0.0",
-     "in": 0,
-     "out": 0.37,
-     "at": 489,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t002",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 495"
-     }
-    }
-   ]
-  },
-  {
-   "id": "sfx2",
-   "clips": [
-    {
-     "id": "fx007",
-     "asset": "whoosh-soft@1.0.0",
-     "in": 0,
-     "out": 0.55,
-     "at": 476,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-title-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 485"
      }
     }
    ]
@@ -4658,22 +4541,6 @@ exports[`an edit without animations > short: the same as before, with --no-motio
     },
     {
      "id": "fx002",
-     "asset": "whoosh@1.0.0",
-     "in": 0.003333,
-     "out": 0.5,
-     "at": 89,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 97"
-     }
-    },
-    {
-     "id": "fx003",
      "asset": "punch-tick@1.0.0",
      "in": 0.020667,
      "out": 0.21,
@@ -4689,59 +4556,11 @@ exports[`an edit without animations > short: the same as before, with --no-motio
      }
     },
     {
-     "id": "fx004",
+     "id": "fx003",
      "asset": "whoosh-soft@1.0.0",
      "in": 0,
      "out": 0.55,
-     "at": 237,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-title-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 246"
-     }
-    },
-    {
-     "id": "fx006",
-     "asset": "punch-tick@1.0.0",
-     "in": 0.020667,
-     "out": 0.21,
-     "at": 397,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-counter-002",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 398"
-     }
-    },
-    {
-     "id": "fx008",
-     "asset": "whoosh-deep@1.0.0",
-     "in": 0.003333,
-     "out": 0.77,
-     "at": 403,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "graphic:auto-image-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 417"
-     }
-    },
-    {
-     "id": "fx009",
-     "asset": "whoosh-swipe@1.0.0",
-     "in": 0,
-     "out": 0.37,
-     "at": 575,
+     "at": 572,
      "gainDb": -8,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -4750,59 +4569,6 @@ exports[`an edit without animations > short: the same as before, with --no-motio
      "why": {
       "kind": "sfx",
       "note": "impact sur la frame 581"
-     }
-    }
-   ]
-  },
-  {
-   "id": "sfx2",
-   "clips": [
-    {
-     "id": "fx005",
-     "asset": "glitch-burst@1.0.0",
-     "in": 0.003333,
-     "out": 0.35,
-     "at": 244,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t002",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 249"
-     }
-    },
-    {
-     "id": "fx007",
-     "asset": "whoosh@1.0.0",
-     "in": 0.003333,
-     "out": 0.5,
-     "at": 400,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t003",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 408"
-     }
-    },
-    {
-     "id": "fx010",
-     "asset": "glitch-burst@1.0.0",
-     "in": 0.003333,
-     "out": 0.35,
-     "at": 579,
-     "gainDb": -8,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "transition:t004",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 584"
      }
     }
    ]

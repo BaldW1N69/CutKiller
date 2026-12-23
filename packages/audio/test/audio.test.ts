@@ -5,9 +5,12 @@ import { audioPass, envelopePeak, SFX_PREROLL_S, SfxParamsSchema, sfxTiming, syn
 
 let registry: PresetRegistry;
 let short: Awaited<ReturnType<typeof loadProfile>>;
+let sparse: typeof short;
 beforeAll(async () => {
   registry = await PresetRegistry.load();
-  short = await loadProfile("short");
+  sparse = await loadProfile("short");
+  // Every event has its sound here: what is tested is where each one lands.
+  short = { ...sparse, audio: { ...sparse.audio, sfx: { ...sparse.audio.sfx, maxPerMin: undefined } } };
 });
 
 describe("effets sonores procéduraux", () => {
@@ -368,6 +371,89 @@ describe("passe audio", () => {
         "whoosh-swipe@1.0.0",
         "whoosh-soft@1.0.0",
       ]);
+    });
+  });
+
+  describe("moments forts seulement", () => {
+    /** 40 s: a cut with a transition every 2 s, and words popping in at these frames. */
+    const run = (pops: number[], profile = sparse) => {
+      const cuts = Array.from({ length: 20 }, (_, k) => k * 60);
+      const { edl, analysis } = edlWithSpeech([], {
+        sources: { a: { path: "a.mp4", durationS: 60 } },
+        audio: [],
+        video: [
+          {
+            id: "main",
+            clips: cuts.map((at, k) => ({ id: `c${k}`, source: "a", in: at / 30, out: at / 30 + 2, at })),
+          },
+        ],
+        transitions: cuts
+          .slice(1)
+          .map((atFrame, k) => ({ id: `t${k}`, preset: "glitch-cut@1", atFrame, durationFrames: 6 })),
+        graphics: pops.map((f, k) => ({
+          id: `g${k}`,
+          type: "pop",
+          text: "OUI",
+          fromFrame: f,
+          toFrame: f + 40,
+        })),
+      });
+      const out = audioPass.run(edl, { analysis, profile, presets: registry }).edl;
+      return out.audio
+        .filter((t) => t.id.startsWith("sfx"))
+        .flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+    };
+
+    it("5 ou 6 sons pour 40 s, à 4 s au moins les uns des autres, au lieu d'un par événement", () => {
+      expect(run([], short)).toHaveLength(19);
+      const fx = run([]);
+      expect(fx.length).toBeGreaterThanOrEqual(4);
+      expect(fx.length).toBeLessThanOrEqual(6);
+      for (const [k, c] of fx.entries())
+        if (k > 0) expect(c.at - (fx[k - 1]?.at ?? 0)).toBeGreaterThanOrEqual(4 * 30 - 5);
+    });
+
+    it("jamais deux fois de suite le même souffle, animations et images confondues", () => {
+      const image = (id: string, from: number) => ({
+        id,
+        type: "image" as const,
+        src: "i.png",
+        fromFrame: from,
+        toFrame: from + 45,
+      });
+      const quote = {
+        id: "q",
+        type: "motion" as const,
+        fromFrame: 200,
+        toFrame: 290,
+        content: { model: "quote" as const, quote: "Un mot", name: "Lui" },
+        cues: [200],
+        zone: "full" as const,
+        box: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 },
+        origin: "rules" as const,
+        hides: [],
+      };
+      const { edl, analysis } = edlWithSpeech([], {
+        sources: { a: { path: "a.mp4", durationS: 20 } },
+        audio: [],
+        graphics: [image("i1", 0), quote],
+      });
+      const [first, second] = sparse.audio.sfx.image as string[];
+      const sfx = { ...sparse.audio.sfx, maxPerMin: 20, motion: { card: [first as string] } };
+      const profile = { ...sparse, audio: { ...sparse.audio, sfx } };
+      const clips = audioPass
+        .run(edl, { analysis, profile, presets: registry })
+        .edl.audio.flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+      expect(clips.map((c) => c.asset?.split("@")[0])).toEqual([first, second].map((x) => x?.split("@")[0]));
+    });
+
+    it("ce qui se lit passe avant les mouvements d'image", () => {
+      const heard = run([310, 610, 910]).map((c) => c.syncTo);
+      expect(heard).toEqual(expect.arrayContaining(["graphic:g0", "graphic:g1", "graphic:g2"]));
+      // Too close to another one: the first is heard.
+      expect(run([310, 370]).filter((c) => c.syncTo?.startsWith("graphic"))).toHaveLength(1);
     });
   });
 

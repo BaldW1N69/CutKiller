@@ -570,9 +570,15 @@ export const StyleProfileSchema = z.object({
         motion: z
           .partialRecord(z.enum(["text", "number", "list", "card"]), z.array(z.string()).min(1))
           .optional(),
+        /**
+         * Only the strongest moments are heard: at most this many a minute, at least
+         * `minSpacingS` apart. Every event has its sound when absent.
+         */
+        maxPerMin: z.number().positive().optional(),
+        minSpacingS: z.number().nonnegative().default(3),
         gainDb: z.number().default(-10),
       })
-      .default({ transitions: {}, sectionChange: [], gainDb: -10 }),
+      .default({ transitions: {}, sectionChange: [], minSpacingS: 3, gainDb: -10 }),
   }),
 });
 

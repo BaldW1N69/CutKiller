@@ -73,6 +73,9 @@ audio:
       number: [whoosh-soft@1, punch-tick@1]
       list: [punch-tick@1, whoosh-soft@1]
       card: [whoosh-soft@1, whoosh-swipe@1]
+    # Les moments forts seulement : 5 ou 6 sons pour 40 s, jamais collés.
+    maxPerMin: 8
+    minSpacingS: 4
     gainDb: -8
 
 # Animations graphiques posées depuis la transcription : chaque nombre prononcé avec

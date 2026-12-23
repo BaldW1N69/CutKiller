@@ -1596,6 +1596,7 @@
           "default": {
             "transitions": {},
             "sectionChange": [],
+            "minSpacingS": 3,
             "gainDb": -10
           },
           "type": "object",
@@ -1655,6 +1656,15 @@
                   "type": "string"
                 }
               }
+            },
+            "maxPerMin": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minSpacingS": {
+              "default": 3,
+              "type": "number",
+              "minimum": 0
             },
             "gainDb": {
               "default": -10,
