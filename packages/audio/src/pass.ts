@@ -71,7 +71,8 @@ const SFX_VOICE_LUFS = -20;
 
 /** Song-led edits: soft air under the music, never on a mosaic's cells nor in a burst. */
 const MONTAGE_AIR = ["air-short@1", "air-reverse@1", "air-quick@1"];
-const MONTAGE_AIR_DB = -6;
+/** Against the usual level, by the part of the song it is heard over: a breath in the calm, lost under a drum. */
+const MONTAGE_AIR_DB = { calm: -6, medium: -6, strong: 2 };
 
 /** What slides over the picture, and the hit of the song: one breath each, landing on the beat. */
 function montageEvents(edl: Edl, refs: readonly string[]): SoundEvent[] {
@@ -83,6 +84,14 @@ function montageEvents(edl: Edl, refs: readonly string[]): SoundEvent[] {
   return main
     .filter((c, i) => landings.has(c.at) || (bursts(c) && !bursts(main[i - 1])))
     .map((c, i) => ({ ref: refs[i % refs.length] as string, frame: c.at, syncTo: `cut:${c.id}` }));
+}
+
+/** How loud the song is just before a frame. */
+function songLevel(edl: Edl, ctx: PassContext, frame: number): "calm" | "medium" | "strong" {
+  const song = edl.audio.find((t) => t.id === "music")?.clips[0];
+  const at = (song?.in ?? 0) + frame / edl.output.fps - 0.2;
+  const parts = song?.source ? ctx.analysis.beats?.[song.source]?.sections : undefined;
+  return parts?.find((p) => at >= p.start && at < p.end)?.level ?? "medium";
 }
 
 interface SoundEvent {
@@ -303,7 +312,7 @@ export const audioPass: Pass = {
         e.syncTo,
         fps,
         total,
-        a.sfx.gainDb + (montage ? MONTAGE_AIR_DB : 0),
+        a.sfx.gainDb + (montage ? MONTAGE_AIR_DB[songLevel(edl, ctx, e.frame)] : 0),
       );
       if (!clip) continue;
       const end = clip.at + Math.round((clip.out - clip.in) * fps);

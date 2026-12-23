@@ -45,4 +45,25 @@ it("montage musical : un souffle par recouvrement et au temps fort, rien sur les
     true,
   );
   expect(sounds(edlOf())).toEqual([]);
+
+  // Over a loud part, the breath has to be heard.
+  const song = { path: "song.mp3", durationS: 60, hasVideo: false, hasAudio: true };
+  const input = edlOf("music-montage");
+  input.sources.song = song;
+  input.audio = [{ id: "music", clips: [{ id: "song", source: "song", in: 10, out: 17, at: 0 }] }];
+  const part = (start: number, end: number, level: string) => ({ start, end, level, trend: "flat" });
+  const grid = {
+    beats: [],
+    tempoBpm: 120,
+    durationS: 60,
+    sections: [part(0, 12, "calm"), part(12, 60, "strong")],
+  };
+  const loud = parseEdl(input);
+  if (!loud.ok) throw new Error(loud.diagnostics.map((d) => d.message).join());
+  const heard = audioPass.run(loud.edl, {
+    ...ctx,
+    analysis: { sources: {}, beats: { song: grid } } as never,
+  });
+  const gains = heard.edl.audio.flatMap((t) => t.clips.filter((c) => c.asset).map((c) => c.gainDb));
+  expect(gains).toEqual([-6, 2].map((g) => profile.audio.sfx.gainDb + g));
 });

@@ -397,7 +397,7 @@ const ids = (graphics: readonly Graphic[]) => graphics.map((g) => g.id).join();
 const isOurs = (g: Graphic) => isClaude(g) || g.id.startsWith("manual-");
 
 /** The profile an edit was planned with. The one given must be it, and is needed when it is not built in. */
-async function plannedProfile(edl: Edl, given: StyleProfile | undefined): Promise<StyleProfile> {
+export async function plannedProfile(edl: Edl, given: StyleProfile | undefined): Promise<StyleProfile> {
   // As `assembleEdl` writes it: « id@version ».
   const id = edl.meta.profile?.replace(/@[^@]*$/, "");
   if (given) {

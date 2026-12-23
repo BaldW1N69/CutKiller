@@ -22,6 +22,7 @@ import {
   tr,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
+import { StepSchema } from "@cutkiller/montage";
 import { type Report, RULES } from "@cutkiller/qa";
 import { LottieFile } from "@cutkiller/render";
 import { applyLooks, listLooks, loadProfile, PresetRegistry } from "@cutkiller/style";
@@ -29,6 +30,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { doctor, doctorReport } from "./doctor";
+import {
+  checkOptions,
+  editMontage,
+  MONTAGE_S,
+  montageBrief,
+  montageSteps,
+  musicMontage,
+  storyboardPath,
+} from "./montage";
 import { fetchMusic } from "./music";
 import {
   analysisPath,
@@ -108,6 +118,25 @@ function confineEdl(edlPath: string): string {
   confinePath(analysisPath(path));
   return path;
 }
+
+/** An edit cut on music has its storyboard next to it as well. */
+function confineMontage(edlPath: string): string {
+  if (!/\.json$/i.test(edlPath)) throw new Error("The EDL path must end with .json.");
+  const path = confineEdl(edlPath);
+  confinePath(storyboardPath(path));
+  return path;
+}
+
+/** The recipes of a music montage, for whoever rewrites its storyboard. */
+const RECIPES = [
+  "A step is { id, recipe, fromBeat, toBeat, shots: [{ source, in }], every, enter, layout, under, title }. Steps follow each other without a gap, from beat 0 to the last beat; halves of a beat are allowed.",
+  "- opening, long, ending: one shot, full frame. 2 to 5 s reads best; a shot that does not move gets a slow push.",
+  "- mosaic: layout { kind: columns | rows, count: 3 to 6 } or { kind: grid, count: 4 }, one shot per cell, a cell every beat (every: 1) or half beat (every: 0.5), then a beat or two to look at it. Two in a row at most, never the same shape. Columns in 16:9, rows in 9:16. As the first step it needs `under`, the shot behind it.",
+  "- burst: shots.length × every = its length in beats; 0.2 s a shot at least, 2 s in all at most. For the strong part, on shots that move.",
+  "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
+  "- enter: cut (default), cover (slides over the picture and lands on the beat), center, squares. One visible passage per change of part at most. A mosaic and the first step take cut.",
+  "- `in` is the second of the file that shows on the beat the shot arrives on; stay inside a moment of the list, and never show the same instant twice.",
+].join("\n");
 
 /** Why the file of a Lottie choice cannot be used: the renderer reads it next to the EDL, in the workspace. */
 function lottieProblem(edlPath: string, { content }: MotionChoice): string | undefined {
@@ -315,6 +344,88 @@ export function createServer(): McpServer {
       await mkdir(dirname(resolve(edlPath)), { recursive: true });
       await writeFile(edlPath, `${JSON.stringify(edl, null, 2)}\n`);
       return text([`EDL saved: ${edlPath}`, ...diag].join("\n"));
+    },
+  );
+
+  server.registerTool(
+    "plan_montage",
+    {
+      title: "Plan an edit cut on music",
+      description:
+        "For travel or mood footage with NO speech to keep: shots (videos, photos) and a song become an edit that follows the song, with mosaics, bursts and held shots on its beats. Writes the EDL, its analysis and its storyboard, renders nothing; returns the parts of the song, the usable moments and the storyboard. Change it with edit_montage, then render_edl. For someone talking, use plan_edit.",
+      inputSchema: {
+        inputs: z
+          .array(z.string())
+          .min(1)
+          .describe("Shots, and the song if it is a file; 10 to 20 shots do best"),
+        edlPath: z.string().describe("Where to write the EDL, e.g. out/lisbon.edl.json"),
+        music: z.string().optional().describe('Free music to search instead of a file, e.g. "lofi travel"'),
+        title: z
+          .string()
+          .optional()
+          .describe("« A » or « A | B », 40 characters a line. Only words the user gave: never invent one"),
+        durationS: z.number().min(MONTAGE_S.min).max(MONTAGE_S.max).default(MONTAGE_S.default),
+        variant: z.number().int().min(0).default(0).describe("Another edit of the same files: 0, 1, 2…"),
+        keepSound: z.boolean().default(false).describe("Keep the sound of the shots, low, under the song"),
+        ...common,
+        profile: common.profile.default("cinematic"),
+      },
+    },
+    async ({ inputs, edlPath, music, title, durationS, variant, keepSound, profile, look }) => {
+      edlPath = confineMontage(edlPath);
+      inputs = inputs.map((i) => confinePath(i));
+      const options = { ...(title ? { title } : {}), durationS, variant, keepSound };
+      checkOptions(options);
+      const p = await profileOf(profile, look);
+      if (music) inputs = [...inputs, (await fetchMusic(music, dirname(edlPath), { minDurationS: 60 })).path];
+      const made = await musicMontage(inputs, p, edlPath, options);
+      return text([`EDL written: ${edlPath}`, montageBrief(made), "## Recipes", RECIPES].join("\n"));
+    },
+  );
+
+  server.registerTool(
+    "edit_montage",
+    {
+      title: "Change an edit cut on music",
+      description: [
+        "Rewrites the storyboard of an edit made by plan_montage and makes the EDL again. A storyboard that breaks a rule is refused with the name of the step, and nothing is changed. Then render_edl, and look at the result.",
+        "Any change made by hand in the EDL is lost: change the storyboard first.",
+        RECIPES,
+      ].join("\n"),
+      inputSchema: {
+        edlPath: z.string(),
+        change: z
+          .array(StepSchema)
+          .max(60)
+          .optional()
+          .describe("Only the steps that change, found by their id"),
+        steps: z
+          .array(StepSchema)
+          .min(1)
+          .max(60)
+          .optional()
+          .describe("Or the whole list, to add, remove or reorder"),
+        title: z
+          .string()
+          .optional()
+          .describe('New title, « A | B »; "" takes it off. Only words the user gave'),
+        variant: z.number().int().min(0).optional().describe("Start again from another edit of the rules"),
+        profile: edlProfile,
+      },
+    },
+    async ({ edlPath, change, steps, title, variant, profile }) => {
+      edlPath = confineMontage(edlPath);
+      const made = await editMontage(
+        edlPath,
+        {
+          ...(change ? { change } : {}),
+          ...(steps ? { steps } : {}),
+          ...(title !== undefined ? { title } : {}),
+          ...(variant !== undefined ? { variant } : {}),
+        },
+        profile ? await profileOf(profile) : undefined,
+      );
+      return text([`EDL written: ${edlPath}`, ...montageSteps(made)].join("\n"));
     },
   );
 

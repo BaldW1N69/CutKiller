@@ -44,6 +44,7 @@ describe("MCP server (stdio, real client)", () => {
       [
         "auto_edit",
         "doctor",
+        "edit_montage",
         "export_timeline",
         "find_sound",
         "list_styles",
@@ -51,6 +52,7 @@ describe("MCP server (stdio, real client)", () => {
         "motion_brief",
         "place_motion",
         "plan_edit",
+        "plan_montage",
         "quality_check",
         "read_edl",
         "render_edl",

@@ -1,15 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ffmpeg, probeSource } from "@cutkiller/media";
 import { frameOf, StoryboardSchema } from "@cutkiller/montage";
 import { MUSIC_RULES } from "@cutkiller/qa";
 import { loadProfile } from "@cutkiller/style";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeTrack } from "../../../fixtures/music";
-import { musicMontage, rebuildMontage, sheetOf } from "../src/montage";
+import { createServer } from "../src/mcp";
+import { editMontage, musicMontage, sheetOf } from "../src/montage";
 import { readAnalysis, readEdl } from "../src/pipeline";
 
 let dir: string;
@@ -123,11 +126,94 @@ describe("commande montage", () => {
       Promise.all([at, join(dir, "two.storyboard.json")].map((path) => readFile(path, "utf8")));
     const before = await files();
     const board = StoryboardSchema.parse(JSON.parse(before[1] as string));
-    await said(async () => rebuildMontage(at, board, await profile()));
+    await said(async () => editMontage(at));
     expect(await files()).toEqual(before);
     const wrong = structuredClone(board);
     (wrong.steps[1] as (typeof wrong.steps)[number]).shots = [{ source: "ailleurs", in: 0 }];
-    await expect(rebuildMontage(at, wrong, await profile())).rejects.toThrow(wrong.steps[1]?.id);
+    await expect(editMontage(at, { steps: wrong.steps })).rejects.toThrow(wrong.steps[1]?.id);
     expect(await files()).toEqual(before);
   }, 120_000);
+
+  it("en conversation : proposer, changer une étape, un plan, l'ordre ; refuser sans rien toucher", async () => {
+    vi.stubEnv("CUTKILLER_WORKSPACE", dir);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = new Client({ name: "test", version: "0.0.0" });
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    await Promise.all([createServer().connect(theirs), client.connect(ours)]);
+    const call = async (name: string, args: object) => {
+      const r = (await client.callTool({ name, arguments: { ...args } })) as {
+        content: { text: string }[];
+        isError?: boolean;
+      };
+      return { text: r.content.map((c) => c.text).join("\n"), refused: r.isError === true };
+    };
+    const edlPath = join(dir, "talk.edl.json");
+    const read = async () => {
+      const files = [edlPath, join(dir, "talk.storyboard.json"), join(dir, "talk.analysis.json")];
+      return Promise.all(files.map((f) => readFile(f, "utf8")));
+    };
+    const board = async () => StoryboardSchema.parse(JSON.parse((await read())[1] as string));
+
+    const planned = await call("plan_montage", { inputs: [...shots, song], edlPath, look: "modern" });
+    expect(planned.refused, planned.text).toBe(false);
+    expect(planned.text).toMatch(/calm|strong/);
+    expect(planned.text).toContain("place-60");
+    const { steps } = await board();
+    const long = steps.find((s) => s.recipe === "long");
+    if (!long?.shots[0]) throw new Error("aucun plan posé");
+    const theme = (await readEdl(edlPath)).output.theme;
+
+    // One step, its shot moved; twice the same call, the same files.
+    const moved = { ...long, enter: "center" as const };
+    expect((await call("edit_montage", { edlPath, change: [moved] })).refused).toBe(false);
+    const once = await read();
+    expect((await board()).steps.find((s) => s.id === long.id)?.enter).toBe("center");
+    await call("edit_montage", { edlPath, change: [moved] });
+    expect(await read()).toEqual(once);
+
+    // The order: the shots of the first and last steps change places.
+    const swapped = structuredClone((await board()).steps);
+    const [first, last] = [swapped[0], swapped.at(-1)];
+    if (!first || !last) throw new Error("montage vide");
+    [first.shots, last.shots] = [last.shots, first.shots];
+    const reordered = await call("edit_montage", { edlPath, steps: swapped, title: "Ailleurs" });
+    expect(reordered.refused, reordered.text).toBe(false);
+    const edl = await readEdl(edlPath);
+    expect(edl.video[0]?.clips[0]?.source).toBe(first.shots[0]?.source);
+    expect(edl.output.theme).toBe(theme);
+    expect(edl.graphics).toHaveLength(1);
+
+    // Refused: named, and nothing changes.
+    const before = await read();
+    for (const [args, why] of [
+      [{ change: [{ ...long, shots: [{ source: "ailleurs", in: 0 }] }] }, long.id],
+      [{ change: [{ ...long, id: "zz" }] }, "zz"],
+      [{ steps: swapped.slice(1) }, swapped[1]?.id as string],
+      [{ title: "x".repeat(41) }, "40"],
+    ] as const) {
+      const r = await call("edit_montage", { edlPath, ...args });
+      expect([r.refused, r.text]).toEqual([true, expect.stringContaining(why)]);
+    }
+    expect(await read()).toEqual(before);
+
+    // Never outside the workspace, links included.
+    const outside = await mkdtemp(join(tmpdir(), "ck-outside-"));
+    try {
+      const away = join(outside, "x.edl.json");
+      expect((await call("plan_montage", { inputs: shots, edlPath: away })).text).toMatch(
+        /CUTKILLER_WORKSPACE/,
+      );
+      await writeFile(join(outside, "s.json"), "do-not-leak");
+      await rm(join(dir, "talk.storyboard.json"));
+      await symlink(join(outside, "s.json"), join(dir, "talk.storyboard.json"));
+      const linked = await call("edit_montage", { edlPath, title: "Non" });
+      expect(linked.text).toMatch(/CUTKILLER_WORKSPACE/);
+      expect(await readFile(join(outside, "s.json"), "utf8")).toBe("do-not-leak");
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+      await client.close();
+    }
+  }, 180_000);
 });
