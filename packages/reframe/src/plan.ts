@@ -138,6 +138,14 @@ export function planCamera(
     busyUntil = end;
     driftStart = undefined;
   }
+  // A move too quick for the camera (the speaker leans over, laughing, in a short shot): a still
+  // frame centred on the whole move cuts the face less than one set on where it spends most time.
+  if (keys.length === 1) {
+    if (smooth.some((q) => Math.abs(q.value - pos) > 2 * dz)) {
+      const values = filled.map((q) => q.value);
+      return [{ t: 0, value: (Math.min(...values) + Math.max(...values)) / 2 }];
+    }
+  }
   return keys;
 }
 

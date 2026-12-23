@@ -13,7 +13,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
-import { type FreeSide, freeSideOf } from "./free-side";
+import { type FreeSide, freeSideOf, hidesEyes } from "./free-side";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import { oppositions, type SpokenWord } from "./versus";
 
@@ -197,6 +197,11 @@ export const graphicsPass: Pass = {
       const side = wide && seen ? freeSide(from, to) : undefined;
       return side === "left" ? 0.27 : side === "right" ? 0.73 : 0.5;
     };
+    // In a tall frame the face fills the middle: a counter that would cover the eyes goes above them.
+    const counterY = (from: number, to: number) =>
+      !wide && hidesEyes(edl, ctx.analysis.subjects, from, to, g.y, g.sizeRel / 2)
+        ? edl.output.captions.safeArea.top + g.sizeRel * 0.8
+        : g.y;
     if (g.numbers)
       for (const num of spokenNumbers(words, said, dominantLanguage(ctx.analysis.transcripts))) {
         const from = Math.max(0, num.frame - LEAD_FRAMES);
@@ -210,7 +215,7 @@ export const graphicsPass: Pass = {
           fromFrame: from,
           toFrame: to,
           x: counterX(from, to),
-          y: g.y,
+          y: counterY(from, to),
           color: g.color,
           accent: g.accent,
           sizeRel: g.sizeRel,
@@ -626,9 +631,10 @@ export function placeImages(
       ? Math.floor(Math.min(g.images.videoS, pic.video.out - pic.video.in) * fps + 1e-6)
       : Math.round(g.images.durationS * fps);
   const late = Math.round(LATE_S * fps);
-  // A card never hides the face: in a vertical frame the face fills the upper half and the
-  // captions sit around 2/3, so the card goes under them; in a wide frame, beside the
-  // speaker; a speaker in the middle leaves no room, and the picture takes the frame.
+  // A card never hides the face: in a wide frame, beside the speaker; a speaker in the middle
+  // leaves no room, and the picture takes the frame. In a vertical frame the face fills the
+  // middle and the platforms' interface covers the bottom: a picture always takes the frame,
+  // unless the profile asks for cards.
   const vertical = edl.output.height > edl.output.width;
   interface Slot {
     pic: Illustration;
@@ -773,7 +779,8 @@ export function placeImages(
       continue;
     }
     const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
-    const wanted: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const wanted: "full" | "card" =
+      g.images.style !== "mix" ? g.images.style : lastFull && !vertical ? "card" : "full";
     const free: ReturnType<FreeSide> =
       wanted === "card" && !vertical ? freeSide(fromFrame, toFrame) : undefined;
     const style: "full" | "card" = wanted === "card" && !vertical && !free ? "full" : wanted;

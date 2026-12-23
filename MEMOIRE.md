@@ -137,7 +137,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > qui parle ; (7) suivi et 3D. Question ouverte : HyperFrames comme moteur d'animation. L'utilisateur enverra des vidéos de référence.
 
 0. **La note QA ne suffit pas : regarder la vidéo.** (Vallée n°10 : 93,9 avec un magasin plein écran et un titre qui changeait le sens ; écarté à l'œil.)
-   Prochaine référence = l'avis de l'utilisateur sur les n°9 et n°10, noté dans CORRECTIONS ; puis titres en `short` (9:16, non essayés).
+   Prochaine référence = l'avis de l'utilisateur sur les n°9 et n°10, noté dans CORRECTIONS.
+   Restes des Shorts : trous de 12 s quand rien de concret n'est dit, sous-titres posés sur la bouche en gros plan (`captions.placement.y` 0,66).
    Restes du n°10 (français) : trous de 22 à 24,5 s quand rien de concret n'est dit, 23,976 → 30 i/s (saccade), pas de carte ni de photo d'archive du lieu.
    Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant.
 1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
