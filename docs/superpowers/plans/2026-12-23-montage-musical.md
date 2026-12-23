@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-montage-musical-design.md` (validée par l'utilisateur le 2026-12-23)
 
+**Statut :** plan validé par l'utilisateur le 2026-12-23 ; exécution par sous-agents, après la fin du chantier 1.
+
 **Départ :** après la fin du chantier 1 (motion design). Ses noms et fichiers sont supposés en place (`headline`, `freeBox`, EDL 1.6).
 
 ## En bref (pour l'utilisateur)
