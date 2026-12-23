@@ -194,7 +194,9 @@ export class GraphicsPainter {
       try {
         const path = confinePath(resolve(baseDir, g.src));
         const { w, h } = this.pixels(g.box);
-        this.lotties.set(g, await LottieLayer.load(path, w, h));
+        const layer = await LottieLayer.load(path, w, h);
+        this.lotties.set(g, layer);
+        if (layer.warning) warn(`animation « ${g.id} » (${g.src}) : ${layer.warning}`, "lottie");
       } catch (e) {
         this.dropLottie(g, e);
       }
@@ -203,6 +205,7 @@ export class GraphicsPainter {
 
   /** The edit goes on without an animation that cannot be read or drawn. */
   private dropLottie(g: LottieGraphic, e: unknown): void {
+    this.lotties.get(g)?.destroy();
     this.lotties.delete(g);
     const why = (e as Error).message;
     this.warn(
@@ -214,9 +217,10 @@ export class GraphicsPainter {
     );
   }
 
-  /** Frees the animations. */
+  /** Frees the animations: nothing is drawn after that. */
   close(): void {
-    for (const layer of this.lotties.values()) layer.close();
+    for (const layer of this.lotties.values()) layer.destroy();
+    this.lotties.clear();
   }
 
   /** A box of the frame in whole pixels. */

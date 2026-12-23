@@ -1,15 +1,21 @@
-import { mkdtemp, readFile, symlink, truncate, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEdl } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
+import { DotLottie } from "@lottiefiles/dotlottie-web";
 import { createCanvas } from "canvas";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GraphicsPainter } from "../src";
 import { LottieLayer } from "../src/lottie";
 import { renderVideo } from "../src/video";
+
+vi.mock(import("node:fs/promises"), async (original) => {
+  const real = await original();
+  return { ...real, stat: vi.fn(real.stat) as unknown as typeof real.stat };
+});
 
 const CHECK = fileURLToPath(new URL("../../../fixtures/lottie/check.json", import.meta.url));
 const SIDE = 120;
@@ -98,6 +104,46 @@ describe("LottieLayer", () => {
   const shapes = (it: unknown[]) => ({
     layers: [{ ty: 4, ip: 0, op: 45, ks: {}, shapes: [{ ty: "gr", it }] }],
   });
+  const fill = { ty: "fl", c: { a: 0, k: [1, 0, 0, 1] }, o: { a: 0, k: 100 } };
+  const ellipse = (d: number) => ({ ty: "el", p: { a: 0, k: [0, 0] }, s: { a: 0, k: [d, d] } });
+  const scaled = (percent: number) => ({ ty: "tr", s: { a: 0, k: [percent, percent] } });
+  /** A closed path of `n` points on a circle, joined `step` by `step`. */
+  const ring = (n: number, step = 1) => {
+    const at = (i: number) => (i * step * 2 * Math.PI) / n;
+    const v = Array.from({ length: n }, (_, i) => [80 * Math.cos(at(i)), 80 * Math.sin(at(i))]);
+    const flat = v.map(() => [0, 0]);
+    return { ty: "sh", ks: { a: 0, k: { c: true, v, i: flat, o: flat } } };
+  };
+  const grown = (path: ReturnType<typeof ring>) => ({
+    ty: "sh",
+    ks: {
+      a: 1,
+      k: [
+        { t: 0, s: [ring(4).ks.k] },
+        { t: 40, s: [path.ks.k] },
+      ],
+    },
+  });
+  const dashed = (d: number | number[]) => {
+    const v = Array.isArray(d) ? { a: 1, k: d.map((x, i) => ({ t: 40 * i, s: [x] })) } : { a: 0, k: d };
+    return {
+      ty: "st",
+      c: { a: 0, k: [1, 0, 0, 1] },
+      o: { a: 0, k: 100 },
+      w: { a: 0, k: 2 },
+      d: [
+        { n: "d", v },
+        { n: "g", v },
+      ],
+    };
+  };
+  const text = (t: string, f = "Foo") => ({
+    ty: 5,
+    ip: 0,
+    op: 45,
+    ks: { p: { a: 0, k: [20, 100] } },
+    t: { d: { k: [{ t: 0, s: { s: 60, f, t, j: 0, lh: 60, fc: [1, 0, 0] } }] }, a: [] },
+  });
   it.each<[string, Record<string, unknown>, RegExp]>([
     ["no layers", { layers: undefined }, /Lottie/],
     ["layers of anything", { layers: ["x", null] }, /Lottie/],
@@ -136,14 +182,149 @@ describe("LottieLayer", () => {
     ],
     ["a million copies", shapes([{ ty: "el" }, { ty: "rp", c: { a: 0, k: 1e6 } }]), /lourde/],
     ["a million points", shapes([{ ty: "sr", pt: { a: 1, k: [{ t: 0, s: [1e6] }] } }]), /lourde/],
+    [
+      "a long path copied many times",
+      shapes([ring(10_000), fill, { ty: "rp", c: { a: 0, k: 100 } }]),
+      /lourde/,
+    ],
+    ["a path that crosses itself everywhere", shapes([ring(3000, 1000), fill]), /lourde/],
+    ["a path that only becomes heavy later", shapes([grown(ring(3000, 1000)), fill]), /lourde/],
+    ["absurdly short dashes", shapes([ellipse(180), dashed(1e-4)]), /lourde/],
+    ["dashes that become absurdly short", shapes([ellipse(180), dashed([10, 1e-4])]), /lourde/],
+    ["a text without end", { layers: [text("a".repeat(20_000))] }, /lourde/],
+    [
+      "a heavy mask",
+      { layers: [{ ...precomp("a"), masksProperties: [{ pt: ring(3000, 1000).ks }] }] },
+      /lourde/,
+    ],
+    ["a giant shape", shapes([ellipse(1e7), fill]), /démesurées/],
+    ["a giant position", shapes([{ ...ellipse(9), p: { a: 0, k: [1e9, 0] } }, fill]), /démesurées/],
+    [
+      "scales that add up to a giant shape",
+      {
+        layers: [
+          { ty: 3, ind: 1, ks: { s: { a: 0, k: [1e4, 1e4] } } },
+          { ...shapes([ellipse(180), fill, scaled(1e4)]).layers[0], ind: 2, parent: 1 },
+        ],
+      },
+      /démesurées/,
+    ],
+    [
+      "a heavy composition behind a light one of the same name",
+      {
+        layers: [precomp("1")],
+        assets: [
+          { id: "1", ...shapes([ellipse(9), fill, { ty: "rp", c: { a: 0, k: 1e5 } }]) },
+          { id: "1", ...shapes([ellipse(9), fill]) },
+        ],
+      },
+      /lourde/,
+    ],
+    [
+      "a giant parent behind a small one of the same number",
+      {
+        layers: [
+          { ty: 3, ind: 1, ks: { s: { a: 0, k: [1e5, 1e5] } } },
+          { ty: 3, ind: 1, ks: {} },
+          { ...shapes([ellipse(1000), fill]).layers[0], ind: 2, parent: 1 },
+        ],
+      },
+      /démesurées/,
+    ],
+    [
+      "copies that grow",
+      shapes([ellipse(20), fill, { ty: "rp", c: { a: 0, k: 100 }, tr: scaled(150) }]),
+      /démesurées/,
+    ],
   ])("refuses %s", async (_, change, message) => {
     await expect(LottieLayer.load(await file("bad.json", change), SIDE, SIDE)).rejects.toThrow(message);
+  });
+
+  it.each([
+    ["copies", '"ty":"rp","ty":"tm","c":{"a":0,"k":150000}', "rp"],
+    ["an expression", '"ty":"tm","q":{"x":"time*90","x":0}', "time*90"],
+    ["an external picture", '"ty":"tm","q":{"p":"https://example.com/a.png","p":0}', "example.com"],
+  ])(
+    "gives the player what was checked, not a first value hidden by a second: %s",
+    async (_, trap, hidden) => {
+      const clean = await file("clean.json", shapes([ellipse(180), fill]));
+      const path = join(dir, "twice.json");
+      await writeFile(path, (await readFile(clean, "utf8")).replace('{"ty":"el"', `{${trap}},{"ty":"el"`));
+      const given = vi.spyOn(DotLottie.prototype, "load");
+      const layer = await LottieLayer.load(path, SIDE, SIDE);
+      expect(shot(layer, 0.5).equals(shot(await LottieLayer.load(clean, SIDE, SIDE), 0.5))).toBe(true);
+      expect(given).toHaveBeenCalled();
+      for (const [config] of given.mock.calls) expect(config.data).not.toContain(hidden);
+    },
+  );
+
+  it("takes dashes, repeated shapes, long paths and strong scales of an ordinary size", async () => {
+    const change = shapes([
+      ellipse(180),
+      ring(5000),
+      dashed(4),
+      { ty: "rp", c: { a: 0, k: 5 } },
+      scaled(900),
+    ]);
+    await expect(LottieLayer.load(await file("fine.json", change), SIDE, SIDE)).resolves.toBeDefined();
+  });
+
+  it("gives up on a file too slow to draw, without waiting for its end", async () => {
+    const layers = Array.from({ length: 2000 }, () => ({
+      ...shapes([ellipse(200), fill]).layers[0],
+      ks: { p: { a: 0, k: [100, 100] }, o: { a: 0, k: 50 } },
+    }));
+    const slow = await file("slow.json", { layers });
+    const from = performance.now();
+    await expect(LottieLayer.load(slow, 3000, 3000)).rejects.toThrow(/trop longue à dessiner/);
+    expect(performance.now() - from).toBeLessThan(60_000);
+  });
+
+  it("says plainly that the player cannot draw it, and lets the player go", async () => {
+    const destroyed = vi.spyOn(DotLottie.prototype, "destroy");
+    vi.spyOn(DotLottie.prototype, "setFrame").mockImplementation(() => {
+      throw new Error("unreachable");
+    });
+    const failure = await LottieLayer.load(CHECK, SIDE, SIDE).catch((e: Error) => e.message);
+    expect(failure).toMatch(/lecteur/);
+    expect(failure).not.toMatch(/unreachable/);
+    expect(destroyed).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a file nested without end", async () => {
+    const path = join(dir, "deep.json");
+    const deep = `${"[".repeat(200_000)}${"]".repeat(200_000)}`;
+    await writeFile(path, JSON.stringify(check).replace("{", `{"zz":${deep},`));
+    await expect(LottieLayer.load(path, SIDE, SIDE)).rejects.toThrow(/lourde/);
+  });
+
+  it("warns when a text has no font in the file", async () => {
+    const font = await readFile(
+      new URL("../../../assets/fonts/bebas-neue/BebasNeue-Regular.ttf", import.meta.url),
+    );
+    const list = (fPath = "") => ({ fonts: { list: [{ fName: "Foo", fFamily: "Foo", fPath }] } });
+    const glyph = { ch: "H", fFamily: "Foo", w: 60, data: { shapes: [{ ty: "gr", it: [ring(8)] }] } };
+    const warning = async (change: Record<string, unknown>) =>
+      (await LottieLayer.load(await file("text.json", change), SIDE, SIDE)).warning;
+    expect(await warning({ layers: [text("Hi")] })).toMatch(/police/);
+    expect(await warning({ layers: [text("Hi")], ...list() })).toMatch(/police/);
+    expect(await warning({ layers: [text("Hi")], ...list(), chars: [glyph] })).toMatch(/police/);
+    expect(await warning({ layers: [text("H H")], ...list(), chars: [glyph] })).toBeUndefined();
+    const inside = list(`data:font/ttf;base64,${font.toString("base64")}`);
+    expect(await warning({ layers: [text("Hi")], ...inside })).toBeUndefined();
+    expect(await warning({ layers: [text("Hi", "Bar")], ...inside })).toMatch(/police/);
+    expect(await warning({})).toBeUndefined();
   });
 
   it("refuses what is not a file of at most 5 MB, before reading it", async () => {
     const big = join(dir, "big.json");
     await writeFile(big, "{}");
     await truncate(big, 5 * 1024 * 1024 + 1);
+    await expect(LottieLayer.load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
+    // The size announced is not what is read.
+    vi.mocked(stat).mockResolvedValueOnce({ isFile: () => true, size: 2 } as Awaited<
+      ReturnType<typeof stat>
+    >);
     await expect(LottieLayer.load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
     await expect(LottieLayer.load(dir, SIDE, SIDE)).rejects.toThrow(/fichier/);
     await writeFile(join(dir, "cut.json"), JSON.stringify(check).slice(0, 900));
@@ -233,8 +414,18 @@ describe("lottie graphics", () => {
     expect(closed()).toBe(0);
     at(30);
     expect(closed()).toBe(1);
+    const destroyed = vi.spyOn(DotLottie.prototype, "destroy");
     p.close();
     expect(closed()).toBe(2);
+    expect(destroyed).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws a text without its font, with a warning", async () => {
+    const t = { d: { k: [{ t: 0, s: { s: 60, f: "Foo", t: "Hi", j: 0, lh: 60, fc: [1, 0, 0] } }] }, a: [] };
+    await file("text.json", { layers: [{ ty: 5, ip: 0, op: 45, ks: { p: { a: 0, k: [20, 100] } }, t }] });
+    const { at, warnings } = await painter([lottie({ src: "text.json" })]);
+    expect(warnings).toEqual([expect.stringMatching(/text\.json.*police/)]);
+    expect(covered(at(20))).toBeGreaterThan(0);
   });
 
   it("leaves out a bad file or one outside the workspace, with a warning, and draws the rest", async () => {

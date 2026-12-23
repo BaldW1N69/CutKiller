@@ -178,7 +178,7 @@ Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (co
 - `box` : `{ x, y, w, h }`, en fractions de l'image. L'animation y est centrée, sans déformation.
 - `speed` : 0,1 à 4 (défaut 1). `loop` : recommence à la fin ; par défaut (`false`), la dernière image reste. Elle s'efface sur les 0,25 dernières secondes.
 
-Rien n'est téléchargé au rendu. Un fichier est refusé, avec un avertissement et sans arrêter le rendu, s'il est illisible, hors de l'espace de travail, de plus de 5 Mo ou de 18 000 images, trop lourd à dessiner, ou s'il contient une expression (du code) ou appelle une image ou une police externe.
+Rien n'est téléchargé au rendu. Un fichier est refusé, avec un avertissement et sans arrêter le rendu, s'il est illisible, hors de l'espace de travail, de plus de 5 Mo ou de 18 000 images, trop lourd ou trop long à dessiner (essai de 12 images avant le rendu, 5 s au plus), ou s'il contient une expression (du code) ou appelle une image ou une police externe. Un texte dont la police n'est pas dans le fichier est dessiné avec une autre, avec un avertissement.
 
 ## Audio
 
