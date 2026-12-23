@@ -302,7 +302,11 @@ function untrue(
   return tr(`not said: ${list}`, `non dit : ${list}`);
 }
 
-/** Captions on screen meanwhile that say nothing more than what is shown. */
+/**
+ * Captions on screen meanwhile that say nothing more than what is shown; or little more
+ * (half their words at most) when the animation outlasts them: the same words twice, in two
+ * sizes, is the first thing one sees.
+ */
 function repeated(edl: Edl, at: Span, texts: readonly string[]): string[] {
   const words = (t: string) =>
     t
@@ -314,7 +318,9 @@ function repeated(edl: Edl, at: Span, texts: readonly string[]): string[] {
     .filter((c) => overlap(c, at))
     .filter((c) => {
       const said = c.words.flatMap((w) => words(w.text));
-      return said.length > 0 && said.every((w) => all.has(w));
+      const shown = said.filter((w) => all.has(w)).length;
+      const during = c.fromFrame >= at.fromFrame && c.toFrame <= at.toFrame;
+      return shown > 0 && shown >= said.length * (during ? 0.5 : 1);
     })
     .map((c) => c.id);
 }

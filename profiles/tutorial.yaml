@@ -59,7 +59,7 @@ audio:
   musicBedLu: -7
   duck: { depthDb: -15, attackMs: 150, releaseMs: 400, mergeGapMs: 900, holdMs: 200 }
   sfx:
-    transitions: { push: air-short@1, slide: air-quick@1, glitch: glitch-hit@1, gl: air-reverse@1 }
+    transitions: { push: air-short@1, slide: air-quick@1, glitch: air-quick@1, gl: air-reverse@1 }
     sectionChange: [rise-short@1, deep-boom@1]
     # Les moments forts seulement : 5 ou 6 sons pour 40 s, jamais collés.
     maxPerMin: 5

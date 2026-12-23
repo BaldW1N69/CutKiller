@@ -62,7 +62,7 @@ audio:
   sfx:
     # De vrais sons enregistrés (libres de droits, LICENSES.md) ; ceux de l'utilisateur les remplacent
     # quand il en dépose dans son dossier `sons/` (docs/SONS.md).
-    transitions: { push: air-short@1, slide: air-quick@1, glitch: glitch-hit@1, gl: air-reverse@1 }
+    transitions: { push: air-short@1, slide: air-quick@1, glitch: air-quick@1, gl: air-reverse@1 }
     graphic: pop@1
     image: [air-short@1, air-reverse@1, air-quick@1]
     sectionChange: [rise-short@1, deep-boom@1]

@@ -405,8 +405,14 @@ describe("passe audio", () => {
       const fx = run([]);
       expect(fx.length).toBeGreaterThanOrEqual(4);
       expect(fx.length).toBeLessThanOrEqual(6);
-      for (const [k, c] of fx.entries())
-        if (k > 0) expect(c.at - (fx[k - 1]?.at ?? 0)).toBeGreaterThanOrEqual(4 * 30 - 5);
+      // When it is heard (transition t<k>, at the (k + 1)th cut), not when its file starts.
+      const heard = fx.map((c) => {
+        const k = /^transition:t(\d+)$/.exec(c.syncTo ?? "")?.[1];
+        expect(k, c.syncTo).toBeDefined();
+        return (Number(k) + 1) * 60;
+      });
+      for (const [k, at] of heard.entries())
+        if (k > 0) expect(at - (heard[k - 1] ?? 0)).toBeGreaterThanOrEqual(4 * 30);
     });
 
     it("jamais deux fois de suite le même souffle, animations et images confondues", () => {

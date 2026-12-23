@@ -237,6 +237,20 @@ describe("where", () => {
     );
     expect(byModel(graphics, "checklist")?.hides).toEqual(["cap-1"]);
   });
+
+  it("a caption that mostly repeats the animation goes too", () => {
+    const s = set({
+      said: [["Filmer, monter, publier, monter encore filmer.", 1]],
+      seconds: 12,
+      face: "none",
+    });
+    const motionChoices = [choice(CHECKLIST, { wordFrom: 0, wordTo: 5 })];
+    const g = byModel(choreograph(s.edl, { ...s.ctx, motionChoices }, [], []).graphics, "checklist");
+    const second = s.edl.captions[1];
+    expect(second?.words.map((w) => w.text.toLowerCase())).toContain("encore");
+    expect(second?.toFrame).toBeLessThanOrEqual(g?.toFrame ?? 0);
+    expect(g?.hides).toEqual(s.edl.captions.map((c) => c.id));
+  });
 });
 
 /** A list said at each of these times, as the rules would find it. */

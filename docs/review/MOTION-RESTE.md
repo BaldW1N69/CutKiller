@@ -6,7 +6,6 @@ Rien ici ne bloque un montage. À reprendre quand on touche au fichier concerné
 - **Illustrations** (aussi avant ce chantier) : un carton de texte avec des numéros de téléphone et un collage à bandes noires ont été pris
   comme vidéos d'illustration (Short Hurley). À refuser au choix des images.
 - Six étiquettes de 16 caractères se chevauchent dans `chart`.
-- Un sous-titre répété peut rester affiché pendant une animation plein cadre.
 - Un texte très long peut passer sous la taille des sous-titres.
 - Sans thème, un titre peut chevaucher un compteur.
 - « vingt et un » est lu 20 (`numberInWords`) ; futur et « une fois que » mal compris dans les étapes d'une liste.

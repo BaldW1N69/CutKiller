@@ -1,0 +1,55 @@
+# Motion design : du « correct » au niveau des modèles
+
+**Statut : à valider par l'utilisateur.** Demande du 2026-12-23 : dire franchement si le niveau est pro, sinon un plan pour atteindre
+celui de ses vidéos (§ 3 de `MEMOIRE.md`, `docs/research/references-montage-musical.md`).
+
+**But :** un Short parlé dont les titres font partie du plan filmé, au lieu de l'interrompre.
+
+## Verdict (planches image par image, Short Hurley contre 6 de ses modèles)
+
+| Critère | Ses modèles | Nous le 23/12 | Niveau |
+|---|---|---|---|
+| Texte calé sur la voix | Au mot ou au temps | Au mot | Bon |
+| Titre dans l'image | L'image vit derrière, le sujet passe devant ou à côté | Plan caché par un fond flou sombre : une diapositive | Amateur |
+| Une seule famille visuelle | Deux polices accordées, partout | Trois polices, sous-titre qui répète le titre | Amateur (corrigé, voir tâche 0) |
+| Taille et hiérarchie | Un mot énorme, le reste minuscule | Tailles proches, petites, centrées | Faible |
+| Mouvement | Flou de vitesse, dérive lente pendant la tenue, sortie liée à la coupe | Entrée propre, puis image figée 2 à 3 s | Faible |
+| Variété | Une idée par moment | Même volet jaune et même fond pour les trois animations | Faible |
+| Profondeur, détourage | Texte derrière la personne, décor qui change | Rien | Absent |
+
+En bref : l'exécution est propre, la mise en scène est débutante.
+
+## Preuve faite avant ce plan
+Maquette du moment « Selected to fly » : personne détourée par **MODNet** (Apache-2.0, 25 Mo, moins d'une seconde par image sur 3 cœurs, sans carte
+graphique), « Selected » derrière la tête, « to fly » devant, fond vivant, sous-titres dans les deux polices du titre. Réglée **à la main** pour ce
+plan : le travail est de la rendre automatique et sûre. Contour parfois liseré sur fond clair : comparer BiRefNet_lite (MIT) à la tâche 1.
+
+## Règles communes
+- Le plan filmé reste visible. Le fond flou plein cadre devient le dernier recours.
+- Deux polices par vidéo (le look), sous-titres compris. Un mot n'est jamais écrit deux fois en même temps.
+- Yeux et bouche jamais couverts. Un mot en partie caché reste lisible : 25 % de sa surface cachée au plus.
+- Pas de détourage possible (modèle absent, contour douteux, personne trop grande) : mise en page sans profondeur, jamais d'erreur.
+- Un moment fort sur trois au plus en profondeur ; jamais deux fois de suite la même entrée.
+- Sans thème, `--no-motion` ou ancien montage : rendu identique à aujourd'hui.
+
+## Tâches (par impact)
+- [x] **0. Coordination** : quatre paires de polices, sous-titres de la même famille ; un sous-titre qui répète l'animation à moitié ou plus disparaît.
+- [ ] **1. Détourage** : worker `matte` (images → transparence, lissée dans le temps), modèle téléchargé une fois, révision et empreinte fixées, résultat
+  en cache par passage. Test : contour stable (écart moyen entre images voisines) et personne entière sur 3 rushs, dont un contre-jour. **Planche envoyée.**
+- [ ] **2. Titre en profondeur** : mise en page `depth` de `headline` et `title`. Mesure la tête, descend le cadre pour faire de la place, mot fort derrière,
+  suite devant, sous les lèvres. Refuse si moins de 75 % du mot reste visible. **Vidéo envoyée, avant/après sur 3 rushs.**
+- [ ] **3. Sous-titres à deux voix** : apparition mot à mot ; le mot fort de la phrase (accentuation déjà mesurée) dans la police du titre ; ombre douce au
+  lieu du contour épais, contour gardé si le contraste mesuré ne suffit pas.
+- [ ] **4. Fin de la diapositive** : `swap`, `checklist`, `quote`, `number`, `chart` posés dans le plan (personne décalée et cadre élargi, ou bande basse) ;
+  trois entrées au choix, sortie qui part dans le sens de la coupe suivante. **Vidéo envoyée.**
+- [ ] **5. Mouvement** : flou de vitesse sur lettres et cadre, dérive lente pendant la tenue, courbes communes au texte et à la caméra.
+- [ ] **6. Révélations** : mot rempli par une autre image, trait dessiné à la main qui devient le titre, titre qui tient par-dessus plusieurs plans.
+- [ ] **7. Garde-fous** : contrôle qualité qui refuse visage couvert, mot illisible, trois polices, entrée répétée, animation figée plus de 1,5 s.
+- [ ] **8. Verdict** : trois Shorts (un anglais, deux français), planche côte à côte avec les modèles, note par critère du tableau. L'utilisateur juge.
+
+Hors de ce plan : écrans en 3D accrochés à la caméra (chantier 7), étalonnage par zones (chantier 5), mosaïques en musique (chantier 2, qui
+réutilise les tâches 1 et 6).
+
+## Exécution
+Règles de `docs/review/BILANS.md` : un agent à la fois, neuf à chaque tâche, une relecture, un tour de correction. Tâches 1 à 4 d'abord : elles font
+l'essentiel de l'écart visible.
