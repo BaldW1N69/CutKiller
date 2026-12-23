@@ -157,17 +157,17 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
 > fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
 > (8) émission et réactions.
-> **Chantier 1 : « tout en maison », décidé par l'utilisateur le 2026-12-22** (plus d'HyperFrames ni de moteur externe ; mesures et raisons :
-> `docs/research/hyperframes-mesures.md`). Design révisé `docs/superpowers/specs/2026-12-22-motion-design-maison-design.md`, plan révisé
-> `docs/superpowers/plans/2026-12-22-motion-design-maison.md` (12 tâches). **Validés par l'utilisateur
-> le 2026-12-22, option Lottie comprise ; exécution par sous-agents en cours** (planche d'images à lui envoyer en fin de tâche 3). Les 2 fichiers « mixte » sont remplacés. Gardés : thèmes, choix par Claude, sons, `flash-invert`.
-> Il enverra d'autres vidéos de référence.
+> **Chantier 1, motion design : FAIT le 2026-12-23** (« tout en maison », sans moteur externe). Avant/après du Short Hurley jugé par
+> l'utilisateur : « **Après est mieux** », avec les animations choisies par Claude (`place_motion`). Mesures : `docs/BENCHMARK.md` ; restes :
+> `docs/review/MOTION-RESTE.md` (d'abord : refuser cartons de texte et collages comme illustrations). Design et plan : `docs/superpowers/`.
+> **Exécution économe demandée par lui** : règles dans `docs/review/BILANS.md`, elles priment sur les skills.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
 > le 2026-12-23**, juste après le motion design ; les autres suivent dans l'ordre ci-dessus. Approche « recettes musicales » choisie par lui ;
 > design **validé par lui le 2026-12-23** : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Plan en 13 tâches, **validé par lui le 2026-12-23**, par sous-agents :
-> `docs/superpowers/plans/2026-12-23-montage-musical.md`. Aucun code avant la fin du chantier 1.
+> `docs/superpowers/plans/2026-12-23-montage-musical.md`. **À faire maintenant, sans nouvelle question** ;
+> première mosaïque réelle à lui envoyer à la fin de la tâche 4, 3 montages d'essai à la fin.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
 > avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.
@@ -197,6 +197,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |
 | 2026-12-23 | **« Teste sur un Short »** : titres animés en 9:16 (hors des boutons ; un chiffre ouvre le Short ; la chute a son titre), compteurs au-dessus des yeux, images toujours plein cadre en vertical (la carte du bas était sous l'interface), mouvement brusque cadré en entier. Entraînement n°11 (Vallée, 2 Shorts de 41 et 20 s) : QA 96 et 97,9, regardés ; la première version avait les mêmes notes avec les compteurs sur les yeux. | PR #23 |
 | 2026-12-23 | **« Un autre rush libre »** : interview française à contre-jour (Pierre Vallée, pilote de bateau, Global Lives Project, CC BY 3.0). Corrigé : mots-clés français traduits, images jugées par le récit (ni violence, ni agence, ni magasin, ni régate), sujet mieux illustré et posé là où l'orateur en parle, visage à contre-jour relevé (+1,2 EV), citations entières, « 780 $ », compteurs à côté du visage, images reprises d'un passage à l'autre, en-tête neutre vers l'extérieur (le dépôt y figurait). Entraînement n°10 (long, 3 min 53) : 9 images + 3 vidéos + 6 titres, tous regardés ; plus long trou 46 → 24,5 s ; QA **95,1** (technique 99,5, éditorial 91,1). | PR #22 |
 | 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents ; tâche 1 (preuve HyperFrames) mesurée, relue ; « tout en maison » choisi, design et plan révisés ; Theatre.js et liste de 47 outils évalués. Fusion de `main` : les acquis des Shorts et du français (« 780 $ », chiffre d'ouverture, chute, zones) tiennent aussi avec un thème, dans son rythme. | voir la PR de `claude/charming-feynman-fy2440` |
