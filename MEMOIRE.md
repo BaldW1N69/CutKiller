@@ -157,6 +157,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > `docs/superpowers/plans/2026-12-22-motion-design-maison.md` (12 tâches). **Validés par l'utilisateur
 > le 2026-12-22, option Lottie comprise ; exécution par sous-agents en cours** (planche d'images à lui envoyer en fin de tâche 3). Les 2 fichiers « mixte » sont remplacés. Gardés : thèmes, choix par Claude, sons, `flash-invert`.
 > Il enverra d'autres vidéos de référence.
+> **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
+> décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
+> C'est un format que CutKiller traite à peine : chantier 9 proposé, place dans l'ordre à confirmer par l'utilisateur.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
 > avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.
