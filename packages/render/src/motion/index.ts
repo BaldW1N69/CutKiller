@@ -39,6 +39,8 @@ const EXIT_S = 0.25;
 const SETTLED_S = 0.05;
 /** However late its cue, nothing comes in faster than this (s). */
 const FASTEST_S = 0.1;
+/** Size of the captions, as a fraction of the frame's height: that of the presets made for its shape. */
+const CAPTION_PX = { tall: 0.042, wide: 0.05 };
 /** Left free above and below the captions, as a fraction of the frame's height. */
 const CAPTION_GAP = 0.015;
 
@@ -68,6 +70,7 @@ export function drawMotion(d: MotionDraw): void {
     base,
     area,
     over,
+    least: over ? 0 : CAPTION_PX[W < H ? "tall" : "wide"] * H,
     shade: over ? 2 : d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
     s,
     d: length,

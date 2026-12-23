@@ -5,7 +5,9 @@ import {
   balanced,
   climbs,
   fade,
+  goesWith,
   lay,
+  mainSize,
   type Placed,
   type SceneOf,
   type Style,
@@ -30,18 +32,19 @@ export function drawLowerThird(sc: SceneOf<"lower-third">): void {
       first,
       { w, h: (c.role ? 0.54 : 1) * area.h },
       {
-        maxPx: Math.max(0.08 * k * base, sizeForXHeight(ctx, first.font, 0.043 * k * base)),
+        maxPx: mainSize(sc, Math.max(0.08 * k * base, sizeForXHeight(ctx, first.font, 0.043 * k * base))),
         maxLines: 2,
         leading: 1.04,
       },
     );
     const role = c.role
-      ? balanced(
-          ctx,
+      ? goesWith(
+          sc,
           c.role,
           second,
           { w, h: 0.46 * area.h },
           { maxPx: asideSize(ctx, second.font, k * base), maxLines: 2, leading: 1.08 },
+          name.fontPx,
         )
       : undefined;
     const x = Math.round(area.x + bar + gap);

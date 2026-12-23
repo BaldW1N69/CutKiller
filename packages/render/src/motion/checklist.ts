@@ -1,14 +1,16 @@
 /** A list that is there from the start, held back; each line lights up at its cue, ticked by hand. */
 import { capHeight, ease, strokeReveal } from "./kit";
 import {
-  balanced,
   capsHeight,
   capsTop,
   centred,
   draws,
   evened,
   fade,
+  firstScale,
   fitted,
+  goesWith,
+  inkOf,
   lay,
   onCard,
   type Placed,
@@ -67,15 +69,31 @@ interface Layout {
   title?: Placed;
   rows: { text: Placed; tick: { x: number; y: number; r: number } }[];
   step: number;
+  /** Size of the lines. */
+  size: number;
 }
 
 function layout(sc: SceneOf<"checklist">): Layout {
+  if (sc.over) return layoutIn(sc, 2);
+  // As for a text alone: lines more when they make it a third larger, or as large as the captions.
+  let best = layoutIn(sc, 1);
+  for (const lines of [2, 3, 4]) {
+    const more = layoutIn(sc, lines);
+    if (more.size <= (best.size < sc.least ? 1 : 1.3) * best.size) break;
+    best = more;
+  }
+  return best;
+}
+
+/** The list with items of at most that many lines. */
+function layoutIn(sc: SceneOf<"checklist">, maxLines: number): Layout {
   const { ctx, c, theme, area, base, over } = sc;
   const scale = over ? 1 : 1.35;
   const shade = over ? 0 : sc.shade;
   const head: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade };
   const item: Style = { font: theme.display, tracking: theme.tracking, fill: theme.text, shade };
-  for (let k = 1; ; ) {
+  // Its title is a quarter larger than its lines.
+  for (let k = firstScale(sc, 0.086 * scale * base); ; ) {
     const px = k * scale * base;
     const pad = over ? 0.052 * k * base : 0;
     const size = 0.069 * px;
@@ -88,30 +106,41 @@ function layout(sc: SceneOf<"checklist">): Layout {
       continue;
     }
     const room = area.w - 2 * pad;
-    const f = { maxPx: size, maxLines: 2, leading: 1.12 };
+    const f = { maxPx: size, maxLines, leading: 1.12 };
     const blocks = c.items.map((text) =>
       evened(ctx, text, item, fitted(ctx, text, item, { w: room - lead - step, h: area.h }, f), f),
     );
     // One size for the whole list: that of the line that needs the smallest.
     const least = Math.min(...blocks.map((b) => b.fontPx));
     if (least < 0.97 * size && k > 0.02) {
-      k *= 0.97;
+      // Never past the size that fits: smaller ticks leave the words more room.
+      k *= over ? 0.97 : Math.min(0.97, Math.sqrt(least / size));
       continue;
     }
     const title = c.title
-      ? balanced(
-          ctx,
+      ? goesWith(
+          sc,
           c.title,
           head,
           { w: room, h: area.h },
           { maxPx: 0.086 * px, maxLines: 2, leading: 1.02 },
+          size,
         )
       : undefined;
     const gap = 0.7 * size;
     const under = title ? 0.95 * size : 0;
     const heights = blocks.map((b) => capsHeight(ctx, b, item));
+    // On a card, accents and the last tick may hang in its margins; in full they need their room.
+    const [air, tail] = over
+      ? [0, 0]
+      : [
+          title ? Math.max(0, capsTop(ctx, title, head) - inkOf(ctx, title, head.font)[0]) : 0.2 * size,
+          0.2 * size,
+        ];
     const h =
       2 * pad +
+      air +
+      tail +
       (title ? capsHeight(ctx, title, head) + under : 0) +
       heights.reduce((sum, x) => sum + x, 0) +
       gap * (blocks.length - 1);
@@ -123,8 +152,8 @@ function layout(sc: SceneOf<"checklist">): Layout {
     const w = over ? area.w : Math.max(title?.w ?? 0, ...blocks.map((b) => lead + step + b.w));
     const card = centred(area, w, h);
     const x = card.x + pad;
-    let y = card.y + pad;
-    const made: Layout = { card, rows: [], step };
+    let y = card.y + pad + air;
+    const made: Layout = { card, rows: [], step, size };
     if (title) {
       made.title = {
         sprite: sprite(title, head),

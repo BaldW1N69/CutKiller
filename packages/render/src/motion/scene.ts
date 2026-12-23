@@ -48,6 +48,11 @@ export interface Scene {
   area: Box;
   /** Over the shot (texts need a shadow or a card), or on a backdrop of its own. */
   over: boolean;
+  /**
+   * Size of the captions (px): in place of the shot nothing is written smaller, as long as there
+   * is room and the main text is not smaller itself. 0 over the shot.
+   */
+  least: number;
   /** Times a shadow goes under a text with no card: 2 over the shot, 1 over a darkened picture. */
   shade: number;
   /** Seconds since it appeared, and how long it stays. */
@@ -230,7 +235,42 @@ export const asideSize = (ctx: CanvasRenderingContext2D, font: FontRef, px: numb
   sizeForXHeight(ctx, font, (font.italic ? 0.036 : 0.03) * px);
 
 /** Its scale when the main text is at `k`: it shrinks less, and hardly past what a phone shows. */
-export const asideScale = (k: number) => Math.min(Math.max(Math.sqrt(k), 0.76), 1.9 * k);
+export const asideScale = (k: number) => Math.min(Math.max(Math.sqrt(Math.min(1, k)), 0.76), 1.9 * k);
+
+/** In place of the shot the main text takes the width it is given, up to this size (fraction of `base`). */
+const LARGEST = 0.22;
+
+/** Largest size of a main text that is `usual` over the shot or by default (px): see `LARGEST`. */
+export const mainSize = (sc: Scene, usual: number) => (sc.over ? usual : Math.max(usual, LARGEST * sc.base));
+
+/** First scale to try for a layout whose main text is `px` at 1. */
+export const firstScale = (sc: Scene, px: number) => mainSize(sc, px) / px;
+
+/**
+ * The scale a main text really has: it could be `most`, the width leaves it `px`. What stands around
+ * it is then drawn at that scale too. Over the shot the scale stays as it is.
+ */
+export const trueScale = (sc: Scene, k: number, px: number, most: number) =>
+  !sc.over && k > 0.02 && px < 0.97 * most ? (k * px) / most : k;
+
+/** `balanced` for what goes with a main text of `main` px: no smaller than the captions (see `least`). */
+export function goesWith(
+  sc: Scene,
+  text: string,
+  o: Style,
+  area: { w: number; h: number },
+  f: { maxPx: number; maxLines: number; leading?: number; align?: "left" | "center"; worth?: number },
+  main: number,
+): TextBlock {
+  if (sc.over) return balanced(sc.ctx, text, o, area, f);
+  const least = Math.min(sc.least, main);
+  const maxPx = Math.max(f.maxPx, least);
+  const usual = balanced(sc.ctx, text, o, area, { ...f, maxPx });
+  if (usual.fontPx >= 0.99 * least) return usual;
+  // Lines more rather than smaller letters.
+  const more = fitted(sc.ctx, text, o, area, { ...f, maxPx: least, maxLines: f.maxLines + 2 });
+  return more.fontPx > usual.fontPx ? evened(sc.ctx, text, o, more, f) : usual;
+}
 
 /** The ink of a block from its top: how far down it starts and ends, whatever room it keeps. */
 export function inkOf(ctx: CanvasRenderingContext2D, block: TextBlock, font: FontRef): [number, number] {

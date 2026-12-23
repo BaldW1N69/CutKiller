@@ -11,6 +11,8 @@ import {
   centred,
   climbs,
   draws,
+  firstScale,
+  goesWith,
   inkOf,
   lay,
   lineSprite,
@@ -23,6 +25,7 @@ import {
   type Style,
   smaller,
   sprite,
+  trueScale,
   withStops,
   wordsOf,
 } from "./scene";
@@ -114,7 +117,8 @@ function layout(sc: SceneOf<"quote">): Layout {
   const text = plain(c.quote);
   // In a wide box the mark hangs in the margin: the height it took goes to the words.
   const wide = area.w > 1.3 * area.h;
-  for (let k = 1; ; ) {
+  const usual = sizeForXHeight(ctx, voice.font, (own ? 0.052 : 0.046) * scale * base);
+  for (let k = firstScale(sc, usual); ; ) {
     const px = k * scale * base;
     // What signs it shrinks less than what is said: it must still be read.
     const small = asideScale(k) * scale * base;
@@ -136,28 +140,35 @@ function layout(sc: SceneOf<"quote">): Layout {
       continue;
     }
     const room = area.w - taken;
+    const maxPx = sizeForXHeight(ctx, voice.font, (own ? 0.052 : 0.046) * px);
     const quote = balanced(
       ctx,
       text,
       voice,
       { w: room, h: area.h },
       {
-        maxPx: sizeForXHeight(ctx, voice.font, (own ? 0.052 : 0.046) * px),
-        maxLines: 7,
+        maxPx,
+        maxLines: over ? 7 : 9,
         leading: own ? 1.08 : 1.18,
         worth: 1.08,
       },
     );
-    const name = balanced(
-      ctx,
+    const real = trueScale(sc, k, quote.fontPx, maxPx);
+    if (real < k) {
+      k = real;
+      continue;
+    }
+    const name = goesWith(
+      sc,
       c.name,
       by,
       { w: room, h: area.h },
       { maxPx: Math.max(0.056 * small, sizeForXHeight(ctx, by.font, 0.03 * small)), maxLines: 1 },
+      quote.fontPx,
     );
     const role = c.role
-      ? balanced(
-          ctx,
+      ? goesWith(
+          sc,
           c.role,
           as,
           { w: room, h: area.h },
@@ -165,6 +176,7 @@ function layout(sc: SceneOf<"quote">): Layout {
             maxPx: 0.94 * asideSize(ctx, as.font, small),
             maxLines: 1,
           },
+          quote.fontPx,
         )
       : undefined;
     const heights = {

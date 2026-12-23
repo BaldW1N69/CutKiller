@@ -3,13 +3,14 @@ import { type Box, onlyStops } from "@cutkiller/core";
 import { hashString } from "../texture";
 import { ease, extents, graphemes, spaced, type TextBlock, textWidth } from "./kit";
 import {
-  balanced,
   capsHeight,
   capsTop,
   climbs,
   draws,
+  goesWith,
   lay,
   lineSprite,
+  mainSize,
   markOver,
   type Placed,
   plain,
@@ -29,6 +30,8 @@ const SPREAD_S = 0.2;
 const TURN = 1.15;
 /** Share of the option's size the words around it are set at, on lines of their own. */
 const ASIDE = 0.6;
+/** Same, in place of the shot: the sentence is read as one. */
+const ASIDE_FULL = 0.8;
 
 interface Option {
   letters: Placed[];
@@ -143,30 +146,32 @@ function layout(sc: SceneOf<"swap">): Layout {
       px *= Math.min(0.99, area.w / w);
     }
   };
-  const alone = across("", "", 0.125 * base * scale);
-  const whole = across(prefix, suffix, 0.1 * base * scale);
-  const inline = whole >= 0.072 * base || (whole >= 0.8 * alone && whole > 0);
+  const most = { alone: mainSize(sc, 0.125 * base * scale), inline: mainSize(sc, 0.1 * base * scale) };
+  const alone = across("", "", most.alone);
+  const whole = across(prefix, suffix, most.inline);
+  const inline = whole >= (over ? 0.072 * base : 1.5 * sc.least) || (whole >= 0.8 * alone && whole > 0);
   // Otherwise the option has its own line, and keeps what follows it if there is room.
   const follows = suffix !== "" && !inline && (stuck || across("", suffix, alone) >= 0.92 * alone);
   const [before, after] = [inline ? prefix : "", inline || follows ? suffix : ""];
   const [over1, under1] = [inline ? "" : prefix, inline || follows ? "" : suffix];
 
   for (let k = 1; ; ) {
-    const px = k * across(before, after, (inline ? 0.1 : 0.125) * base * scale);
+    const px = k * across(before, after, inline ? most.inline : most.alone);
     const aside = (text: string) =>
       text === ""
         ? undefined
-        : balanced(
-            ctx,
+        : goesWith(
+            sc,
             text,
             said,
             { w: area.w, h: area.h },
             {
-              maxPx: ASIDE * px,
+              maxPx: (over ? ASIDE : ASIDE_FULL) * px,
               maxLines: 2,
               leading: 1.05,
               align: "center",
             },
+            px,
           );
     const [a, b] = [aside(over1), aside(under1)];
     const inks = options.map((o) => extents(ctx, [o], font, px));

@@ -809,6 +809,19 @@ describe("an animation that takes the frame", () => {
     expect(g).toMatchObject({ zone: "full", box: fullBox(all.ctx.profile) });
   });
 
+  it.each(["short", "long"])(
+    "%s: as wide as the interface leaves it, bar an eighth, near the middle",
+    (profile) => {
+      const { profile: p } = asked(list(3), { profile }).ctx;
+      const safe = profileSafeArea(p);
+      const box = fullBox(p);
+      expect(box.w).toBeCloseTo(0.88 * (1 - safe.left - safe.right), 9);
+      expect(box.x).toBeGreaterThanOrEqual(safe.left - 1e-9);
+      expect(box.x + box.w).toBeLessThanOrEqual(1 - safe.right + 1e-9);
+      expect(Math.abs(box.x + box.w / 2 - 0.5)).toBeLessThan(0.025);
+    },
+  );
+
   it("too little left beside the captions: refused, and it says so", () => {
     const middle = (content: ChoiceContent) => {
       const s = asked(content, { profile: "short" });

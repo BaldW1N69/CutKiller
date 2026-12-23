@@ -3,9 +3,9 @@ import { type Box, easeProgress } from "@cutkiller/core";
 import { clamp01, drawLive, extents, textWidth, withAlpha } from "./kit";
 import {
   asideSize,
-  balanced,
   centred,
   decimalsOf,
+  goesWith,
   lay,
   onCard,
   type Placed,
@@ -116,24 +116,28 @@ function layout(sc: SceneOf<"ring">): Layout {
   const between = Math.min(0.05 * base, 0.1 * inner);
   const beside = Math.min(area.h - 2 * pad, (over ? 0.5 : 0.42) * inner, 0.62 * base);
   const label = c.label
-    ? balanced(
-        ctx,
+    ? goesWith(
+        sc,
         c.label,
         under,
         wide ? { w: inner - beside - between, h: beside } : { w: inner, h: 0.3 * area.h },
         {
-          maxPx: (wide ? 1.4 : over ? 1 : 1.2) * asideSize(ctx, under.font, base),
+          maxPx: wide
+            ? Math.max(1.4 * asideSize(ctx, under.font, base), over ? 0 : 0.17 * base)
+            : (over ? 1 : 1.2) * asideSize(ctx, under.font, base),
           maxLines: wide ? 4 : 2,
           leading: 1.08,
           worth: 1.12,
           align: wide ? "left" : "center",
         },
+        // The number is the main text.
+        0.36 * beside,
       )
     : undefined;
   const gap = label && !wide ? Math.min(0.035 * base, 0.08 * area.h) : 0;
   const d = wide
     ? beside
-    : Math.min(inner, area.h - 2 * pad - (label?.h ?? 0) - gap, (over ? 0.56 : 0.66) * base);
+    : Math.min(inner, area.h - 2 * pad - (label?.h ?? 0) - gap, (over ? 0.56 : 0.72) * base);
   const group = wide
     ? centred(area, d + between + (label?.w ?? 0), d)
     : centred(area, d, d + gap + (label?.h ?? 0));

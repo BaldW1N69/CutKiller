@@ -7,6 +7,8 @@ import {
   balanced,
   climbs,
   fade,
+  firstScale,
+  goesWith,
   inkOf,
   lay,
   type Placed,
@@ -16,6 +18,7 @@ import {
   type Style,
   smaller,
   sprite,
+  trueScale,
   wordsOf,
 } from "./scene";
 
@@ -75,37 +78,47 @@ function layout(sc: SceneOf<"headline">): Layout {
       : Math.min(1.35, sizeForXHeight(ctx, theme.accentFont, low) / 100);
   const kick: Style = { font: theme.display, tracking: KICKER_TRACKING, fill: theme.accent, shade };
   const foot: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade };
-  // The rules beside the line above: a third of the width at most.
-  const slim = Math.min(1, (0.3 * area.w) / ((centre ? 2 : 1) * 0.077 * base * scale));
+  // The rules beside the line above: a third of the width at most, less when it must be read from afar.
+  const slim = Math.min(1, ((over ? 0.3 : 0.16) * area.w) / ((centre ? 2 : 1) * 0.077 * base * scale));
   const [ruleW, ruleGap] = [0.055 * base * scale * slim, 0.022 * base * scale * slim];
   const kickerText = c.kicker?.toLocaleUpperCase(sc.language ?? "fr");
-  for (let k = 1; ; ) {
+  for (let k = firstScale(sc, 0.135 * scale * base); ; ) {
     const px = k * scale * base;
     const small = asideScale(k) * scale * base;
+    const most = (l: (typeof c.lines)[number]) => 0.135 * px * (l.voice === "display" ? 1 : eye);
     const blocks = c.lines.map((l, i) =>
       balanced(ctx, l.text, styles[i] as Style, area, {
-        maxPx: 0.135 * px * (l.voice === "display" ? 1 : eye),
+        maxPx: most(l),
         maxLines: 2,
         leading: l.voice === "display" ? Math.min(1, theme.leading) : 0.95,
         align,
       }),
     );
+    const shares = c.lines.map((l, i) => (blocks[i]?.fontPx ?? 0) / most(l));
+    const real = trueScale(sc, k, Math.max(...shares), 1);
+    if (real < k) {
+      k = real;
+      continue;
+    }
+    const main = Math.min(...blocks.map((b) => b.fontPx));
     const kicker = kickerText
       ? balanced(
           ctx,
           kickerText,
           kick,
           { w: area.w - (centre ? 2 : 1) * (ruleW + ruleGap), h: area.h },
-          { maxPx: 0.038 * small, maxLines: 1 },
+          { maxPx: Math.max(0.038 * small, Math.min(sc.least, main)), maxLines: 1 },
         )
       : undefined;
     const caption = c.caption
-      ? balanced(ctx, c.caption, foot, area, {
-          maxPx: asideSize(ctx, foot.font, small),
-          maxLines: 2,
-          leading: 1.1,
-          align,
-        })
+      ? goesWith(
+          sc,
+          c.caption,
+          foot,
+          area,
+          { maxPx: asideSize(ctx, foot.font, small), maxLines: 2, leading: 1.1, align },
+          main,
+        )
       : undefined;
     const inks = blocks.map((b, i) => inkOf(ctx, b, (styles[i] as Style).font));
     // Capitals fill their line: they need more air under them.

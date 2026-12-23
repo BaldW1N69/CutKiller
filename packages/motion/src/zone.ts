@@ -213,14 +213,19 @@ export function freeBox(
   return best;
 }
 
+/** Share of the width free of the interface that a graphic in full takes: its longest line fills it. */
+const FULL_WIDTH = 0.88;
+
 /**
- * Where a graphic that takes the frame is: all of it inside the interface's margins, centred, or
- * the larger side of the captions that stay on screen meanwhile (`captionZone`).
+ * Where a graphic that takes the frame is: all of it inside the interface's margins, as near the
+ * middle of the frame as they allow, or the larger side of the captions that stay on screen
+ * meanwhile (`captionZone`).
  */
 export function fullBox(profile: PassContext["profile"], captions?: Box): Box {
   const safe = profileSafeArea(profile);
-  const side = Math.max(safe.left, safe.right);
-  const box = { x: side, y: safe.top, w: 1 - 2 * side, h: 1 - safe.top - safe.bottom };
+  const w = FULL_WIDTH * (1 - safe.left - safe.right);
+  const x = Math.min(Math.max((1 - w) / 2, safe.left), 1 - safe.right - w);
+  const box = { x, y: safe.top, w, h: 1 - safe.top - safe.bottom };
   if (!captions) return box;
   const bottom = box.y + box.h;
   const above = Math.min(bottom, captions.y - CAPTION_GAP);

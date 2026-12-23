@@ -150,6 +150,53 @@ const yellow = (px: Uint8ClampedArray, i: number) =>
   (px[i + 2] as number) < 110 &&
   (px[i + 3] as number) > 200;
 
+const long = "anticonstitutionnellement";
+const wide = (max: number) => "MÉMORISÉ ÉCŒURÉ ".repeat(20).slice(0, max).trim();
+const HARD: MotionContent[] = [
+  { model: "swap", prefix: wide(40), options: [wide(24), "🎬 « déjà »", "ÉCŒURÉ"], suffix: wide(40) },
+  { model: "swap", prefix: "", options: [long.slice(0, 24), "🎬 « déjà »"], suffix: "" },
+  { model: "annotate", text: wide(120), emphasis: wide(40), note: wide(60) },
+  { model: "annotate", text: `On dit ${long} ?`, emphasis: long, note: '🎬 "déjà"' },
+  {
+    model: "annotate",
+    text: `Un mot au milieu ${long} puis la suite du texte`,
+    emphasis: long,
+    note: long,
+  },
+  {
+    model: "chart",
+    kind: "bars",
+    items: Array.from({ length: 6 }, () => ({ label: wide(16), value: 1_234_567.5 })),
+    unit: wide(16),
+  },
+  {
+    model: "chart",
+    kind: "line",
+    items: Array.from({ length: 6 }, (_, i) => ({ label: wide(16), value: (i % 2 ? 1 : -1) * 98_765.4 })),
+    unit: "€",
+  },
+  { model: "ring", percent: 99.99, label: wide(40) },
+  { model: "ring", percent: 100, label: `${long} ÉCŒURÉ` },
+  { model: "checklist", title: wide(40), items: Array.from({ length: 5 }, () => wide(40)) },
+  { model: "checklist", items: [long, "ÉCŒURÉ", '🎬 "déjà"'] },
+  { model: "quote", quote: wide(200), name: wide(40), role: wide(40), emphasis: wide(40) },
+  { model: "quote", quote: `« ${long} », ÉCŒURÉ, 🎬 "déjà"`, name: long, emphasis: "ÉCŒURÉ" },
+  { model: "lower-third", name: wide(40), role: wide(50) },
+  { model: "lower-third", name: long, role: '🎬 "déjà"' },
+  ...(["center", "bottom-left"] as const).map(
+    (align): MotionContent => ({
+      model: "headline",
+      lines: [
+        { text: wide(40), voice: "display" },
+        { text: long, voice: "accent" },
+      ],
+      kicker: wide(30),
+      caption: wide(60),
+      align,
+    }),
+  ),
+];
+
 describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
   it.each(EVERY.map((c) => [nameOf(c), c] as const))(
     "%s: only while it is on, in its box",
@@ -191,52 +238,6 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
     }
   });
 
-  const long = "anticonstitutionnellement";
-  const wide = (max: number) => "MÉMORISÉ ÉCŒURÉ ".repeat(20).slice(0, max).trim();
-  const HARD: MotionContent[] = [
-    { model: "swap", prefix: wide(40), options: [wide(24), "🎬 « déjà »", "ÉCŒURÉ"], suffix: wide(40) },
-    { model: "swap", prefix: "", options: [long.slice(0, 24), "🎬 « déjà »"], suffix: "" },
-    { model: "annotate", text: wide(120), emphasis: wide(40), note: wide(60) },
-    { model: "annotate", text: `On dit ${long} ?`, emphasis: long, note: '🎬 "déjà"' },
-    {
-      model: "annotate",
-      text: `Un mot au milieu ${long} puis la suite du texte`,
-      emphasis: long,
-      note: long,
-    },
-    {
-      model: "chart",
-      kind: "bars",
-      items: Array.from({ length: 6 }, () => ({ label: wide(16), value: 1_234_567.5 })),
-      unit: wide(16),
-    },
-    {
-      model: "chart",
-      kind: "line",
-      items: Array.from({ length: 6 }, (_, i) => ({ label: wide(16), value: (i % 2 ? 1 : -1) * 98_765.4 })),
-      unit: "€",
-    },
-    { model: "ring", percent: 99.99, label: wide(40) },
-    { model: "ring", percent: 100, label: `${long} ÉCŒURÉ` },
-    { model: "checklist", title: wide(40), items: Array.from({ length: 5 }, () => wide(40)) },
-    { model: "checklist", items: [long, "ÉCŒURÉ", '🎬 "déjà"'] },
-    { model: "quote", quote: wide(200), name: wide(40), role: wide(40), emphasis: wide(40) },
-    { model: "quote", quote: `« ${long} », ÉCŒURÉ, 🎬 "déjà"`, name: long, emphasis: "ÉCŒURÉ" },
-    { model: "lower-third", name: wide(40), role: wide(50) },
-    { model: "lower-third", name: long, role: '🎬 "déjà"' },
-    ...(["center", "bottom-left"] as const).map(
-      (align): MotionContent => ({
-        model: "headline",
-        lines: [
-          { text: wide(40), voice: "display" },
-          { text: long, voice: "accent" },
-        ],
-        kicker: wide(30),
-        caption: wide(60),
-        align,
-      }),
-    ),
-  ];
   it("holds the longest texts, the longest word, accents and emoji", async () => {
     for (const [k, c] of HARD.entries())
       for (const theme of ["magazine@1", "cinema-bold@1"]) {
@@ -777,6 +778,91 @@ describe("in place of the shot, on what is under it", () => {
     };
     for (const under of [undefined, "shot", "veil"] as const)
       expect(same(painted(under), over(stripes, under && { under }))).toBe(true);
+  });
+});
+
+describe.each([
+  { W: 1080, H: 1920, box: { x: 0.147, y: 0.14, w: 0.667, h: 0.477 }, captions: 0.042 * 1920 },
+  { W: 1920, H: 1080, box: { x: 0.104, y: 0.05, w: 0.792, h: 0.74 }, captions: 0.05 * 1080 },
+])("in place of the shot in $W x $H", ({ W, H, box, captions }) => {
+  /** The end of a stroke by hand, or of a leaning letter. */
+  const edge = 0.005 * W;
+  const LISTS: MotionContent[] = [
+    // All of its circle is bright.
+    { ...SAMPLES.ring, percent: 100 },
+    { model: "swap", prefix: "It's been", options: ["an honor", "a challenge"], suffix: "" },
+    {
+      model: "checklist",
+      title: "Their way",
+      items: ["How quickly they turn things around", "How innovative they can be"],
+    },
+    {
+      model: "chart",
+      kind: "line",
+      items: ["Janvier", "Février", "Mars", "Avril"].map((label, i) => ({ label, value: 20 + 9 * i })),
+      unit: "abonnés gagnés",
+    },
+  ];
+  /** The bright pixels, as shares of the box: a black panel does not count. */
+  const ink = (c: MotionContent, name: string, t = 150) => {
+    const g = graphic(c, box, { zone: "full" });
+    const cache = new BlockCache();
+    const ctx = createCanvas(W, H).getContext("2d");
+    const theme = { ...themeOf(registry, name), background: "#000000" };
+    drawMotion({ ctx, g, theme, t, W, H, fps: FPS, cache });
+    const px = ctx.getImageData(0, 0, W, H).data;
+    let [x0, x1, y0, y1] = [W, 0, H, 0];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) < 100) continue;
+        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+      }
+    const [bx, by, bw, bh] = [box.x * W, box.y * H, box.w * W, box.h * H];
+    const sizes: number[] = [];
+    const walk = (v: unknown) => {
+      if (Array.isArray(v)) for (const one of v) walk(one);
+      else if (v && typeof v === "object") {
+        const { block } = v as { block?: { fontPx: number } };
+        if (block) sizes.push(block.fontPx);
+        else for (const one of Object.values(v)) walk(one);
+      }
+    };
+    walk(
+      cache.get(g, "layout", () => {
+        throw new Error("no layout");
+      }),
+    );
+    const out = Math.max(bx - x0, x1 - bx - bw, by - y0, y1 - by - bh);
+    return { w: (x1 - x0) / bw, h: (y1 - y0) / bh, out, sizes };
+  };
+
+  it("fills the width it is given, or the height, and writes nothing smaller than the captions", async () => {
+    for (const theme of THEMES)
+      for (const c of [...EVERY.filter((one) => one.model !== "ring"), ...LISTS]) {
+        const { w, h, out, sizes } = ink(c, theme);
+        const name = `${theme} ${nameOf(c)}`;
+        expect(W < H ? w : Math.max(w, h), name).toBeGreaterThan(0.8);
+        expect(out, name).toBeLessThanOrEqual(edge);
+        expect(Math.min(...sizes), name).toBeGreaterThan(0.98 * captions);
+        await breathe();
+      }
+  });
+
+  it("gives every option of a swap the size of the longest", () => {
+    const c: MotionContent = { model: "swap", prefix: "", options: ["nnn", "nnnnnnnnnnnn"], suffix: "" };
+    // Three frames before the second cue, then long after it.
+    const [short, long] = [ink(c, "minimal@1", FROM + 30), ink(c, "minimal@1", 150)];
+    expect(long.w).toBeGreaterThan(3 * short.w);
+    expect(Math.abs(long.h - short.h) * box.h * H).toBeLessThanOrEqual(2);
+  });
+
+  it("keeps the longest texts in its area", async () => {
+    for (const theme of ["magazine@1", "cinema-bold@1"])
+      for (const [k, c] of HARD.entries()) {
+        expect(ink(c, theme).out, `${theme} ${k} ${c.model}`).toBeLessThanOrEqual(edge);
+        await breathe();
+      }
   });
 });
 

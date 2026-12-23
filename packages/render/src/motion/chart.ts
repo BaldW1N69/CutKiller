@@ -1,7 +1,7 @@
 /** A few values side by side: bars from a common zero, or a line; each one comes in at its cue. */
 import type { Box } from "@cutkiller/core";
 import type { CanvasRenderingContext2D } from "canvas";
-import { capHeight, drawText, type TextBlock, textWidth, withAlpha } from "./kit";
+import { capHeight, drawText, extents, type TextBlock, textWidth, withAlpha } from "./kit";
 import {
   asideSize,
   balanced,
@@ -13,6 +13,7 @@ import {
   draws,
   fade,
   fitted,
+  inkOf,
   lay,
   onCard,
   type Placed,
@@ -279,7 +280,8 @@ function layout(sc: SceneOf<"chart">): Layout {
   for (let k = 1; ; k *= 0.94) {
     const { made, left, most } = layoutAt(sc, k * sc.base);
     // As designed when it fits; otherwise everything smaller together, for the bars to be seen.
-    const fits = k === 1 ? Math.min(left, most) >= 0.04 * sc.base : left >= Math.min(most, PLOT_MIN * area.h);
+    const fits =
+      k === 1 && sc.over ? Math.min(left, most) >= 0.04 * sc.base : left >= Math.min(most, PLOT_MIN * area.h);
     if (fits || k < 0.02) return made();
   }
 }
@@ -295,8 +297,7 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
   const suffix = unit.length <= SHORT_UNIT ? unit : "";
   const small: Style = { font: theme.accentFont, tracking: 0, fill: theme.text, shade };
   const pad = over ? Math.min(0.045 * base, 0.08 * area.w) : 0;
-  // A card fills the width it is given.
-  const w = over ? area.w : Math.min(area.w, n * (n > 3 ? 0.17 : 0.25) * base * scale);
+  const w = area.w;
   const inner = w - 2 * pad;
   const pitch = inner / n;
 
@@ -306,12 +307,15 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
     Math.min(max, (max * room) / Math.max(1, textWidth(ctx, text, font, max, tracking)));
   const isStrong = (i: number) => c.emphasize === undefined || c.emphasize === i;
   const usual = Math.min(
-    ...finals.map((t) => fits(t, 0.068 * base * scale, (c.kind === "line" ? 0.8 : 0.9) * pitch)),
+    ...finals.map((t) =>
+      fits(t, (over ? 0.068 : 0.09) * base * scale, (c.kind === "line" ? 0.8 : 0.9) * pitch),
+    ),
   );
   // The one that matters is also the largest.
   const sizes = finals.map((t, i) => (c.emphasize === i ? fits(t, 1.32 * usual, 0.98 * pitch) : usual));
 
-  const xMax = asideSize(ctx, small.font, base * scale);
+  const captions = Math.min(sc.least, usual);
+  const xMax = Math.max(asideSize(ctx, small.font, base * scale), captions);
   const labelsAt = (maxPx: number, room = 0.88 * pitch) =>
     c.items.map((i) =>
       fitted(
@@ -326,9 +330,11 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
   // All at the size of the one that needs the smallest.
   let least = Math.min(...labels.map((l) => l.fontPx));
   // Many columns: every other label goes a line lower, and each has twice the width.
-  const stepped = n > 3 && least < 0.55 * xMax;
-  if (stepped) least = Math.min(...labelsAt(0.64 * xMax, 1.8 * pitch).map((l) => l.fontPx));
-  labels = labelsAt(least, stepped ? 1.8 * pitch : undefined);
+  const stepped = n > 3 && least < Math.max(0.55 * xMax, captions);
+  // Less than two columns in full: the first and the last, held back by the edges, meet no other.
+  const twice = (over ? 1.8 : 1.62) * pitch;
+  if (stepped) least = Math.min(...labelsAt(Math.max(0.64 * xMax, captions), twice).map((l) => l.fontPx));
+  labels = labelsAt(least, stepped ? twice : undefined);
 
   const caption =
     suffix === unit
@@ -342,7 +348,10 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
   const below = min < 0 ? beside : c.kind === "line" ? 0.02 * base : 0;
   const lower = stepped ? 0.88 * Math.max(...labels.map((l) => l.h)) : 0;
   const foot = Math.max(...labels.map((l) => l.h)) + lower;
-  const top = caption ? capsHeight(ctx, caption, small) + 0.035 * base : 0;
+  // On a card its accents may hang in the margin.
+  const air =
+    caption && !over ? Math.max(0, capsTop(ctx, caption, small) - inkOf(ctx, caption, small.font)[0]) : 0;
+  const top = caption ? air + capsHeight(ctx, caption, small) + 0.035 * base : 0;
   // The tails of the labels may hang in the margin of a card.
   const tails = over ? 0.2 * (labels[0]?.fontPx ?? 0) : 0;
   const fixed = 2 * pad + top + above + below + 0.022 * base + foot - tails;
@@ -361,17 +370,20 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
       unit: {
         sprite: sprite(caption, small),
         x: Math.round(x0),
-        y: Math.round(card.y + pad - capsTop(ctx, caption, small)),
+        y: Math.round(card.y + pad + air - capsTop(ctx, caption, small)),
       },
     }),
     suffix,
     zero: Math.round(max === 0 && min === 0 ? y0 + plot : yOf(0)),
     left: x0,
     right: x0 + inner,
-    bar: Math.min(0.66 * pitch, 0.17 * base * scale),
+    bar: Math.min(0.66 * pitch, (over ? 0.17 : 0.3) * base * scale),
     columns: c.items.map((item, i) => {
       const x = x0 + (i + 0.5) * pitch;
       const label = labels[i] as TextBlock;
+      // The tail of a leaning « J » goes further left than its line.
+      const starts = label.lines.map((l) => extents(ctx, [l.text], small.font, label.fontPx).left);
+      const lean = over ? 0 : Math.max(0, ...starts.map((left) => -left));
       return {
         x,
         y: max === 0 && min === 0 ? Math.round(y0 + plot) : yOf(item.value),
@@ -381,7 +393,7 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
         px: sizes[i] ?? usual,
         label: {
           sprite: sprite(label, small),
-          x: Math.round(Math.min(Math.max(x - label.w / 2, x0), x0 + inner - label.w)),
+          x: Math.round(Math.min(Math.max(x - label.w / 2, x0 + lean), x0 + inner - label.w)),
           y: Math.round(labelTop + (i % 2) * lower),
         },
       };

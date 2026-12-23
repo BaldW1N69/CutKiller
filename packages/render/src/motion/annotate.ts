@@ -7,6 +7,8 @@ import {
   asideSize,
   balanced,
   draws,
+  firstScale,
+  goesWith,
   inkOf,
   lay,
   markOver,
@@ -19,6 +21,7 @@ import {
   type Style,
   smaller,
   sprite,
+  trueScale,
   withStops,
 } from "./scene";
 
@@ -75,7 +78,7 @@ function layout(sc: SceneOf<"annotate">): Layout {
   // A second space on each side, for the ellipse not to cross out the words next to it.
   const text = `${before.replace(/ $/, " \u00a0")}${held}${after.replace(/^ /, "\u00a0 ")}`;
   const note = plain(c.note);
-  for (let k = 1; ; ) {
+  for (let k = firstScale(sc, 0.088 * scale * base); ; ) {
     const px = k * scale * base;
     const small = asideScale(k) * scale * base;
     const maxPx = 0.088 * px;
@@ -98,6 +101,12 @@ function layout(sc: SceneOf<"annotate">): Layout {
         align: "center",
       },
     );
+    const real = trueScale(sc, k, block.fontPx, maxPx);
+    if (real < k) {
+      // The ellipse is smaller as well: the text gets some of its room back.
+      k *= Math.min(0.97, Math.sqrt(real / k));
+      continue;
+    }
     const piece = pieces(ctx, block, text, held, said)[0];
     const l = block.lines[piece?.line ?? 0] as (typeof block.lines)[number];
     const size = extents(ctx, [held], said.font, block.fontPx);
@@ -110,8 +119,8 @@ function layout(sc: SceneOf<"annotate">): Layout {
     const foot = piece ? Math.max(inkFoot, keyTop + h0 + ring) : inkFoot;
     const pad = 0.024 * small;
     const words = note
-      ? balanced(
-          ctx,
+      ? goesWith(
+          sc,
           note,
           aside,
           { w: area.w - 2.4 * pad, h: area.h },
@@ -120,6 +129,7 @@ function layout(sc: SceneOf<"annotate">): Layout {
             maxLines: 2,
             leading: 1.06,
           },
+          block.fontPx,
         )
       : undefined;
     const cardH = words ? words.h + 1.1 * pad : 0;
