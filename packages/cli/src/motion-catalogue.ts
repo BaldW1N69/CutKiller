@@ -69,7 +69,7 @@ const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: Choice
     example: { model: "number", value: 5000, decimals: 0, prefix: "", suffix: " €" },
   },
   lottie: {
-    use: "a ready-made Lottie animation (JSON file: check mark, arrow, icon, logo) over the shot, on a transparent background: src, a path relative to the EDL, inside the workspace. Only a file the user gave, or whose licence you checked; no external picture or font, no expression, 5 MB at most. Needs a free box beside the face. Give durationS, the length of the animation: without it, it stays 1.2 s whatever the file.",
+    use: "a ready-made Lottie animation (JSON file: check mark, arrow, icon, logo) over the shot, on a transparent background: src, a path relative to the EDL, inside the workspace. Only a file the user gave, or whose licence you checked; no external picture or font, no expression, 5 MB at most. Needs a free box beside the face. It plays once at its own speed, holds its last picture if it stays longer, and is cut if it stays less: durationS sets how long (place_motion says how long the file lasts). Without it, it leaves with the words it goes with, or 2 s after atS.",
     example: { model: "lottie", src: "check.json" },
   },
 };

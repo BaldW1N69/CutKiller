@@ -19,7 +19,7 @@ import {
 import { confinePath } from "@cutkiller/media";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
-import { LottieLayer } from "./lottie";
+import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
@@ -189,16 +189,20 @@ export class GraphicsPainter {
         warn(`image « ${src} » illisible : ${(e as Error).message}`, "image");
       }
     }
-    for (const g of this.graphics) {
-      if (g.type !== "lottie") continue;
+    const uses = new Map<string, LottieGraphic[]>();
+    for (const g of this.graphics) if (g.type === "lottie") uses.set(g.src, [...(uses.get(g.src) ?? []), g]);
+    for (const [src, users] of uses) {
       try {
-        const path = confinePath(resolve(baseDir, g.src));
-        const { w, h } = this.pixels(g.box);
-        const layer = await LottieLayer.load(path, w, h);
-        this.lotties.set(g, layer);
-        if (layer.warning) warn(`animation « ${g.id} » (${g.src}) : ${layer.warning}`, "lottie");
+        const file = await LottieFile.read(confinePath(resolve(baseDir, src)));
+        const layers = await file.open(
+          users.map((g) => ({ ...this.pixels(g.box), pictures: lottiePictures(g, this.fps, file) })),
+        );
+        for (const [i, g] of users.entries()) {
+          this.lotties.set(g, layers[i] as LottieLayer);
+          if (file.warning) warn(`animation « ${g.id} » (${src}) : ${file.warning}`, "lottie");
+        }
       } catch (e) {
-        this.dropLottie(g, e);
+        for (const g of users) this.dropLottie(g, e);
       }
     }
   }
@@ -286,7 +290,7 @@ export class GraphicsPainter {
           break;
         }
         case "lottie":
-          this.lottie(ctx, g, ph);
+          this.lottie(ctx, g, t, ph);
           break;
       }
       ctx.restore();
@@ -294,14 +298,13 @@ export class GraphicsPainter {
   }
 
   /** A ready-made animation, which fades away at the end. */
-  private lottie(ctx: CanvasRenderingContext2D, g: LottieGraphic, ph: GraphicPhase): void {
+  private lottie(ctx: CanvasRenderingContext2D, g: LottieGraphic, t: number, ph: GraphicPhase): void {
     const layer = this.lotties.get(g);
     if (!layer) return;
-    const s = ph.s * g.speed;
     const { x, y } = this.pixels(g.box);
     ctx.globalAlpha *= 1 - ph.exit;
     try {
-      layer.draw(ctx, g.loop ? s % layer.duration : s, x, y);
+      layer.draw(ctx, lottiePicture(g, t, this.fps, layer.file), x, y);
     } catch (e) {
       this.dropLottie(g, e);
     }

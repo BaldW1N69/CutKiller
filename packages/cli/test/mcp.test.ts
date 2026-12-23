@@ -212,6 +212,24 @@ describe("Claude chooses the animations", () => {
     expect(synced).toEqual(expect.arrayContaining(["graphic:claude-001", "graphic:claude-002"]));
   });
 
+  it("place_motion says how long a Lottie file lasts, placed or refused", async () => {
+    const { edlPath } = await planned();
+    const check = await readFile(new URL("../../../fixtures/lottie/check.json", import.meta.url));
+    await writeFile(join(dirname(edlPath), "check.json"), check);
+    const asked = (src: string, o: object) => ({ content: { model: "lottie", src }, ...o });
+    const text = await call("place_motion", {
+      edlPath,
+      choices: [
+        asked("check.json", { wordFrom: 0, wordTo: 8 }),
+        asked("check.json", { wordFrom: 900 }),
+        asked("absent.json", { wordFrom: 14, wordTo: 22 }),
+      ],
+    });
+    expect(text).toMatch(/^- claude-001 lottie, .* s \(the file lasts 1\.5 s\)$/m);
+    expect(text).toMatch(/^- choices\[1\] \(lottie\): .* \(the file lasts 1\.5 s\)$/m);
+    expect(text).toMatch(/^- claude-002 lottie, [^(]* s$/m);
+  });
+
   it("a malformed choice does not cancel the others", async () => {
     const { edlPath, read } = await planned();
     const choices = [

@@ -23,6 +23,7 @@ import {
 import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { confinePath } from "@cutkiller/media";
 import { type Report, RULES } from "@cutkiller/qa";
+import { LottieFile } from "@cutkiller/render";
 import { listLooks, loadProfile, PresetRegistry, withLook } from "@cutkiller/style";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -366,16 +367,31 @@ export function createServer(): McpServer {
         const m = (choices[index] as { content?: { model?: unknown } } | null)?.content?.model;
         return typeof m === "string" ? ` (${m.slice(0, 40)})` : "";
       };
+      /** What the length of the graphic can be set by, when the file can be read. */
+      const lasts = async (src: string) => {
+        try {
+          const file = await LottieFile.read(confinePath(resolve(dirname(edlPath), src)));
+          return ` (the file lasts ${file.durationS.toFixed(1)} s)`;
+        } catch {
+          return "";
+        }
+      };
+      const placed = (result?.edl.graphics ?? []).filter((g) => g.id.startsWith("claude-"));
+      const lengths = new Map<string, string>();
+      const asked = valid.flatMap(({ choice: { content: c } }) => (c.model === "lottie" ? [c.src] : []));
+      for (const src of new Set(asked)) lengths.set(src, await lasts(src));
+      const lengthOf = (index: number) => {
+        const c = valid.find((v) => v.index === index)?.choice.content;
+        return c?.model === "lottie" ? lengths.get(c.src) : "";
+      };
       return text(
         [
           `${result?.placed ?? 0} graphic(s) placed of the ${choices.length} asked for: ${edlPath}`,
           ...(result ? [] : ["None of the choices can be used: nothing was changed in the EDL."]),
-          ...(result?.edl.graphics ?? [])
-            .filter((g) => g.id.startsWith("claude-"))
-            .map(
-              (g) =>
-                `- ${g.id} ${g.type === "motion" ? `${g.content.model}, ${g.zone === "full" ? "full frame" : "over the shot"}` : g.type}, ${(g.fromFrame / fps).toFixed(1)}–${(g.toFrame / fps).toFixed(1)} s`,
-            ),
+          ...placed.map(
+            (g) =>
+              `- ${g.id} ${g.type === "motion" ? `${g.content.model}, ${g.zone === "full" ? "full frame" : "over the shot"}` : g.type}, ${(g.fromFrame / fps).toFixed(1)}–${(g.toFrame / fps).toFixed(1)} s${g.type === "lottie" ? (lengths.get(g.src) ?? "") : ""}`,
+          ),
           ...(result?.soundsReplaced
             ? [
                 "The sound effects, music ducking and mix targets already in the edit were made again: any change made to them by hand is lost.",
@@ -384,7 +400,7 @@ export function createServer(): McpServer {
           ...(refused.length > 0 ? ["Refused:"] : []),
           ...refused
             .sort((a, b) => a.index - b.index)
-            .map((r) => `- choices[${r.index}]${model(r.index)}: ${r.reason}`),
+            .map((r) => `- choices[${r.index}]${model(r.index)}: ${r.reason}${lengthOf(r.index)}`),
         ].join("\n"),
       );
     },

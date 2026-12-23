@@ -9,7 +9,7 @@ import { DotLottie } from "@lottiefiles/dotlottie-web";
 import { createCanvas } from "canvas";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GraphicsPainter } from "../src";
-import { LottieLayer } from "../src/lottie";
+import { LottieFile, LottieLayer, lottiePicture, lottiePictures } from "../src/lottie";
 import { renderVideo } from "../src/video";
 
 vi.mock(import("node:fs/promises"), async (original) => {
@@ -40,9 +40,16 @@ const file = async (name: string, change: Record<string, unknown>) => {
   await writeFile(join(dir, name), JSON.stringify({ ...check, ...change }));
   return join(dir, name);
 };
+/** Times the tests look at, in seconds: only a picture tried beforehand is drawn. */
+const TIMES = [0, 0.5, 0.51, 0.55, 1.4, 1.5, 60];
+const load = async (path: string, w: number, h: number, times = TIMES) => {
+  const file = await LottieFile.read(path);
+  const [layer] = await file.open([{ w, h, pictures: times.map((s) => file.frameAt(s)) }]);
+  return layer as LottieLayer;
+};
 const shot = (layer: LottieLayer, s: number) => {
   const ctx = createCanvas(SIDE, SIDE).getContext("2d");
-  layer.draw(ctx, s, 0, 0);
+  layer.draw(ctx, layer.file.frameAt(s), 0, 0);
   return Buffer.from(ctx.getImageData(0, 0, SIDE, SIDE).data);
 };
 const pixel = (px: Uint8Array | Uint8ClampedArray, x: number, y: number, w = SIDE) => [
@@ -61,8 +68,8 @@ const white = (px: Uint8Array) => {
 
 describe("LottieLayer", () => {
   it("draws the check mark as it is traced, on nothing", async () => {
-    const layer = await LottieLayer.load(CHECK, SIDE, SIDE);
-    expect(layer.duration).toBeCloseTo(1.5);
+    const layer = await load(CHECK, SIDE, SIDE);
+    expect(layer.file.durationS).toBeCloseTo(1.5);
     expect(covered(shot(layer, 0))).toBe(0);
     const [half, done] = [shot(layer, 0.55), shot(layer, 1.4)];
     expect(pixel(done, 2, 2)).toEqual([0, 0, 0, 0]);
@@ -72,27 +79,27 @@ describe("LottieLayer", () => {
   });
 
   it("the same time gives the same pixels, in any order, between two frames, and after `close`", async () => {
-    const layer = await LottieLayer.load(CHECK, SIDE, SIDE);
+    const layer = await load(CHECK, SIDE, SIDE);
     const [a, b] = [shot(layer, 0.5), shot(layer, 0.51)];
     expect(a.equals(b)).toBe(false);
     shot(layer, 1.4);
     expect(shot(layer, 0.5).equals(a)).toBe(true);
     layer.close();
     expect(shot(layer, 0.51).equals(b)).toBe(true);
-    const other = await LottieLayer.load(CHECK, SIDE, SIDE);
+    const other = await load(CHECK, SIDE, SIDE);
     expect(shot(other, 0.5).equals(a)).toBe(true);
   });
 
   it("holds its last picture past the end, and its first before the start", async () => {
-    const layer = await LottieLayer.load(CHECK, SIDE, SIDE);
+    const layer = await load(CHECK, SIDE, SIDE);
     expect(shot(layer, 60).equals(shot(layer, 44 / 30))).toBe(true);
     expect(shot(layer, -1).equals(shot(layer, 0))).toBe(true);
   });
 
   it("keeps its proportions, in the middle of the box", async () => {
-    const layer = await LottieLayer.load(CHECK, 200, 100);
+    const layer = await load(CHECK, 200, 100);
     const ctx = createCanvas(220, 120).getContext("2d");
-    layer.draw(ctx, 1.4, 10, 10);
+    layer.draw(ctx, layer.file.frameAt(1.4), 10, 10);
     const px = ctx.getImageData(0, 0, 220, 120).data;
     expect(pixel(px, 110, 20, 220)[3]).toBe(255);
     expect(pixel(px, 60, 60, 220)[3]).toBe(0);
@@ -237,7 +244,7 @@ describe("LottieLayer", () => {
       /démesurées/,
     ],
   ])("refuses %s", async (_, change, message) => {
-    await expect(LottieLayer.load(await file("bad.json", change), SIDE, SIDE)).rejects.toThrow(message);
+    await expect(load(await file("bad.json", change), SIDE, SIDE)).rejects.toThrow(message);
   });
 
   it.each([
@@ -251,8 +258,8 @@ describe("LottieLayer", () => {
       const path = join(dir, "twice.json");
       await writeFile(path, (await readFile(clean, "utf8")).replace('{"ty":"el"', `{${trap}},{"ty":"el"`));
       const given = vi.spyOn(DotLottie.prototype, "load");
-      const layer = await LottieLayer.load(path, SIDE, SIDE);
-      expect(shot(layer, 0.5).equals(shot(await LottieLayer.load(clean, SIDE, SIDE), 0.5))).toBe(true);
+      const layer = await load(path, SIDE, SIDE);
+      expect(shot(layer, 0.5).equals(shot(await load(clean, SIDE, SIDE), 0.5))).toBe(true);
       expect(given).toHaveBeenCalled();
       for (const [config] of given.mock.calls) expect(config.data).not.toContain(hidden);
     },
@@ -266,7 +273,7 @@ describe("LottieLayer", () => {
       { ty: "rp", c: { a: 0, k: 5 } },
       scaled(900),
     ]);
-    await expect(LottieLayer.load(await file("fine.json", change), SIDE, SIDE)).resolves.toBeDefined();
+    await expect(load(await file("fine.json", change), SIDE, SIDE)).resolves.toBeDefined();
   });
 
   it("gives up on a file too slow to draw, without waiting for its end", async () => {
@@ -276,26 +283,101 @@ describe("LottieLayer", () => {
     }));
     const slow = await file("slow.json", { layers });
     const from = performance.now();
-    await expect(LottieLayer.load(slow, 3000, 3000)).rejects.toThrow(/trop longue à dessiner/);
+    await expect(load(slow, 3000, 3000)).rejects.toThrow(/trop longue à dessiner/);
     expect(performance.now() - from).toBeLessThan(60_000);
   });
 
   it("says plainly that the player cannot draw it, and lets the player go", async () => {
-    const destroyed = vi.spyOn(DotLottie.prototype, "destroy");
+    const layer = await load(CHECK, SIDE, SIDE);
     vi.spyOn(DotLottie.prototype, "setFrame").mockImplementation(() => {
       throw new Error("unreachable");
     });
-    const failure = await LottieLayer.load(CHECK, SIDE, SIDE).catch((e: Error) => e.message);
-    expect(failure).toMatch(/lecteur/);
-    expect(failure).not.toMatch(/unreachable/);
+    expect(() => shot(layer, 0.5)).toThrow(/lecteur/);
+    const destroyed = vi.spyOn(DotLottie.prototype, "destroy");
+    layer.destroy();
     expect(destroyed).toHaveBeenCalledTimes(1);
+  });
+
+  /** From 1 to 2 copies between two pictures, by way of thousands: the handle of the curve is far out. */
+  const burst = () => {
+    const ease = { x: [0.5], y: [100_000] };
+    const copies = {
+      a: 1,
+      k: [
+        { t: 21, s: [1], o: ease, i: ease },
+        { t: 23, s: [2] },
+      ],
+    };
+    return shapes([ellipse(150), { ...fill, o: { a: 0, k: 50 } }, { ty: "rp", c: copies, tr: scaled(100) }]);
+  };
+
+  it("tries the very pictures that will be drawn", async () => {
+    const path = await file("burst.json", burst());
+    const frames = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => (from + i) / 30);
+    await expect(load(path, 500, 500, frames(0, 45))).rejects.toThrow(/trop longue à dessiner/);
+    // Nothing endless in those.
+    const early = await load(path, 500, 500, frames(0, 21));
+    const last = shot(early, 20 / 30);
+    // A picture that was not tried is not drawn: the last one stays.
+    expect(shot(early, 22 / 30).equals(last)).toBe(true);
+    early.close();
+    expect(covered(shot(early, 22 / 30))).toBe(0);
+  });
+
+  it("gives up on a file endless from its opening, however many pictures are asked for", async () => {
+    const checked = await LottieFile.read(CHECK);
+    const heavy = Array.from({ length: 2000 }, () => ({
+      ...shapes([ellipse(200), fill]).layers[0],
+      ks: { p: { a: 0, k: [100, 100] }, o: { a: 0, k: 50 } },
+    }));
+    const slow = await LottieFile.read(await file("opening.json", { layers: heavy }));
+    const pictures = Array.from({ length: 600 }, (_, i) => i / 20);
+    const from = performance.now();
+    await expect(slow.open([{ w: 6000, h: 6000, pictures }])).rejects.toThrow(/trop longue/);
+    expect(performance.now() - from).toBeLessThan(30_000);
+    await expect(checked.open([{ w: 60, h: 60, pictures }])).resolves.toHaveLength(1);
+  });
+
+  it("tries every size it is drawn at", async () => {
+    const checked = await LottieFile.read(CHECK);
+    const layers = await checked.open([
+      { w: 40, h: 40, pictures: [44] },
+      { w: 80, h: 80, pictures: [10, 44] },
+    ]);
+    expect(layers).toHaveLength(2);
+    for (const [i, side] of [40, 80].entries()) {
+      const ctx = createCanvas(80, 80).getContext("2d");
+      layers[i]?.draw(ctx, 44, 0, 0);
+      expect(pixel(ctx.getImageData(0, 0, 80, 80).data, side / 2, Math.round(side / 6), 80)[3]).toBe(255);
+    }
+  });
+
+  it.each([
+    ["a value", { ty: "rp\0x", c: { a: 0, k: 4 } }],
+    ["a key", { "ty\0x": "rp", c: { a: 0, k: 4 } }],
+    ["an expression", { ty: "tm", s: { a: 0, k: 0, "x\0": "time*90" } }],
+    ["an address", { ty: "tm", "p\0": "https://example.com/a.png" }],
+  ])("refuses a character the player stops at, in %s", async (_, hidden) => {
+    const path = await file("nul.json", shapes([ellipse(30), fill, hidden]));
+    await expect(load(path, SIDE, SIDE)).rejects.toThrow(/caractère caché/);
   });
 
   it("refuses a file nested without end", async () => {
     const path = join(dir, "deep.json");
     const deep = `${"[".repeat(200_000)}${"]".repeat(200_000)}`;
     await writeFile(path, JSON.stringify(check).replace("{", `{"zz":${deep},`));
-    await expect(LottieLayer.load(path, SIDE, SIDE)).rejects.toThrow(/lourde/);
+    await expect(load(path, SIDE, SIDE)).rejects.toThrow(/lourde/);
+  });
+
+  it("checks a file made to slow the check down in no time", async () => {
+    const twins = [...Array(30_000).fill({ ty: 3, ind: 1 }), ...Array(30_000).fill({ ty: 3, parent: 1 })];
+    const deep = `${"[".repeat(2000)}${"1,".repeat(500_000)}1${"]".repeat(2000)}`;
+    const path = await file("deep-size.json", shapes([{ ty: "el", s: { a: 0, k: "deep" } }]));
+    await writeFile(path, (await readFile(path, "utf8")).replace('"deep"', deep));
+    const from = performance.now();
+    await expect(LottieFile.read(await file("twins.json", { layers: twins }))).rejects.toThrow(/lourde/);
+    await LottieFile.read(path).catch(() => {});
+    expect(performance.now() - from).toBeLessThan(5000);
   });
 
   it("warns when a text has no font in the file", async () => {
@@ -305,7 +387,7 @@ describe("LottieLayer", () => {
     const list = (fPath = "") => ({ fonts: { list: [{ fName: "Foo", fFamily: "Foo", fPath }] } });
     const glyph = { ch: "H", fFamily: "Foo", w: 60, data: { shapes: [{ ty: "gr", it: [ring(8)] }] } };
     const warning = async (change: Record<string, unknown>) =>
-      (await LottieLayer.load(await file("text.json", change), SIDE, SIDE)).warning;
+      (await load(await file("text.json", change), SIDE, SIDE)).file.warning;
     expect(await warning({ layers: [text("Hi")] })).toMatch(/police/);
     expect(await warning({ layers: [text("Hi")], ...list() })).toMatch(/police/);
     expect(await warning({ layers: [text("Hi")], ...list(), chars: [glyph] })).toMatch(/police/);
@@ -320,20 +402,96 @@ describe("LottieLayer", () => {
     const big = join(dir, "big.json");
     await writeFile(big, "{}");
     await truncate(big, 5 * 1024 * 1024 + 1);
-    await expect(LottieLayer.load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
+    await expect(load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
     // The size announced is not what is read.
     vi.mocked(stat).mockResolvedValueOnce({ isFile: () => true, size: 2 } as Awaited<
       ReturnType<typeof stat>
     >);
-    await expect(LottieLayer.load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
-    await expect(LottieLayer.load(dir, SIDE, SIDE)).rejects.toThrow(/fichier/);
+    await expect(load(big, SIDE, SIDE)).rejects.toThrow(/5 Mo/);
+    await expect(load(dir, SIDE, SIDE)).rejects.toThrow(/fichier/);
     await writeFile(join(dir, "cut.json"), JSON.stringify(check).slice(0, 900));
-    await expect(LottieLayer.load(join(dir, "cut.json"), SIDE, SIDE)).rejects.toThrow(/JSON/);
+    await expect(load(join(dir, "cut.json"), SIDE, SIDE)).rejects.toThrow(/JSON/);
   });
 
-  it("takes a picture held in the file", async () => {
-    const png = createCanvas(10, 10).toDataURL("image/png");
-    await expect(LottieLayer.load(await file("in.json", image(png)), SIDE, SIDE)).resolves.toBeDefined();
+  const data = (type: string, bytes: Uint8Array) =>
+    `data:image/${type};base64,${Buffer.from(bytes).toString("base64")}`;
+  /** A PNG that says it is this large. */
+  const png = (w: number, h: number) => {
+    const bytes = createCanvas(10, 10).toBuffer("image/png");
+    bytes.writeUInt32BE(w, 16);
+    bytes.writeUInt32BE(h, 20);
+    return data("png", bytes);
+  };
+  const jpeg = (w = 10, h = 10) => {
+    const bytes = createCanvas(10, 10).toBuffer("image/jpeg");
+    const sof = bytes.findIndex((b, i) => b === 0xff && [0xc0, 0xc2].includes(bytes[i + 1] as number));
+    bytes.writeUInt16BE(h, sof + 5);
+    bytes.writeUInt16BE(w, sof + 7);
+    return data("jpeg", bytes);
+  };
+  const WEBP = "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=";
+  const LOSSLESS = "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";
+  const webp = (w: number, h: number) => {
+    const bytes = Buffer.from(WEBP, "base64");
+    bytes.writeUInt16LE(w, 26);
+    bytes.writeUInt16LE(h, 28);
+    return data("webp", bytes);
+  };
+  const lossless = (w: number, h: number) => {
+    const bytes = Buffer.from(LOSSLESS, "base64");
+    bytes.writeUInt32LE((w - 1) | ((h - 1) << 14), 21);
+    return data("webp", bytes);
+  };
+
+  it.each([
+    ["PNG", png(10, 10)],
+    ["JPEG", jpeg()],
+    ["WebP", `data:image/webp;base64,${WEBP}`],
+    ["lossless WebP", `data:image/webp;base64,${LOSSLESS}`],
+    ["PNG as large as allowed", png(4096, 4096)],
+  ])("takes a picture held in the file: %s", async (_, picture) => {
+    await expect(LottieFile.read(await file("in.json", image(picture)))).resolves.toBeDefined();
+  });
+
+  it.each([
+    ["PNG", png(4097, 4096)],
+    ["JPEG", jpeg(60_000, 60_000)],
+    ["WebP", webp(8000, 8000)],
+    ["lossless WebP", lossless(16_000, 16_000)],
+  ])("refuses a picture too large once unpacked: %s", async (_, picture) => {
+    await expect(LottieFile.read(await file("wide.json", image(picture)))).rejects.toThrow(/4096/);
+  });
+
+  it("adds up the pictures of a file", async () => {
+    const assets = ["a", "b"].map((id) => ({ ...image(png(3000, 3000)).assets[0], id }));
+    await expect(LottieFile.read(await file("two.json", { assets }))).rejects.toThrow(/4096/);
+  });
+
+  it.each([
+    ["another format", data("png", Buffer.from("GIF89a, or so it says, and more bytes after"))],
+    ["a cut PNG", data("png", createCanvas(9, 9).toBuffer("image/png").subarray(0, 15))],
+    ["a cut JPEG", data("jpeg", createCanvas(9, 9).toBuffer("image/jpeg").subarray(0, 30))],
+    ["something else than base64", `${png(9, 9)}!!!!`],
+    ["nothing", "data:image/png;base64,"],
+  ])("refuses a picture that cannot be measured: %s", async (_, picture) => {
+    await expect(LottieFile.read(await file("odd.json", image(picture)))).rejects.toThrow(/PNG, JPEG/);
+  });
+
+  it("does not mind large numbers in what is not drawn", async () => {
+    const path = await file("meta.json", {
+      meta: { g: "tool", created: 1.7e12 },
+      metadata: { id: 9e15 },
+      markers: [{ tm: 1e9, cm: "end", dr: 0 }],
+      layers: [{ ...shapes([ellipse(180), fill]).layers[0], ct: 1e12, op: 1e7 }],
+    });
+    await expect(LottieFile.read(path)).resolves.toBeDefined();
+  });
+
+  it("says in the user's language that a file is not there or cannot be read", async () => {
+    await expect(LottieFile.read(join(dir, "absent.json"))).rejects.toThrow("fichier introuvable");
+    const refused = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    vi.mocked(stat).mockRejectedValueOnce(refused);
+    await expect(LottieFile.read(CHECK)).rejects.toThrow("fichier illisible");
   });
 });
 
@@ -406,6 +564,36 @@ describe("lottie graphics", () => {
     expect(fast(8).equals(once(16))).toBe(true);
   });
 
+  it("draws only what `lottiePictures` lists, sub-samples of a moving picture included", async () => {
+    const checked = await LottieFile.read(CHECK);
+    for (const extra of [{}, { loop: true }, { speed: 0.37 }, { speed: 2.9, loop: true }, { toFrame: 11 }]) {
+      const [g] = input([lottie({ fromFrame: 10, toFrame: 100, ...extra })]).graphics;
+      if (g?.type !== "lottie") throw new Error("no lottie");
+      const listed = lottiePictures(g, 30, checked);
+      for (let t = 9.5; t < g.toFrame + 0.5; t += 0.05)
+        expect(listed).toContain(lottiePicture(g, t, 30, checked));
+      expect(Math.max(...listed)).toBeLessThanOrEqual(44);
+      expect(new Set(listed).size).toBe(listed.length);
+    }
+    const { at } = await painter([lottie({ fromFrame: 10, toFrame: 100 })]);
+    expect(at(25.3).equals(at(25))).toBe(true);
+    expect(at(24.6).equals(at(25))).toBe(true);
+    expect(at(26).equals(at(25))).toBe(false);
+  });
+
+  it("reads and tries a file once for all the graphics that use it, and leaves them all out if it fails", async () => {
+    const read = vi.spyOn(LottieFile, "read");
+    const open = vi.spyOn(LottieFile.prototype, "open");
+    const { at } = await painter([lottie(), lottie({ id: "m", fromFrame: 90, toFrame: 119 })]);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(covered(at(60))).toBeGreaterThan(0);
+    expect(covered(at(110))).toBeGreaterThan(0);
+    open.mockRejectedValueOnce(new Error("too slow"));
+    const { warnings } = await painter([lottie(), lottie({ id: "m" })]);
+    expect(warnings).toHaveLength(2);
+  });
+
   it("closes the animation when it leaves the screen, and at the end", async () => {
     const { p, at } = await painter([lottie({ toFrame: 30 }), lottie({ id: "m" })]);
     const close = vi.spyOn(LottieLayer.prototype, "close");
@@ -463,8 +651,10 @@ describe("lottie graphics", () => {
     vi.spyOn(LottieLayer.prototype, "draw").mockImplementation(() => {
       throw new Error("trap");
     });
+    const destroyed = vi.spyOn(DotLottie.prototype, "destroy");
     expect(covered(at(20))).toBe(0);
     at(21);
+    expect(destroyed).toHaveBeenCalledTimes(1);
     expect(warnings).toEqual([expect.stringContaining("trap")]);
   });
 
