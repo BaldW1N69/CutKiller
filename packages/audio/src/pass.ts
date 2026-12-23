@@ -259,14 +259,17 @@ export const audioPass: Pass = {
         e.ref = sweeps[k % sweeps.length] as string;
       }
     }
-    // So few sounds are all heard: never the same one twice in a row, wherever it comes from.
+    // So few sounds are all heard: one heard a moment ago (among the last three) gives way to
+    // another of its family, and never plays twice in a row when it has one.
     if (a.sfx.maxPerMin !== undefined)
       for (const [k, e] of events.entries()) {
-        const before = events[k - 1];
-        if (!before || before.ref !== e.ref || e.syncTo.endsWith("#right")) continue;
+        const [last, ...older] = [1, 2, 3].map((n) => events[k - n]?.ref);
+        if (e.syncTo.endsWith("#right") || ![last, ...older].includes(e.ref)) continue;
         const family = [sweeps, ...Object.values(a.sfx.motion ?? {})].find((f) => f.includes(e.ref)) ?? [];
-        const others = family.filter((x) => x !== e.ref);
-        e.ref = others.find((x) => x !== events[k + 1]?.ref) ?? others[0] ?? e.ref;
+        e.ref =
+          family.find((x) => x !== last && !older.includes(x)) ??
+          (e.ref === last ? family.find((x) => x !== last) : undefined) ??
+          e.ref;
       }
     const sfxTracks: { id: string; clips: AudioClipInput[]; end: number }[] = [];
     const entryEnds = new Map<string, number>();

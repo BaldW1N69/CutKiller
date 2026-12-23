@@ -444,6 +444,40 @@ describe("passe audio", () => {
       expect(clips.map((c) => c.asset?.split("@")[0])).toEqual([first, second].map((x) => x?.split("@")[0]));
     });
 
+    it("deux titres séparés par un autre son n'ont pas le même", () => {
+      const quote = (id: string, from: number) => ({
+        id,
+        type: "motion" as const,
+        fromFrame: from,
+        toFrame: from + 60,
+        content: { model: "quote" as const, quote: "Un mot", name: "Lui" },
+        cues: [],
+        zone: "full" as const,
+        box: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 },
+        origin: "rules" as const,
+        hides: [],
+      });
+      const pop = { id: "g", type: "pop" as const, text: "OUI", fromFrame: 125, toFrame: 160 };
+      const { edl, analysis } = edlWithSpeech([], {
+        audio: [],
+        graphics: [quote("a", 0), pop, quote("b", 239)],
+      });
+      // A single card is left after the budget each time: its family starts over from its first sound.
+      const sfx = {
+        ...sparse.audio.sfx,
+        maxPerMin: 20,
+        minSpacingS: 3,
+        motion: { card: ["paper-flip@1", "soft-drop@1"] },
+      };
+      const refs = audioPass
+        .run(edl, { analysis, profile: { ...sparse, audio: { ...sparse.audio, sfx } }, presets: registry })
+        .edl.audio.flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at)
+        .map((c) => c.asset?.split("@")[0]);
+      expect(refs).toHaveLength(3);
+      expect(refs[0]).not.toBe(refs[2]);
+    });
+
     it("ce qui se lit passe avant les mouvements d'image", () => {
       const heard = run([310, 610, 910]).map((c) => c.syncTo);
       expect(heard).toEqual(expect.arrayContaining(["graphic:g0", "graphic:g1", "graphic:g2"]));
