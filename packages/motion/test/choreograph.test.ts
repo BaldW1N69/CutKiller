@@ -47,25 +47,47 @@ const choice = (content: ChoiceContent, o: Partial<MotionChoice> = {}): MotionCh
   ...o,
 });
 
+/** Where a graphic is drawn over the shot, about; undefined when it takes the frame. */
+function drawnOver(g: Graphic, H: number, W: number): Box | undefined {
+  if (g.type === "motion") return g.zone === "over" ? g.box : undefined;
+  if (g.type === "title") return g.style === "over" ? g.box : undefined;
+  if (g.type !== "counter") return undefined;
+  const px = g.sizeRel * H;
+  const digits = `${g.prefix}${g.to.toLocaleString("fr", { minimumFractionDigits: g.decimals })}${g.suffix}`;
+  const w = (Math.max(0.6 * digits.length, 0.3 * (g.label?.length ?? 0)) * px) / W;
+  const [up, down] = [0.5 * g.sizeRel, (g.label ? 1.8 : 0.5) * g.sizeRel];
+  return { x: g.x - w / 2, y: g.y - up, w, h: up + down };
+}
+
 /** Every rule of place, checked on the finished edit. */
 function wellPlaced({ edl, ctx }: Set, graphics: readonly Graphic[]) {
   const safe = profileSafeArea(ctx.profile);
-  for (const g of graphics) {
-    const over =
-      (g.type === "motion" && g.zone === "over" && g.box) ||
-      (g.type === "title" && g.style === "over" && g.box);
-    if (!over) continue;
-    const box: Box = over;
+  const { width: W, height: H } = edl.output;
+  const inside = (id: string, box: Box) => {
+    expect(box.x, id).toBeGreaterThanOrEqual(safe.left - 1e-9);
+    expect(box.y, id).toBeGreaterThanOrEqual(safe.top - 1e-9);
+    expect(box.x + box.w, id).toBeLessThanOrEqual(1 - safe.right + 1e-9);
+    expect(box.y + box.h, id).toBeLessThanOrEqual(1 - safe.bottom + 1e-9);
+  };
+  const mine = counted(graphics);
+  for (const g of mine) {
+    // One at a time, and nothing else on screen meanwhile.
+    const during = graphics.filter((x) => x !== g && x.fromFrame < g.toFrame && g.fromFrame < x.toFrame);
+    expect(
+      during.map((x) => x.id),
+      g.id,
+    ).toEqual([]);
+    if (g.type === "motion" && g.zone === "full") inside(g.id, g.box);
+    const box = drawnOver(g, H, W);
+    const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame);
+    // Faces not known: a counter keeps its usual place.
+    if (!box || !faces) continue;
     const hidden = g.type === "title" ? edl.captions.map((c) => c.id) : g.type === "motion" ? g.hides : [];
     const seen = { ...edl, captions: edl.captions.filter((c) => !hidden.includes(c.id)) };
-    for (const face of faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame) ?? [])
-      expect(meet(box, face), `${g.id} on a face`).toBe(false);
+    for (const face of faces) expect(meet(box, face), `${g.id} on a face`).toBe(false);
     const captions = captionZone(seen, ctx, g.fromFrame, g.toFrame);
     expect(captions && meet(box, captions), `${g.id} on a caption`).not.toBe(true);
-    expect(box.x).toBeGreaterThanOrEqual(safe.left - 1e-9);
-    expect(box.y).toBeGreaterThanOrEqual(safe.top - 1e-9);
-    expect(box.x + box.w).toBeLessThanOrEqual(1 - safe.right + 1e-9);
-    expect(box.y + box.h).toBeLessThanOrEqual(1 - safe.bottom + 1e-9);
+    inside(g.id, box);
   }
 }
 
@@ -514,4 +536,204 @@ describe("again", () => {
     expect(edl.graphics.map((g) => g.id)).toEqual(["claude-001"]);
     expect(edl.output.theme).toBe("cinema@1");
   });
+});
+
+describe("graphics that stay", () => {
+  const V = "Ce n'est pas une voiture, c'est un bateau.";
+  const title = (o: Partial<MotionChoice>): MotionChoice => ({
+    content: { model: "headline", lines: [{ text: "Oui", voice: "display" }], align: "center" },
+    origin: "manual",
+    ...o,
+  });
+
+  it("a « A vs B » screen near what was asked for is still there the second time", () => {
+    for (const atS of [1, 5.2, 9]) {
+      const s = set({ said: [[V, 5]], seconds: 14, face: "none" });
+      const ctx = { ...s.ctx, motionChoices: [title({ atS, durationS: 2 })] };
+      const once = run({ edl: s.edl, ctx }).edl;
+      // Covered by what was asked for, it goes; beside it, it stays.
+      expect(once.graphics.map((g) => g.type).includes("versus"), `at ${atS}`).toBe(atS !== 5.2);
+      expect(run({ edl: once, ctx }).edl).toEqual(once);
+    }
+  });
+
+  it("a choice already there still takes the place of the automatic graphics it covers", () => {
+    const s = set({ said: [[LIST, 1]], seconds: 12, face: "none" });
+    const ctx = { ...s.ctx, motionChoices: [title({ atS: 1, durationS: 2 })] };
+    const there = choreograph(s.edl, ctx, [], []).graphics;
+    const auto = choreograph(s.edl, s.ctx, moments(s, [1]), []).graphics;
+    expect(auto.map((g) => g.id)).toEqual(["auto-motion-001"]);
+    const { graphics, diagnostics } = choreograph(s.edl, ctx, [], [...auto, ...there]);
+    expect(graphics).toEqual(there);
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("made by hand, it is kept whatever its id", () => {
+    const mine: NonNullable<Talk["graphics"]>[number] = {
+      id: "auto-motion-001",
+      type: "motion",
+      origin: "manual",
+      zone: "full",
+      box: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 },
+      hides: [],
+      cues: [35],
+      fromFrame: 30,
+      toFrame: 90,
+      content: { model: "ring", percent: 50 },
+    };
+    const s = set({ said: [[LIST, 1]], seconds: 12, face: "none", graphics: [mine] });
+    expect(run(s).edl.graphics).toEqual(s.edl.graphics);
+    const motionChoices = [choice(CHECKLIST, { wordFrom: 0, wordTo: 6 })];
+    const asked = run({ ...s, ctx: { ...s.ctx, motionChoices } });
+    expect(asked.edl.graphics).toEqual(s.edl.graphics);
+    expect(refused(asked.diagnostics)).toEqual(["motionChoices.0"]);
+  });
+
+  it("no « A vs B » screen during a transition, the teaser or footage", () => {
+    const cut = (id: string) => [
+      { id, source: "s", in: 0, out: 2.5, at: 0 },
+      { id: "c2", source: "s", in: 2.5, out: 20, at: 75 },
+    ];
+    const versus = (o: Partial<Talk>) =>
+      run(set({ said: [[V, 1.5]], seconds: 20, face: "none", ...o })).edl.graphics.filter(
+        (g) => g.type === "versus",
+      ).length;
+    expect(versus({})).toBe(1);
+    expect(versus({ clips: cut("cold-open") })).toBe(0);
+    expect(versus({ overlays: [{ id: "o1", source: "b", in: 0, out: 2, at: 60 }] })).toBe(0);
+    const transitions = [{ id: "t1", preset: "whip-pan@1", atFrame: 75, durationFrames: 8 }];
+    expect(versus({ clips: cut("c1"), transitions })).toBe(0);
+  });
+});
+
+describe("other languages", () => {
+  const said = [["Wir haben heute 80 neue Kunden gewonnen.", 1]] as const;
+
+  it("a number, a name or a quote from Claude that cannot be checked is refused", () => {
+    const contents: [ChoiceContent, boolean][] = [
+      [{ model: "ring", percent: 80 }, false],
+      [{ model: "number", value: 80, decimals: 0, prefix: "", suffix: "" }, false],
+      [
+        {
+          model: "chart",
+          kind: "bars",
+          unit: "",
+          items: [80, 90].map((value) => ({ label: "Kunden", value })),
+        },
+        false,
+      ],
+      [{ model: "quote", quote: "neue Kunden", name: "Anna" }, false],
+      [{ model: "lower-third", name: "Anna" }, false],
+      [{ model: "phrase", text: "80 neue Kunden" }, false],
+      [{ model: "phrase", text: "neue Kunden" }, true],
+      [{ model: "checklist", items: ["heute", "Kunden"] }, true],
+    ];
+    const of = (content: ChoiceContent, language: string, origin: MotionChoice["origin"]) => {
+      const s = set({ said, language, seconds: 8, face: "none" });
+      const motionChoices = [choice(content, { wordFrom: 0, wordTo: 7, origin })];
+      return choreograph(s.edl, { ...s.ctx, motionChoices }, [], []);
+    };
+    for (const [content, fine] of contents) {
+      const what = JSON.stringify(content);
+      const { graphics, diagnostics } = of(content, "de", "claude");
+      expect(graphics.length, what).toBe(fine ? 1 : 0);
+      if (!fine) expect(diagnostics[0]?.message, what).toMatch(/« de »/);
+      expect(of(content, "de", "manual").graphics.length, what).toBe(1);
+    }
+    // In a language that is read, the same number is found.
+    expect(of({ model: "ring", percent: 80 }, "fr", "manual").graphics).toHaveLength(1);
+  });
+
+  it("counters keep to the same rules: beside the face, never twice in a row, long enough", () => {
+    const s = set({
+      language: "es",
+      face: { x: 0.28, y: 0.3, w: 0.44, h: 0.3 },
+      seconds: 22,
+      said: [
+        ["Hemos gastado 5000 euros en total.", 1],
+        ["Y luego 3000 euros mas.", 8],
+        ["Al final tenemos 80 % de clientes.", 14],
+      ],
+    });
+    const { edl } = run(s);
+    expect(edl.graphics.map((g) => [g.id, g.type === "counter" && g.to])).toEqual([
+      ["auto-counter-001", 5000],
+    ]);
+    const [g] = edl.graphics;
+    expect((g?.toFrame ?? 0) - (g?.fromFrame ?? 0)).toBeGreaterThanOrEqual(1.2 * FPS);
+    expect(g?.toFrame).toBeLessThanOrEqual((s.edl.captions[1]?.toFrame ?? 0) + 0.6 * FPS);
+    wellPlaced(s, edl.graphics);
+  });
+});
+
+/** Speech with an opposition, a list, numbers and strong lines, in an order drawn at random. */
+it("60 edits drawn at random, with choices: well placed, and the same the second time", () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const pick = <T>(a: readonly T[]) => a[Math.floor(random() * a.length)] as T;
+  const FR = [
+    "Ce n'est pas une voiture, c'est un bateau.",
+    "Pas un sprint, mais un marathon.",
+    LIST,
+    "On a dépensé 5000 euros en trois mois.",
+    "Et 80 % de nos clients sont fidèles.",
+    "C'est la chose la plus importante de toute ma vie.",
+    "On passe de 20 % à 65 % de clients fidèles.",
+  ];
+  const ES = [
+    "Hemos gastado 5000 euros en total.",
+    "Al final tenemos 80 % de clientes.",
+    "Seguimos con calma.",
+  ];
+  const contents: ChoiceContent[] = [
+    { model: "headline", lines: [{ text: "Oui", voice: "display" }], align: "center" },
+    { model: "swap", prefix: "", options: ["un", "deux", "trois"], suffix: "" },
+    { model: "annotate", text: "la chose", emphasis: "chose", note: "" },
+    { model: "ring", percent: 80 },
+    CHECKLIST,
+    { model: "phrase", text: "la plus importante" },
+  ];
+  const placed: Record<string, number> = {};
+  for (let k = 0; k < 60; k++) {
+    const language = k % 6 === 5 ? "es" : "fr";
+    const said: [string, number][] = [];
+    let t = 0.5;
+    while (t < 50) {
+      const text = pick(language === "es" ? ES : FR);
+      said.push([text, t]);
+      t += text.split(" ").length / 4 + random() * 3;
+    }
+    const total = said.reduce((n, [text]) => n + text.split(" ").length, 0);
+    const motionChoices = Array.from({ length: k % 5 }, () => {
+      const wordFrom = Math.floor(random() * (total - 8));
+      const at =
+        random() < 0.4
+          ? { atS: random() * 50, ...(random() < 0.6 && { durationS: 0.5 + random() * 3 }) }
+          : { wordFrom, wordTo: wordFrom + 1 + Math.floor(random() * 7) };
+      return choice(pick(contents), { ...at, origin: random() < 0.4 ? "manual" : "claude" });
+    });
+    const s = set({
+      profile: pick(["short", "long"]),
+      language,
+      said,
+      seconds: Math.ceil(t + 1),
+      face: pick([CENTRE, { x: 0.05, y: 0.1, w: 0.25, h: 0.35 }, "none", undefined] as const),
+    });
+    const ctx = { ...s.ctx, motionChoices };
+    const once = run({ edl: s.edl, ctx }).edl;
+    for (const g of once.graphics) placed[`${g.id.split("-")[0]} ${g.type}`] = 1;
+    expect(run({ edl: once, ctx }).edl, `edit ${k}`).toEqual(once);
+    expect(validateEdl(once).filter((d) => d.level === "error")).toEqual([]);
+    wellPlaced({ edl: once, ctx }, once.graphics);
+    // Choices added to a finished edit: asking again changes nothing either.
+    const added = choreograph(once, ctx, [], once.graphics).graphics;
+    expect(choreograph(once, ctx, [], added).graphics, `edit ${k}, choices`).toEqual(added);
+  }
+  // Everything this is about did come out.
+  expect(Object.keys(placed)).toEqual(
+    expect.arrayContaining(["auto versus", "auto counter", "auto motion", "claude motion", "manual motion"]),
+  );
 });

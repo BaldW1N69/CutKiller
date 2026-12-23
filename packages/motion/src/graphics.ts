@@ -9,17 +9,20 @@ import {
   edlDurationFrames,
   type Graphic,
   type Illustration,
+  type Moment,
   type Pass,
   type PassContext,
   type PassResult,
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
+import { choreograph, inOrder, titleRoom, upperCase, withoutChoices } from "./choreograph";
+import { findMoments } from "./moments";
+import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import {
   busySpans,
-  choreograph,
   crowded,
-  inOrder,
+  isAuto,
   modelOf,
   motionOn,
   offBeat,
@@ -29,11 +32,7 @@ import {
   type Span,
   sentenceLimit,
   themed,
-  titleRoom,
-  upperCase,
-} from "./choreograph";
-import { findMoments } from "./moments";
-import { type Phrase, strongPhrases, titleLines } from "./phrases";
+} from "./rhythm";
 import { readable as covered, numbersOfNames } from "./spoken-numbers";
 import { type CaptionWord, oppositions, type SpokenWord, spokenWords } from "./versus";
 import { faceBoxes } from "./zone";
@@ -216,7 +215,7 @@ export const graphicsPass: Pass = {
     const g = ctx.profile.graphics;
     if (!g.enabled) return { edl, diagnostics: [] };
     const { words, said, language } = heard(edl, ctx);
-    const graphics: Graphic[] = edl.graphics.filter((x) => !x.id.startsWith("auto-"));
+    const graphics: Graphic[] = edl.graphics.filter((x) => !isAuto(x));
     if (g.numbers) graphics.push(...placeCounters(edl, words, said, g));
     if (g.versus.enabled) graphics.push(...placeVersus(edl, ctx, words, graphics, g));
     const placed = pictures(edl, ctx, words, graphics, g);
@@ -254,8 +253,7 @@ const footageSpans = (edl: Edl, placed: PlacedImages): Span[] =>
   placed.footage.map((c) => ({ fromFrame: c.at, toFrame: clipFrames(c, edl.output.fps) }));
 
 function finish(edl: Edl, graphics: Graphic[], placed: PlacedImages, diagnostics: Diagnostic[]): PassResult {
-  const n = (type: Graphic["type"]) =>
-    graphics.filter((x) => x.id.startsWith("auto-") && x.type === type).length;
+  const n = (type: Graphic["type"]) => graphics.filter((x) => isAuto(x) && x.type === type).length;
   const motions = graphics.filter((x) => x.type === "motion").length;
   const footage = placed.footage.length;
   diagnostics.push({
@@ -293,10 +291,14 @@ function planWithMotion(edl: Edl, ctx: PassContext): PassResult {
     output: { ...edl.output, theme },
     video: edl.video.filter((t) => t.id !== FOOTAGE_TRACK),
   };
-  const taken = edl.graphics.filter((x) => !x.id.startsWith("auto-"));
+  const taken = withoutChoices(
+    clean,
+    ctx,
+    edl.graphics.filter((x) => !isAuto(x)),
+  );
   const auto = g.enabled && g.motion.auto;
   if (g.enabled && g.versus.enabled)
-    for (const v of placeVersus(clean, ctx, words, taken, g))
+    for (const v of placeVersus(clean, ctx, words, [...taken, ...busySpans(clean, ctx)], g))
       if (!crowded(clean, ctx, v, taken)) taken.push(v);
   const readable = auto && language !== undefined && covered(language).length > 0;
   const moments = readable
@@ -304,30 +306,27 @@ function planWithMotion(edl: Edl, ctx: PassContext): PassResult {
       findMoments(said, language, edl.output.fps).filter(
         (m) => m.kind !== "strong-line" && (g.numbers || m.suggestion?.model !== "number"),
       )
-    : [];
+    : g.enabled && g.numbers && language !== undefined
+      ? spokenNumbers(words, said).map(numberMoment)
+      : [];
   const { graphics, diagnostics } = choreograph(clean, ctx, moments, taken);
   // Two « A vs B » screens with nothing else between them: the first one stays.
   const counted = graphics.filter((x) => modelOf(x)).sort((a, b) => a.fromFrame - b.fromFrame);
   const twice = new Set<Graphic>();
   let last: Graphic | undefined;
   for (const x of counted) {
-    if (x.type === "versus" && last?.type === "versus" && x.id.startsWith("auto-")) twice.add(x);
+    if (x.type === "versus" && last?.type === "versus" && isAuto(x)) twice.add(x);
     else last = x;
   }
   const kept = graphics.filter((x) => !twice.has(x));
   if (!g.enabled) return finish(clean, kept, { pictures: [], footage: [], sources: {} }, diagnostics);
 
-  const busy = busySpans(clean, ctx);
-  if (g.numbers && !readable)
-    kept.push(
-      ...placeCounters(
-        clean,
-        words,
-        said,
-        g,
-        (s) => !busy.some((b) => overlap(b, s)) && !crowded(clean, ctx, s, kept),
-      ),
-    );
+  // Captions without a transcript: no sentences to go by, the counters are placed as without a theme.
+  if (g.numbers && language === undefined) {
+    const busy = busySpans(clean, ctx);
+    const free = (s: Span) => !busy.some((b) => overlap(b, s)) && !crowded(clean, ctx, s, kept);
+    kept.push(...placeCounters(clean, words, said, g, free));
+  }
   const placed = pictures(clean, ctx, words, kept, g);
   kept.push(...placed.pictures);
   // Phrases in a profile without titles: only where they are known to cover nobody.
@@ -339,6 +338,22 @@ function planWithMotion(edl: Edl, ctx: PassContext): PassResult {
   }
   return finish(clean, inOrder(kept), placed, diagnostics);
 }
+
+/** A number, where the words around are not read for more: another language, or `auto` off. */
+const numberMoment = (n: SpokenNumber, i: number): Moment => ({
+  id: `number-${i + 1}`,
+  kind: "number",
+  wordFrom: n.wordFrom,
+  wordTo: n.wordTo,
+  score: 3,
+  suggestion: {
+    model: "number",
+    value: n.value,
+    decimals: n.decimals,
+    prefix: n.prefix,
+    suffix: n.suffix,
+  },
+});
 
 /** Overlay track of the footage placed on keywords. */
 const FOOTAGE_TRACK = "footage";
@@ -549,7 +564,7 @@ export function placeVersus(
   edl: Edl,
   ctx: PassContext,
   words: readonly CaptionWord[],
-  taken: readonly Graphic[],
+  taken: readonly Span[],
   g: StyleProfile["graphics"],
 ): Graphic[] {
   const fps = edl.output.fps;

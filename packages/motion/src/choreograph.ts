@@ -6,7 +6,6 @@
 import {
   type Box,
   type ChoiceContent,
-  clipEnd,
   cueCount,
   type Diagnostic,
   dominantLanguage,
@@ -20,32 +19,37 @@ import {
   motionText,
   type PassContext,
   profileSafeArea,
-  type StyleProfile,
-  ThemeParamsSchema,
   tr,
 } from "@cutkiller/core";
 import { type TitleLine, titleLines } from "./phrases";
-import { TransitionParamsSchema, transitionWindow } from "./presets";
-import { bare } from "./spoken-numbers";
+import {
+  busySpans,
+  crowded,
+  isAuto,
+  motionOn,
+  offBeat,
+  overlap,
+  readableFrom,
+  readingS,
+  type Span,
+  sentenceEnd,
+  sentenceLimit,
+  sentenceStart,
+  themed,
+} from "./rhythm";
+import { bare, readable } from "./spoken-numbers";
 import { cuesFor, unspoken } from "./truth";
 import { type SpokenWord, spokenWords } from "./versus";
 import { boxesMeet, CAPTION_GAP, captionZone, freeBox, fullBox, obstacles } from "./zone";
 
-/** What is read on screen: 3 words a second, and 1.2 s at least. */
-const WORDS_PER_S = 3;
-const READING_MIN_S = 1.2;
-/** A graphic is gone this long after the end of its sentence. */
-const AFTER_SENTENCE_S = 0.6;
-/** A silence this long ends a sentence too. */
-const SENTENCE_PAUSE_S = 0.8;
+export { modelOf, readingS } from "./rhythm";
+
 /** It comes in this long before its first word… */
 const LEAD_S = 0.2;
 /** (a counter climbs as its number is said) */
 const COUNTER_LEAD_S = 0.1;
 /** …no sooner than this before its first cue… */
 const EARLY_S = 1;
-/** (or this much sooner than usual, when what it says is said faster than it is read) */
-const EARLIER_S = 0.5;
 /** …and stays this long after its last word, or its last cue. */
 const HOLD_S = 0.5;
 const CUE_HOLD_S = 0.8;
@@ -54,136 +58,10 @@ const LONGEST_S = 6;
 /** Time on screen of what is asked for by hand without a duration. */
 const MANUAL_S = 2;
 
-/** The first frame of a graphic gone by `to`, moved up a little when it takes `read` frames to read. */
-export const readableFrom = (from: number, to: number, read: number, fps: number): number =>
-  to - from < read ? Math.max(0, to - read, from - Math.round(EARLIER_S * fps)) : from;
-
-export interface Span {
-  fromFrame: number;
-  toFrame: number;
-}
-export const overlap = (a: Span, b: Span) => a.fromFrame < b.toFrame && b.fromFrame < a.toFrame;
-
 /** The reason something is not placed. */
 type No = { no: string };
 const no = (en: string, fr: string): No => ({ no: tr(en, fr) });
 const isNo = <T extends object>(x: T | No): x is No => "no" in x;
-
-/** Whether the profile and the context want designed animations. */
-export const motionOn = (ctx: PassContext): boolean => !!ctx.profile.graphics.motion.theme && !ctx.noMotion;
-
-/** `graphics` of the profile, in the colours of its theme. */
-export function themed(ctx: PassContext): StyleProfile["graphics"] {
-  const g = ctx.profile.graphics;
-  const preset = g.motion.theme ? ctx.presets?.resolve(g.motion.theme) : undefined;
-  if (!preset) return g;
-  const { text, accent } = ThemeParamsSchema.parse(preset.params);
-  return { ...g, color: text, accent };
-}
-
-/** Time to read these texts, in seconds. */
-export function readingS(texts: readonly string[]): number {
-  const words = texts
-    .join(" ")
-    .split(/\s+/)
-    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-  return Math.max(READING_MIN_S, words / WORDS_PER_S);
-}
-
-/**
- * What must not come twice in a row, for the graphics the rhythm counts: the model of an
- * animation, « counter », « versus », and the three ways of showing a title. Undefined for the
- * others (pictures, arrows…).
- */
-export function modelOf(g: Graphic): string | undefined {
-  if (g.type === "motion") return g.content.model;
-  if (g.type === "title") return `title-${g.style}`;
-  return g.type === "counter" || g.type === "versus" ? g.type : undefined;
-}
-
-/**
- * What the rhythm of the profile says against one more graphic among these: too close to
- * another, too many in some minute, the same model as the one before or after. Undefined when
- * it fits.
- */
-export function offBeat(
-  edl: Edl,
-  ctx: PassContext,
-  g: Graphic,
-  among: readonly Graphic[],
-): string | undefined {
-  const [prev, next] = around(g, among);
-  const close = crowded(edl, ctx, g, among);
-  if (close || ![prev, next].some((x) => x && modelOf(x) === modelOf(g))) return close;
-  return tr("the same model twice in a row", "deux fois le même modèle à la suite");
-}
-
-/** The counted graphics just before and just after a span. */
-function around(at: Span, among: readonly Graphic[]): [Graphic | undefined, Graphic | undefined] {
-  const others = among.filter((x) => modelOf(x)).sort((a, b) => a.fromFrame - b.fromFrame);
-  return [
-    others.filter((x) => x.fromFrame <= at.fromFrame).at(-1),
-    others.find((x) => x.fromFrame > at.fromFrame),
-  ];
-}
-
-/** `offBeat`, whatever the models. */
-export function crowded(edl: Edl, ctx: PassContext, at: Span, among: readonly Graphic[]): string | undefined {
-  const { maxPerMin, minSpacingS } = ctx.profile.graphics.motion;
-  const fps = edl.output.fps;
-  const [prev, next] = around(at, among);
-  const least = Math.round(minSpacingS * fps);
-  if ((prev && at.fromFrame - prev.toFrame < least) || (next && next.fromFrame - at.toFrame < least))
-    return tr(
-      `less than ${minSpacingS} s from another graphic`,
-      `à moins de ${minSpacingS} s d'un autre graphisme`,
-    );
-  const starts = [...among.filter((x) => modelOf(x)), at].map((x) => x.fromFrame).sort((a, b) => a - b);
-  const most = Math.max(1, Math.floor(maxPerMin));
-  if (starts.some((f, k) => (starts[k + most] ?? Number.POSITIVE_INFINITY) - f < 60 * fps))
-    return tr(`more than ${maxPerMin} graphics a minute`, `plus de ${maxPerMin} graphismes par minute`);
-  return undefined;
-}
-
-/** Spans of the timeline no graphic may cover: transitions, footage over the main track, the teaser. */
-export function busySpans(
-  edl: Edl,
-  ctx: PassContext,
-): (Span & { what: "transition" | "footage" | "teaser" })[] {
-  const fps = edl.output.fps;
-  const span = (c: Edl["video"][number]["clips"][number]) => ({ fromFrame: c.at, toFrame: clipEnd(c, fps) });
-  return [
-    ...edl.transitions.map((t) => {
-      const [a, b] = ctx.presets
-        ? transitionWindow(t, TransitionParamsSchema.parse(ctx.presets.resolve(t.preset).params))
-        : [t.atFrame - t.durationFrames, t.atFrame + t.durationFrames];
-      return { fromFrame: a, toFrame: b, what: "transition" as const };
-    }),
-    ...edl.video.slice(1).flatMap((t) => t.clips.map((c) => ({ ...span(c), what: "footage" as const }))),
-    ...(edl.video[0]?.clips ?? [])
-      .filter((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"))
-      .map((c) => ({ ...span(c), what: "teaser" as const })),
-  ];
-}
-
-/** Last word of the sentence of word `i`. */
-function sentenceEnd(words: readonly SpokenWord[], i: number, fps: number): number {
-  let k = Math.max(0, i);
-  while (k < words.length - 1) {
-    const [w, next] = [words[k] as SpokenWord, words[k + 1] as SpokenWord];
-    if (/[.!?…]["»”)]*$/.test(w.text.trim()) || next.fromFrame - w.toFrame > SENTENCE_PAUSE_S * fps) break;
-    k++;
-  }
-  return k;
-}
-function sentenceStart(words: readonly SpokenWord[], i: number, fps: number): number {
-  let k = i;
-  while (k > 0 && sentenceEnd(words, k - 1, fps) !== k - 1) k--;
-  return k;
-}
-/** Frame a graphic on the word `i` is gone by: soon after the end of its sentence. */
-export const sentenceLimit = (words: readonly SpokenWord[], i: number, fps: number): number =>
-  (words[sentenceEnd(words, i, fps)]?.toFrame ?? 0) + Math.floor(AFTER_SENTENCE_S * fps);
 
 /** Models only drawn over the shot: they point at it, or name who is in it. */
 const NEVER_FULL: ReadonlySet<string> = new Set(["annotate", "lower-third"]);
@@ -347,6 +225,10 @@ function timed(
   return { content, origin, fromFrame: from, toFrame: to, cues, note, range };
 }
 
+/** Whether a content shows a number, a name or a quote. */
+const toCheck = (c: ChoiceContent): boolean =>
+  ["ring", "chart", "number", "quote", "lower-third"].includes(c.model) || /\p{N}/u.test(shown(c).join(" "));
+
 /** What Claude asks to show and nobody says, or a form it may not use here; undefined when all is well. */
 function untrue(
   ctx: PassContext,
@@ -358,6 +240,11 @@ function untrue(
 ): string | undefined {
   if (c.model === "headline" && c.kicker && ctx.profile.format.kind === "short")
     return tr("no « kicker » in a Short", "pas de « kicker » dans un Short");
+  if (language !== undefined && readable(language).length === 0 && toCheck(c))
+    return tr(
+      `numbers, names and quotes cannot be checked in this language (« ${language} »): ask for it by hand`,
+      `chiffres, noms et citations ne peuvent pas être vérifiés dans cette langue (« ${language} ») : à demander à la main`,
+    );
   if (!range)
     return tr("nothing is said there to check it against", "rien n'est dit à cet instant pour la vérifier");
   // A name may be said once, long before the quote or the person comes on screen.
@@ -504,7 +391,6 @@ const subjectPicture = (ctx: PassContext): string | undefined =>
 
 /** Placed here, rather than drawn by hand in the EDL. */
 const OURS = /^(auto|claude|manual)-/;
-const isAuto = (g: Graphic) => g.id.startsWith("auto-");
 
 /** Graphics in time order, those of the EDL's author first and in theirs (they may overlap on purpose). */
 export const inOrder = (graphics: readonly Graphic[]): Graphic[] => [
@@ -530,6 +416,32 @@ function sayings(g: Graphic): string {
 }
 
 /**
+ * The graphics of an edit without those its choices (`ctx.motionChoices`) put there: the pass
+ * places them again, among the same others as the first time.
+ */
+export function withoutChoices(edl: Edl, ctx: PassContext, graphics: readonly Graphic[]): Graphic[] {
+  if (!ctx.motionChoices?.length) return [...graphics];
+  const { words, language } = speech(edl, ctx);
+  const asked = new Set(
+    ctx.motionChoices.flatMap((choice) => {
+      const d = timed(edl, ctx, words, choice);
+      const ways = isNo(d) ? d : drawings(edl, ctx, d, language);
+      return isNo(ways) ? [] : ways.map(sayings);
+    }),
+  );
+  return graphics.filter((g) => !asked.has(sayings(g)));
+}
+
+/** The words of the edit as said, in time order, and their language. */
+const speech = (edl: Edl, ctx: PassContext) => ({
+  words: spokenWords(
+    edl.captions.flatMap((c) => c.words).sort((a, b) => a.fromFrame - b.fromFrame),
+    ctx,
+  ),
+  language: dominantLanguage(ctx.analysis.transcripts),
+});
+
+/**
  * Adds to the graphics already there (`taken`) the animations asked for (`ctx.motionChoices`),
  * then those of the moments that suggest one, the strongest first; as strong, those that fall
  * in a stretch longer than `montage.maxVisualGapS` with nothing new to see. A choice replaces
@@ -545,11 +457,7 @@ export function choreograph(
   const diagnostics: Diagnostic[] = [];
   if (!motionOn(ctx)) return { graphics: [...taken], diagnostics };
   const fps = edl.output.fps;
-  const words = spokenWords(
-    edl.captions.flatMap((c) => c.words).sort((a, b) => a.fromFrame - b.fromFrame),
-    ctx,
-  );
-  const language = dominantLanguage(ctx.analysis.transcripts);
+  const { words, language } = speech(edl, ctx);
   const busy = busySpans(edl, ctx);
   let placed: Graphic[] = [...taken];
 
@@ -562,7 +470,11 @@ export function choreograph(
       if (wrong) return wrong;
     }
     const ways = drawings(edl, ctx, d, language);
-    if (!isNo(ways) && placed.some((g) => ways.some((w) => sayings(w) === sayings(g)))) return undefined;
+    const there = isNo(ways) ? undefined : placed.find((g) => ways.some((w) => sayings(w) === sayings(g)));
+    if (there) {
+      placed = placed.filter((g) => !isAuto(g) || !overlap(g, there));
+      return undefined;
+    }
     const under = busy.find((b) => overlap(b, d) && !(origin === "manual" && b.what === "teaser"));
     if (under)
       return {
@@ -580,19 +492,25 @@ export function choreograph(
     placed = [...rest, { ...best, id: nextId(origin, placed) }];
     return undefined;
   };
-  for (const [i, choice] of (ctx.motionChoices ?? []).entries()) {
-    const refusal = place(choice);
-    if (refusal)
-      diagnostics.push({
-        level: "warning",
-        code: "graphics.motion-refused",
-        path: `motionChoices.${i}`,
-        message: tr(
-          `animation ${i + 1} (${choice.content.model}) not placed: ${refusal}`,
-          `animation ${i + 1} (${choice.content.model}) non posée : ${refusal}`,
-        ),
-      });
+  // One refused because of a graphic that another one then replaced has its chance again.
+  const refusals = new Map((ctx.motionChoices ?? []).map((choice, i) => [i, { choice, why: "" }]));
+  for (let before = Number.POSITIVE_INFINITY; refusals.size < before; ) {
+    before = refusals.size;
+    for (const [i, r] of refusals) {
+      r.why = place(r.choice) ?? "";
+      if (!r.why) refusals.delete(i);
+    }
   }
+  for (const [i, { choice, why }] of refusals)
+    diagnostics.push({
+      level: "warning",
+      code: "graphics.motion-refused",
+      path: `motionChoices.${i}`,
+      message: tr(
+        `animation ${i + 1} (${choice.content.model}) not placed: ${why}`,
+        `animation ${i + 1} (${choice.content.model}) non posée : ${why}`,
+      ),
+    });
 
   // Stretches with nothing new to see: what they hold goes first.
   const maxGap = ctx.profile.montage.maxVisualGapS * fps;
