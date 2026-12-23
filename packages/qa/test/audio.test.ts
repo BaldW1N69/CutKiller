@@ -181,5 +181,28 @@ describe("synchro des SFX", () => {
     await writeWavF32(`${video}.sfx.wav`, { rate: RATE, channels: 2, samples: stem });
     const r = await checkSfxSync(video, edl, profile);
     expect(r.status, JSON.stringify(r.violations)).toBe("pass");
+
+    // With two clips, the earlier one is the entry's and the later one the peak's; one may be either.
+    const at = async (frames: number[]) => {
+      const out = new Float32Array(6 * RATE * 2);
+      const placed = frames.map((frame, i) => ({ ...clips[0], id: `fx${i + 1}`, at: frame - 1 }));
+      for (const c of placed)
+        out.set(
+          tick.samples.subarray(Math.round((c.in as number) * RATE) * 2),
+          Math.round((c.at / 30) * RATE) * 2,
+        );
+      await writeWavF32(`${video}.sfx.wav`, { rate: RATE, channels: 2, samples: out });
+      return checkSfxSync(video, { ...edl, audio: [{ id: "sfx1", clips: placed as never }] }, profile);
+    };
+    for (const one of [30, 90]) expect((await at([one])).status, `${one}`).toBe("pass");
+    // The entry's clip halfway to the peak, nearer to it.
+    const between = await at([75, 90]);
+    expect(between.status).toBe("fail");
+    expect(between.violations.map((v) => v.message).join()).toMatch(/fx1.*\+45\.\d/);
+    // Both on the peak: the entry has no sound of its own.
+    expect((await at([90, 90])).status).toBe("fail");
+    expect((await at([33, 90])).status).toBe("fail");
+    expect((await at([30, 93])).status).toBe("fail");
+    expect((await at([93])).status).toBe("fail");
   });
 });

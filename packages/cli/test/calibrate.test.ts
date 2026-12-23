@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { setOut, VARIANTS } from "../src/calibrate";
 
 describe("banc de calibration", () => {
-  it("vise chacune des 39 règles techniques par au moins un défaut, avec un témoin propre", () => {
+  it("vise chacune des 42 règles techniques par au moins un défaut, avec un témoin propre", () => {
     const targeted = new Set(VARIANTS.filter((v) => v.expect !== "pass").map((v) => v.rule));
     // Les règles éditoriales ont leurs propres tests (packages/qa/test/editorial.test.ts) : le banc
     // de défauts techniques n'a pas encore de défaut éditorial (MEMOIRE § 6).

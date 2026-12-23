@@ -272,6 +272,13 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
   const tol = profile.audio.sfxToleranceFrames;
   const violations: Violation[] = [];
   const errors: number[] = [];
+  /** Frame a clip's impact is heard on, on the effects stem. */
+  const hitOf = (c: (typeof clips)[number]) => {
+    const from = Math.round(framesToSeconds(c.at, fps) * rate);
+    const to = Math.min(samples.length / 2, from + Math.round((c.out - c.in) * rate));
+    return ((from + envelopePeak(samples.subarray(from * 2, to * 2), rate)) / rate) * fps;
+  };
+  const hits = new Map(clips.map((c) => [c, hitOf(c)]));
   for (const c of clips) {
     const [kind, id] = (c.syncTo as string).split(/:(.*)/s);
     let expected: number | undefined;
@@ -306,11 +313,16 @@ export async function checkSfxSync(video: string, edl: Edl, profile: StyleProfil
       });
       continue;
     }
-    const from = Math.round(framesToSeconds(c.at, fps) * rate);
-    const to = Math.min(samples.length / 2, from + Math.round((c.out - c.in) * rate));
-    const peak = from + envelopePeak(samples.subarray(from * 2, to * 2), rate);
-    const hit = (peak / rate) * fps;
-    if (strong !== undefined && Math.abs(hit - strong) < Math.abs(hit - expected)) expected = strong;
+    const hit = hits.get(c) as number;
+    if (strong !== undefined) {
+      // Of an animation's two clips the earlier one is its entry, the later one its strong
+      // moment; a single one may be either.
+      const [first, second] = clips
+        .filter((x) => x.syncTo === c.syncTo)
+        .sort((a, b) => (hits.get(a) as number) - (hits.get(b) as number));
+      const later = second ? c !== first : Math.abs(hit - strong) < Math.abs(hit - expected);
+      if (later) expected = strong;
+    }
     const err = hit - expected;
     errors.push(Math.abs(err));
     if (Math.abs(err) > tol + 1e-9)

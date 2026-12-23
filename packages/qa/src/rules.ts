@@ -28,6 +28,8 @@ export interface Rule {
   weight: number;
   phase: number;
   measuredOn: MeasuredOn;
+  /** About something most edits do not have: left out of the totals when not evaluated. */
+  optional?: boolean;
 }
 
 export const RULES: readonly Rule[] = [
@@ -124,8 +126,8 @@ export const RULES: readonly Rule[] = [
   {
     id: "motion.durations",
     category: "motion",
-    titleFr: "Micro-animations 150–300 ms, transitions 200–500 ms",
-    titleEn: "Micro-animations 150–300 ms, transitions 200–500 ms",
+    titleFr: "Micro-animations 150–300 ms, transitions 200–500 ms (flash négatif ≤ 200 ms)",
+    titleEn: "Micro-animations 150–300 ms, transitions 200–500 ms (negative flash ≤ 200 ms)",
     weight: 4,
     phase: 3,
     measuredOn: "presets + EDL",
@@ -156,6 +158,36 @@ export const RULES: readonly Rule[] = [
     weight: 4,
     phase: 3,
     measuredOn: "presets + EDL",
+  },
+  {
+    id: "motion.graphic-placement",
+    category: "motion",
+    titleFr: "Animations hors des visages, des sous-titres et de l'interface",
+    titleEn: "Animations clear of faces, captions and interface",
+    weight: 2,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "motion.graphic-reading",
+    category: "motion",
+    titleFr: "Animations lisibles : 3 mots/s au plus, 1,2 s au moins",
+    titleEn: "Animations readable: 3 words/s at most, 1.2 s at least",
+    weight: 2,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "motion.graphic-rhythm",
+    category: "motion",
+    titleFr: "Animations au rythme du profil, jamais deux fois le même modèle",
+    titleEn: "Animations at the profile's rhythm, never the same model twice",
+    weight: 1,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
   },
   {
     id: "captions.sync",
@@ -427,6 +459,16 @@ export const RULES: readonly Rule[] = [
     phase: 10,
     measuredOn: "EDL",
   },
+  {
+    id: "editorial.motion-truth",
+    category: "editorial",
+    titleFr: "Aucun nombre, nom ou citation affiché qui n'a pas été dit",
+    titleEn: "No number, name or quote on screen that was not said",
+    weight: 3,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
 ];
 
 /** Rule title in the current locale. */
@@ -480,8 +522,8 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       );
     case "motion.durations":
       return tr(
-        `micro ${range(p.motion.microDurationMs, " ms")}; transitions ${range(p.motion.transitionDurationMs, " ms")}; dissolves ${range(p.motion.dissolveDurationMs, " ms")}`,
-        `micro ${range(p.motion.microDurationMs, " ms")} ; transitions ${range(p.motion.transitionDurationMs, " ms")} ; fondus ${range(p.motion.dissolveDurationMs, " ms")}`,
+        `micro ${range(p.motion.microDurationMs, " ms")}; transitions ${range(p.motion.transitionDurationMs, " ms")}; negative flash ≤ ${p.motion.transitionDurationMs[0]} ms; dissolves ${range(p.motion.dissolveDurationMs, " ms")}`,
+        `micro ${range(p.motion.microDurationMs, " ms")} ; transitions ${range(p.motion.transitionDurationMs, " ms")} ; flash négatif ≤ ${p.motion.transitionDurationMs[0]} ms ; fondus ${range(p.motion.dissolveDurationMs, " ms")}`,
       );
     case "motion.blur":
       return tr(
@@ -611,6 +653,25 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return tr("opening line ≥ 7/10", "première phrase ≥ 7/10");
     case "editorial.meta-talk":
       return tr("none", "aucun");
+    case "editorial.motion-truth":
+      return tr(
+        "shown = said (added by hand: reported only)",
+        "affiché = dit (ajout manuel : signalé seulement)",
+      );
+    case "motion.graphic-placement":
+      return tr(
+        "inside the frame and safe zones, off faces and visible captions",
+        "dans l'image et les zones sûres, hors des visages et des sous-titres visibles",
+      );
+    case "motion.graphic-reading":
+      return tr("≤ 3 words/s, ≥ 1.2 s on screen", "≤ 3 mots/s, ≥ 1,2 s à l'écran");
+    case "motion.graphic-rhythm": {
+      const { maxPerMin, minSpacingS } = p.graphics.motion;
+      return tr(
+        `≤ ${maxPerMin} a minute, ${minSpacingS} s apart, never the same model twice in a row`,
+        `≤ ${maxPerMin} par minute, ${minSpacingS} s d'écart, jamais deux fois de suite le même modèle`,
+      );
+    }
     default:
       return "";
   }

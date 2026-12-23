@@ -306,7 +306,9 @@ describe("transition négatif (flash-invert)", () => {
   let plainOut: string;
   let out: string;
 
-  async function renderCuts(transitions: EdlInput["transitions"]) {
+  let naked: Buffer;
+
+  async function renderCuts(transitions: EdlInput["transitions"], overlays = true) {
     const fx = await generateFixtures();
     const clip = (id: string, source: string, at: number, frames: number) => ({
       id,
@@ -339,25 +341,29 @@ describe("transition négatif (flash-invert)", () => {
       ],
       transitions,
       // A title over the first cut, a caption over the last one.
-      graphics: [
-        {
-          id: "g1",
-          type: "title",
-          style: "over",
-          fromFrame: 8,
-          toFrame: 30,
-          lines: [{ accent: true, words: [{ text: "NEGATIF", fromFrame: 8 }] }],
-        },
-      ],
-      captions: [
-        {
-          id: "k1",
-          style: "karaoke-pop@1",
-          fromFrame: 32,
-          toFrame: 56,
-          words: [{ text: "NEGATIF", fromFrame: 32, toFrame: 56 }],
-        },
-      ],
+      graphics: !overlays
+        ? []
+        : [
+            {
+              id: "g1",
+              type: "title",
+              style: "over",
+              fromFrame: 8,
+              toFrame: 30,
+              lines: [{ accent: true, words: [{ text: "NEGATIF", fromFrame: 8 }] }],
+            },
+          ],
+      captions: !overlays
+        ? []
+        : [
+            {
+              id: "k1",
+              style: "karaoke-pop@1",
+              fromFrame: 32,
+              toFrame: 56,
+              words: [{ text: "NEGATIF", fromFrame: 32, toFrame: 56 }],
+            },
+          ],
     });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
     const path = join(await mkdtemp(join(tmpdir(), "ck-invert-")), "i.mp4");
@@ -380,6 +386,7 @@ describe("transition négatif (flash-invert)", () => {
     );
     flashed = made.pixels;
     out = made.path;
+    naked = (await renderCuts([], false)).pixels;
   });
 
   const gray = (p: Buffer, i: number) =>
@@ -404,6 +411,17 @@ describe("transition négatif (flash-invert)", () => {
       }
       expect(off / (W * H), `image ${f}`).toBeLessThan(0.01);
       if (hit.has(f)) expect(coloured / (W * H), `image ${f} grise`).toBeLessThan(0.001);
+    }
+  });
+
+  it("le titre et le sous-titre sont bien dessinés sur les images inversées", () => {
+    const size = W * H * 3;
+    // The title is on around the first cut, the caption around the last one.
+    for (const f of [23, 24, 39, 40]) {
+      let drawn = 0;
+      for (let i = f * size; i < (f + 1) * size; i += 3)
+        if (Math.abs(gray(flashed, i) - (255 - gray(naked, i))) > 40) drawn++;
+      expect(drawn / (W * H), `image ${f}`).toBeGreaterThan(0.005);
     }
   });
 

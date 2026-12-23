@@ -110,8 +110,9 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
     const end = Math.round(Number(m[2]) * fps);
     for (let f = start; f < Math.max(end, start + 1); f++) blackFrames.push(f);
   }
-  // A dip to black is black by construction around its cut.
-  const dips = ctx.edl && ctx.registry ? dipWindows(ctx.edl, ctx.registry) : [];
+  // A dip to black is black by construction around its cut; a negative flash too, on a
+  // shot that is almost white.
+  const dips = ctx.edl && ctx.registry ? darkWindows(ctx.edl, ctx.registry) : [];
   const unplanned = blackFrames.filter((f) => !dips.some(([a, b]) => f >= a && f < b));
   const unexpected = ctx.edl ? await filterUnexplained(ctx, unplanned, (d) => d.black) : unplanned;
   const total =
@@ -128,10 +129,12 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
   );
 }
 
-/** Timeline windows [start, end) of the dip-to-black transitions. */
-function dipWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
+/** Timeline windows [start, end) of the dip-to-black and negative flash transitions. */
+function darkWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
   return resolveTransitions(edl, registry).flatMap((t) =>
-    t.params.type === "dissolve" && t.params.via === "black" ? [t.window] : [],
+    t.params.type === "invert" || (t.params.type === "dissolve" && t.params.via === "black")
+      ? [t.window]
+      : [],
   );
 }
 
