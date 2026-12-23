@@ -87,7 +87,8 @@ visible par changement de partie. Jamais deux fois la même mosaïque de suite ;
 Une option « variante » donne un autre montage avec les mêmes fichiers.
 
 ### 4. Sons et couleurs
-- Bruitages légers sur les recouvrements et le dernier plan avant un temps fort, alternés, sous la musique. Aucun sur les cases ni en rafale.
+- Aucun bruitage : « juste quand tu fais des edits musique pas besoin de vfx, c'est la musique qui fait tout » (utilisateur, 2026-12-23 ; les souffles
+  de la première version sont retirés).
 - Mise au même niveau des plans, puis l'ambiance de couleur du profil, comme aujourd'hui.
 
 ### 5. Contrôles qualité (nouveaux ou étendus)

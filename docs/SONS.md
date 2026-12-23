@@ -1,5 +1,7 @@
 # Bruitages
 
+**Montage en musique : aucun bruitage**, la musique fait tout (demande de l'utilisateur, 2026-12-23). La suite concerne les vidéos parlées.
+
 **Dosage** : les moments forts seulement. `maxPerMin` et `minSpacingS` (dans `audio.sfx` du profil) limitent les bruitages à 5 ou 6
 pour 40 s en Short : d'abord ce qui se lit (titres, animations, chiffres), l'accroche et la fin, puis les mouvements d'image.
 Le même son ne passe jamais deux fois de suite si sa famille en a un autre.

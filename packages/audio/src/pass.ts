@@ -1,6 +1,5 @@
 import { timelineWords } from "@cutkiller/captions";
 import {
-  clipEnd,
   counterLandS,
   type Diagnostic,
   type Duck,
@@ -13,7 +12,6 @@ import {
   peakFrame,
   soundFamily,
   tr,
-  type VideoClip,
 } from "@cutkiller/core";
 import { TransitionParamsSchema } from "@cutkiller/motion";
 import { SfxParamsSchema, sfxTiming } from "./sfx";
@@ -68,37 +66,6 @@ function sfxClip(
 
 /** Dialogue loudness the profiles' effect gains are written for. */
 const SFX_VOICE_LUFS = -20;
-
-/** Song-led edits: soft air under the music, never on a mosaic's cells nor in a burst. */
-const MONTAGE_AIRS = ["air-short@1", "air-reverse@1", "air-quick@1"];
-/**
- * A breath at the usual level is as loud as a song at this one (dB); it follows the song from there,
- * within limits: a fixed level was lost under a guitar and stood out of the strings.
- */
-const MONTAGE_AIR = { songDb: -20.5, min: -8, max: 5 };
-
-/** What slides over the picture, and the hit of the song: one breath each, landing on the beat. */
-function montageEvents(edl: Edl, refs: readonly string[]): SoundEvent[] {
-  const main = edl.video[0]?.clips ?? [];
-  const landings = new Set(
-    edl.video.find((t) => t.id === "cover")?.clips.map((c) => clipEnd(c, edl.output.fps)),
-  );
-  const bursts = (c: VideoClip | undefined) => c?.why?.kind === "montage-burst";
-  return main
-    .filter((c, i) => landings.has(c.at) || (bursts(c) && !bursts(main[i - 1])))
-    .map((c, i) => ({ ref: refs[i % refs.length] as string, frame: c.at, syncTo: `cut:${c.id}` }));
-}
-
-/** What a breath gains or loses to stay under the song without being lost in it. */
-function airGain(edl: Edl, ctx: PassContext, frame: number): number {
-  const song = edl.audio.find((t) => t.id === "music")?.clips[0];
-  const at = (song?.in ?? 0) + frame / edl.output.fps - 0.2;
-  const parts = song?.source ? ctx.analysis.beats?.[song.source]?.sections : undefined;
-  const loud = parts?.find((p) => at >= p.start && at < p.end)?.loudnessDb;
-  if (loud === undefined) return -6;
-  const gain = loud + (song?.gainDb ?? 0) - MONTAGE_AIR.songDb;
-  return Math.round(Math.min(MONTAGE_AIR.max, Math.max(MONTAGE_AIR.min, gain)));
-}
 
 interface SoundEvent {
   ref: string;
@@ -274,9 +241,10 @@ export const audioPass: Pass = {
         if (section)
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
-    if (montage) events = montageEvents(edl, sweeps.length > 0 ? sweeps : MONTAGE_AIRS);
+    // In an edit cut on music, the song does it all: no sound is added to it.
+    if (montage) events = [];
     events.sort((x, y) => x.frame - y.frame);
-    if (!montage && a.sfx.maxPerMin !== undefined)
+    if (a.sfx.maxPerMin !== undefined)
       events = strongMoments(events, {
         most: Math.max(1, Math.round((a.sfx.maxPerMin * total) / fps / 60)),
         apart: a.sfx.minSpacingS * fps,
@@ -318,7 +286,7 @@ export const audioPass: Pass = {
         e.syncTo,
         fps,
         total,
-        a.sfx.gainDb + (montage ? airGain(edl, ctx, e.frame) : 0),
+        a.sfx.gainDb,
       );
       if (!clip) continue;
       const end = clip.at + Math.round((clip.out - clip.in) * fps);

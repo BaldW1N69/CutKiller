@@ -37,7 +37,6 @@ import {
 } from "@cutkiller/montage";
 import { PresetRegistry, withFontLook } from "@cutkiller/style";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
-import { userSounds, withUserSounds } from "./sounds";
 
 /** Highest variant: each is searched among those before it. */
 const VARIANTS = 20;
@@ -210,7 +209,7 @@ async function assemble(
   if (errors.length > 0) throw new Error(errors.map((d) => d.message).join("\n"));
   const ctx = {
     analysis,
-    profile: withUserSounds(dressed(profile), await userSounds(), basename(edlPath)),
+    profile: dressed(profile),
     presets: await PresetRegistry.load(),
   };
   const built = buildMontage({ board, sheet, ctx, edlDir: dirname(resolve(edlPath)), keepSound });

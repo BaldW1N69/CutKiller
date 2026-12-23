@@ -75,7 +75,7 @@ cutkiller montage beach.mp4 city.mp4 photo.jpg … --music song.mp3 --title "Lis
 
 No speech needed: CutKiller finds the beats and the parts of the song, keeps the best moments of the shots (nothing blurred, dark or shaky, never the same instant twice) and follows the song: held shots when it is calm, mosaics that fill beat by beat as it builds, a burst when it hits. Ten shots or more give the best result.
 
-The pace comes from the song too: its drums, its bass, how many notes are played and how fast the beat is. Strings or a slow piano give long shots that melt into each other, one mosaic at most and no burst; an acoustic guitar, a cell or a shot on each beat; drums and bass, cells on the half beat and bursts. CutKiller measures how a song sounds, it does not recognise its genre: `--pace` corrects it.
+The pace comes from the song too: its drums, its bass, how many notes are played and how fast the beat is. Strings or a slow piano give long shots that melt into each other, one mosaic at most and no burst; an acoustic guitar, a cell or a shot on each beat; drums and bass, cells on the half beat and bursts. CutKiller measures how a song sounds, it does not recognise its genre: `--pace` corrects it. No sound effect is added: the song does it all.
 
 | Option | |
 |---|---|

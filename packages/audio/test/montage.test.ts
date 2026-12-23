@@ -3,7 +3,7 @@ import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { expect, it } from "vitest";
 import { audioPass } from "../src";
 
-it("montage musical : un souffle par recouvrement et au temps fort, rien sur les cases ni en rafale", async () => {
+it("montage musical : aucun bruitage, la musique fait tout", async () => {
   const clip = (id: string, at: number, frames: number, kind: string, more = {}) => ({
     ...{ id, source: "a", in: at / 30, out: (at + frames) / 30, at, why: { kind } },
     ...more,
@@ -30,6 +30,7 @@ it("montage musical : un souffle par recouvrement et au temps fort, rien sur les
       },
       { id: "cover", clips: [clip("in", 142, 8, "montage-ending")] },
     ],
+    transitions: [{ id: "t1", atFrame: 60, preset: "cross-dissolve@1", durationFrames: 10 }],
   });
   const profile = await loadProfile("cinematic");
   const ctx = { analysis: { sources: {} }, profile, presets: await PresetRegistry.load() };
@@ -38,38 +39,8 @@ it("montage musical : un souffle par recouvrement et au temps fort, rien sur les
     if (!parsed.ok) throw new Error(parsed.diagnostics.map((d) => d.message).join());
     return audioPass.run(parsed.edl, ctx).edl.audio.flatMap((t) => t.clips);
   };
-  const made = sounds(edlOf("music-montage"));
-  expect(made.map((c) => c.syncTo)).toEqual(["cut:b1", "cut:end"]);
-  expect(new Set(made.map((c) => c.asset)).size).toBe(2);
-  expect(made.every((c) => c.asset?.startsWith("air-") && c.gainDb === profile.audio.sfx.gainDb - 6)).toBe(
-    true,
-  );
-  expect(sounds(edlOf())).toEqual([]);
-
-  // It follows the song: soft over a soft part, louder to be heard over a loud one.
-  const song = { path: "song.mp3", durationS: 60, hasVideo: false, hasAudio: true };
-  const input = edlOf("music-montage");
-  input.sources.song = song;
-  input.audio = [{ id: "music", clips: [{ id: "song", source: "song", in: 10, out: 17, at: 0 }] }];
-  const part = (start: number, end: number, loudnessDb: number) => ({
-    start,
-    end,
-    level: "medium",
-    trend: "flat",
-    loudnessDb,
-  });
-  const grid = {
-    beats: [],
-    tempoBpm: 120,
-    durationS: 60,
-    sections: [part(0, 12, -30), part(12, 60, -13.5)],
-  };
-  const loud = parseEdl(input);
-  if (!loud.ok) throw new Error(loud.diagnostics.map((d) => d.message).join());
-  const heard = audioPass.run(loud.edl, {
-    ...ctx,
-    analysis: { sources: {}, beats: { song: grid } } as never,
-  });
-  const gains = heard.edl.audio.flatMap((t) => t.clips.filter((c) => c.asset).map((c) => c.gainDb));
-  expect(gains).toEqual([-8, 5].map((g) => profile.audio.sfx.gainDb + g));
+  // The same edit has a sound on its dissolve when it is not cut on music.
+  profile.audio.sfx = { ...profile.audio.sfx, transitions: { dissolve: "air-short@1" } };
+  expect(sounds(edlOf())).toHaveLength(1);
+  expect(sounds(edlOf("music-montage"))).toEqual([]);
 });
