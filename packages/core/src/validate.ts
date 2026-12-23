@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { isLinearEase } from "./ease";
 import { type Edl, EdlSchema, LIMITS, SPATIAL_PROPERTIES } from "./edl";
+import { clipRect } from "./framing";
 import { tr } from "./i18n";
 import { cueCount } from "./motion-graphic";
 import { clipEnd, clipFrames, mainAudioSpans, sortedClips } from "./timeline";
@@ -89,6 +90,31 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       if (clip.out <= clip.in) err("clip.empty", tr("out must be > in", "out doit être > in"), path);
       else if (clipFrames(clip, fps) < 1) err("clip.empty", "clip plus court qu'une frame", path);
       checkSourceRange(clip.source, clip.in, clip.out, path);
+      if (clip.box) {
+        const { x, y, w, h } = clip.box;
+        const rect = clipRect(edl, clip);
+        if (x + w > 1 + 1e-9 || y + h > 1 + 1e-9)
+          err(
+            "clip.box",
+            tr(`clip « ${clip.id} »: box outside the frame`, `plan « ${clip.id} » : case hors de l'image`),
+            path,
+          );
+        else if (rect.w < 2 || rect.h < 2)
+          err(
+            "clip.box",
+            tr(`clip « ${clip.id} »: box of no pixel`, `plan « ${clip.id} » : case sans aucun pixel`),
+            path,
+          );
+      }
+      if (clip.freeze && clip.audioSplitFrames !== 0)
+        err(
+          "clip.freeze",
+          tr(
+            `clip « ${clip.id} »: a frozen clip takes no J/L cut`,
+            `plan « ${clip.id} » : un plan figé n'admet pas de J/L cut`,
+          ),
+          path,
+        );
       const prev = clips[i - 1];
       if (prev && clipEnd(prev, fps) > clip.at)
         err(
@@ -212,6 +238,16 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       );
       continue;
     }
+    const boxed = prev.box ? prev : next.box ? next : undefined;
+    if (boxed)
+      err(
+        "transition.box",
+        tr(
+          `transition « ${t.id} »: clip « ${boxed.id} » fills a box, cut it without a transition`,
+          `transition « ${t.id} » : le plan « ${boxed.id} » est dans une case, à couper sans transition`,
+        ),
+        path,
+      );
     const half = Math.ceil(t.durationFrames / 2);
     if (half > clipFrames(prev, fps) || half > clipFrames(next, fps))
       err(

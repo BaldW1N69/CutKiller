@@ -6,6 +6,7 @@ import {
   clipEnd,
   clipFrames,
   clipFraming,
+  clipRect,
   clipUpscale,
   type Edl,
   edlDurationFrames,
@@ -55,14 +56,19 @@ export function decoderChain(
   /** Extra frames decoded before the in point and after the out point (dissolve handles). */
   pad: { head: number; tail: number } = { head: 0, tail: 0 },
 ): { input: string[]; vf: string; duration: number; width: number; height: number } {
-  const { width: outW, height: outH, fps } = edl.output;
-  // Decoded k× larger than the output when the clip zooms in later, so the punch-in stays sharp.
-  let W = Math.round((outW * k) / 2) * 2;
-  let H = Math.round((outH * k) / 2) * 2;
+  const { fps } = edl.output;
+  // A clip in a box is decoded at the size and in the shape of its rectangle.
+  const { w: outW, h: outH } = clipRect(edl, clip);
+  // Decoded k× larger than shown when the clip zooms in later, so the punch-in stays sharp
+  // (rounded up in a box: its picture must reach the edges).
+  const even = clip.box ? Math.ceil : Math.round;
+  let W = even((outW * k) / 2) * 2;
+  let H = even((outH * k) / 2) * 2;
   const source = edl.sources[clip.source];
   if (!source) throw new Error(`source inconnue ${clip.source}`);
   const path = confinePath(resolve(baseDir, source.path));
-  const frames = clipFrames(clip, fps) + pad.head + pad.tail;
+  // A frozen clip needs the picture of its in point only.
+  const frames = pad.head + (clip.freeze ? 1 : clipFrames(clip, fps) + pad.tail);
   const start = Math.max(0, clip.in - pad.head / fps);
   // Crop before scaling: resampling only the kept area is several times cheaper.
   const { scale, x, y } = clip.transform;
@@ -421,13 +427,22 @@ export async function renderVideo(
       const d = decoders.get(layer.clip.id);
       if (!d) continue;
       const s = layer.state(t);
+      const r = clipRect(edl, layer.clip);
       target.setTransform(1, 0, 0, 1, 0, 0);
+      if (layer.clip.box) {
+        // The window stays put: what zooms or moves inside is cut at its edges.
+        target.save();
+        target.beginPath();
+        target.rect(r.x, r.y, r.w, r.h);
+        target.clip();
+      }
       target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
-      target.translate(W / 2 + s.x * W, H / 2 + s.y * H);
+      target.translate(r.x + r.w / 2 + s.x * W, r.y + r.h / 2 + s.y * H);
       if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
       const scale = s.scale / d.k;
       target.scale(scale, scale);
       target.drawImage(d.canvas, -d.width / 2, -d.height / 2);
+      if (layer.clip.box) target.restore();
     }
     target.setTransform(1, 0, 0, 1, 0, 0);
     target.globalAlpha = 1;

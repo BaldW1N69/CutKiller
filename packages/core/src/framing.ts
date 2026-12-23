@@ -20,11 +20,27 @@ export interface Framing {
   shiftAt(frame: number): [number, number];
 }
 
+/**
+ * The rectangle a clip fills, in pixels: its `box`, else the whole frame. Both edges of a
+ * box go through the same rounding to an even pixel, so neighbouring boxes share their
+ * edge: never an empty nor a doubled column or row.
+ */
+export function clipRect(edl: Edl, clip: VideoClip): { x: number; y: number; w: number; h: number } {
+  const { width: W, height: H } = edl.output;
+  const box = clip.box;
+  if (!box) return { x: 0, y: 0, w: W, h: H };
+  // The epsilon makes 1/8 + 1/8 and 2/8 round alike.
+  const edge = (f: number, size: number) => Math.min(size, 2 * Math.round((f * size) / 2 + 1e-6));
+  const [x, y] = [edge(box.x, W), edge(box.y, H)];
+  return { x, y, w: edge(box.x + box.w, W) - x, h: edge(box.y + box.h, H) - y };
+}
+
 export function clipFraming(edl: Edl, clip: VideoClip): Framing | undefined {
   const reframe = clip.reframe;
   const source = edl.sources[clip.source];
   if (!reframe || !source?.width || !source.height) return undefined;
-  const { width: W, height: H, fps } = edl.output;
+  const { fps } = edl.output;
+  const { w: W, h: H } = clipRect(edl, clip);
   const sw = source.width;
   const sh = source.height;
   const s = clip.transform.scale;
@@ -77,7 +93,7 @@ export function clipFraming(edl: Edl, clip: VideoClip): Framing | undefined {
 export function clipUpscale(edl: Edl, clip: VideoClip, maxScale = 1): number | undefined {
   const source = edl.sources[clip.source];
   if (!source?.width || !source.height) return undefined;
-  const { width: W, height: H } = edl.output;
+  const { w: W, h: H } = clipRect(edl, clip);
   const framing = clipFraming(edl, clip);
   if (framing) return framing.outPerSrc * maxScale;
   const fit = clip.fit === "contain" ? Math.min : Math.max;

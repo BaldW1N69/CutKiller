@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EaseSchema } from "./ease";
 import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
 
-export const EDL_VERSION = "1.6.0";
+export const EDL_VERSION = "1.7.0";
 
 const Id = z.string().regex(/^[A-Za-z0-9_.-]+$/, "identifiant alphanumérique");
 const Seconds = z.number().nonnegative();
@@ -63,6 +63,10 @@ export const VideoClipSchema = z.object({
       y: z.number().min(-0.5).max(0.5).default(0),
     })
     .default({ scale: 1, x: 0, y: 0 }),
+  /** Rectangle of the frame the picture fills (fractions); absent: the whole frame. */
+  box: BoxSchema.optional(),
+  /** Shows the picture of `in` for the whole duration of the clip (its sound plays on). */
+  freeze: z.boolean().optional(),
   gainDb: z.number().default(0),
   /**
    * Moving framing (9:16 from 16:9, or the reverse): the crop's centre along
@@ -523,6 +527,8 @@ export const EdlSchema = z.object({
       title: z.string().optional(),
       generator: z.string().optional(),
       profile: z.string().optional(),
+      /** An edit cut on a song, without speech. */
+      kind: z.enum(["music-montage"]).optional(),
     })
     .default({}),
   output: OutputSchema,

@@ -5,6 +5,7 @@ import {
   animStateAt,
   clipEnd,
   clipFraming,
+  clipRect,
   displacement,
   type Edl,
   easeProgress,
@@ -135,7 +136,8 @@ export class MotionTimeline {
     return {
       clip,
       track,
-      image,
+      // A frozen clip holds the picture of its in point.
+      image: clip.freeze ? "first" : image,
       ...(side ? { side } : {}),
       state: (t) => {
         const s = animStateAt(this.index, clip.id, t, this.fps);
@@ -242,8 +244,15 @@ export class MotionTimeline {
   velocityAt(f: number): number {
     const { width: W, height: H } = this.edl.output;
     let v = 0;
-    for (const layer of this.layersAt(f))
-      v = Math.max(v, displacement(W, H, layer.state(f - 0.5), layer.state(f + 0.5)));
+    for (const layer of this.layersAt(f)) {
+      // A layer is as large as its rectangle; its moves stay fractions of the whole frame.
+      const { w, h } = clipRect(this.edl, layer.clip);
+      const state = (t: number) => {
+        const s = layer.state(t);
+        return { ...s, x: (s.x * W) / w, y: (s.y * H) / h };
+      };
+      v = Math.max(v, displacement(w, h, state(f - 0.5), state(f + 0.5)));
+    }
     return v;
   }
 

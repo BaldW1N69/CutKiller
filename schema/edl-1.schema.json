@@ -21,6 +21,12 @@
         },
         "profile": {
           "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "music-montage"
+          ]
         }
       }
     },
@@ -463,6 +469,40 @@
                       "maximum": 0.5
                     }
                   }
+                },
+                "box": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "w": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    },
+                    "h": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ]
+                },
+                "freeze": {
+                  "type": "boolean"
                 },
                 "gainDb": {
                   "default": 0,

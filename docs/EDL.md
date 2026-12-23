@@ -30,6 +30,12 @@ Un J/L cut exige un clip précédent contigu. Les sources doivent aussi contenir
 
 `transform: { scale, x, y }` sur un clip : `scale` > 1 resserre le cadre (punch-in / zoom-cut), `x` et `y` décalent le centre du cadrage d'une fraction de l'image (-0,5 à 0,5). Le recadrage est appliqué **au décodage** (crop dans la source puis mise à l'échelle), donc un punch-in à 110 % garde la pleine résolution de la source au lieu d'agrandir une image déjà réduite.
 
+## Cases et plans figés (EDL 1.7)
+
+- `box: { x, y, w, h }` sur un clip : le rectangle qu'il remplit, en fractions de l'image (absent : plein cadre). Les mosaïques empilent une piste vidéo par case. Les bords sont arrondis au pixel pair par la même fonction (`clipRect`) pour deux cases voisines : ni colonne ni ligne vide ou en double. `fit`, `transform`, `reframe` et le suréchantillonnage s'appliquent au rectangle, à **sa** forme, et la source est décodée à sa taille. Les images-clés `x`/`y` déplacent toujours en fraction de l'image entière ; `scale` agrandit dans la case, coupé à ses bords. Pas de transition sur la coupe d'un plan en case.
+- `freeze: true` : l'image de `in` reste à l'écran pendant toute la durée du plan (`out - in`), le son continue. Incompatible avec `audioSplitFrames`.
+- `meta.kind: "music-montage"` : montage coupé sur un morceau, sans parole.
+
 ## Recadrage dynamique (9:16)
 
 `reframe: { axis, keys: [{ frame, value, ease? }], why? }` sur un clip de la piste principale dont la source n'a pas le format de sortie (16:9 → 9:16 : `axis: "x"` ; 9:16 → 16:9 : `axis: "y"`).
@@ -222,6 +228,8 @@ Chaque clip porte un champ `why: { kind, note?, wordIds? }` qui explique pourquo
 | `clip.empty` | `out ≤ in` ou clip plus court qu'une frame |
 | `track.overlap` / `track.gap` | Chevauchement sur une piste / trou sur la piste principale |
 | `split.orphan` / `split.range` | J/L cut sans clip précédent contigu / plus long que le clip |
+| `clip.box` / `clip.freeze` | Case hors de l'image ou sans pixel / plan figé avec un J/L cut |
+| `transition.box` | Transition sur la coupe d'un plan en case |
 | `keyframes.target` / `keyframes.order` | Cible inconnue / frames non croissantes |
 | `motion.linear` | Interpolation linéaire sur une propriété spatiale ou un recadrage |
 | `reframe.range` | Clé de recadrage hors du clip ou position hors de la source (0–1) |

@@ -6,6 +6,7 @@ import {
   type Analysis,
   type Box,
   clipEnd,
+  clipRect,
   type Edl,
   type Face,
   type Margins,
@@ -44,21 +45,22 @@ function projection(
   f: number,
 ): (x: number, y: number) => [number, number] {
   const { width: W, height: H } = edl.output;
+  const rect = clipRect(edl, clip);
   const source = edl.sources[clip.source];
   const [iw, ih] = source?.width && source.height ? [source.width, source.height] : [seen.width, seen.height];
   // What the decoder keeps of the source, and the size it is drawn at.
   let kept = { x: 0, y: 0, w: iw, h: ih };
-  let drawn: [number, number] = [W, H];
+  let drawn: [number, number] = [rect.w, rect.h];
   const framing = timeline.framing(clip);
   if (framing) {
     kept = framing.band;
     drawn = [kept.w * framing.outPerSrc, kept.h * framing.outPerSrc];
   } else if (clip.fit === "contain") {
-    const k = Math.min(W / iw, H / ih);
+    const k = Math.min(rect.w / iw, rect.h / ih);
     drawn = [iw * k, ih * k];
   } else {
     const { scale, x, y } = clip.transform;
-    const [cw, ch] = [Math.min(iw, (ih * W) / H), Math.min(ih, (iw * H) / W)];
+    const [cw, ch] = [Math.min(iw, (ih * rect.w) / rect.h), Math.min(ih, (iw * rect.h) / rect.w)];
     const [w, h] = [cw / scale, ch / scale];
     const at = (middle: number, size: number, full: number) =>
       Math.min(Math.max(middle - size / 2, 0), full - size);
@@ -66,11 +68,11 @@ function projection(
   }
   const state = timeline
     .layersAt(f)
-    .find((l) => l.track === 0 && l.clip.id === clip.id)
+    .find((l) => l.clip.id === clip.id)
     ?.state(f) ?? { x: 0, y: 0, scale: 1 };
   return (x, y) => [
-    0.5 + state.x + (state.scale * drawn[0] * ((x * iw - kept.x) / kept.w - 0.5)) / W,
-    0.5 + state.y + (state.scale * drawn[1] * ((y * ih - kept.y) / kept.h - 0.5)) / H,
+    (rect.x + rect.w / 2) / W + state.x + (state.scale * drawn[0] * ((x * iw - kept.x) / kept.w - 0.5)) / W,
+    (rect.y + rect.h / 2) / H + state.y + (state.scale * drawn[1] * ((y * ih - kept.y) / kept.h - 0.5)) / H,
   ];
 }
 
@@ -83,15 +85,25 @@ export function faceBoxes(edl: Edl, analysis: Analysis, from: number, to: number
   const { fps } = edl.output;
   const timeline = timelineOf(edl);
   const out: Box[] = [];
-  for (const clip of sortedClips(edl.video[0]?.clips ?? [])) {
+  // The main track, and the cells the other tracks fill.
+  const clips = edl.video.flatMap((track, i) =>
+    sortedClips(track.clips).filter((c) => i === 0 || c.box !== undefined),
+  );
+  for (const clip of clips) {
     const [first, last] = [Math.max(from, clip.at), Math.min(to, clipEnd(clip, fps)) - 1];
     if (first > last) continue;
     const seen = analysis.subjects?.[clip.source];
     if (!seen) return undefined;
     const step = fps / seen.sampleFps;
-    const samples = seen.samples
-      .map((s) => ({ faces: s.faces, f: clip.at + (s.t - clip.in) * fps }))
-      .filter((s) => s.f > first - step && s.f < last + step);
+    const placed = seen.samples.map((s) => ({ faces: s.faces, f: clip.at + (s.t - clip.in) * fps }));
+    let samples = placed.filter((s) => s.f > first - step && s.f < last + step);
+    if (clip.freeze) {
+      // One picture, that of the in point, all along: its faces at every step of the window.
+      const held = placed.find((s) => Math.abs(s.f - clip.at) <= step);
+      const times = [last];
+      for (let f = first; f < last; f += step) times.push(f);
+      samples = held ? times.map((f) => ({ faces: held.faces, f })) : [];
+    }
     if (samples.length === 0) return undefined;
     for (const { faces, f } of samples) {
       if (faces.length === 0) continue;
@@ -101,7 +113,7 @@ export function faceBoxes(edl: Edl, analysis: Analysis, from: number, to: number
       )) {
         const place = projection(edl, timeline, clip, seen, at);
         for (const face of faces) {
-          const box = onFrame(place, face);
+          const box = onFrame(place, face, clip.box ? clipRect(edl, clip) : undefined, edl.output);
           if (box) out.push(box);
         }
       }
@@ -110,9 +122,19 @@ export function faceBoxes(edl: Edl, analysis: Analysis, from: number, to: number
   return out;
 }
 
-function onFrame(place: (x: number, y: number) => [number, number], face: Face): Box | undefined {
-  const [x0, y0] = place(face.x, face.y).map((v) => Math.max(0, v)) as [number, number];
-  const [x1, y1] = place(face.x + face.w, face.y + face.h).map((v) => Math.min(1, v)) as [number, number];
+/** A face as it shows: what is out of the frame, or of its cell, is cut off. */
+function onFrame(
+  place: (x: number, y: number) => [number, number],
+  face: Face,
+  cell: { x: number; y: number; w: number; h: number } | undefined,
+  { width: W, height: H }: { width: number; height: number },
+): Box | undefined {
+  const [left, top] = cell ? [cell.x / W, cell.y / H] : [0, 0];
+  const [right, bottom] = cell ? [(cell.x + cell.w) / W, (cell.y + cell.h) / H] : [1, 1];
+  const [ax, ay] = place(face.x, face.y);
+  const [bx, by] = place(face.x + face.w, face.y + face.h);
+  const [x0, y0] = [Math.max(left, ax), Math.max(top, ay)];
+  const [x1, y1] = [Math.min(right, bx), Math.min(bottom, by)];
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
 }
 

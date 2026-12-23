@@ -51,6 +51,24 @@ describe("faces on the frame", () => {
     near(at({ clips: [{ ...clip, reframe }] }, [1920, 1080]), 0, 0.4, 0.5, 0.2);
   });
 
+  it("sees the faces of cells, in their rectangle, and the frozen picture of a freeze", () => {
+    const { edl, ctx } = set(short, { face: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } });
+    const clip = edl.video[0]?.clips[0];
+    if (!clip) throw new Error("no clip");
+    clip.box = { x: 0, y: 0, w: 1, h: 0.5 };
+    edl.video.push({ id: "b", clips: [{ ...clip, id: "c2", box: { x: 0, y: 0.5, w: 1, h: 0.5 } }] });
+    const boxes = faceBoxes(edl, ctx.analysis, 30, 60) ?? [];
+    // Cover crop of the upper half: the face, twice as high in it, keeps its size on the frame.
+    const ys = [...new Set(boxes.map((b) => `${b.y.toFixed(3)} ${b.h.toFixed(3)} ${b.w.toFixed(3)}`))];
+    expect(ys.sort()).toEqual(["0.150 0.200 0.200", "0.650 0.200 0.200"]);
+    const frozen = { ...clip, box: undefined, freeze: true };
+    edl.video.splice(0, 2, { id: "main", clips: [frozen] });
+    const seen = ctx.analysis.subjects?.s;
+    if (!seen) throw new Error("no subjects");
+    for (const sample of seen.samples) if (sample.t > 0.5) sample.faces = [];
+    expect(faceBoxes(edl, ctx.analysis, 150, 180)?.[0]?.x).toBeCloseTo(0.4, 2);
+  });
+
   it("knows the shots of the window, and says when it does not know", () => {
     const clips = [
       { id: "c1", source: "s", in: 0, out: 2, at: 0 },
