@@ -42,7 +42,7 @@ const ANALYZER_VERSION = {
   beats: "4",
   prosody: "1",
   subjects: "3",
-  shots: "1",
+  shots: "2",
 } as const;
 
 /**

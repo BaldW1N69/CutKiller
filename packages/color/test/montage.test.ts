@@ -18,15 +18,19 @@ it("montage musical : un seul réglage par fichier, sur toutes les pistes, à mi
   };
   const parsed = parseEdl(input);
   if (!parsed.ok) throw new Error(parsed.diagnostics.map((d) => d.message).join());
-  const quality = (luma: number) => ({
+  const quality = (luma: number, rgb: [number, number, number]) => ({
     fps: 6,
     cuts: [],
-    samples: [1, 1.5, 2].map((t) => ({ t, sharp: 1, luma, motion: 0, shake: 0, focus: [0.5, 0.5] })),
+    samples: [1, 1.5, 2].map((t) => ({ t, sharp: 1, luma, rgb, motion: 0, shake: 0, focus: [0.5, 0.5] })),
   });
   const { edl } = colorPass.run(parsed.edl, {
     analysis: {
       sources: {},
-      shots: { dark: quality(0.2), mid: quality(0.4), light: quality(0.45) },
+      shots: {
+        dark: quality(0.2, [0.6, 0.35, 0.15]),
+        mid: quality(0.4, [0.4, 0.4, 0.4]),
+        light: quality(0.45, [0.2, 0.4, 0.6]),
+      },
     } as unknown as Analysis,
     profile: await loadProfile("cinematic"),
     presets: await PresetRegistry.load(),
@@ -36,6 +40,11 @@ it("montage musical : un seul réglage par fichier, sur toutes les pistes, à mi
   expect(of("b")?.exposureEv).toBe(0);
   expect(of("c")?.exposureEv).toBeLessThan(0);
   expect(of("a-in")).toEqual(of("c"));
-  expect(of("a")?.balance).toEqual([1, 1, 1]);
+  // The grey file is the common tint; the orange one cools a little, the blue one warms.
+  const [warm, grey, cold] = ["a", "b", "c"].map((id) => of(id)?.balance ?? []);
+  expect(grey).toEqual([1, 1, 1]);
+  expect(warm?.[2]).toBeGreaterThan(warm?.[0] as number);
+  expect(cold?.[0]).toBeGreaterThan(cold?.[2] as number);
+  for (const b of [...(warm ?? []), ...(cold ?? [])]) expect(Math.abs(Math.log(b))).toBeLessThan(0.151);
   expect(of("a")?.look).toMatch(/^film-print@/);
 });

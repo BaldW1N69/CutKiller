@@ -108,6 +108,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
 
     sharp: list[float] = []
     luma: list[float] = []
+    tint: list[list[float]] = []  # mean red, green, blue
     focus: list[tuple[float, float]] = []
     speed: list[tuple[float, float]] = []  # frame widths per second
     recent: list[tuple[np.ndarray, np.ndarray]] = []  # the last four pictures
@@ -116,6 +117,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         sharp.append(float(cv2.Laplacian(gray, cv2.CV_32F).var()))
         luma.append(float(gray.mean()) / 255)
+        tint.append([round(float(c) / 255, 3) for c in frame.mean((0, 1))[::-1]])
         focus.append(_focus(frame, gray, prior))
         picture = (gray.astype(np.float32), _thumbnail(frame))
         if recent:
@@ -149,6 +151,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
                     "t": round((start + i) / FPS, 3),
                     "sharp": round(sharp[start + i] / typical, 3),
                     "luma": round(luma[start + i], 3),
+                    "rgb": tint[start + i],
                     "motion": round(float(np.hypot(*v[i])), 4),
                     "focus": [round(focus[start + i][0], 3), round(focus[start + i][1], 3)],
                     "shake": round(float(np.sqrt(near.var(axis=0).sum())), 4),

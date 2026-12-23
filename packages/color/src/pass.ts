@@ -54,6 +54,8 @@ function backlit(
 
 /** Median luma of a shot this far from the edit's is brought half-way, within these stops. */
 const LEVEL = { share: 0.5, most: 0.6 };
+/** Its tint a third of the way: cells side by side sit together, a sunset stays a sunset. */
+const TINT = { share: 1 / 3, most: 0.15 };
 
 /**
  * Shots cut on a song: other places, other people, other light. No skin to match: each file
@@ -67,12 +69,32 @@ function levelled(
 ): { edl: Edl; diagnostics: Diagnostic[] } {
   const clips = edl.video.flatMap((t) => t.clips);
   const levels = new Map<string, number>();
+  const tints = new Map<string, Rgb>();
   for (const source of new Set(clips.map((c) => c.source))) {
     const seen = (ctx.analysis.shots?.[source]?.samples ?? []).filter((s) =>
       clips.some((c) => c.source === source && s.t >= c.in - 1e-6 && s.t <= c.out + 1e-6),
     );
     if (seen.length > 0) levels.set(source, srgbToLinear(Math.max(0.02, median(seen.map((s) => s.luma)))));
+    const colours = seen.flatMap((s) => (s.rgb ? [toLinear(s.rgb)] : []));
+    if (colours.length > 0) {
+      const mean = [0, 1, 2].map((c) => median(colours.map((rgb) => rgb[c] as number))) as Rgb;
+      tints.set(source, mean.map((v) => v / lumaLinear(mean)) as Rgb);
+    }
   }
+  const common = [0, 1, 2].map((c) => median([...tints.values()].map((t) => t[c] as number)));
+  const balanceOf = (source: string): Rgb => {
+    const own = tints.get(source);
+    if (!own) return [1, 1, 1];
+    const gains = own.map((v, c) => ((common[c] as number) / v) ** TINT.share) as Rgb;
+    // The level is the exposure's business: the balance keeps the picture's luminance.
+    const norm = lumaLinear(gains.map((g, c) => g * (own[c] as number)) as Rgb);
+    const exact = gains.map((g) => g / norm);
+    // Shrunk as a whole: channels cut one by one would turn the hue.
+    const far = Math.max(...exact.map((b) => Math.abs(Math.log(b))));
+    if (far < ctx.profile.color.minCorrection) return [1, 1, 1];
+    const kept = Math.min(1, TINT.most / far);
+    return exact.map((b) => Math.round(b ** kept * 1e4) / 1e4) as Rgb;
+  };
   const reference = levels.size > 0 ? median([...levels.values()]) : 1;
   const evOf = (source: string) => {
     const ev = LEVEL.share * Math.log2(reference / (levels.get(source) ?? reference));
@@ -85,13 +107,13 @@ function levelled(
       ...clip,
       color: {
         exposureEv: evOf(clip.source),
-        balance: [1, 1, 1],
+        balance: balanceOf(clip.source),
         ...(look ? { look } : {}),
         why: { kind: "level-match" },
       },
     })),
   }));
-  const matched = [...levels.keys()].filter((s) => evOf(s) !== 0).length;
+  const matched = [...levels.keys()].filter((s) => evOf(s) !== 0 || balanceOf(s).some((b) => b !== 1)).length;
   return {
     edl: EdlSchema.parse({ ...edl, video }),
     diagnostics: [
@@ -99,8 +121,8 @@ function levelled(
         level: "info",
         code: "color.summary",
         message: tr(
-          `${matched} file(s) brought closer to the level of the edit, look ${look ?? "none"}`,
-          `${matched} fichier(s) rapproché(s) du niveau du montage, look ${look ?? "aucun"}`,
+          `${matched} file(s) brought closer to the light of the edit, look ${look ?? "none"}`,
+          `${matched} fichier(s) rapproché(s) de la lumière du montage, look ${look ?? "aucun"}`,
         ),
       },
     ],

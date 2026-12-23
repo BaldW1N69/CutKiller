@@ -127,6 +127,8 @@ export interface ShotQuality {
     t: number;
     sharp: number;
     luma: number;
+    /** Mean colour of the picture (gamma-encoded, 0–1), when measured. */
+    rgb?: [number, number, number];
     motion: number;
     shake: number;
     focus: [number, number];
