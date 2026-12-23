@@ -7,12 +7,19 @@ import { captionsPass, toSrt } from "@cutkiller/captions";
 import { colorPass } from "@cutkiller/color";
 import {
   type Analysis,
+  clipEnd,
   type Diagnostic,
   dominantLanguage,
   type Edl,
+  edlDurationFrames,
+  type Graphic,
   type Illustration,
   lexicon,
   localizeProfile,
+  type MotionBrief,
+  type MotionChoice,
+  motionText,
+  type PassContext,
   parseEdl,
   runPasses,
   type StyleProfile,
@@ -27,12 +34,21 @@ import {
   sentences,
   toRanges,
 } from "@cutkiller/editorial";
-import { graphicsPass, motionPass } from "@cutkiller/motion";
+import {
+  choreograph,
+  findMoments,
+  graphicsPass,
+  motionPass,
+  type SpokenWord,
+  TransitionParamsSchema,
+  transitionWindow,
+} from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render } from "@cutkiller/render";
 import { PresetRegistry } from "@cutkiller/style";
 import { illustrate } from "./illustrate";
+import { catalogue, limits } from "./motion-catalogue";
 
 export const PASSES = [
   cutPass,
@@ -156,12 +172,16 @@ export async function plan(
   });
   printDiagnostics(diagnostics);
   timing("planning", tPlan);
+  await writeEdl(edlPath, edl);
+  return edl;
+}
+
+async function writeEdl(edlPath: string, edl: Edl): Promise<void> {
   await mkdir(dirname(resolve(edlPath)), { recursive: true });
   await writeFile(
     edlPath,
     `${JSON.stringify({ $schema: "https://cutkiller.dev/schema/edl-1.schema.json", ...edl }, null, 2)}\n`,
   );
-  return edl;
 }
 
 /**
@@ -296,6 +316,215 @@ export const analysisPath = (edlPath: string) => `${edlPath.replace(/(\.edl)?\.j
 export async function readAnalysis(edlPath: string): Promise<Analysis | undefined> {
   const path = analysisPath(edlPath);
   return existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as Analysis) : undefined;
+}
+
+/** Most words given at once to Claude (some 18 minutes of speech), and most on one line. */
+const BRIEF_WORDS = 3000;
+const LINE_WORDS = 40;
+/** A silence this long starts a new line. */
+const LINE_PAUSE_S = 0.8;
+
+const isClaude = (g: Graphic) => g.id.startsWith("claude-");
+const ids = (graphics: readonly Graphic[]) => graphics.map((g) => g.id).join();
+const isOurs = (g: Graphic) => isClaude(g) || g.id.startsWith("manual-");
+
+/** A planned edit, the analysis next to it, and the profile in the theme of the edit. */
+async function forMotion(edlPath: string, profile: StyleProfile): Promise<{ edl: Edl; ctx: PassContext }> {
+  const edl = await readEdl(edlPath);
+  const analysis = await readAnalysis(edlPath);
+  if (!analysis)
+    throw new Error(
+      tr(
+        `${analysisPath(edlPath)} not found: it is written next to the EDL when the edit is planned (plan_edit, auto_edit)`,
+        `${analysisPath(edlPath)} introuvable : ce fichier est écrit à côté de l'EDL quand le montage est planifié (plan_edit, auto_edit)`,
+      ),
+    );
+  if (edl.output.format !== profile.format.kind)
+    throw new Error(
+      tr(
+        `this edit is « ${edl.output.format} », the profile « ${profile.id} » is « ${profile.format.kind} »: give the profile the edit was planned with`,
+        `ce montage est « ${edl.output.format} », le profil « ${profile.id} » est « ${profile.format.kind} » : donnez le profil avec lequel il a été planifié`,
+      ),
+    );
+  const g = profile.graphics;
+  const theme = edl.output.theme ?? g.motion.theme;
+  return {
+    edl,
+    ctx: {
+      analysis,
+      profile: { ...profile, graphics: { ...g, motion: { ...g.motion, ...(theme ? { theme } : {}) } } },
+      presets: await PresetRegistry.load(),
+      noMotion: process.env.CUTKILLER_NO_MOTION === "1",
+    },
+  };
+}
+
+/** The words of the edit as they were said, in the order `MotionChoice` counts them. */
+function saidWords(edl: Edl, analysis: Analysis): SpokenWord[] {
+  return edl.captions
+    .flatMap((c) => c.words)
+    .sort((a, b) => a.fromFrame - b.fromFrame)
+    .map((w) => {
+      const t =
+        w.source !== undefined && w.wordId !== undefined
+          ? analysis.transcripts?.[w.source]?.words[w.wordId]
+          : undefined;
+      return { text: t?.text ?? w.text, fromFrame: w.fromFrame, toFrame: w.toFrame };
+    });
+}
+
+/** « 12.4 s  35:On 36:garde … », a line per sentence, and the index of the first word left out. */
+function numbered(words: readonly SpokenWord[], from: number, fps: number): { lines: string[]; end: number } {
+  const lines: string[] = [];
+  let i = from;
+  while (i < words.length && i - from < BRIEF_WORDS) {
+    const first = i;
+    let last: SpokenWord;
+    let next: SpokenWord | undefined;
+    do {
+      last = words[i++] as SpokenWord;
+      next = words[i];
+    } while (
+      next &&
+      i - first < LINE_WORDS &&
+      !/[.!?…]["»”)]*$/.test(last.text.trim()) &&
+      next.fromFrame - last.toFrame <= LINE_PAUSE_S * fps
+    );
+    const said = words.slice(first, i).map((w, k) => `${first + k}:${w.text.trim().replace(/\s+/g, " ")}`);
+    lines.push(`${((words[first] as SpokenWord).fromFrame / fps).toFixed(1)} s  ${said.join(" ")}`);
+  }
+  return { lines, end: i };
+}
+
+/** What a graphic shows, in a few words. */
+function describe(g: Graphic): string {
+  const shown =
+    g.type === "motion"
+      ? motionText(g.content).join(" ")
+      : g.type === "title"
+        ? g.lines.flatMap((l) => l.words.map((w) => w.text)).join(" ")
+        : g.type === "counter"
+          ? `${g.prefix}${g.to}${g.suffix}`
+          : g.type === "versus"
+            ? `${g.left} / ${g.right}`
+            : "";
+  const text = shown.replace(/\s+/g, " ").trim();
+  const model = g.type === "motion" ? g.content.model : g.type;
+  return `${model} ${g.id}${text ? ` « ${text.length > 60 ? `${text.slice(0, 59)}…` : text} »` : ""}`;
+}
+
+/**
+ * What Claude needs to choose the graphics of an edit already planned: its words from `fromWord`
+ * on (a long edit comes in several parts), what is on screen, the models and the limits.
+ */
+export async function motionBrief(
+  edlPath: string,
+  profile: StyleProfile,
+  fromWord = 0,
+): Promise<MotionBrief> {
+  const { edl, ctx } = await forMotion(edlPath, profile);
+  const fps = edl.output.fps;
+  const words = saidWords(edl, ctx.analysis);
+  if (fromWord > 0 && fromWord >= words.length)
+    throw new Error(
+      tr(
+        `the edit has ${words.length} words, numbered from 0`,
+        `le montage a ${words.length} mots, numérotés à partir de 0`,
+      ),
+    );
+  const { lines, end } = numbered(words, fromWord, fps);
+  const next = words[end];
+  if (next)
+    lines.push(
+      `[Cut here: words ${end} to ${words.length - 1}, from ${(next.fromFrame / fps).toFixed(1)} s on, are not shown. Ask again with fromWord ${end}.]`,
+    );
+  const clips = (edl.video[0]?.clips ?? []).map((c) => ({ ...c, end: clipEnd(c, fps) }));
+  const busy = [
+    ...edl.transitions.map((t) => {
+      const preset = ctx.presets?.resolve(t.preset);
+      const [from, to] = transitionWindow(t, TransitionParamsSchema.parse(preset?.params));
+      return { from, to, what: "transition" };
+    }),
+    ...edl.video
+      .slice(1)
+      .flatMap((t) => t.clips.map((c) => ({ from: c.at, to: clipEnd(c, fps), what: "footage" }))),
+    ...clips
+      .filter((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"))
+      .map((c) => ({ from: c.at, to: c.end, what: "teaser" })),
+    ...edl.graphics
+      .filter((g) => !isClaude(g))
+      .map((g) => ({ from: g.fromFrame, to: g.toFrame, what: describe(g) })),
+  ].sort((a, b) => a.from - b.from);
+  return {
+    words: lines.join("\n"),
+    moments: findMoments(words, dominantLanguage(ctx.analysis.transcripts), fps).filter(
+      (m) => m.wordFrom >= fromWord && m.wordFrom < end,
+    ),
+    busy: busy.map(({ from, to, what }) => ({ fromS: from / fps, toS: to / fps, what })),
+    catalogue: catalogue(),
+    limits: limits(ctx.profile, {
+      seconds: edlDurationFrames(edl) / fps,
+      facesKnown: clips.every((c) => ctx.analysis.subjects?.[c.source]),
+    }),
+  };
+}
+
+/**
+ * Places the graphics asked for in an edit already planned, with their sounds, and saves it. They
+ * replace those Claude asked for before (`claude-*`); the others stay, except the automatic ones
+ * they cover. The same choices again give the same EDL.
+ */
+export async function applyMotion(
+  edlPath: string,
+  profile: StyleProfile,
+  choices: readonly MotionChoice[],
+): Promise<{ edl: Edl; placed: number; refused: { index: number; reason: string }[] }> {
+  const { edl: before, ctx } = await forMotion(edlPath, profile);
+  const theme = ctx.profile.graphics.motion.theme;
+  if (!theme || ctx.noMotion) {
+    const reason = theme
+      ? tr("animations are off (CUTKILLER_NO_MOTION)", "les animations sont coupées (CUTKILLER_NO_MOTION)")
+      : tr(
+          `neither the edit nor the profile « ${profile.id} » has a theme`,
+          `ni le montage ni le profil « ${profile.id} » n'ont de thème`,
+        );
+    return { edl: before, placed: 0, refused: choices.map((_, index) => ({ index, reason })) };
+  }
+  const place = (edl: Edl): { graphics: Graphic[]; diagnostics: Diagnostic[] } => {
+    let taken = edl.graphics.filter((g) => !isClaude(g));
+    // A choice may take the place of an automatic graphic that kept an earlier one out: again
+    // without it, so that the same choices, given again, find the same edit.
+    for (;;) {
+      const result = choreograph(edl, { ...ctx, motionChoices: choices }, [], taken);
+      const left = result.graphics.filter((g) => !isClaude(g));
+      if (ids(left) === ids(taken)) return result;
+      taken = left;
+    }
+  };
+  const { edl, diagnostics } = runPasses(
+    before,
+    [
+      {
+        id: "graphics",
+        run(edl) {
+          const result = place(edl);
+          // Without anything new, an edit from before the themes keeps its look.
+          const output = result.graphics.some(isOurs) ? { ...edl.output, theme } : edl.output;
+          return { edl: { ...edl, output, graphics: result.graphics }, diagnostics: result.diagnostics };
+        },
+      },
+      audioPass,
+    ],
+    ctx,
+  );
+  await writeEdl(edlPath, edl);
+  const refused = diagnostics.flatMap((d) => {
+    const index = /^motionChoices\.(\d+)$/.exec(d.path ?? "")?.[1];
+    if (d.code !== "graphics.motion-refused" || index === undefined) return [];
+    // Its number and model are the caller's to say.
+    return [{ index: Number(index), reason: d.message.replace(/^.*? (not placed: |non posée : )/, "") }];
+  });
+  return { edl, placed: choices.length - refused.length, refused };
 }
 
 export async function doRender(edl: Edl, edlPath: string, out: string, draft: boolean, keepStems: boolean) {

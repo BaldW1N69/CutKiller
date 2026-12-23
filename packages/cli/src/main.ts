@@ -344,7 +344,7 @@ async function main(argv: string[]): Promise<void> {
       });
       for (const r of results)
         console.log(
-          `${r.rank}. ${r.plan.title} — ${r.plan.durationS} s — ${r.report.score}/100 — ${r.video}`,
+          `${r.rank}. ${r.plan.title} — ${r.plan.durationS} s — ${r.rendered ? `${r.rendered.report.score}/100 — ${r.rendered.video}` : r.edl}`,
         );
       console.log(`✔ ${join(dir, "shorts.md")}`);
       return;

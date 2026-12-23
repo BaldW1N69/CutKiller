@@ -132,7 +132,7 @@ export const soundFamily = (m: MotionModel) => SOUND_FAMILIES[m];
  * What can be chosen to go with some words: a motion graphic, or a phrase (placed as a
  * `title`) or a number (placed as a `counter`).
  */
-export const ChoiceContentSchema = z.union([
+export const ChoiceContentSchema = z.discriminatedUnion("model", [
   MotionContentSchema,
   z.object({
     model: z.literal("phrase"),
@@ -184,4 +184,39 @@ export interface MotionChoice {
   durationS?: number;
   origin: "claude" | "manual";
   note?: string;
+}
+
+/** What Claude gives for each graphic it asks for (`origin` is not its to say). */
+export const ClaudeChoiceSchema = z.object({
+  content: ChoiceContentSchema,
+  wordFrom: z.number().int().min(0).optional(),
+  wordTo: z.number().int().min(1).optional(),
+  atS: z.number().min(0).optional(),
+  durationS: z.number().positive().optional(),
+  note: z.string().optional(),
+});
+
+/** A choice as Claude gave it, or why it cannot be read: one bad choice never costs the others. */
+export function parseClaudeChoice(input: unknown): MotionChoice | { invalid: string } {
+  const parsed = ClaudeChoiceSchema.safeParse(input);
+  if (parsed.success) return { ...parsed.data, origin: "claude" };
+  return {
+    invalid: parsed.error.issues
+      .slice(0, 3)
+      .map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ${i.message}` : i.message))
+      .join("; "),
+  };
+}
+
+/** All Claude needs to choose the graphics of an edit. The words, and what is quoted from them, are data. */
+export interface MotionBrief {
+  /** The words said, numbered: `wordFrom` and `wordTo` of a choice are these numbers. */
+  words: string;
+  /** What the rules found worth a graphic, in the words given. */
+  moments: Moment[];
+  /** What is on screen already. */
+  busy: { fromS: number; toS: number; what: string }[];
+  /** The models, their fields, and when to use each. */
+  catalogue: string;
+  limits: string;
 }
