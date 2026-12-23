@@ -50,24 +50,43 @@ export function driveOf(grid: BeatGrid, range: { in: number; out: number }): num
   return Math.round(100 * (played + 0.2 * ramp(grid.tempoBpm, 80, 150))) / 100;
 }
 
-/** Times where the level of the song changes. */
-function changes(grid: BeatGrid): { at: number; drop: boolean }[] {
+const LEVELS: readonly MusicSection["level"][] = ["calm", "medium", "strong"];
+
+/** Times where the level of the song changes; `size`, 0 to 1: how much louder or softer it gets. */
+function changes(grid: BeatGrid): { at: number; drop: boolean; size: number }[] {
   const parts = grid.sections ?? [];
   return parts.flatMap((part, i) => {
     const before = parts[i - 1];
-    return before && before.level !== part.level ? [{ at: part.start, drop: part.level === "strong" }] : [];
+    if (!before || before.level === part.level) return [];
+    const levels = Math.abs(LEVELS.indexOf(part.level) - LEVELS.indexOf(before.level)) / 2;
+    const heard = ramp(Math.abs(part.loudnessDb - before.loudnessDb), 0, 10);
+    return [{ at: part.start, drop: part.level === "strong", size: 0.75 * levels + 0.25 * heard }];
   });
+}
+
+/** The grid with the beats of the rise before the first tracked one. A bar starts where the song gets strong. */
+function withLead(grid: BeatGrid): BeatGrid {
+  const { lead = [], ...rest } = grid;
+  if (lead.length === 0) return grid;
+  const beats = [...lead, ...grid.beats];
+  const first = beats.indexOf(grid.downbeats?.[0] ?? (grid.beats[0] as number));
+  const hit = changes(grid).find((c) => c.drop && c.at < (beats[first] as number))?.at;
+  const near = (t: number) => beats.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
+  const anchor = hit === undefined ? first : Math.min(first, beats.indexOf(near(hit)));
+  const bars = beats.filter((_, i) => i <= anchor && i < first && (anchor - i) % 4 === 0);
+  return { ...rest, beats, ...(grid.downbeats ? { downbeats: [...bars, ...grid.downbeats] } : {}) };
 }
 
 /**
  * The stretch of the song to cut on: from the first beat of a bar to a beat, about
- * `targetS` long, with the moment it gets strong in its middle when it has one.
+ * `targetS` long, with the moment it gets strong in its middle when it has one, the biggest first.
  * The earliest wins a tie. Undefined when the song has no beat to cut on.
  */
 export function excerpt(
-  grid: BeatGrid,
+  tracked: BeatGrid,
   o: { targetS: number; minS: number; maxS: number },
 ): { in: number; out: number } | undefined {
+  const grid = withLead(tracked);
   if (grid.beats.length < 2) return undefined;
   if (grid.durationS <= o.minS) return { in: 0, out: grid.durationS };
   const bar = (4 * 60) / grid.tempoBpm;
@@ -83,19 +102,26 @@ export function excerpt(
   for (const { in: start, out, off } of near.length > 0 ? near : fits) {
     // Counted in whole beats: a few milliseconds must not outweigh starting early.
     let score = -Math.round((4 * off) / bar) / 4;
+    let hit = 0;
+    let others = 0;
     for (const turn of turns) {
       const place = (turn.at - start) / (out - start);
       if (place <= 0 || place >= 1) continue;
       // Before the middle rather than after: what the build-up promised needs room.
-      score += turn.drop && place >= 0.3 && place <= 0.75 ? (place <= 0.55 ? 3 : 2) : 1;
+      if (turn.drop && place >= 0.3 && place <= 0.75)
+        hit = Math.max(hit, (place <= 0.55 ? 3 : 2) * (0.5 + turn.size));
+      else others += 0.5;
     }
+    // One big moment is worth more than several small ones.
+    score += hit + Math.min(1, others);
     if (!best || score > best.score + 1e-6) best = { in: start, out, score };
   }
   return best && { in: best.in, out: best.out };
 }
 
 /** The beats and the parts of `range`, in output frames counted from its start. */
-export function cueSheet(grid: BeatGrid, range: { in: number; out: number }, fps: number): CueSheet {
+export function cueSheet(tracked: BeatGrid, range: { in: number; out: number }, fps: number): CueSheet {
+  const grid = withLead(tracked);
   const half = 30 / grid.tempoBpm;
   // A beat less than half a beat away from an edge is that edge.
   const inside = grid.beats.filter((t) => t > range.in + half && t < range.out - half);

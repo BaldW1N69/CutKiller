@@ -8,7 +8,10 @@ export function timelineBeats(edl: Edl, analysis: Pick<Analysis, "beats">): numb
     for (const clip of track.clips) {
       const grid = clip.source === undefined ? undefined : analysis.beats?.[clip.source];
       if (!grid) continue;
-      for (const b of grid.beats) if (b >= clip.in && b <= clip.out) out.push(clip.at + (b - clip.in) * fps);
+      // An edit cut on music may start in the rise of its song.
+      const lead = edl.meta.kind === "music-montage" ? (grid.lead ?? []) : [];
+      for (const b of [...lead, ...grid.beats])
+        if (b >= clip.in && b <= clip.out) out.push(clip.at + (b - clip.in) * fps);
     }
   return out.sort((a, b) => a - b);
 }

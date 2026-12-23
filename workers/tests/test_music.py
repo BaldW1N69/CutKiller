@@ -110,3 +110,13 @@ def test_drums_and_bass_stand_out_from_a_held_chord(tmp_path):
     assert drums["drums"] > held["drums"] + 0.3
     assert drums["attacks"] > 1.5
     assert held["attacks"] < 0.5
+
+
+def test_lead_in_goes_back_to_where_the_song_is_heard():
+    from cutkiller_workers.music import lead_in
+
+    every = [i * BEAT for i in range(40)]
+    y = np.concatenate([_calm(8, 0.002), _calm(8, 0.15), _strong(24)]).astype(np.float32)
+    assert lead_in(y, every, every[18:], RATE) == every[8:18]
+    assert lead_in(y, every, every, RATE) == []
+    assert lead_in(y, every, [], RATE) == []

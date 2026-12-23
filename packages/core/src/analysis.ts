@@ -75,6 +75,8 @@ export interface BeatGrid {
   tempoBpm: number;
   beats: number[];
   durationS: number;
+  /** Beats of the rise before the first of `beats`, where the song can already be heard. */
+  lead?: number[];
   /** First beat of each bar (four beats), a subset of `beats`. */
   downbeats?: number[];
   /** Parts covering the song; the quiet ends may hold borders outside `beats`. */

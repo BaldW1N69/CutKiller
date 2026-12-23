@@ -47,6 +47,36 @@ describe("extrait d'un morceau", () => {
     }
   });
 
+  it("la plus grande explosion, même suivie de moins de changements", () => {
+    const grid = song(120, [
+      ["calm", 24],
+      ["strong", 80],
+      ["medium", 8],
+      ["strong", 16],
+      ["medium", 8],
+      ["strong", 16],
+      ["medium", 24],
+    ]);
+    const range = excerpt(grid, o);
+    expect(range?.in).toBeLessThan(12);
+    expect(range?.out).toBeGreaterThan(12);
+  });
+
+  it("un son court : la montée avant le premier temps suivi compte, une mesure part de l'explosion", () => {
+    const whole = song(120, [
+      ["calm", 13],
+      ["strong", 40],
+    ]);
+    const { beats } = whole;
+    const grid = { ...whole, lead: beats.slice(0, 17), beats: beats.slice(17), downbeats: beats.slice(18) };
+    const range = excerpt(grid, o);
+    expect(range?.in).toBe(0.5);
+    const sheet = cueSheet(grid, range as { in: number; out: number }, 30);
+    expect(sheet.beats.slice(0, 3)).toEqual([0, 15, 30]);
+    expect(sheet.sections[0]).toEqual({ fromBeat: 0, toBeat: 12, level: "calm", trend: "flat" });
+    expect(sheet.downbeats).toContain(12);
+  });
+
   it("à choix égal, le plus tôt", () => {
     expect(excerpt(song(120, [["medium", 200]]), o)).toEqual({ in: 0, out: 20 });
   });

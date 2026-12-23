@@ -8,6 +8,8 @@ from typing import Any
 import numpy as np
 
 BASS_HZ = 150
+# A rise this far under the loud parts cannot be heard once the edit is mixed.
+LEAD_DB = 22
 FRAME = 2048
 FLOOR_DB = -60.0
 ATTACK = 1.5  # onset strength of a note one hears struck
@@ -165,3 +167,22 @@ def downbeats(y: np.ndarray, beats: list[float], rate: int) -> list[float]:
         bass.append(float(power[freqs < BASS_HZ].sum()))
     phase = max(range(min(4, len(beats))), key=lambda p: float(np.mean(bass[p::4])))
     return beats[phase::4]
+
+
+def lead_in(y: np.ndarray, every: list[float], grid: list[float], rate: int) -> list[float]:
+    """Beats of the rise before the first tracked one, back to where the song is too quiet to be heard.
+
+    The tracker drops them, and a short sound made for edits is a rise and its hit.
+    """
+    if len(grid) < 2:
+        return []
+    half = (grid[-1] - grid[0]) / (len(grid) - 1) / 2
+    seconds = [_db(y[i : i + rate]) for i in range(0, max(1, len(y) - rate // 2), rate)]
+    floor = float(np.percentile(seconds, 90)) - LEAD_DB
+    lead: list[float] = []
+    for t in reversed([t for t in every if t < grid[0] - half]):
+        a = int(t * rate)
+        if _db(y[a : a + int(2 * half * rate)]) < floor:
+            break
+        lead.insert(0, t)
+    return lead
