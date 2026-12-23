@@ -1,0 +1,12 @@
+{
+  "name": "slide-pop",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Glissé puis pop",
+  "params": {
+    "type": "sample",
+    "file": "slide-pop.flac",
+    "durationMs": 470,
+    "hitMs": 353.17
+  }
+}

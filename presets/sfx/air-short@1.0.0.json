@@ -1,0 +1,12 @@
+{
+  "name": "air-short",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Souffle court et clair",
+  "params": {
+    "type": "sample",
+    "file": "air-short.flac",
+    "durationMs": 260,
+    "hitMs": 100.88
+  }
+}

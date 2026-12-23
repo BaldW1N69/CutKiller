@@ -1,0 +1,12 @@
+{
+  "name": "air-reverse",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Souffle inversé, qui aspire vers la coupe",
+  "params": {
+    "type": "sample",
+    "file": "air-reverse.flac",
+    "durationMs": 580,
+    "hitMs": 462.56
+  }
+}

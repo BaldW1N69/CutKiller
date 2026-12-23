@@ -1,0 +1,12 @@
+{
+  "name": "soft-drop",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Goutte sourde",
+  "params": {
+    "type": "sample",
+    "file": "soft-drop.flac",
+    "durationMs": 60,
+    "hitMs": 3.56
+  }
+}

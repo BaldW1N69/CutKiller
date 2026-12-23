@@ -38,7 +38,10 @@ Idées **réimplémentées sans copie**, attribuées par courtoisie :
 - le test render-baseline A/B (toolkit `tests/render-baseline`).
 
 Phase 5 (audio) : aucun code tiers et aucun fichier audio tiers.
-- Les effets sonores sont **synthétisés** par le dépôt (`packages/audio/src/sfx.ts` : bruit pseudo-aléatoire, filtre à variables d'état, enveloppes) à partir des presets `presets/sfx/`.
+- Les effets sonores d'origine sont **synthétisés** par le dépôt (`packages/audio/src/sfx.ts` : bruit pseudo-aléatoire, filtre à variables d'état, enveloppes) à partir des presets `presets/sfx/`.
+- Les 12 sons enregistrés `presets/sfx/*.flac` sont tous **CC0 1.0** (domaine public, redistribution permise, licence lue sur chaque page le 2026-12-23), coupés et remis au même niveau :
+  - opengameart.org : `air-short`, `air-quick` (« 18 random video game sound effects »), `slide-pop` (« A slide pop sound »), `pop` (« 3 pop sounds »), `soft-click`, `soft-toggle`, `soft-drop` (Kenney, « Interface Sounds ») ;
+  - freesound.org : `air-reverse` (SlavicMagic, 446010), `paper-flip` (gynation, 82379), `deep-boom` (Za-Games, 539968), `rise-short` (syntheffects, 685256), `glitch-hit` (h0p1r4e7o, 673773).
 - La mesure de loudness et le limiteur sont ceux de FFmpeg (`ebur128`, `alimiter`), utilisé comme exécutable externe, comme ailleurs.
 
 Phase 8 (profils cinématiques) : aucun code tiers et aucun asset tiers.

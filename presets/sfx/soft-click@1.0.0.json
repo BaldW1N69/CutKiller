@@ -1,0 +1,12 @@
+{
+  "name": "soft-click",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Clic doux",
+  "params": {
+    "type": "sample",
+    "file": "soft-click.flac",
+    "durationMs": 170,
+    "hitMs": 13.25
+  }
+}

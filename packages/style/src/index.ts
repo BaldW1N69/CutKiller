@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -15,6 +16,18 @@ import { z } from "zod";
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const PROFILES_DIR = join(REPO_ROOT, "profiles");
 export const PRESETS_DIR = join(REPO_ROOT, "presets");
+
+/** What belongs to the user, outside the repository: keys (`.env`), their own sounds (`sons/`). */
+export function userConfigDir(env: NodeJS.ProcessEnv = process.env): string {
+  return process.platform === "win32" && env.APPDATA
+    ? join(env.APPDATA, "cutkiller")
+    : join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "cutkiller");
+}
+
+/** The user's own sounds made ready for an edit, as presets (written by the command line). */
+export function userPresetsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(userConfigDir(env), "sons", ".presets");
+}
 
 /** Loads a profile by id (`short`, `long`) or by path to a YAML/JSON file. */
 export async function loadProfile(idOrPath: string): Promise<StyleProfile> {
@@ -73,6 +86,13 @@ export class PresetRegistry {
     if (!existsSync(dir)) return registry;
     const glPath = join(dir, GL_CATALOG_FILE);
     if (existsSync(glPath)) for (const preset of glPresets(await loadGlCatalog(glPath))) registry.add(preset);
+    await registry.addDir(dir);
+    // An edit made with the user's own sounds renders and is checked like any other.
+    if (dir === PRESETS_DIR && existsSync(userPresetsDir())) await registry.addDir(userPresetsDir());
+    return registry;
+  }
+
+  private async addDir(dir: string): Promise<void> {
     for (const kind of await readdir(dir, { withFileTypes: true })) {
       if (!kind.isDirectory()) continue;
       for (const file of await readdir(join(dir, kind.name))) {
@@ -82,10 +102,12 @@ export class PresetRegistry {
         if (preset.name !== match[1] || preset.version !== match[2] || preset.kind !== kind.name) {
           throw new Error(`preset ${kind.name}/${file} : nom, version ou type incohérent avec le fichier`);
         }
-        registry.add(preset);
+        // A recorded sound names the file next to its preset.
+        if (preset.kind === "sfx" && typeof preset.params.file === "string")
+          preset.params.file = resolve(dir, kind.name, preset.params.file);
+        this.add(preset);
       }
     }
-    return registry;
   }
 
   add(preset: Preset): void {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { captionsPass, toSrt } from "@cutkiller/captions";
@@ -53,6 +53,7 @@ import { render, renderGraphicLayers } from "@cutkiller/render";
 import { listProfiles, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
+import { userSounds, withUserSounds } from "./sounds";
 
 export const PASSES = [
   cutPass,
@@ -186,7 +187,7 @@ export async function plan(
   const assembled = selection && selection.length > 0 ? applySelection(full, selection) : full;
   const { edl, diagnostics } = runPasses(assembled, PASSES, {
     analysis,
-    profile,
+    profile: withUserSounds(profile, await userSounds(), basename(edlPath)),
     presets: await PresetRegistry.load(),
     illustrations,
     noMotion,
@@ -456,7 +457,11 @@ async function forMotion(
     edl,
     ctx: {
       analysis,
-      profile: { ...profile, graphics: { ...g, motion: { ...g.motion, ...(theme ? { theme } : {}) } } },
+      profile: withUserSounds(
+        { ...profile, graphics: { ...g, motion: { ...g.motion, ...(theme ? { theme } : {}) } } },
+        await userSounds(),
+        basename(edlPath),
+      ),
       presets: await PresetRegistry.load(),
       noMotion: process.env.CUTKILLER_NO_MOTION === "1",
     },

@@ -1,0 +1,12 @@
+{
+  "name": "deep-boom",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Grave profond",
+  "params": {
+    "type": "sample",
+    "file": "deep-boom.flac",
+    "durationMs": 2084.08,
+    "hitMs": 300
+  }
+}

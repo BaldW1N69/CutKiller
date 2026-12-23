@@ -1,0 +1,12 @@
+{
+  "name": "glitch-hit",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Glitch numérique",
+  "params": {
+    "type": "sample",
+    "file": "glitch-hit.flac",
+    "durationMs": 539.52,
+    "hitMs": 200
+  }
+}

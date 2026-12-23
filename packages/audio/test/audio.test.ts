@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 describe("effets sonores procéduraux", () => {
   const rate = 48_000;
-  const sfx = () => registry.all().filter((p) => p.kind === "sfx");
+  const sfx = () => registry.all().filter((p) => p.kind === "sfx" && p.params.type !== "sample");
 
   it("chaque preset sonne au même endroit à chaque rendu, impact là où il est annoncé", () => {
     expect(
@@ -134,8 +134,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh@1.0.0", "transition:t1"],
-      ["punch-tick@1.0.0", "keyframes:B.scale"],
+      ["air-short@1.0.0", "transition:t1"],
+      ["soft-drop@1.0.0", "keyframes:B.scale"],
     ]);
     // The whoosh (0.5 s, ends on frame 97) overlaps the punch 2 frames after the cut: second track.
     expect(out.audio.filter((t) => t.id.startsWith("sfx")).map((t) => t.id)).toEqual(["sfx1", "sfx2"]);
@@ -166,8 +166,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["riser@1.0.0", "cut:s02-001"],
-      ["impact-boom@1.0.0", "cut:s02-001"],
+      ["rise-short@1.0.0", "cut:s02-001"],
+      ["deep-boom@1.0.0", "cut:s02-001"],
     ]);
     for (const c of fx) {
       const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c.asset as string).params));
@@ -234,12 +234,7 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     const sounds = [...fx].sort((x, y) => x.at - y.at).map((c) => c.asset);
-    expect(sounds).toEqual([
-      "whoosh-swipe@1.0.0",
-      "whoosh-soft@1.0.0",
-      "whoosh-deep@1.0.0",
-      "whoosh-swipe@1.0.0",
-    ]);
+    expect(sounds).toEqual(["air-short@1.0.0", "air-reverse@1.0.0", "air-quick@1.0.0", "air-short@1.0.0"]);
   });
 
   it("une vidéo posée sur un mot-clé entre avec un des mêmes sons, à son tour", () => {
@@ -260,8 +255,8 @@ describe("passe audio", () => {
     const out = audioPass.run(withFootage, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh-swipe@1.0.0", "graphic:i1"],
-      ["whoosh-soft@1.0.0", "cut:f1"],
+      ["air-short@1.0.0", "graphic:i1"],
+      ["air-reverse@1.0.0", "cut:f1"],
     ]);
   });
 
@@ -274,8 +269,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh-swipe@1.0.0", "graphic:vs"],
-      ["whoosh-swipe@1.0.0", "graphic:vs#right"],
+      ["air-short@1.0.0", "graphic:vs"],
+      ["air-short@1.0.0", "graphic:vs#right"],
     ]);
     for (const [c, frame] of [
       [fx[0], 30],
@@ -368,8 +363,8 @@ describe("passe audio", () => {
       });
       const fx = fxOf(run([pic("i1", 10), swap("m1", 60), pic("i2", 200)]));
       expect(fx.filter((c) => /^graphic:i/.test(c.syncTo ?? "")).map((c) => c.asset)).toEqual([
-        "whoosh-swipe@1.0.0",
-        "whoosh-soft@1.0.0",
+        "air-short@1.0.0",
+        "air-reverse@1.0.0",
       ]);
     });
   });

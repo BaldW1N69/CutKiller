@@ -1,0 +1,12 @@
+{
+  "name": "soft-toggle",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Bascule",
+  "params": {
+    "type": "sample",
+    "file": "soft-toggle.flac",
+    "durationMs": 90,
+    "hitMs": 8.65
+  }
+}

@@ -255,12 +255,13 @@ export const audioPass: Pass = {
         e.ref = sweeps[k % sweeps.length] as string;
       }
     }
-    // So few sounds are all heard: never the same whoosh twice in a row, wherever it comes from.
+    // So few sounds are all heard: never the same one twice in a row, wherever it comes from.
     if (a.sfx.maxPerMin !== undefined)
       for (const [k, e] of events.entries()) {
         const before = events[k - 1];
         if (!before || before.ref !== e.ref || e.syncTo.endsWith("#right")) continue;
-        const others = sweeps.includes(e.ref) ? sweeps.filter((x) => x !== e.ref) : [];
+        const family = [sweeps, ...Object.values(a.sfx.motion ?? {})].find((f) => f.includes(e.ref)) ?? [];
+        const others = family.filter((x) => x !== e.ref);
         e.ref = others.find((x) => x !== events[k + 1]?.ref) ?? others[0] ?? e.ref;
       }
     const sfxTracks: { id: string; clips: AudioClipInput[]; end: number }[] = [];

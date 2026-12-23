@@ -10,6 +10,7 @@ import {
 } from "@cutkiller/core";
 import {
   confinePath,
+  decodeStereo,
   ffmpeg,
   ffprobe,
   measureLoudness,
@@ -286,11 +287,13 @@ export async function renderAudio(
   const total = totalSamplesOf(edl);
   const target = edl.output.audio;
 
-  // Sound effects: synthesized once per preset.
+  // Sound effects: synthesized or decoded once per preset.
   const assets = new Map<string, string>();
   for (const ref of new Set(edl.audio.flatMap((t) => t.clips.flatMap((c) => (c.asset ? [c.asset] : []))))) {
     if (!presets) throw new Error(`effet sonore ${ref} sans registre de presets`);
-    const sound = synthesize(SfxParamsSchema.parse(presets.resolve(ref).params), rate);
+    const params = SfxParamsSchema.parse(presets.resolve(ref).params);
+    const recorded = params.type === "sample" ? await decodeStereo(params.file, rate) : undefined;
+    const sound = synthesize(params, rate, recorded);
     const path = join(workDir, `sfx-${assets.size}.wav`);
     await writeWavF32(path, { rate, channels: 2, samples: sound.samples });
     assets.set(ref, path);

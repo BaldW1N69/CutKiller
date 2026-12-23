@@ -62,17 +62,19 @@ audio:
   musicBedLu: -5
   duck: { depthDb: -15, attackMs: 100, releaseMs: 300, mergeGapMs: 600, holdMs: 120 }
   sfx:
-    transitions: { push: whoosh@1, slide: whoosh-soft@1, glitch: glitch-burst@1, gl: whoosh-soft@1 }
-    punchIn: punch-tick@1
-    graphic: punch-tick@1
-    image: [whoosh-swipe@1, whoosh-soft@1, whoosh-deep@1]
-    sectionChange: [riser@1, impact-boom@1]
+    # De vrais sons enregistrés (libres de droits, LICENSES.md) ; ceux de l'utilisateur les remplacent
+    # quand il en dépose dans son dossier `sons/` (docs/SONS.md).
+    transitions: { push: air-short@1, slide: air-quick@1, glitch: glitch-hit@1, gl: air-reverse@1 }
+    punchIn: soft-drop@1
+    graphic: pop@1
+    image: [air-short@1, air-reverse@1, air-quick@1]
+    sectionChange: [rise-short@1, deep-boom@1]
     # Animations : un son à l'entrée, un au temps fort, qui alternent par famille.
     motion:
-      text: [whoosh-soft@1, whoosh-swipe@1]
-      number: [whoosh-soft@1, punch-tick@1]
-      list: [punch-tick@1, whoosh-soft@1]
-      card: [whoosh-soft@1, whoosh-swipe@1]
+      text: [paper-flip@1, slide-pop@1]
+      number: [soft-click@1, pop@1]
+      list: [soft-click@1, soft-toggle@1]
+      card: [paper-flip@1, soft-drop@1]
     # Les moments forts seulement : 5 ou 6 sons pour 40 s, jamais collés.
     maxPerMin: 8
     minSpacingS: 4
