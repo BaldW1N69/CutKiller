@@ -538,9 +538,16 @@ export function placeTitles(
     ...blocked.filter((b) => b.what !== "footage"),
     ...busy.map((b) => ({ fromFrame: b.fromFrame - margin })),
   ];
+  // In a Short the title takes the frame: a transition that starts and ends behind it is not seen.
+  const hidden = (b: (typeof blocked)[number], s: Span) =>
+    b.what === "transition" &&
+    edl.output.height >= edl.output.width &&
+    s.fromFrame <= b.fromFrame &&
+    b.toFrame <= s.toFrame;
   const refused = (s: Span) =>
     motion &&
-    (blocked.some((b) => overlap(b, s)) || crowded(edl, motion.ctx, s, motion.graphics) !== undefined);
+    (blocked.some((b) => overlap(b, s) && !hidden(b, s)) ||
+      crowded(edl, motion.ctx, s, motion.graphics) !== undefined);
   const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
     let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
     const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);

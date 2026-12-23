@@ -867,7 +867,7 @@ describe("a hold cut short by what follows", () => {
     overlays: [{ id: "b1", source: "b", in: 0, out: 2, at: frame }],
   });
 
-  it("a line whose last word ends just inside a transition is gone when it starts", () => {
+  it("a line that ends at a transition is gone when it starts, or hides it", () => {
     const ago = (from: number, to: number): [number, number][] => [
       [131, 136],
       [141, 145],
@@ -882,9 +882,10 @@ describe("a hold cut short by what follows", () => {
     const phrase = choice({ model: "phrase", text: "two years ago" }, { wordFrom: 0, wordTo: 4 });
     const titles = counted(run({ ...asked, ctx: { ...asked.ctx, motionChoices: [phrase] } }).edl.graphics);
     expect(titles.map((g) => [g.id, g.toFrame])).toEqual([["claude-001", 160]]);
-    // Still being said during the transition, or come in too late to be seen: refused.
-    expect(at(150, 166)).toEqual([]);
-    expect(at(154, 160)).toEqual([]);
+    // Still being said during the transition: it hides behind the title, which takes the frame.
+    expect(at(150, 166)).toEqual([["title", 125, 181]]);
+    // So does one that starts too soon after the last word for it to be seen.
+    expect(at(154, 160)).toEqual([["title", 125, 178]]);
   });
 
   it("a line before footage leaves the face its time, and is not said across it", () => {
@@ -1005,7 +1006,11 @@ it("60 edits drawn at random, with choices: well placed, and the same the second
       ...(k % 2 ? overlays.map((b) => [b.at, b.at + 60]) : []),
     ];
     for (const g of counted(once.graphics))
-      for (const [from = 0, to = 0] of under) expect(g.fromFrame < to && from < g.toFrame, g.id).toBe(false);
+      for (const [from = 0, to = 0] of under) {
+        // A title of a Short takes the frame: a transition may start and end behind it.
+        const hidden = g.type === "title" && g.style === "full" && g.fromFrame <= from && to <= g.toFrame;
+        expect(g.fromFrame < to && from < g.toFrame && !(hidden && to - from === 9), g.id).toBe(false);
+      }
     // Choices added to a finished edit: asking again changes nothing either.
     const added = choreograph(once, ctx, [], once.graphics).graphics;
     expect(choreograph(once, ctx, [], added).graphics, `edit ${k}, choices`).toEqual(added);
@@ -1123,6 +1128,23 @@ describe("figures and titles at both ends, with a theme", () => {
     const said = [["On l'a payé deux fois.", 2]] as const;
     for (const face of ["none", CENTRE] as const)
       expect(only(set({ said, seconds: 6, face }), "title")).toMatchObject([{ style: "full" }]);
+  });
+
+  it("beside the speaker, a transition after the last word would be seen: no title", () => {
+    const talk = {
+      said: [["On l'a payé deux fois.", 5]] as const,
+      seconds: 12,
+      face: LEFT,
+      profile: "long",
+    } as const;
+    const cut = (set(talk).edl.captions.at(-1)?.words.at(-1)?.toFrame as number) + 4;
+    const clips = [
+      { id: "a", source: "s", in: 0, out: cut / FPS, at: 0 },
+      { id: "b", source: "s", in: cut / FPS, out: 12, at: cut },
+    ];
+    const transitions = [{ id: "t1", preset: "whip-pan@1", atFrame: cut, durationFrames: 9 }];
+    for (const g of only(set({ ...talk, clips, transitions }), "title"))
+      expect(g.toFrame).toBeLessThanOrEqual(cut - 4);
   });
 
   it("two titles in a row when they are far apart: a hole is worse", () => {
