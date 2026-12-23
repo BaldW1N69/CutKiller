@@ -127,7 +127,11 @@ interface Draft extends Span {
   note: string;
 }
 
-const isMotion = (c: ChoiceContent): c is MotionContent => c.model !== "phrase" && c.model !== "number";
+/** Shape and least size of a Lottie animation, whose file is not read here. */
+const LOTTIE_ROOM = { aspect: 1, w: 0.25, h: 0.25 };
+
+const isMotion = (c: ChoiceContent): c is MotionContent =>
+  c.model !== "phrase" && c.model !== "number" && c.model !== "lottie";
 const split = (t: string) => t.split(/\s+/).filter(Boolean);
 
 /** The texts a content shows. */
@@ -136,7 +140,9 @@ const shown = (c: ChoiceContent): string[] =>
     ? motionText(c)
     : c.model === "phrase"
       ? [c.text]
-      : [`${c.prefix}${c.value}${c.suffix}`, ...(c.label ? [c.label] : [])];
+      : c.model === "lottie"
+        ? []
+        : [`${c.prefix}${c.value}${c.suffix}`, ...(c.label ? [c.label] : [])];
 
 /** When a content comes in and goes, from its words, or from the time asked for. */
 function timed(
@@ -166,7 +172,9 @@ function timed(
     ? cueCount(content)
     : content.model === "phrase"
       ? split(content.text).length
-      : 1;
+      : content.model === "lottie"
+        ? 0
+        : 1;
   let cues = range ? cuesFor(content, words, ...range) : [];
 
   let from = frames(atS ?? 0);
@@ -238,6 +246,8 @@ function untrue(
   language: string | undefined,
   fps: number,
 ): string | undefined {
+  // It shows nothing that could be said.
+  if (c.model === "lottie") return undefined;
   if (c.model === "headline" && c.kicker && ctx.profile.format.kind === "short")
     return tr("no « kicker » in a Short", "pas de « kicker » dans un Short");
   if (language !== undefined && readable(language).length === 0 && toCheck(c))
@@ -360,16 +370,20 @@ function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undef
       { ...title, style: "full" },
     ]);
   }
+  const noRoom = no(
+    "no room beside the face, or faces not analysed",
+    "pas de place à côté du visage, ou visages non analysés",
+  );
+  if (c.model === "lottie") {
+    const box = roomFor(edl, ctx, d, LOTTIE_ROOM);
+    return box ? parse([{ ...base, type: "lottie", src: c.src, box }]) : noRoom;
+  }
   const hides = repeated(edl, d, motionText(c));
   const seen = { ...edl, captions: edl.captions.filter((x) => !hides.includes(x.id)) };
   const motion = { ...base, type: "motion", content: c, cues: d.cues, origin: d.origin, hides };
   const box = c.model === "lower-third" ? lowerThird(seen, ctx, d) : roomFor(seen, ctx, d, shape(c));
   if (box) return parse([{ ...motion, zone: "over", box }]);
-  if (NEVER_FULL.has(c.model))
-    return no(
-      "no room beside the face, or faces not analysed",
-      "pas de place à côté du visage, ou visages non analysés",
-    );
+  if (NEVER_FULL.has(c.model)) return noRoom;
   const background = subjectPicture(ctx);
   return parse([
     { ...motion, zone: "full", box: fullBox(ctx.profile), ...(background ? { background } : {}) },
@@ -412,7 +426,7 @@ function sayings(g: Graphic): string {
   const at = [g.id.split("-")[0], g.type, g.fromFrame, g.toFrame];
   if (g.type === "motion") return JSON.stringify([...at, g.content]);
   if (g.type === "counter") return JSON.stringify([...at, g.to, g.decimals, g.prefix, g.suffix, g.label]);
-  return JSON.stringify([...at, g.type === "title" && g.lines]);
+  return JSON.stringify([...at, g.type === "title" && g.lines, g.type === "lottie" && g.src]);
 }
 
 /**

@@ -254,7 +254,7 @@ const footageSpans = (edl: Edl, placed: PlacedImages): Span[] =>
 
 function finish(edl: Edl, graphics: Graphic[], placed: PlacedImages, diagnostics: Diagnostic[]): PassResult {
   const n = (type: Graphic["type"]) => graphics.filter((x) => isAuto(x) && x.type === type).length;
-  const motions = graphics.filter((x) => x.type === "motion").length;
+  const motions = graphics.filter((x) => x.type === "motion" || x.type === "lottie").length;
   const footage = placed.footage.length;
   diagnostics.push({
     level: "info",

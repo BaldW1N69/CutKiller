@@ -168,6 +168,18 @@ Autres champs de l'EDL 1.6, tous facultatifs :
 - `counter.label` (40) ;
 - `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
 
+### Animations Lottie
+
+Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (coche, flèche, icône, logo) par-dessus l'image, sur fond transparent. Aucune règle n'en pose : seulement Claude (choix `{ model: "lottie", src }`) ou toi.
+
+`{ id, type: "lottie", fromFrame, toFrame, src, box, speed?, loop?, credit?, why? }`
+
+- `src` : fichier Lottie **JSON** (pas `.lottie`), chemin relatif à l'EDL. `credit` : auteur et licence, à vérifier fichier par fichier.
+- `box` : `{ x, y, w, h }`, en fractions de l'image. L'animation y est centrée, sans déformation.
+- `speed` : 0,1 à 4 (défaut 1). `loop` : recommence à la fin ; par défaut (`false`), la dernière image reste. Elle s'efface sur les 0,25 dernières secondes.
+
+Rien n'est téléchargé au rendu. Un fichier est refusé, avec un avertissement et sans arrêter le rendu, s'il est illisible, hors de l'espace de travail, de plus de 5 Mo ou de 18 000 images, trop lourd à dessiner, ou s'il contient une expression (du code) ou appelle une image ou une police externe.
+
 ## Audio
 
 Le mix est construit à partir de trois stems :

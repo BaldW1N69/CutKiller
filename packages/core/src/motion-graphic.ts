@@ -129,8 +129,8 @@ const SOUND_FAMILIES: Record<MotionModel, "text" | "number" | "list" | "card"> =
 export const soundFamily = (m: MotionModel) => SOUND_FAMILIES[m];
 
 /**
- * What can be chosen to go with some words: a motion graphic, or a phrase (placed as a
- * `title`) or a number (placed as a `counter`).
+ * What can be chosen to go with some words: a motion graphic, a phrase (placed as a
+ * `title`), a number (placed as a `counter`) or a Lottie file (placed as a `lottie`).
  */
 export const ChoiceContentSchema = z.discriminatedUnion("model", [
   MotionContentSchema,
@@ -148,6 +148,8 @@ export const ChoiceContentSchema = z.discriminatedUnion("model", [
     suffix: extra(16),
     label: text(40).optional(),
   }),
+  /** A ready-made animation (Lottie JSON file), placed as a `lottie`: it shows no text of the edit. */
+  z.object({ model: z.literal("lottie"), src: z.string().min(1).max(1024) }),
 ]);
 export type ChoiceContent = z.infer<typeof ChoiceContentSchema>;
 

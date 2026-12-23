@@ -8,7 +8,7 @@ import type { ChoiceContent, StyleProfile } from "@cutkiller/core";
  * One entry per model: what it is for, its fields and their limits, when not to use it, and
  * one valid example.
  *
- * TO ADD A MODEL (Lottie…): add it to `ChoiceContentSchema` (core), then one entry here; the
+ * TO ADD A MODEL: add it to `ChoiceContentSchema` (core), then one entry here; the
  * type check fails until it is described.
  */
 const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: ChoiceContent & { model: M } } } = {
@@ -67,6 +67,10 @@ const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: Choice
   number: {
     use: "one figure that counts up: value, decimals (0–3), prefix (≤ 12), suffix (≤ 16, the unit), label (≤ 40, what is counted). Not for a date or a rank.",
     example: { model: "number", value: 5000, decimals: 0, prefix: "", suffix: " €" },
+  },
+  lottie: {
+    use: "a ready-made Lottie animation (JSON file: check mark, arrow, icon, logo) over the shot, on a transparent background: src, a path relative to the EDL, inside the workspace. Only a file the user gave, or whose licence you checked; no external picture or font, no expression, 5 MB at most. Needs a free box beside the face.",
+    example: { model: "lottie", src: "check.json" },
   },
 };
 

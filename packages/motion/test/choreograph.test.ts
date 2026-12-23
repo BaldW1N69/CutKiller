@@ -51,6 +51,7 @@ const choice = (content: ChoiceContent, o: Partial<MotionChoice> = {}): MotionCh
 function drawnOver(g: Graphic, H: number, W: number): Box | undefined {
   if (g.type === "motion") return g.zone === "over" ? g.box : undefined;
   if (g.type === "title") return g.style === "over" ? g.box : undefined;
+  if (g.type === "lottie") return g.box;
   if (g.type !== "counter") return undefined;
   const px = g.sizeRel * H;
   const digits = `${g.prefix}${g.to.toLocaleString("fr", { minimumFractionDigits: g.decimals })}${g.suffix}`;
@@ -487,6 +488,44 @@ describe("what is asked for", () => {
       fromFrame: 240,
       toFrame: 300,
     });
+  });
+
+  it("a Lottie animation goes in a free box, whoever asks, with nothing to check it against", () => {
+    const at = { wordFrom: 0, wordTo: 2 };
+    const lottie = (src: string, o: Partial<MotionChoice> = {}) =>
+      choice({ model: "lottie", src }, { ...at, ...o });
+    const place = (choices: MotionChoice[], face?: Box) => {
+      const s = set({
+        said: [["Voilà c'est réglé pour aujourd'hui.", 2]],
+        seconds: 12,
+        profile: "long",
+        ...(face && { face }),
+        ctx: { motionChoices: choices },
+      });
+      return { s, ...run(s) };
+    };
+    const face = { x: 0.05, y: 0.2, w: 0.2, h: 0.4 };
+    const { s, edl, diagnostics } = place(
+      [lottie("a.json"), lottie("b.json", { atS: 9, wordFrom: undefined })],
+      face,
+    );
+    const placed = edl.graphics.flatMap((g) => (g.type === "lottie" ? [g] : []));
+    expect(refused(diagnostics)).toEqual([]);
+    expect(placed).toMatchObject([
+      { id: "claude-001", src: "a.json", speed: 1, loop: false },
+      { id: "claude-002", src: "b.json" },
+    ]);
+    wellPlaced(s, edl.graphics);
+    expect(validateEdl(edl)).toEqual([]);
+    expect(run({ edl, ctx: s.ctx }).edl).toEqual(edl);
+
+    // Another file at the same moment is another choice, and there is no room for it.
+    expect(refused(place([lottie("a.json"), lottie("b.json")], face).diagnostics)).toEqual([
+      "motionChoices.1",
+    ]);
+    // Faces not analysed: nowhere known to be free, by hand either.
+    const blind = place([lottie("a.json", { origin: "manual" })]);
+    expect(refused(blind.diagnostics)).toEqual(["motionChoices.0"]);
   });
 });
 

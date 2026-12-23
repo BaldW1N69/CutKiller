@@ -343,6 +343,23 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** Ids of the captions not shown while it says the same words. */
     hides: z.array(Id),
   }),
+  /** A ready-made Lottie animation over the shot, on a transparent background. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("lottie"),
+    /** Lottie JSON file: path relative to the EDL, or absolute. */
+    src: z.string().min(1).max(1024),
+    /** It is fitted inside, in the middle, its proportions kept. */
+    box: BoxSchema,
+    speed: z.number().min(0.1).max(4).default(1),
+    /** Starts again when it ends; otherwise its last picture stays. */
+    loop: z.boolean().default(false),
+    /** Author and licence of the animation. */
+    credit: z.string().max(300).optional(),
+  }),
 ]);
 
 /**

@@ -309,6 +309,7 @@ function steps(c: ChoiceContent): (string | number)[] {
       return split(c.text);
     case "quote":
     case "lower-third":
+    case "lottie":
       return [];
   }
 }

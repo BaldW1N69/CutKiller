@@ -171,7 +171,7 @@ describe("Claude chooses the animations", () => {
     const examples = [...text.matchAll(/^ {2}e\.g\. (.*)$/gm)].map((m) =>
       ChoiceContentSchema.parse(JSON.parse(m[1] as string)),
     );
-    expect(new Set(examples.map((e) => e.model)).size).toBe(10);
+    expect(new Set(examples.map((e) => e.model)).size).toBe(11);
     expect(text).toMatch(/8 .*per minute/);
     expect(text).toMatch(/3 s/);
   });

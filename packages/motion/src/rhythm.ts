@@ -57,12 +57,13 @@ export function readingS(texts: readonly string[]): number {
 
 /**
  * What must not come twice in a row, for the graphics the rhythm counts: the model of an
- * animation, « counter », « versus », and the three ways of showing a title. Undefined for the
- * others (pictures, arrows…).
+ * animation, the file of a Lottie one, « counter », « versus », and the three ways of showing
+ * a title. Undefined for the others (pictures, arrows…).
  */
 export function modelOf(g: Graphic): string | undefined {
   if (g.type === "motion") return g.content.model;
   if (g.type === "title") return `title-${g.style}`;
+  if (g.type === "lottie") return `lottie-${g.src}`;
   return g.type === "counter" || g.type === "versus" ? g.type : undefined;
 }
 

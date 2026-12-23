@@ -5,6 +5,7 @@
  */
 import { resolve } from "node:path";
 import {
+  type Box,
   COUNTER_START_S,
   counterLandS,
   type Edl,
@@ -12,10 +13,12 @@ import {
   type Graphic,
   type ThemeParams,
   ThemeParamsSchema,
+  tr,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
+import { LottieLayer } from "./lottie";
 import { drawMotion } from "./motion";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
@@ -105,6 +108,7 @@ export function counterValue(g: Extract<Graphic, { type: "counter" }>, ph: Graph
 const COUNTER_BUMP = 0.14;
 
 type ImageGraphic = Extract<Graphic, { type: "image" }>;
+type LottieGraphic = Extract<Graphic, { type: "lottie" }>;
 type VersusGraphic = Extract<Graphic, { type: "versus" }>;
 
 /** A half of a versus screen slides in over this long (s). */
@@ -133,10 +137,12 @@ export class GraphicsPainter {
   private readonly graphics: Graphic[];
   private readonly fps: number;
   private readonly images = new Map<string, Image>();
+  private readonly lotties = new Map<Graphic, LottieLayer>();
   private readonly cache = new BlockCache();
   private readonly language: string | undefined;
   /** Whether things spring and breathe: always in the plain style, only « lively » in a theme. */
   private readonly springy: boolean;
+  private warn: (m: string, type: "image" | "lottie") => void = () => {};
   /** The graphic being drawn, which what is kept in the cache belongs to. */
   private current: object = {};
 
@@ -167,18 +173,54 @@ export class GraphicsPainter {
   }
 
   /**
-   * Loads the pictures of `image` graphics (paths relative to the EDL, confined
-   * to the workspace). A picture that cannot be read is skipped with a warning:
-   * the edit renders without it rather than failing.
+   * Loads the pictures of `image` graphics and the `lottie` animations (paths relative
+   * to the EDL, confined to the workspace). A file that cannot be read is skipped with a
+   * warning: the edit renders without it rather than failing.
    */
-  async load(baseDir: string, warn: (m: string) => void = () => {}): Promise<void> {
+  async load(baseDir: string, warn = this.warn): Promise<void> {
+    this.warn = warn;
     for (const src of new Set(this.graphics.flatMap(sourcesOf))) {
       try {
         this.images.set(src, await loadImage(confinePath(resolve(baseDir, src))));
       } catch (e) {
-        warn(`image « ${src} » illisible : ${(e as Error).message}`);
+        warn(`image « ${src} » illisible : ${(e as Error).message}`, "image");
       }
     }
+    for (const g of this.graphics) {
+      if (g.type !== "lottie") continue;
+      try {
+        const path = confinePath(resolve(baseDir, g.src));
+        const { w, h } = this.pixels(g.box);
+        this.lotties.set(g, await LottieLayer.load(path, w, h));
+      } catch (e) {
+        this.dropLottie(g, e);
+      }
+    }
+  }
+
+  /** The edit goes on without an animation that cannot be read or drawn. */
+  private dropLottie(g: LottieGraphic, e: unknown): void {
+    this.lotties.delete(g);
+    const why = (e as Error).message;
+    this.warn(
+      tr(
+        `animation « ${g.id} » (${g.src}) left out: ${why}`,
+        `animation « ${g.id} » (${g.src}) laissée de côté : ${why}`,
+      ),
+      "lottie",
+    );
+  }
+
+  /** Frees the animations. */
+  close(): void {
+    for (const layer of this.lotties.values()) layer.close();
+  }
+
+  /** A box of the frame in whole pixels. */
+  private pixels(b: Box): Box {
+    const [x, y] = [Math.round(b.x * this.W), Math.round(b.y * this.H)];
+    const [right, bottom] = [Math.round((b.x + b.w) * this.W), Math.round((b.y + b.h) * this.H)];
+    return { x, y, w: Math.max(1, right - x), h: Math.max(1, bottom - y) };
   }
 
   /** Graphics on screen at timeline time t (fractional frame). */
@@ -192,6 +234,7 @@ export class GraphicsPainter {
       const ph = graphicPhase(g, t, this.fps);
       if (!ph) {
         this.cache.forget(g);
+        this.lotties.get(g)?.close();
         continue;
       }
       this.current = g;
@@ -230,8 +273,25 @@ export class GraphicsPainter {
           drawMotion({ ...this.stage, ctx, g, t, theme: this.theme ?? MAGAZINE, ...(image && { image }) });
           break;
         }
+        case "lottie":
+          this.lottie(ctx, g, ph);
+          break;
       }
       ctx.restore();
+    }
+  }
+
+  /** A ready-made animation, which fades away at the end. */
+  private lottie(ctx: CanvasRenderingContext2D, g: LottieGraphic, ph: GraphicPhase): void {
+    const layer = this.lotties.get(g);
+    if (!layer) return;
+    const s = ph.s * g.speed;
+    const { x, y } = this.pixels(g.box);
+    ctx.globalAlpha *= 1 - ph.exit;
+    try {
+      layer.draw(ctx, g.loop ? s % layer.duration : s, x, y);
+    } catch (e) {
+      this.dropLottie(g, e);
     }
   }
 
