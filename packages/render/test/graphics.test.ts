@@ -250,6 +250,29 @@ describe("keyword pictures", () => {
     expect(Buffer.compare(Buffer.from(full(70)), Buffer.from(full(71)))).not.toBe(0);
   });
 
+  it("keeps a title of a vertical frame clear of the platform's buttons", () => {
+    const area = { top: 0.14, bottom: 0.25, left: 0.05, right: 0.2 };
+    const line = { accent: true, words: [{ text: "RESPONSABILITÉ", fromFrame: 0 }] };
+    const parsed = parseEdl({
+      ...input([title("full", { lines: [line] })]),
+      output: { ...input([]).output, captions: { safeArea: area } },
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const [W, H] = [540, 960];
+    const painter = new GraphicsPainter(parsed.edl, W, H);
+    const c = createCanvas(W, H);
+    const ctx = c.getContext("2d");
+    painter.draw(ctx, 80);
+    const green = (r: number, g: number, b: number) => g > 150 && r < 110 && b < 110;
+    const strip = (x0: number, x1: number) =>
+      painted(ctx.getImageData(Math.round(x0 * W), 0, Math.round((x1 - x0) * W), H).data, green);
+    expect(strip(0.8, 1)).toBe(0);
+    expect(strip(0, 0.05)).toBe(0);
+    // It still fills the room it has.
+    expect(strip(0.72, 0.8)).toBeGreaterThan(50);
+    expect(strip(0.05, 0.13)).toBeGreaterThan(50);
+  });
+
   it("refuses a title with a word outside its span", () => {
     const parsed = parseEdl(input([title("full", { toFrame: 35 })]));
     expect(parsed.ok).toBe(false);

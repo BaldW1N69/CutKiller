@@ -84,3 +84,8 @@ graphics:
   versus:
     enabled: true
     maxPerMin: 3
+  # Typographie animée là où aucune image ne convient, toujours plein cadre en vertical.
+  titles:
+    enabled: true
+    maxDurationS: 5
+    maxPerMin: 6

@@ -78,6 +78,14 @@ describe("caméra virtuelle", () => {
     expect(keys).toHaveLength(1);
   });
 
+  it("cadre l'ensemble d'un mouvement trop rapide pour la caméra", () => {
+    // Se penche et revient en moins de deux secondes : le cadre fixe se met au milieu.
+    const lean = track(1.8, (t) => (t < 0.3 ? 0.6 : t < 1.5 ? 0.46 : 0.6));
+    const keys = planCamera(lean, 0.316, 1.8, { ...settings, minMoveS: () => 5 });
+    expect(keys).toHaveLength(1);
+    expect(keys?.[0]?.value).toBeCloseTo(0.53, 2);
+  });
+
   it("suit un déplacement : tenue, glissement posé sur celui du sujet, tenue", () => {
     const keys = planCamera(
       track(8, (t) => (t < 3 ? 0.3 : 0.7)),

@@ -78,6 +78,7 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
       "the last",
       "the next",
       "the first",
+      "the same",
     ),
     after: seqs("ago", "later", "away", "in a row", "straight", "old", "long"),
     months: set(
@@ -132,6 +133,7 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
       "à peine",
       "seulement",
       "au moins",
+      "les mêmes",
       "les",
       "ces",
     ),
@@ -165,6 +167,12 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
   },
 };
 
+/** « 20-25 personnes »: a range counts as a figure… */
+const RANGE = /^\d+-\d+$/;
+/** …unless it hangs on what follows (« 10-15 minutes à dire "je m'ennuie" »). */
+const HANGS = /^(à|de|d'.*|to|of)$/;
+/** An amount of money: a stake by itself. */
+const MONEY = /^([$€£]\d[\d.,]*|\d[\d.,]*[$€£])$/;
 /** « à cinq heures » is a time of day, not a length. */
 const CLOCK = /^(à|vers|dès|jusqu'à)$/;
 /** « deux fois », « three times »: of what? The whole clause says it (« on l'a payé deux fois »). */
@@ -278,6 +286,12 @@ export function strongPhrases(
         continue;
       }
       // « nine-year » is a number and its unit in one word.
+      if (RANGE.test(t.b)) {
+        const unit = toks[i + 1]?.b ?? "";
+        if (i + 1 < b && g.units.has(unit) && !HANGS.test(toks[i + 2]?.b ?? ""))
+          core = { from: i, to: i + 2, kind: "quantity" };
+        continue;
+      }
       const [head = "", tail = ""] = t.b.split(/-(?=[^-]+$)/);
       const glued = tail !== "" && g.units.has(tail);
       const digits = /^\d+([.,]\d+)?$/.exec(glued ? head : t.b);
@@ -367,6 +381,8 @@ export function strongPhrases(
       const full = from === a && to === b;
       const last = toks[to - 1] as Token;
       if (SAYING.test(last.b) && !ends(last.text)) return;
+      // « 16-17 ans ? »: a figure the speaker is not sure of tells nothing.
+      if (kind !== "statement" && /[?]["»”)]?$/.test(last.text.trim())) return;
       const contents = span.filter(telling).length;
       let score = kind === "quantity" ? 4 : kind === "date" ? 4 : 0;
       if (kind === "statement") {
@@ -379,6 +395,7 @@ export function strongPhrases(
         if (span.filter(content).length < 2) return;
         score += Math.min(2, s) * 1.5 + (time ? 2 : 0) + Math.min(3, contents) * 0.4;
         if (s === 0 && !time) score += 1.2;
+        if (span.some((t) => MONEY.test(t.b))) score += 1.5;
         // « less than a month », « a few short weeks »: a measure, as good as a figure.
         const measured = (i: number) =>
           [1, 2].some((k) =>
@@ -461,11 +478,17 @@ export interface TitleLine {
  */
 export function titleLines(phrase: Phrase, language: string | undefined): TitleLine[] {
   const stop = new Set(lexicon(language).stopWords.map((w) => w.toLowerCase()));
+  const subject = GRAMMARS[(language ?? "").slice(0, 2).toLowerCase()]?.subject;
   const { words, key } = phrase;
   const n = words.length;
   const [k0, k1] = key;
   // A figure or a year stands alone, as big as the frame allows: « about / 8.5 / years ago ».
-  const figure = words.findIndex((w) => w.count !== undefined || (phrase.kind === "date" && isYear(w.text)));
+  const figure = words.findIndex(
+    (w) =>
+      w.count !== undefined ||
+      (phrase.kind === "date" && isYear(w.text)) ||
+      (phrase.kind === "quantity" && RANGE.test(w.text)),
+  );
   if (figure >= 0)
     return [words.slice(0, figure), words.slice(figure, figure + 1), words.slice(figure + 1)]
       .filter((l) => l.length > 0)
@@ -482,6 +505,8 @@ export function titleLines(phrase: Phrase, language: string | undefined): TitleL
     // The accented words stay together unless too long for one line.
     if (inside && (i > k0 || j < k1) && width(k0, k1) <= 12) c += 5;
     if (j < n && stop.has(norm(words[j - 1]?.text ?? ""))) c += 1.5;
+    // « à dire je | m'ennuie »: the subject goes with its verb.
+    if (j < n && subject?.has(norm(words[j - 1]?.text ?? ""))) c += 2.5;
     return c + 1.2;
   };
   const best: { cost: number; from: number; lines: number }[] = [{ cost: 0, from: 0, lines: 0 }];

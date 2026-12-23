@@ -13,7 +13,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
-import { type FreeSide, freeSideOf } from "./free-side";
+import { type FreeSide, freeSideOf, hidesEyes } from "./free-side";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import { oppositions, type SpokenWord } from "./versus";
 
@@ -197,6 +197,11 @@ export const graphicsPass: Pass = {
       const side = wide && seen ? freeSide(from, to) : undefined;
       return side === "left" ? 0.27 : side === "right" ? 0.73 : 0.5;
     };
+    // In a tall frame the face fills the middle: a counter that would cover the eyes goes above them.
+    const counterY = (from: number, to: number) =>
+      !wide && hidesEyes(edl, ctx.analysis.subjects, from, to, g.y, g.sizeRel / 2)
+        ? edl.output.captions.safeArea.top + g.sizeRel * 0.8
+        : g.y;
     if (g.numbers)
       for (const num of spokenNumbers(words, said, dominantLanguage(ctx.analysis.transcripts))) {
         const from = Math.max(0, num.frame - LEAD_FRAMES);
@@ -210,7 +215,7 @@ export const graphicsPass: Pass = {
           fromFrame: from,
           toFrame: to,
           x: counterX(from, to),
-          y: g.y,
+          y: counterY(from, to),
           color: g.color,
           accent: g.accent,
           sizeRel: g.sizeRel,
@@ -225,6 +230,8 @@ export const graphicsPass: Pass = {
       }
     const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
     graphics.push(...versus);
+    const language = dominantLanguage(ctx.analysis.transcripts);
+    const opens = g.titles.enabled && titleOpens(said, graphics, language, g, fps);
     const placed = g.images.enabled
       ? placeImages(
           edl,
@@ -234,6 +241,7 @@ export const graphicsPass: Pass = {
           g,
           ctx.profile.montage.maxVisualGapS,
           freeSide,
+          opens,
         )
       : { pictures: [], footage: [], sources: {} };
     graphics.push(...placed.pictures);
@@ -242,7 +250,7 @@ export const graphicsPass: Pass = {
           edl,
           said,
           [...graphics, ...placed.footage.map((c) => ({ fromFrame: c.at, toFrame: clipFrames(c, fps) }))],
-          dominantLanguage(ctx.analysis.transcripts),
+          language,
           g,
           ctx.profile.montage.maxVisualGapS,
           freeSide,
@@ -299,20 +307,45 @@ const clipFrames = (c: PlacedImages["footage"][number], fps: number) =>
 
 /** A title starts this long before its first word: the panel is in when the word lands. */
 const TITLE_LEAD_S = 0.2;
+/** …and at most this much sooner when the edit ends right after its words. */
+const TITLE_EARLY_S = 0.4;
 /** It stays this long after its last word. */
 const TITLE_HOLD_S = 0.5;
 /** Said sooner than that after a picture, a title sweeps over its last instants (s). */
 const TITLE_OVER_S = 0.3;
 /** Speaker's face kept between a title and the picture before or after it. */
 const TITLE_MARGIN_S = 0.7;
+/** At this score a phrase is worth its place even in a stretch that is not too long. */
+const TITLE_WORTH = 4;
 /** Most titles tried together in one stretch, and phrases looked at. */
 const TITLES_PER_GAP = 5;
 const PHRASES_PER_GAP = 16;
 
+/** Whether a figure or a date said in the first seconds can open the edit as a title. */
+function titleOpens(
+  words: readonly (SpokenWord & { prob?: number })[],
+  taken: readonly { fromFrame: number; toFrame: number }[],
+  language: string | undefined,
+  g: StyleProfile["graphics"],
+  fps: number,
+): boolean {
+  return strongPhrases(words, language, fps).some((p) => {
+    const from = p.fromFrame - Math.round(TITLE_LEAD_S * fps);
+    const to = p.endFrame + Math.round(TITLE_HOLD_S * fps);
+    return (
+      p.score > TITLE_WORTH &&
+      p.fromFrame <= HOOK_LATE_S * fps &&
+      to - from <= g.titles.maxDurationS * fps &&
+      !taken.some((t) => from < t.toFrame + TITLE_MARGIN_S * fps && t.fromFrame < to + TITLE_MARGIN_S * fps)
+    );
+  });
+}
+
 /**
  * Animated typography in the stretches still longer than `maxGapS` once pictures are
  * placed: the phrases that leave the least dead time, then those that say the most.
- * Never under another picture, never the same words twice, at most `maxPerMin`. A
+ * Never under another picture, never the same words twice, at most `maxPerMin`. The last
+ * stretch is looked at whatever its length: the line the edit ends on is the punch line. A
  * stretch where nothing worth a title is said keeps the speaker.
  */
 export function placeTitles(
@@ -341,11 +374,14 @@ export function placeTitles(
     over?: boolean;
   }
   const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
-    const fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
+    let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
     const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);
     const toFrame = Math.min(total, Math.max(fromFrame + minSpan, wanted));
+    // On the last words, the panel comes in a little earlier to have its time on screen.
+    if (toFrame === total && toFrame - fromFrame < minSpan)
+      fromFrame = Math.max(0, fromFrame - Math.round(TITLE_EARLY_S * fps), total - minSpan);
     // A phrase said too slowly for a title would be cut before its last word.
-    if (toFrame - fromFrame > maxSpan || toFrame - fromFrame < minSpan) return [];
+    if (toFrame - fromFrame > maxSpan) return [];
     const key = phrase.words
       .slice(...phrase.key)
       .map((w) => bare(w.text))
@@ -363,7 +399,8 @@ export function placeTitles(
   const gaps: { from: number; to: number }[] = [];
   let end = 0;
   for (const b of [...busy, { fromFrame: total, toFrame: total }]) {
-    if (b.fromFrame - end > maxGap) gaps.push({ from: end, to: b.fromFrame });
+    if (b.fromFrame - end > maxGap || (b.fromFrame === total && end < total))
+      gaps.push({ from: end, to: b.fromFrame });
     end = Math.max(end, b.toFrame);
   }
   const dead = (points: readonly number[]) => {
@@ -375,20 +412,28 @@ export function placeTitles(
   const fill = (order: readonly (typeof gaps)[number][]) => {
     const chosen: Slot[] = [];
     const used = new Set<string>();
-    let total = 0;
+    let value = 0;
     for (const gap of order) {
       const inside = slots
         .map((s): Slot => {
-          const near = gap.from > 0 && s.phrase.fromFrame >= gap.from && s.fromFrame < gap.from + margin;
+          const overFrom = gap.from - Math.round(TITLE_OVER_S * fps);
+          const near = gap.from > 0 && s.phrase.fromFrame >= overFrom && s.fromFrame < gap.from + margin;
           if (!near) return s;
-          const fromFrame = gap.from - Math.round(TITLE_OVER_S * fps);
-          return { ...s, over: true, fromFrame, toFrame: Math.max(s.toFrame, fromFrame + minSpan) };
+          return {
+            ...s,
+            over: true,
+            fromFrame: overFrom,
+            toFrame: Math.min(total, Math.max(s.toFrame, overFrom + minSpan)),
+          };
         })
+        // On the last words, it stays to the end: no flash of the speaker after it.
+        .map((s): Slot => (s.toFrame > total - margin ? { ...s, toFrame: total } : s))
         .filter(
           (s) =>
             (s.over || s.fromFrame >= gap.from + margin) &&
             s.toFrame - s.fromFrame <= maxSpan &&
-            s.toFrame <= gap.to - margin &&
+            s.toFrame - s.fromFrame >= minSpan &&
+            (s.toFrame === total || s.toFrame <= gap.to - margin) &&
             !used.has(s.key),
         )
         .sort((x, y) => y.phrase.score - x.phrase.score)
@@ -398,11 +443,11 @@ export function placeTitles(
       let best: { slots: Slot[]; value: number } = { slots: [], value: -10 * dead([gap.from, gap.to]) };
       const search = (from: number, picked: Slot[]) => {
         if (picked.length > 0) {
-          const value =
+          const worth =
             -10 * dead([gap.from, ...picked.flatMap((s) => [s.fromFrame, s.toFrame]), gap.to]) +
             // A figure or a date is worth its place; a plain statement only if it fills a hole.
-            picked.reduce((v, s) => v + s.phrase.score - 4, 0);
-          if (value > best.value) best = { slots: picked, value };
+            picked.reduce((v, s) => v + s.phrase.score - TITLE_WORTH, 0);
+          if (worth > best.value) best = { slots: picked, value: worth };
         }
         if (picked.length >= room) return;
         const last = picked.at(-1);
@@ -414,18 +459,18 @@ export function placeTitles(
         }
       };
       search(0, []);
-      total += best.value;
+      value += best.value;
       for (const s of best.slots) {
         chosen.push(s);
         used.add(s.key);
       }
     }
-    return { chosen, total };
+    return { chosen, value };
   };
   // Words said twice go to the stretch that needs them: the longest first, or the last.
   const long = [...gaps].sort((x, y) => y.to - y.from - (x.to - x.from));
   const [one, other] = [fill(long), fill([...long].reverse())];
-  const { chosen } = other.total > one.total ? other : one;
+  const { chosen } = other.value > one.value ? other : one;
   const wide = edl.output.width > edl.output.height;
   let lastSide = true;
   return chosen
@@ -562,6 +607,8 @@ export function placeImages(
   g: StyleProfile["graphics"],
   maxGapS = Number.POSITIVE_INFINITY,
   freeSide: FreeSide = () => "right",
+  /** A title opens the edit: no picture is needed under the hook. */
+  opens = false,
 ): PlacedImages {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -584,9 +631,10 @@ export function placeImages(
       ? Math.floor(Math.min(g.images.videoS, pic.video.out - pic.video.in) * fps + 1e-6)
       : Math.round(g.images.durationS * fps);
   const late = Math.round(LATE_S * fps);
-  // A card never hides the face: in a vertical frame the face fills the upper half and the
-  // captions sit around 2/3, so the card goes under them; in a wide frame, beside the
-  // speaker; a speaker in the middle leaves no room, and the picture takes the frame.
+  // A card never hides the face: in a wide frame, beside the speaker; a speaker in the middle
+  // leaves no room, and the picture takes the frame. In a vertical frame the face fills the
+  // middle and the platforms' interface covers the bottom: a picture always takes the frame,
+  // unless the profile asks for cards.
   const vertical = edl.output.height > edl.output.width;
   interface Slot {
     pic: Illustration;
@@ -694,8 +742,15 @@ export function placeImages(
   let slots = plan(undefined);
   // A Short that opens on a talking head for seconds loses the viewer: when the first picture
   // comes late, the subject of the edit (else the best-ranked term) is shown under the hook.
-  const subject = [...illustrations].sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
-  if ((slots[0]?.fromFrame ?? total) > Math.round(HOOK_LATE_S * fps) && subject) slots = plan(subject);
+  // Not the only picture of its word when another subject has one to spare: it would be missing
+  // when the word is said.
+  const ranked = [...illustrations].sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0));
+  const spare = ranked.find(
+    (i) => (byTerm.get(mention(i.term))?.length ?? 0) > 1 && (i.topic ?? 0) >= 0.75 * (ranked[0]?.topic ?? 0),
+  );
+  const subject = spare ?? ranked[0];
+  if (!opens && (slots[0]?.fromFrame ?? total) > Math.round(HOOK_LATE_S * fps) && subject)
+    slots = plan(subject);
 
   const out: PlacedImages = { pictures: [], footage: [], sources: {} };
   let lastFull = false;
@@ -724,7 +779,8 @@ export function placeImages(
       continue;
     }
     const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
-    const wanted: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const wanted: "full" | "card" =
+      g.images.style !== "mix" ? g.images.style : lastFull && !vertical ? "card" : "full";
     const free: ReturnType<FreeSide> =
       wanted === "card" && !vertical ? freeSide(fromFrame, toFrame) : undefined;
     const style: "full" | "card" = wanted === "card" && !vertical && !free ? "full" : wanted;

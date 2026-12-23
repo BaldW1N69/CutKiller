@@ -87,6 +87,8 @@ const TITLE_WORD_S = 0.28;
 const TITLE_COUNT_S = 0.7;
 /** Up to this many, a quantity is also shown as that many blocks filling up. */
 const TITLE_BLOCKS = 12;
+/** The block pushes in slowly: its scale at the start, and what it gains by the end. */
+const TITLE_PUSH = [0.985, 0.045] as const;
 const TITLE_PANEL = ["#222A40", "#0B0D14"] as const;
 
 /** #RRGGBB with an alpha; any other colour notation comes back opaque. */
@@ -108,6 +110,8 @@ export class GraphicsPainter {
   readonly active: boolean;
   private readonly graphics: Graphic[];
   private readonly fps: number;
+  /** Fractions of the frame the platform's interface hides (that of the captions). */
+  private readonly hidden: Edl["output"]["captions"]["safeArea"];
   private readonly images = new Map<string, Image>();
 
   /** Build before the first canvas: the font must be registered before any canvas exists. */
@@ -118,6 +122,7 @@ export class GraphicsPainter {
   ) {
     this.graphics = edl.graphics;
     this.fps = edl.output.fps;
+    this.hidden = edl.output.captions.safeArea;
     this.active = this.graphics.length > 0;
     if (this.active && !fontRegistered) {
       registerFont(FONT_FILE, { family: FAMILY, weight: "800" });
@@ -691,7 +696,11 @@ export class GraphicsPainter {
     }
 
     // Layout: every line fills the block's width, within what its weight allows.
-    const blockW = W * (side ? 0.36 : wide ? 0.68 : 0.84);
+    // A tall frame carries the platform's buttons on its right: the block stays clear of
+    // them at its largest, centred when its lines allow it (as the captions are).
+    const grown = TITLE_PUSH[0] + TITLE_PUSH[1];
+    const { left: hidL, right: hidR } = this.hidden;
+    const blockW = W * (side ? 0.36 : wide ? 0.68 : Math.min(0.84, (1 - hidL - hidR) / grown));
     const blockH = H * (side ? 0.66 : wide ? 0.76 : 0.5);
     const base = Math.min(W, H);
     ctx.font = this.font(100);
@@ -704,13 +713,23 @@ export class GraphicsPainter {
       const blocks = l.words.find((w) => w.count !== undefined && w.count <= TITLE_BLOCKS);
       return { line: l, px: Math.min(cap, blockW / Math.max(unit, 0.01)), unit, blocks };
     });
-    const rowH = (r: (typeof rows)[number]) => r.px * (1.12 + (r.blocks ? 0.3 : 0));
+    const lastAccent = g.lines.findLast((l) => l.accent);
+    /** The underline of the accent stays off an accented capital on the line below. */
+    const air = (r: (typeof rows)[number]) => {
+      const below = r.line === lastAccent && !r.blocks ? rows[rows.indexOf(r) + 1] : undefined;
+      return below?.line.words.some((w) => /\p{Lu}\p{M}/u.test(w.text.normalize("NFD")))
+        ? below.px * 0.16
+        : 0;
+    };
+    const rowH = (r: (typeof rows)[number]) => r.px * (1.12 + (r.blocks ? 0.3 : 0)) + air(r);
     const height = rows.reduce((s, r) => s + rowH(r), 0);
     const fit = Math.min(1, blockH / height);
-    const cx = side ? (right ? 0.755 : 0.245) * W : 0.5 * W;
+    const halfW = (Math.max(...rows.map((r) => (r.blocks ? blockW : r.unit * r.px))) * fit * grown) / 2;
+    const free = wide ? 0.5 * W : Math.min(Math.max(0.5 * W, hidL * W + halfW), (1 - hidR) * W - halfW);
+    const cx = side ? (right ? 0.755 : 0.245) * W : free;
     const cy = side ? g.y * H : 0.5 * H;
     ctx.translate(cx, cy);
-    const push = (0.985 + 0.045 * (ph.s / ph.d)) * fit;
+    const push = (TITLE_PUSH[0] + TITLE_PUSH[1] * (ph.s / ph.d)) * fit;
     ctx.scale(push, push);
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
@@ -764,7 +783,7 @@ export class GraphicsPainter {
       if (r.blocks) {
         const bw = Math.max(w0, blockW * 0.8);
         this.titleBlocks(ctx, g, r.blocks, ph, side ? left : -bw / 2, y + lineH, bw, r.px * 0.16, alpha);
-      } else if (r.line.accent && r.line === g.lines.findLast((l) => l.accent)) {
+      } else if (r.line === lastAccent) {
         // The accent is underlined in one stroke once it has been said.
         const bar = ease("ease-out-cubic", (ph.s - lastS - TITLE_WORD_S * 0.7) / 0.3);
         if (bar > 0) {
