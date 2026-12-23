@@ -256,6 +256,29 @@ describe("keyword pictures", () => {
     expect(Buffer.compare(Buffer.from(full(70)), Buffer.from(full(71)))).not.toBe(0);
   });
 
+  it("keeps a title of a vertical frame clear of the platform's buttons", () => {
+    const area = { top: 0.14, bottom: 0.25, left: 0.05, right: 0.2 };
+    const line = { accent: true, words: [{ text: "RESPONSABILITÉ", fromFrame: 0 }] };
+    const parsed = parseEdl({
+      ...input([title("full", { lines: [line] })]),
+      output: { ...input([]).output, captions: { safeArea: area } },
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const [W, H] = [540, 960];
+    const painter = new GraphicsPainter(parsed.edl, W, H);
+    const c = createCanvas(W, H);
+    const ctx = c.getContext("2d");
+    painter.draw(ctx, 80);
+    const green = (r: number, g: number, b: number) => g > 150 && r < 110 && b < 110;
+    const strip = (x0: number, x1: number) =>
+      painted(ctx.getImageData(Math.round(x0 * W), 0, Math.round((x1 - x0) * W), H).data, green);
+    expect(strip(0.8, 1)).toBe(0);
+    expect(strip(0, 0.05)).toBe(0);
+    // It still fills the room it has.
+    expect(strip(0.72, 0.8)).toBeGreaterThan(50);
+    expect(strip(0.05, 0.13)).toBeGreaterThan(50);
+  });
+
   it("refuses a title with a word outside its span", () => {
     const parsed = parseEdl(input([title("full", { toFrame: 35 })]));
     expect(parsed.ok).toBe(false);
@@ -282,7 +305,7 @@ const registry = await PresetRegistry.load();
 const shot = (
   graphic: object | object[],
   t: number,
-  o: { theme?: string; language?: string; W?: number; H?: number; bg?: string } = {},
+  o: { theme?: string; language?: string; W?: number; H?: number; bg?: string; hidden?: object } = {},
 ) => {
   const { W = 270, H = 480, bg = "#48607A" } = o;
   const raw = input([graphic].flat().map((g) => ({ id: "g", fromFrame: 0, toFrame: 90, ...g })));
@@ -295,6 +318,7 @@ const shot = (
       height: H,
       ...(o.theme && { theme: o.theme }),
       ...(o.language && { language: o.language }),
+      ...(o.hidden && { captions: { safeArea: o.hidden } }),
     },
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
@@ -643,6 +667,40 @@ describe("a title over the shot", () => {
       );
       expect(painted(inside), mark).toBeGreaterThan(500);
       expect(painted(px()), mark).toBe(painted(inside));
+    }
+  });
+
+  it("stays clear of what the platforms hide when it has no frame of its own", () => {
+    const hidden = { top: 0.14, bottom: 0.25, left: 0.05, right: 0.2 };
+    const lines = [{ accent: true, words: [{ text: "RESPONSABILITÉ", fromFrame: 0 }] }];
+    for (const style of ["over", "full"])
+      for (const theme of [undefined, ...THEMES]) {
+        const px = shot(over({ style, lines }), 70, { hidden, ...(theme && { theme }) });
+        const strip = (x0: number, x1: number) =>
+          painted(px(Math.round(x0 * 270), 0, Math.round(x1 * 270)), yellow);
+        expect(strip(0.8, 1), `${style} ${theme}`).toBe(0);
+        expect(strip(0, 0.05), `${style} ${theme}`).toBe(0);
+        // It still fills the room it has.
+        expect(strip(0.65, 0.8), `${style} ${theme}`).toBeGreaterThan(20);
+      }
+  });
+
+  it("keeps the underline of a full title off an accented capital below, with a theme too", () => {
+    const [W, H] = [540, 960];
+    const lines = (below: string) => [
+      { accent: true, words: [{ text: "HOMME", fromFrame: 0 }] },
+      { words: [{ text: below, fromFrame: 0 }] },
+    ];
+    const green = (r: number, g: number, b: number) => g > 170 && r < 120 && b < 120;
+    for (const theme of [undefined, ...THEMES]) {
+      const o = { W, H, bg: "#000000", ...(theme && { theme }) };
+      const px = shot(
+        { type: "title", style: "full", color: "#00FF00", accent: "#FFE14D", lines: lines("ÉTÉ") },
+        70,
+        o,
+      )();
+      const [bar, word] = [boundsOf(px, W, yellow), boundsOf(px, W, green)];
+      expect(word.y0, theme).toBeGreaterThan(bar.y1);
     }
   });
 

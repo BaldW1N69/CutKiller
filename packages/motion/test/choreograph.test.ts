@@ -113,7 +113,7 @@ describe("animations off", () => {
     };
     const before = run({ edl: on.edl, ctx: plain }).edl;
     expect(before.output.theme).toBeUndefined();
-    expect(before.graphics.map((g) => g.type)).toEqual(["counter"]);
+    expect(before.graphics.map((g) => g.type)).toEqual(["counter", "title"]);
     expect(run({ edl: on.edl, ctx: { ...on.ctx, noMotion: true } }).edl).toEqual(before);
     // And with them, the theme is written and its colours are used.
     const after = run(on).edl;
@@ -895,9 +895,10 @@ describe("a hold cut short by what follows", () => {
     const [[type, from = 0, to] = []] = at(300) as [string, number, number][];
     expect(type).toBe("counter");
     expect(at((to as number) - 10)).toEqual([["counter", from, (to as number) - 10]]);
-    // In a little earlier, to be read all the same; then its figure would not be seen.
+    // In a little earlier, to be read all the same; then its figure would not be seen, and the
+    // amount has its title (a Short has some), whose words come in sooner.
     expect(at(from + 30)).toEqual([["counter", from - 6, from + 30]]);
-    expect(at(from + 25)).toEqual([]);
+    expect(at(from + 25).map(([type]) => type)).toEqual(["title"]);
   });
 });
 
@@ -1001,4 +1002,116 @@ it("60 edits drawn at random, with choices: well placed, and the same the second
   expect(Object.keys(placed)).toEqual(
     expect.arrayContaining(["auto versus", "auto counter", "auto motion", "claude motion", "manual motion"]),
   );
+});
+
+describe("figures and titles at both ends, with a theme", () => {
+  const MOON = { ctx: { illustrations: [{ term: "moon", file: "moon.jpg", topic: 2 }] } };
+  const what = (graphics: readonly Graphic[]) =>
+    [...graphics].sort((a, b) => a.fromFrame - b.fromFrame).map((g) => g.type);
+  const only = (s: Set, type: Graphic["type"]) => {
+    const { edl } = run(s);
+    // Placed again, the same.
+    expect(run({ edl, ctx: s.ctx }).edl).toEqual(edl);
+    return edl.graphics.filter((g) => g.type === type);
+  };
+  const LEFT: Box = { x: 0.12, y: 0.2, w: 0.2, h: 0.45 };
+  const FACES = [
+    ["short", CENTRE],
+    ["long", LEFT],
+  ] as const;
+
+  it.each(FACES)("%s: of two figures that compete, the amount of money", (profile, face) => {
+    // The first alone has its counter; so close to the other, one of them must go.
+    const at = (text: string) =>
+      only(set({ said: [[text, 1]], seconds: 9, profile, face }), "counter").map(
+        (g) => g.type === "counter" && `${g.prefix}${g.to}${g.suffix}`,
+      );
+    expect(at("On avait 300 clients dans cette salle.")).toEqual(["300"]);
+    expect(at("On avait 300 clients et ça coûtait 700, 780 quelques dollars.")).toEqual(["780\u00a0$"]);
+    expect(at("Ça coûtait 780 dollars et on avait 300 clients.")).toEqual(["780\u00a0$"]);
+  });
+
+  it("captions alone: the amount of money too, in the rhythm of the profile", () => {
+    const s = set({ said: [["ON A 300 CLIENTS ET 780 EUROS", 1]], seconds: 12, face: CENTRE });
+    s.ctx.analysis = { ...s.ctx.analysis, transcripts: undefined };
+    for (const c of s.edl.captions) c.words = c.words.map(({ source: _, wordId: __, ...w }) => w);
+    const [g, ...rest] = only(s, "counter");
+    expect(g).toMatchObject({ id: "auto-counter-001", to: 780, suffix: " €" });
+    expect(rest).toEqual([]);
+    wellPlaced(s, g ? [g] : []);
+  });
+
+  it("a counter stands above the eyes when a tall frame has no room beside the face", () => {
+    const at = (face: Box, text = "Ça coûtait 780 dollars la minute.", profile = "short") =>
+      only(set({ said: [[text, 1]], seconds: 8, face, profile }), "counter")[0];
+    const close = { x: 0.1, y: 0.2, w: 0.8, h: 0.5 };
+    const eyes = close.y + 0.2 * close.h;
+    const money = at(close);
+    if (money?.type !== "counter") throw new Error("no counter");
+    expect([money.x, money.y]).toEqual([0.5, 0.14 + 0.8 * money.sizeRel]);
+    expect(money.y + money.sizeRel / 2).toBeLessThan(eyes);
+    // With what it counts under it, smaller: still off the eyes.
+    const long = at(close, "L'interview a duré 31 minutes.");
+    if (long?.type !== "counter") throw new Error("no counter");
+    expect(long.label).toBe("minutes");
+    expect(long.y + 1.9 * long.sizeRel).toBeLessThanOrEqual(eyes);
+    // A forehead at the very top leaves nothing; a wide frame has its sides.
+    expect(at({ ...close, y: 0.02 })).toBeUndefined();
+    const beside = at(LEFT, undefined, "long");
+    expect(beside?.type === "counter" && beside.x).toBeGreaterThan(0.5);
+  });
+
+  it.each(FACES)(
+    "%s: a figure of the first seconds opens the edit, no picture before it",
+    (profile, face) => {
+      const later = ["Alors on est partis de là avec eux.", 9] as const;
+      const opening = (first: string) =>
+        set({ said: [[first, 1], later], seconds: 13, profile, face, ...MOON });
+      const s = opening("On voit les mêmes 20-25 personnes.");
+      const [title] = only(s, "title");
+      expect(title).toMatchObject({ style: "over", why: { note: "les mêmes 20-25 personnes" } });
+      expect(what(run(s).edl.graphics)[0]).toBe("title");
+      wellPlaced(s, run(s).edl.graphics);
+      // Nothing worth a title there: the picture opens, as before.
+      expect(what(run(opening("On était là.")).edl.graphics)[0]).toBe("image");
+    },
+  );
+
+  it("the picture opens after all when the rhythm keeps that title out", () => {
+    // By hand, too close to the title for the profile (3 s), not for the title itself.
+    const s = set({
+      said: [["On voit les mêmes 20-25 personnes.", 1]],
+      seconds: 13,
+      face: CENTRE,
+      graphics: [{ id: "c", type: "counter", to: 8, fromFrame: 125, toFrame: 170 }],
+      ...MOON,
+    });
+    expect(what(run(s).edl.graphics)).toEqual(["image", "counter"]);
+  });
+
+  it.each(FACES)("%s: the last words have their title, to the last frame", (profile, face) => {
+    const end = (said: Talk["said"], graphics?: Talk["graphics"]) =>
+      set({ said, seconds: 12, profile, face, ...(graphics && { graphics }) });
+    const last = end([["On l'a payé deux fois.", 10.4]]);
+    const [t] = only(last, "title");
+    expect(t).toMatchObject({ style: "over", toFrame: 12 * FPS });
+    wellPlaced(last, run(last).edl.graphics);
+    // Within the rhythm: not right after another animation, nor over a picture; as it leaves, yes.
+    const by = (g: object) => only(end([["On l'a payé deux fois.", 9]], [g] as Talk["graphics"]), "title");
+    const span = { fromFrame: 200, toFrame: 9 * FPS + 4 };
+    expect(by({ id: "c", type: "counter", to: 8, ...span })).toEqual([]);
+    expect(by({ id: "p", type: "pop", text: "MATELAS", ...span })[0]?.fromFrame).toBe(span.toFrame);
+    expect(by({ id: "p", type: "pop", text: "MATELAS", ...span, toFrame: 300 })).toEqual([]);
+  });
+
+  it("titles of a Short stay clear of the platform's buttons, over the shot or in its place", () => {
+    const said = [["On l'a payé deux fois.", 2]] as const;
+    const free = set({ said, seconds: 6, face: "none" });
+    const over = only(free, "title");
+    expect(over).toMatchObject([{ style: "over", box: {} }]);
+    wellPlaced(free, over);
+    // No room off the face: in place of the shot, which the painter keeps clear of them.
+    const face = { x: 0.05, y: 0.1, w: 0.9, h: 0.7 };
+    expect(only(set({ said, seconds: 6, face }), "title")[0]).toMatchObject({ style: "full" });
+  });
 });

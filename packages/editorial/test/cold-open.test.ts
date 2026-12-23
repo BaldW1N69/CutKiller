@@ -40,6 +40,17 @@ describe("cold open", () => {
     expect(score("And then we")).toBeLessThan(score("We walked"));
   });
 
+  it("prefers what it cost, and leaves a line that lost its subject", () => {
+    const score = (text: string) => {
+      const s = sentences({ talk: transcript([text]) })[0];
+      if (!s) throw new Error(text);
+      return teaserScore(s, "fr");
+    };
+    const cost = score("les 31 minutes de téléphone ont coûté 780 quelques dollars.");
+    expect(cost).toBeGreaterThan(score("On voit les mêmes 25 personnes pendant des longues périodes."));
+    expect(score("qui était une école des années 70, en bloc de béton.")).toBeLessThan(6);
+  });
+
   it("picks the best teaser further in, never one from the opening seconds", () => {
     const all = sentences({ talk: TALK });
     const line = coldOpenPick(all, { language: "en", durationS: [2.5, 8], skipS: 20 });

@@ -1,4 +1,4 @@
-import { type Analysis, type Edl, parseEdl } from "@cutkiller/core";
+import { type Analysis, type Edl, parseEdl, profileSafeArea } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkIllustrations, checkVisualRhythm, visualEvents } from "../src/checks/editorial";
@@ -163,6 +163,12 @@ describe("contrôle des animations", () => {
     // En plein cadre, le visage est couvert exprès ; la bande des sous-titres reste libre.
     const full = motion({ zone: "full", box: { x: 0.2, y: 0.15, w: 0.6, h: 0.4 } });
     expect(run(checkMotionPlacement, [full], [caption]).status).toBe("pass");
+  });
+
+  it("placement : un titre sans cadre à lui reste hors de l'interface, comme il est dessiné", () => {
+    const { edl, analysis } = edlOf([titleOver({ box: undefined })]);
+    edl.output.captions.safeArea = profileSafeArea(profile);
+    expect(checkMotionPlacement(edl, profile, analysis).status).toBe("pass");
   });
 
   it.each([

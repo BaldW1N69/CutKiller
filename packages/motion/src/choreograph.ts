@@ -22,6 +22,7 @@ import {
   profileSafeArea,
   tr,
 } from "@cutkiller/core";
+import { aboveEyes, EYES, EYES_SEEN } from "./free-side";
 import { type TitleLine, titleLines } from "./phrases";
 import {
   busySpans,
@@ -43,7 +44,7 @@ import {
 import { bare, readable } from "./spoken-numbers";
 import { cuesFor, unspoken } from "./truth";
 import { type SpokenWord, spokenWords } from "./versus";
-import { boxesMeet, CAPTION_GAP, captionZone, freeBox, fullBox, obstacles } from "./zone";
+import { boxesMeet, CAPTION_GAP, captionZone, faceBoxes, freeBox, fullBox, obstacles } from "./zone";
 
 export { modelOf, readingS } from "./rhythm";
 
@@ -316,12 +317,21 @@ const LABEL_W = 0.32;
 /** Smallest counter, in shorter sides of the frame. */
 const COUNTER_MIN = 0.07;
 
-/** Where a counter stands and its size: its usual place when the faces are not known. */
-function counterSpot(
+/** What a counter shows. */
+type Figure = Pick<
+  Extract<ChoiceContent, { model: "number" }>,
+  "value" | "decimals" | "prefix" | "suffix" | "label"
+>;
+
+/**
+ * Where a counter stands and its size: beside the face, or above the eyes when a tall frame has
+ * no room beside it; its usual place when the faces are not known.
+ */
+export function counterSpot(
   edl: Edl,
   ctx: PassContext,
   at: Span,
-  c: Extract<ChoiceContent, { model: "number" }>,
+  c: Figure,
 ): { x: number; y: number; sizeRel: number } | undefined {
   const g = ctx.profile.graphics;
   const { width: W, height: H } = edl.output;
@@ -330,11 +340,27 @@ function counterSpot(
   // The label goes under the number, on two lines at most.
   const wide = Math.max(digits * DIGIT_W, (c.label?.length ?? 0) * LABEL_W);
   const high = c.label ? 2.5 : 1.2;
+  const least = COUNTER_MIN * Math.min(W, H);
   const box = freeBox(edl, ctx, at.fromFrame, at.toFrame, wide / high);
   const px = Math.min(g.sizeRel * H, ((box?.h ?? 0) * H) / high);
-  if (!box || px < COUNTER_MIN * Math.min(W, H)) return undefined;
-  const middle = box.y + box.h / 2;
-  return { x: box.x + box.w / 2, y: c.label ? middle - (0.7 * px) / H : middle, sizeRel: px / H };
+  if (box && px >= least) {
+    const middle = box.y + box.h / 2;
+    return { x: box.x + box.w / 2, y: c.label ? middle - (0.7 * px) / H : middle, sizeRel: px / H };
+  }
+  if (W > H) return undefined;
+  const safe = profileSafeArea(ctx.profile);
+  const across = (2 * Math.min(0.5 - safe.left, 0.5 - safe.right) * W) / wide;
+  const faces = faceBoxes(edl, ctx.analysis, at.fromFrame, at.toFrame) ?? [];
+  const captions = captionZone(edl, ctx, at.fromFrame, at.toFrame);
+  for (let size = Math.min(g.sizeRel * H, across); size >= least; size *= 0.9) {
+    const sizeRel = size / H;
+    const y = aboveEyes(safe.top, sizeRel);
+    const bottom = y + (c.label ? 1.9 : 0.5) * sizeRel;
+    const hidden = faces.filter((f) => bottom > f.y + EYES[0] * f.h && y - sizeRel / 2 < f.y + EYES[1] * f.h);
+    if (hidden.length > EYES_SEEN * faces.length) continue;
+    if (!captions || bottom <= captions.y - CAPTION_GAP) return { x: 0.5, y, sizeRel };
+  }
+  return undefined;
 }
 const formatCount = (value: number, decimals: number) =>
   value.toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, " ");

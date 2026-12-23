@@ -8,6 +8,12 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { tr } from "@cutkiller/core";
 
+/**
+ * Name given to the free libraries: generic, nothing about who runs CutKiller. Some
+ * services ask for a contact: that is the user's choice, in CUTKILLER_USER_AGENT.
+ */
+export const USER_AGENT = process.env.CUTKILLER_USER_AGENT?.trim() || "video-editor/1.0";
+
 export type HostResolver = (host: string) => Promise<string[]>;
 
 const resolveAll: HostResolver = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
@@ -90,15 +96,81 @@ export const REMOTE_INPUT_GUARD = ["-protocol_whitelist", "https,tls,tcp,crypto"
 /** Longest wait for a remote server to answer: past it the request fails instead of hanging. */
 export const NET_TIMEOUT_MS = 30_000;
 
+/** Times a request is sent again when the server says « too many requests ». */
+const RETRIES = 3;
+/** Longest pause a server may ask for before we do without its answer. */
+const MAX_WAIT_S = 60;
+
+/** Seconds asked by a Retry-After header (a number or a date), 2 s without one. */
+export function retryAfterS(header: string | null, now = Date.now()): number {
+  if (!header) return 2;
+  const s = /^\d+$/.test(header.trim()) ? Number(header) : (Date.parse(header) - now) / 1000;
+  return Number.isFinite(s) ? Math.max(1, s) : 2;
+}
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 /**
  * fetch() that gives up when no response headers arrive within `ms`
- * (a silent API used to block `auto --music` forever).
+ * (a silent API used to block `auto --music` forever), and that waits as long as
+ * the server asks when it answers « too many requests » (429, or 503 with a
+ * Retry-After): free libraries limit the rate, and giving up lost the picture.
  */
 export async function fetchTimed(
   fetchImpl: typeof fetch,
   url: string,
   init: RequestInit = {},
   ms = NET_TIMEOUT_MS,
+  sleep: (ms: number) => Promise<void> = pause,
+): Promise<Response> {
+  for (let k = 0; ; k++) {
+    const res = await fetchOnce(fetchImpl, url, init, ms);
+    const after = res.headers?.get("retry-after") ?? null;
+    if (k >= RETRIES || !(res.status === 429 || (res.status === 503 && after))) return res;
+    // Each refusal in a row waits a little longer than asked.
+    const wait = retryAfterS(after) + k * 2;
+    if (wait > MAX_WAIT_S) return res;
+    await res.body?.cancel();
+    await sleep(wait * 1000);
+  }
+}
+
+/** What MediaWiki answers, with a code 200, when it will answer later. */
+const BUSY = /too-busy|ratelimited|maxlag|readonly/;
+let commonsTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * JSON of the Wikimedia Commons API. Requests go one after the other, as Wikimedia asks:
+ * sent together they were refused, and one pause now serves all. « Search is too busy »
+ * comes with a code 200: read as « no result », it silently left edits without footage.
+ */
+export function commonsJson<T>(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+  sleep: (ms: number) => Promise<void> = pause,
+): Promise<T> {
+  const ask = async (): Promise<T> => {
+    for (let k = 0; ; k++) {
+      const res = await fetchTimed(fetchImpl, url, init, NET_TIMEOUT_MS, sleep);
+      if (!res.ok) throw new Error(`Wikimedia Commons: HTTP ${res.status}`);
+      const body = (await res.json()) as T & { error?: { code?: string } };
+      if (!body.error) return body;
+      const code = body.error.code ?? "?";
+      if (k >= RETRIES || !BUSY.test(code)) throw new Error(`Wikimedia Commons: ${code}`);
+      await sleep((retryAfterS(res.headers?.get("retry-after") ?? null) + 3 * (k + 1)) * 1000);
+    }
+  };
+  const mine = commonsTurn.then(ask, ask);
+  commonsTurn = mine.catch(() => {});
+  return mine;
+}
+
+async function fetchOnce(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  ms: number,
 ): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(

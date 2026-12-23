@@ -322,6 +322,8 @@ function readAt(
   if (glued) noun = glued;
   else if (open(to - 1)) {
     // « 3 millions d'euros », « 2 millions de vues »
+    // « 780 quelques dollars »
+    if (language === "fr" && b[next] === "quelques" && open(next)) next++;
     const many = Math.abs(value) >= 1e6;
     if (many && b[next] === "de") next++;
     const unit = many ? (b[next] ?? "").replace(/^d'/, "") : (b[next] ?? "");
@@ -340,7 +342,7 @@ function readAt(
     } else if (!symbol && isThing(unit, language)) {
       noun = unit;
       to = next + 1;
-    }
+    } else next = to;
   }
   // « neuf » alone is more often « new » than nine.
   if (word === "neuf" && end === i + 1 && !symbol && !noun) return undefined;
@@ -425,6 +427,18 @@ function cutDecimal(words: readonly string[], x: ReadNumber, y: ReadNumber): boo
 const ABOUT =
   /^(presque|environ|près|de|plus|quasiment|quasi|peut-être|au|moins|about|nearly|almost|around|over|maybe|perhaps|probably|like|as|much|many|more|than|up|to|roughly)$/;
 
+/**
+ * « 700, 780 quelques dollars »: the first figure is taken back for a closer one, where
+ * « 20, 30 euros » and « 100, 120 euros » say about how much.
+ */
+function takenBack(x: ReadNumber, y: ReadNumber, b: readonly string[]): boolean {
+  if (x.value === undefined || y.value === undefined || y.from !== x.to) return false;
+  if (b.slice(y.from, y.to).includes("quelques")) return true;
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, x.value)));
+  const more = y.value - x.value;
+  return unit >= 100 && x.value % unit === 0 && more > unit / 2 && more < unit;
+}
+
 /** Two values said together: the unit goes for both, a multiplier leaves doubt on the other one. */
 function pair(out: readonly ReadNumber[], words: readonly string[], b: readonly string[]) {
   const open = (i: number) => !closed(words[i] as string);
@@ -465,6 +479,10 @@ function pair(out: readonly ReadNumber[], words: readonly string[], b: readonly 
     // « dans les 20, 30 euros », « 2, maybe 3 million »
     const loose = /,$/.test(words[x.to - 1] ?? "") && !x.symbol && !x.noun && gap.every((w) => ABOUT.test(w));
     if (!linked && !loose) return;
+    if (loose && !linked && takenBack(x, y, b)) {
+      x.value = undefined;
+      return;
+    }
     x.range = true;
     y.range = true;
     const alone = !x.symbol && !x.noun;

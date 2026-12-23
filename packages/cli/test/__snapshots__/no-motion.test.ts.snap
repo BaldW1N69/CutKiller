@@ -2822,7 +2822,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "source": "footage-001",
      "in": 1,
      "out": 4.5,
-     "at": 18,
+     "at": 319,
      "audioSplitFrames": 0,
      "fit": "cover",
      "transform": {
@@ -2833,7 +2833,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "gainDb": 0,
      "why": {
       "kind": "broll",
-      "note": "shuttle (hook)"
+      "note": "shuttle"
      }
     }
    ]
@@ -2848,23 +2848,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "asset": "whoosh-soft@1.0.0",
      "in": 0,
      "out": 0.55,
-     "at": 9,
-     "gainDb": -12,
-     "fadeInMs": 0,
-     "fadeOutMs": 0,
-     "duck": [],
-     "syncTo": "cut:footage-001",
-     "why": {
-      "kind": "sfx",
-      "note": "impact sur la frame 18"
-     }
-    },
-    {
-     "id": "fx002",
-     "asset": "whoosh-swipe@1.0.0",
-     "in": 0,
-     "out": 0.37,
-     "at": 82,
+     "at": 79,
      "gainDb": -12,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -2876,11 +2860,11 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      }
     },
     {
-     "id": "fx003",
-     "asset": "whoosh-deep@1.0.0",
-     "in": 0.003333,
-     "out": 0.77,
-     "at": 109,
+     "id": "fx002",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 117,
      "gainDb": -12,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -2892,11 +2876,11 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      }
     },
     {
-     "id": "fx004",
-     "asset": "whoosh-deep@1.0.0",
-     "in": 0.003333,
-     "out": 0.77,
-     "at": 136,
+     "id": "fx003",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 144,
      "gainDb": -12,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -2908,7 +2892,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      }
     },
     {
-     "id": "fx005",
+     "id": "fx004",
      "asset": "punch-tick@1.0.0",
      "in": 0.020667,
      "out": 0.21,
@@ -2921,6 +2905,22 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "why": {
       "kind": "sfx",
       "note": "impact sur la frame 300"
+     }
+    },
+    {
+     "id": "fx005",
+     "asset": "whoosh-deep@1.0.0",
+     "in": 0.003333,
+     "out": 0.77,
+     "at": 305,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "cut:footage-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 319"
      }
     },
     {
@@ -2940,11 +2940,11 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      }
     },
     {
-     "id": "fx007",
-     "asset": "whoosh-soft@1.0.0",
+     "id": "fx008",
+     "asset": "whoosh-swipe@1.0.0",
      "in": 0,
-     "out": 0.55,
-     "at": 486,
+     "out": 0.37,
+     "at": 489,
      "gainDb": -12,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -2953,6 +2953,27 @@ exports[`an edit without animations > long: the same as before, with --no-motion
      "why": {
       "kind": "sfx",
       "note": "impact sur la frame 495"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sfx2",
+   "clips": [
+    {
+     "id": "fx007",
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 476,
+     "gainDb": -12,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "graphic:auto-title-001",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 485"
      }
     }
    ]
@@ -3682,6 +3703,60 @@ exports[`an edit without animations > long: the same as before, with --no-motion
    "right": "boats",
    "rightFrame": 150,
    "winner": "right"
+  },
+  {
+   "id": "auto-title-001",
+   "fromFrame": 485,
+   "toFrame": 553,
+   "x": 0.5,
+   "y": 0.5,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "title-statement",
+    "note": "We're beyond excited about this"
+   },
+   "type": "title",
+   "style": "full",
+   "enter": "right",
+   "lines": [
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "WE'RE",
+       "fromFrame": 498
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "BEYOND",
+       "fromFrame": 506
+      },
+      {
+       "text": "EXCITED",
+       "fromFrame": 515
+      }
+     ]
+    },
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "ABOUT",
+       "fromFrame": 523
+      },
+      {
+       "text": "THIS",
+       "fromFrame": 532
+      }
+     ]
+    }
+   ]
   }
  ],
  "markers": {}
@@ -4615,22 +4690,22 @@ exports[`an edit without animations > short: the same as before, with --no-motio
     },
     {
      "id": "fx004",
-     "asset": "glitch-burst@1.0.0",
-     "in": 0.003333,
-     "out": 0.35,
-     "at": 244,
+     "asset": "whoosh-soft@1.0.0",
+     "in": 0,
+     "out": 0.55,
+     "at": 237,
      "gainDb": -8,
      "fadeInMs": 0,
      "fadeOutMs": 0,
      "duck": [],
-     "syncTo": "transition:t002",
+     "syncTo": "graphic:auto-title-001",
      "why": {
       "kind": "sfx",
-      "note": "impact sur la frame 249"
+      "note": "impact sur la frame 246"
      }
     },
     {
-     "id": "fx005",
+     "id": "fx006",
      "asset": "punch-tick@1.0.0",
      "in": 0.020667,
      "out": 0.21,
@@ -4646,11 +4721,11 @@ exports[`an edit without animations > short: the same as before, with --no-motio
      }
     },
     {
-     "id": "fx007",
-     "asset": "whoosh-soft@1.0.0",
-     "in": 0,
-     "out": 0.55,
-     "at": 408,
+     "id": "fx008",
+     "asset": "whoosh-deep@1.0.0",
+     "in": 0.003333,
+     "out": 0.77,
+     "at": 403,
      "gainDb": -8,
      "fadeInMs": 0,
      "fadeOutMs": 0,
@@ -4662,19 +4737,19 @@ exports[`an edit without animations > short: the same as before, with --no-motio
      }
     },
     {
-     "id": "fx008",
-     "asset": "glitch-burst@1.0.0",
-     "in": 0.003333,
-     "out": 0.35,
-     "at": 579,
+     "id": "fx009",
+     "asset": "whoosh-swipe@1.0.0",
+     "in": 0,
+     "out": 0.37,
+     "at": 575,
      "gainDb": -8,
      "fadeInMs": 0,
      "fadeOutMs": 0,
      "duck": [],
-     "syncTo": "transition:t004",
+     "syncTo": "graphic:auto-title-002",
      "why": {
       "kind": "sfx",
-      "note": "impact sur la frame 584"
+      "note": "impact sur la frame 581"
      }
     }
    ]
@@ -4683,7 +4758,23 @@ exports[`an edit without animations > short: the same as before, with --no-motio
    "id": "sfx2",
    "clips": [
     {
-     "id": "fx006",
+     "id": "fx005",
+     "asset": "glitch-burst@1.0.0",
+     "in": 0.003333,
+     "out": 0.35,
+     "at": 244,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t002",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 249"
+     }
+    },
+    {
+     "id": "fx007",
      "asset": "whoosh@1.0.0",
      "in": 0.003333,
      "out": 0.5,
@@ -4696,6 +4787,22 @@ exports[`an edit without animations > short: the same as before, with --no-motio
      "why": {
       "kind": "sfx",
       "note": "impact sur la frame 408"
+     }
+    },
+    {
+     "id": "fx010",
+     "asset": "glitch-burst@1.0.0",
+     "in": 0.003333,
+     "out": 0.35,
+     "at": 579,
+     "gainDb": -8,
+     "fadeInMs": 0,
+     "fadeOutMs": 0,
+     "duck": [],
+     "syncTo": "transition:t004",
+     "why": {
+      "kind": "sfx",
+      "note": "impact sur la frame 584"
      }
     }
    ]
@@ -5640,7 +5747,7 @@ exports[`an edit without animations > short: the same as before, with --no-motio
    "fromFrame": 417,
    "toFrame": 483,
    "x": 0.5,
-   "y": 0.85,
+   "y": 0.5,
    "color": "#FFFFFF",
    "accent": "#FFE14D",
    "sizeRel": 0.08,
@@ -5650,9 +5757,143 @@ exports[`an edit without animations > short: the same as before, with --no-motio
    },
    "type": "image",
    "src": "illustrations/02.jpg",
-   "style": "card",
+   "style": "full",
    "enter": "left",
    "credit": "NASA"
+  },
+  {
+   "id": "auto-title-001",
+   "fromFrame": 246,
+   "toFrame": 324,
+   "x": 0.5,
+   "y": 0.5,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "title-statement",
+    "note": "Ce n'est pas une voiture plus rapide"
+   },
+   "type": "title",
+   "style": "full",
+   "enter": "right",
+   "lines": [
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "CE",
+       "fromFrame": 252
+      },
+      {
+       "text": "N'EST",
+       "fromFrame": 260
+      }
+     ]
+    },
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "PAS",
+       "fromFrame": 269
+      },
+      {
+       "text": "UNE",
+       "fromFrame": 277
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "VOITURE",
+       "fromFrame": 286
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "PLUS",
+       "fromFrame": 294
+      },
+      {
+       "text": "RAPIDE",
+       "fromFrame": 302
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "auto-title-002",
+   "fromFrame": 581,
+   "toFrame": 647,
+   "x": 0.5,
+   "y": 0.5,
+   "color": "#FFFFFF",
+   "accent": "#FFE14D",
+   "sizeRel": 0.075,
+   "why": {
+    "kind": "title-statement",
+    "note": "Le résultat est absolument incroyable pour nous"
+   },
+   "type": "title",
+   "style": "full",
+   "enter": "right",
+   "lines": [
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "LE",
+       "fromFrame": 587
+      },
+      {
+       "text": "RÉSULTAT",
+       "fromFrame": 595
+      },
+      {
+       "text": "EST",
+       "fromFrame": 604
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "ABSOLUMENT",
+       "fromFrame": 612
+      }
+     ]
+    },
+    {
+     "accent": true,
+     "words": [
+      {
+       "text": "INCROYABLE",
+       "fromFrame": 621
+      }
+     ]
+    },
+    {
+     "accent": false,
+     "words": [
+      {
+       "text": "POUR",
+       "fromFrame": 629
+      },
+      {
+       "text": "NOUS",
+       "fromFrame": 637
+      }
+     ]
+    }
+   ]
   }
  ],
  "markers": {}

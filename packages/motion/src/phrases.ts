@@ -78,6 +78,7 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
       "the last",
       "the next",
       "the first",
+      "the same",
     ),
     after: seqs("ago", "later", "away", "in a row", "straight", "old", "long"),
     months: set(
@@ -132,6 +133,7 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
       "à peine",
       "seulement",
       "au moins",
+      "les mêmes",
       "les",
       "ces",
     ),
@@ -143,11 +145,15 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
     clause: set("et mais donc parce car que qu' qui quand où si alors comme ou puis"),
     subject: set("je j on nous vous tu il elle ils elles c ça"),
     lead: set("et mais donc alors bon ben bah euh oui ouais ok puis après aussi car parce que voilà ou"),
-    prepositions: set("à de du des avec pour par dans en sur sous chez vers sans"),
+    // A relative clause hangs from what came before, like a preposition (« qui était important »).
+    prepositions: set(
+      `à de du des avec pour par dans en sur sous chez vers sans qui dont que où si tandis lorsque
+       quand comme pendant avant`,
+    ),
     weak: set(
       `avant après chose choses truc trucs gens façon manière fois parler parlé dit dire voir vu regarder aller allé
        vais venir venu faire fait prendre pris mettre mis donner donné commencer commencé essayer essayé vouloir
-       voulu penser pensé savoir croire sentir travailler travaillé aider aidé ici aujourd'hui demain hier autre
+       voulu demander demandé penser pensé savoir croire sentir travailler travaillé aider aidé ici aujourd'hui demain hier autre
        autres même mêmes encore autour partie capable sûrement probablement peut-être simplement vraiment
        personnellement très assez bien bon bonne petit petite grand grande plein tellement`,
     ),
@@ -169,6 +175,19 @@ export const isCounted = (word: string, language: string | undefined): boolean =
 export const isMonth = (word: string, language: string | undefined): boolean =>
   GRAMMARS[(language ?? "").slice(0, 2).toLowerCase()]?.months.has(word) ?? false;
 
+/** « 20-25 personnes »: a range counts as a figure… */
+const RANGE = /^\d+-\d+$/;
+/** …unless it hangs on what follows (« 10-15 minutes à dire "je m'ennuie" »). */
+const HANGS = /^(à|de|d'.*|to|of)$/;
+/** An amount of money: a stake by itself. */
+const MONEY = /^([$€£]\d[\d.,]*|\d[\d.,]*[$€£])$/;
+/** « à cinq heures » is a time of day, not a length. */
+const CLOCK = /^(à|vers|dès|jusqu'à)$/;
+/** « deux fois », « three times »: of what? The whole clause says it (« on l'a payé deux fois »). */
+const TIMES = /^(fois|times?)$/;
+/** What is said is still to come: « 10 minutes à dire | je m'ennuie » is not over. */
+const SAYING = /^(dire|dis|dit|disait|disais|say|says|said|saying)$/;
+
 /** Longest phrase shown, in words and characters: more is a sentence to read, not a title. */
 const MAX_WORDS = 10;
 const MAX_CHARS = 54;
@@ -186,7 +205,17 @@ const norm = (t: string) =>
     .replace(/^[-'.,]+|[-'.,]+$/g, "");
 const ends = (t: string) => /[.!?…,;:—–]["»”)]?$/.test(t.trim());
 /** Shown as said, without the punctuation of the transcript. */
-const shown = (t: string) => t.replace(/^[«"“(]+|[.,;:…—–"»”)]+$/g, "").trim();
+const shown = (t: string) =>
+  t
+    .replace(/[«»“”"]/g, "")
+    .replace(/^[«"“(]+|[.,;:…—–"»”)]+$/g, "")
+    .trim();
+/** A quotation opened and not closed. */
+const openQuote = (span: readonly SpokenWord[]) => {
+  const text = span.map((t) => t.text).join(" ");
+  const count = (re: RegExp) => text.match(re)?.length ?? 0;
+  return count(/[«“]/g) > count(/[»”]/g) || count(/"/g) % 2 === 1;
+};
 const isYear = (w: string) => /^(19|20)\d\d$/.test(w);
 
 interface Token extends SpokenWord {
@@ -265,6 +294,12 @@ export function strongPhrases(
         continue;
       }
       // « nine-year » is a number and its unit in one word.
+      if (RANGE.test(t.b)) {
+        const unit = toks[i + 1]?.b ?? "";
+        if (i + 1 < b && g.units.has(unit) && !HANGS.test(toks[i + 2]?.b ?? ""))
+          core = { from: i, to: i + 2, kind: "quantity" };
+        continue;
+      }
       const [head = "", tail = ""] = t.b.split(/-(?=[^-]+$)/);
       const glued = tail !== "" && g.units.has(tail);
       const digits = /^\d+([.,]\d+)?$/.exec(glued ? head : t.b);
@@ -277,6 +312,7 @@ export function strongPhrases(
       const unitAt = glued ? i : i + n.used;
       const unit = glued ? tail : (toks[unitAt]?.b ?? "");
       if (unitAt >= b || !g.units.has(unit)) continue;
+      if (/^heures?$/.test(unit) && CLOCK.test(toks[i - 1]?.b ?? "")) continue;
       const half = halfAfterUnit(texts, unitAt + 1, language);
       const value = n.value + (half > 0 ? 0.5 : 0);
       core = {
@@ -339,7 +375,10 @@ export function strongPhrases(
       return { words: list, key };
     };
 
-    const push = (from: number, to: number, kind: Phrase["kind"]) => {
+    const push = (from: number, end: number, kind: Phrase["kind"]) => {
+      // Words quoted are kept whole: « dire "je m'ennuie, je t'aime" » is not « je m'ennuie ».
+      let to = end;
+      while (to < toks.length && openQuote(toks.slice(from, to))) to++;
       const span = toks.slice(from, to);
       const text = span.map((t) => shown(t.text)).join(" ");
       if (span.length < 2 || span.length > MAX_WORDS || text.length > MAX_CHARS || text.length < MIN_CHARS)
@@ -349,6 +388,9 @@ export function strongPhrases(
       if (metaTalkIn(text, language)) return;
       const full = from === a && to === b;
       const last = toks[to - 1] as Token;
+      if (SAYING.test(last.b) && !ends(last.text)) return;
+      // « 16-17 ans ? »: a figure the speaker is not sure of tells nothing.
+      if (kind !== "statement" && /[?]["»”)]?$/.test(last.text.trim())) return;
       const contents = span.filter(telling).length;
       let score = kind === "quantity" ? 4 : kind === "date" ? 4 : 0;
       if (kind === "statement") {
@@ -361,6 +403,7 @@ export function strongPhrases(
         if (span.filter(content).length < 2) return;
         score += Math.min(2, s) * 1.5 + (time ? 2 : 0) + Math.min(3, contents) * 0.4;
         if (s === 0 && !time) score += 1.2;
+        if (span.some((t) => MONEY.test(t.b))) score += 1.5;
         // « less than a month », « a few short weeks »: a measure, as good as a figure.
         const measured = (i: number) =>
           [1, 2].some((k) =>
@@ -369,12 +412,16 @@ export function strongPhrases(
         if (span.some((t, k) => g.time.has(t.b) && measured(from + k))) score += 1.3;
       }
       if (/[.!?]["»”)]?$/.test(last.text.trim())) score += 0.5;
-      if (/[?]["»”)]?$/.test(last.text.trim())) score -= 0.5;
+      if (/[?]["»”)]?$/.test(last.text.trim())) score -= 1.5;
       if (span.length >= 3 && span.length <= 7) score += 0.5;
       if (span.length > 8) score -= 0.5;
-      if (kind === "statement" && g.prepositions.has((span[0] as Token).b)) score -= 1.5;
+      const opening = (span[0] as Token).b;
+      if (kind === "statement" && (g.prepositions.has(opening) || /^d'/.test(opening))) score -= 1.5;
       if (score < MIN_SCORE) return;
       const { words: list, key } = build(from, to);
+      // « (c'est) qu'on quitte la maison »: the joining word goes, the clause stays.
+      const first = list[0];
+      if (first && language?.startsWith("fr")) first.text = first.text.replace(/^qu['’](?=\p{L})/iu, "");
       out.push({
         words: list.map((w) => ({ ...w, text: w.text.slice(0, 32) })).filter((w) => w.text !== ""),
         key,
@@ -396,13 +443,16 @@ export function strongPhrases(
         0,
         ...g.after.map((s) => (core && core.to + s.length <= b && at(core.to, s) ? s.length : 0)),
       );
-      push(core.from - before, core.to + after, core.kind);
+      const times = TIMES.test((toks[core.to - 1] as Token).b);
+      if (times && b - a > core.to - core.from) push(a, b - a > MAX_WORDS ? core.to : b, core.kind);
+      else push(core.from - before, core.to + after, core.kind);
     } else {
       // « it's hard to believe | we've gotten to the point where… »: the main clause stands
       // alone, and the whole one too when it is finished.
       let inner: number | undefined;
       for (let i = a + 3; i < b - 1 && inner === undefined; i++)
-        if (subjectAt(i) && content(toks[i - 1] as Token)) inner = i;
+        if (subjectAt(i) && content(toks[i - 1] as Token) && !SAYING.test((toks[i - 1] as Token).b))
+          inner = i;
       if (inner !== undefined) push(a, inner, "statement");
       if (inner === undefined || ends((toks[b - 1] as Token).text)) push(a, b, "statement");
       // « it's a little surreal | based on everything that's going on in the world »: too long
@@ -436,11 +486,17 @@ export interface TitleLine {
  */
 export function titleLines(phrase: Phrase, language: string | undefined): TitleLine[] {
   const stop = new Set(lexicon(language).stopWords.map((w) => w.toLowerCase()));
+  const subject = GRAMMARS[(language ?? "").slice(0, 2).toLowerCase()]?.subject;
   const { words, key } = phrase;
   const n = words.length;
   const [k0, k1] = key;
   // A figure or a year stands alone, as big as the frame allows: « about / 8.5 / years ago ».
-  const figure = words.findIndex((w) => w.count !== undefined || (phrase.kind === "date" && isYear(w.text)));
+  const figure = words.findIndex(
+    (w) =>
+      w.count !== undefined ||
+      (phrase.kind === "date" && isYear(w.text)) ||
+      (phrase.kind === "quantity" && RANGE.test(w.text)),
+  );
   if (figure >= 0)
     return [words.slice(0, figure), words.slice(figure, figure + 1), words.slice(figure + 1)]
       .filter((l) => l.length > 0)
@@ -457,6 +513,8 @@ export function titleLines(phrase: Phrase, language: string | undefined): TitleL
     // The accented words stay together unless too long for one line.
     if (inside && (i > k0 || j < k1) && width(k0, k1) <= 12) c += 5;
     if (j < n && stop.has(norm(words[j - 1]?.text ?? ""))) c += 1.5;
+    // « à dire je | m'ennuie »: the subject goes with its verb.
+    if (j < n && subject?.has(norm(words[j - 1]?.text ?? ""))) c += 2.5;
     return c + 1.2;
   };
   const best: { cost: number; from: number; lines: number }[] = [{ cost: 0, from: 0, lines: 0 }];

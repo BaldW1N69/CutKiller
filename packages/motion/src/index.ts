@@ -1,5 +1,6 @@
 export { choreograph, modelOf, readingS, withoutChoices } from "./choreograph";
 export { emphasisScores } from "./emphasis";
+export { type FreeSide, freeSideOf } from "./free-side";
 export { applyGlitch, rng } from "./glitch";
 export {
   graphicsPass,
