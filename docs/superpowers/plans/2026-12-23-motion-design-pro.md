@@ -51,5 +51,5 @@ Hors de ce plan : écrans en 3D accrochés à la caméra (chantier 7), étalonna
 réutilise les tâches 1 et 6).
 
 ## Exécution
-Règles de `docs/review/BILANS.md` : un agent à la fois, neuf à chaque tâche, une relecture, un tour de correction. Tâches 1 à 4 d'abord : elles font
+Règles de `docs/review/BILANS.md`. Sans agent, comme les tâches 5 à 13 du montage en musique ; une relecture, un tour de correction. Tâches 1 à 4 d'abord : elles font
 l'essentiel de l'écart visible.
