@@ -136,9 +136,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation, fond vert ; (5) étalonnage ; (6) recadrage sur la personne
 > qui parle ; (7) suivi et 3D. Question ouverte : HyperFrames comme moteur d'animation. L'utilisateur enverra des vidéos de référence.
 
-0. **La note QA plafonne (99,8 sur Hurley) : elle ne départage plus rien.** Prochaine référence = l'avis de l'utilisateur sur le n°9, noté dans
-   CORRECTIONS, puis tester sur un **autre rush** (tout est réglé sur Hurley) et activer les titres en `short` (9:16, non essayés).
-   Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant, un trou de 8,6 s.
+0. **La note QA ne suffit pas : regarder la vidéo.** (Vallée n°10 : 93,9 avec un magasin plein écran et un titre qui changeait le sens ; écarté à l'œil.)
+   Prochaine référence = l'avis de l'utilisateur sur les n°9 et n°10, noté dans CORRECTIONS ; puis titres en `short` (9:16, non essayés).
+   Restes du n°10 (français) : trous de 22 à 24,5 s quand rien de concret n'est dit, 23,976 → 30 i/s (saccade), pas de carte ni de photo d'archive du lieu.
+   Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant.
 1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
    ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
@@ -156,6 +157,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-23 | **« Un autre rush libre »** : interview française à contre-jour (Pierre Vallée, pilote de bateau, Global Lives Project, CC BY 3.0). Corrigé : mots-clés français traduits, images jugées par le récit (ni violence, ni agence, ni magasin, ni régate), sujet mieux illustré et posé là où l'orateur en parle, visage à contre-jour relevé (+1,2 EV), citations entières, « 780 $ », compteurs à côté du visage, images reprises d'un passage à l'autre, en-tête neutre vers l'extérieur (le dépôt y figurait). Entraînement n°10 (long, 3 min 53) : 9 images + 3 vidéos + 6 titres, tous regardés ; plus long trou 46 → 24,5 s ; QA **95,1** (technique 99,5, éditorial 91,1). | PR #22 |
 | 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
 | 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé (§ 6). Aucun code. | PR #18 |
