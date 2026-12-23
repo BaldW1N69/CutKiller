@@ -5,3 +5,18 @@
 3. Avant de finir : mets à jour `MEMOIRE.md` (§ 1 si l'outil a changé, § 6 la suite, § 7 une ligne de journal). Court, sans doublon.
 4. Ne redemande jamais une clé, un fichier ou une décision déjà notés dans `MEMOIRE.md`.
 5. Tests : `pnpm check && pnpm typecheck && xvfb-run -a pnpm test` (installe `espeak-ng` et `xvfb` si absents).
+
+## Bilan à chaque réalisation (demandé par l'utilisateur le 2026-12-23)
+
+**Avant**, en 3 lignes : la demande avec ses mots ; la preuve visible que ce sera réussi ; la structure la plus légère qui suffit
+(qui fait quoi, combien d'étapes, quand montrer un résultat). Lis d'abord les règles de `docs/review/BILANS.md`.
+
+**Après**, avant d'annoncer que c'est fini :
+1. Est-ce que le résultat correspond à la demande ? Juger sur le résultat (vidéo regardée, commande lancée), pas sur la note ni les tests seuls.
+2. Si non : qu'est-ce qui aurait mieux marché ? Corriger, ou le dire.
+3. Si oui : comment faire mieux, plus vite ?
+4. Comment obtenir le même résultat avec moins (tokens, étapes, code) ?
+5. Quelle structure adopter la prochaine fois ?
+
+Noter la réponse dans `docs/review/BILANS.md` : une ligne par réalisation. Une leçon qui se répète devient une règle ; 10 règles au plus,
+une nouvelle en remplace une. Le bilan prend quelques minutes, jamais un agent. Pas de bilan pour une simple réponse ou une retouche.
