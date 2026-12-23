@@ -34,8 +34,9 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Titres animés (typo cinétique) | auto (profils `long` et `short`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. En vertical : plein cadre, ou avec un thème par-dessus le plan (`over`) s'il y a la place hors du visage ; hors des boutons des plateformes ; ouvre le Short si un chiffre est dit dans les 4 premières secondes, et la chute a son titre. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
 | Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
 | Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
+| Montage en musique, sans parole | `pnpm cutkiller montage plans… --music morceau.mp3 [--title "A \| B"] [--duration 20] [--variant 1] [--pace soft\|moderate\|driving] -p cinematic -o film.mp4` : mosaïques, rafales, plans posés sur les temps ; **rythme choisi selon la batterie, les basses, les notes et le tempo** (`driveOf`, `packages/montage/src/music.ts`) ; déroulé lisible dans `film.storyboard.json` ; en conversation : MCP `plan_montage` → `edit_montage` ; `export` garde les cases (`.xml`) |
 | Diagnostic | `pnpm cutkiller doctor` |
-| Piloté par Claude | `pnpm cutkiller mcp` (13 outils, dont `find_sound`, `motion_brief`, `place_motion`) |
+| Piloté par Claude | `pnpm cutkiller mcp` (15 outils, dont `find_sound`, `motion_brief`, `place_motion`, `plan_montage`, `edit_montage`) |
 
 Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, noir, clean.
 Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/BSD) rendue par headless-gl (`packages/render/src/gl.ts`).
@@ -187,10 +188,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
 > le 2026-12-23**, juste après le motion design ; les autres suivent dans l'ordre ci-dessus. Approche « recettes musicales » choisie par lui ;
 > design **validé par lui le 2026-12-23** : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Plan en 13 tâches, **validé par lui le 2026-12-23**, par sous-agents :
-> `docs/superpowers/plans/2026-12-23-montage-musical.md`. **À faire maintenant, sans nouvelle question** ;
-> **Tâches 1 à 8 faites le 2026-12-23** (`packages/montage` : parties du morceau, meilleurs moments, déroulé, montage). Mosaïque puis deux premiers montages
-> complets envoyés (20 s, 16:9 et 9:16, plans NASA), son avis attendu. Reste : 9 sons et teinte commune, 10 commande `montage`, 11 conversation,
-> 12 contrôles, 13 export et 3 montages d'essai à comparer.
+> `docs/superpowers/plans/2026-12-23-montage-musical.md`. **FAIT le 2026-12-23**, avec sa demande du même jour : « adapte-toi au type de musique »
+> (§ 1 bis du design). Essais sur trois musiques envoyés ; **son avis attendu** sur le rythme et le style. **Ensuite** : faire valider le plan
+> `2026-12-23-motion-design-pro.md`. Limites connues : genre non reconnu, seulement mesuré ; une personne de dos au premier plan n'est pas vue ;
+> bords noirs de certaines vidéos visibles dans les cases (§ 6.3) ; lecture des cases dans DaVinci non essayée.
 > **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
 > caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
 > avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.

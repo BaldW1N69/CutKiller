@@ -55,6 +55,15 @@ Image    1 plan     6 colonnes, une     7 plans en     1 plan long,
 - Morceau régulier ou sans temps net : pas de faux temps fort. On alterne plans posés et mosaïques, une rafale au plus, au milieu.
 - Sans musique : plans posés seulement, avec un avertissement.
 
+### 1 bis. S'adapter au type de musique (demandé par l'utilisateur le 2026-12-23)
+« Apprends aussi à t'adapter au type de musique pour faire des edits plus ou moins rapides en fonction des instruments, du style et du rythme. »
+- Mesuré dans chaque partie : part de la batterie dans les aigus, part des basses, notes jouées par seconde ; plus le tempo. Une note de 0 à 1 :
+  moitié batterie et basses ensemble, 30 % notes, 20 % tempo. Réglée sur 12 extraits : cordes 0,18, boîte à musique 0,19, valse au piano 0,30, guitare folk
+  0,44, batterie et basses 0,91.
+- Doux (< 0,35) : plans de 3 à 4 s qui fondent l'un dans l'autre, une mosaïque au plus, ni rafale ni gel. Modéré : une case ou un plan par temps, une
+  rafale. Entraînant (≥ 0,65) : cases au demi-temps, mosaïques qui se suivent, rafales.
+- L'outil ne reconnaît pas le genre (« house », « jazz ») : il juge ce qu'il entend. `--pace soft|moderate|driving` corrige.
+
 ### 2. Choisir les plans
 - Écarter les moments flous, trop sombres, qui tremblent fort, et le début et la fin de chaque prise. Jamais deux fois le même instant.
 - Garder l'ordre de tournage par grandes parties (un voyage se raconte) ; à l'intérieur, alterner large et serré, clair et sombre.
