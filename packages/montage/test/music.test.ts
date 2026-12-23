@@ -1,6 +1,6 @@
 import type { BeatGrid, MusicSection } from "@cutkiller/core";
 import { describe, expect, it } from "vitest";
-import { cueSheet, excerpt, frameOf, silentSheet } from "../src";
+import { cueSheet, DRIVING, driveOf, excerpt, frameOf, SOFT, silentSheet } from "../src";
 
 type Level = MusicSection["level"];
 
@@ -70,6 +70,33 @@ describe("extrait d'un morceau", () => {
   it("respecte le minimum et le maximum", () => {
     const range = excerpt(song(60, [["medium", 100]]), { targetS: 20, minS: 8, maxS: 18 });
     expect(range).toEqual({ in: 0, out: 18 });
+  });
+});
+
+describe("driveOf", () => {
+  const part = (start: number, end: number, level: Level, drums: number, bass: number, attacks: number) =>
+    ({ start, end, level, trend: "flat", loudnessDb: -12, drums, bass, attacks }) as const;
+  const song = (tempoBpm: number, ...sections: ReturnType<typeof part>[]) => ({
+    tempoBpm,
+    beats: [],
+    durationS: 60,
+    sections,
+  });
+  const all = { in: 0, out: 60 };
+
+  it("batterie et basses en haut, cordes en bas, guitare folk entre les deux (mesures de vrais morceaux)", () => {
+    expect(driveOf(song(136, part(0, 60, "medium", 0.94, 0.72, 4.2)), all)).toBeGreaterThan(0.85);
+    expect(driveOf(song(140, part(0, 60, "strong", 0.16, 0.24, 1.9)), all)).toBeLessThan(SOFT);
+    const folk = driveOf(song(117, part(0, 60, "medium", 0.42, 0.25, 3)), all) as number;
+    expect(folk).toBeGreaterThan(SOFT);
+    expect(folk).toBeLessThan(DRIVING);
+  });
+
+  it("ne juge que l'extrait gardé, et ses parties calmes seulement s'il n'y a qu'elles", () => {
+    const grid = song(120, part(0, 30, "calm", 0, 0, 0), part(30, 60, "strong", 0.9, 0.8, 5));
+    expect(driveOf(grid, all)).toBe(driveOf(grid, { in: 30, out: 60 }));
+    expect(driveOf(grid, { in: 0, out: 20 })).toBeLessThan(SOFT);
+    expect(driveOf({ ...grid, sections: [] }, all)).toBeUndefined();
   });
 });
 

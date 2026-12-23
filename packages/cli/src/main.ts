@@ -6,6 +6,7 @@ import { dirname as dirOf, join, resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
 import { edlJsonSchema, fontLookLines, profileJsonSchema, tr } from "@cutkiller/core";
 import { ffmpegVersion, probeSource } from "@cutkiller/media";
+import type { Pace } from "@cutkiller/montage";
 import {
   captionLabels,
   compareFingerprints,
@@ -38,7 +39,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
-  montage <plans…> --music <fichier|recherche> [--title "A | B"] [--duration 20] [--variant 1] [--keep-sound] -p <profil> -o <video.mp4>
+  montage <plans…> --music <fichier|recherche> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -67,7 +68,7 @@ const USAGE_EN = `cutkiller <command> [options]
 
   auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
-  montage <shots…> --music <file|query> [--title "A | B"] [--duration 20] [--variant 1] [--keep-sound] -p <profile> -o <video.mp4>
+  montage <shots…> --music <file|query> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
@@ -186,6 +187,7 @@ async function main(argv: string[]): Promise<void> {
       title: { type: "string" },
       duration: { type: "string" },
       variant: { type: "string" },
+      pace: { type: "string" },
       "keep-sound": { type: "boolean", default: false },
     },
   });
@@ -290,11 +292,12 @@ async function main(argv: string[]): Promise<void> {
         throw new Error(
           tr("montage: -o names the video (.mp4)", "montage : -o est le nom de la vidéo (.mp4)"),
         );
-      const { checkOptions, musicMontage, storyboardLines } = await import("./montage");
+      const { checkOptions, musicMontage, paceLine, storyboardLines } = await import("./montage");
       const options = {
         ...(values.title ? { title: values.title } : {}),
         ...(values.duration ? { durationS: Number(values.duration) } : {}),
         ...(values.variant ? { variant: Number(values.variant) } : {}),
+        ...(values.pace ? { pace: values.pace as Pace } : {}),
         keepSound: values["keep-sound"],
       };
       // Before looking for a song or reading an hour of rushes.
@@ -309,7 +312,7 @@ async function main(argv: string[]): Promise<void> {
       const edlPath = video.replace(/\.[^.]+$/, ".edl.json");
       const profile = await profileOf();
       const { edl, board, sheet } = await musicMontage(inputs, profile, edlPath, options);
-      console.log(storyboardLines(board, sheet).join("\n"));
+      console.log([paceLine(board, sheet) ?? [], storyboardLines(board, sheet)].flat().join("\n"));
       await doRender(edl, edlPath, video, values.draft, true);
       const side = video.replace(/\.[^.]+$/, "");
       const report = await check(video, profile, edlPath, {

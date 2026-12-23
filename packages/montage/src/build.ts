@@ -15,8 +15,8 @@ import { cells } from "./layouts";
 import type { CueSheet } from "./music";
 import { frameIn } from "./shots";
 import {
-  PASSAGE_FRAMES,
   type Placement,
+  passageFrames,
   placements,
   SLIDE_FRAMES,
   type Step,
@@ -27,6 +27,12 @@ type Clip = EdlInput["video"][number]["clips"][number];
 
 /** A held shot whose camera moves less than this gets a slow push (frame widths per second). */
 const STILL_CAMERA = 0.03;
+/** How the visible passages are drawn. */
+const PASSAGES = {
+  center: "gl-circle-open@1",
+  squares: "gl-random-squares@1",
+  fade: "cross-dissolve@1",
+} as const;
 const PUSH = 1.06;
 /** Sound of the shots under the song, when it is kept. */
 const KEPT_SOUND_DB = -20;
@@ -186,13 +192,14 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
   }
 
   const transitions = board.steps.flatMap((step, i) => {
-    if (step.enter !== "center" && step.enter !== "squares") return [];
+    const durationFrames = passageFrames(step.enter);
+    if (durationFrames === 0) return [];
     return [
       {
         id: `t${i}`,
         atFrame: sheet.beats[step.fromBeat] as number,
-        preset: step.enter === "center" ? "gl-circle-open@1" : "gl-random-squares@1",
-        durationFrames: PASSAGE_FRAMES,
+        preset: PASSAGES[step.enter as keyof typeof PASSAGES],
+        durationFrames,
         why: { kind: `montage-${step.enter}`, note: step.id },
       },
     ];

@@ -127,6 +127,8 @@ function confineMontage(edlPath: string): string {
   return path;
 }
 
+const Pace = z.enum(["soft", "moderate", "driving"]).optional();
+
 /** The recipes of a music montage, for whoever rewrites its storyboard. */
 const RECIPES = [
   "A step is { id, recipe, fromBeat, toBeat, shots: [{ source, in }], every, enter, layout, under, title }. Steps follow each other without a gap, from beat 0 to the last beat; halves of a beat are allowed.",
@@ -134,7 +136,7 @@ const RECIPES = [
   "- mosaic: layout { kind: columns | rows, count: 3 to 6 } or { kind: grid, count: 4 }, one shot per cell, a cell every beat (every: 1) or half beat (every: 0.5), then a beat or two to look at it. Two in a row at most, never the same shape. Columns in 16:9, rows in 9:16. As the first step it needs `under`, the shot behind it.",
   "- burst: shots.length × every = its length in beats; 0.2 s a shot at least, 2 s in all at most. For the strong part, on shots that move.",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
-  "- enter: cut (default), cover (slides over the picture and lands on the beat), center, squares. One visible passage per change of part at most. A mosaic and the first step take cut.",
+  "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares. One visible passage per change of part at most. A mosaic and the first step take cut.",
   "- `in` is the second of the file that shows on the beat the shot arrives on; stay inside a moment of the list, and never show the same instant twice.",
 ].join("\n");
 
@@ -366,15 +368,22 @@ export function createServer(): McpServer {
           .describe("« A » or « A | B », 40 characters a line. Only words the user gave: never invent one"),
         durationS: z.number().min(MONTAGE_S.min).max(MONTAGE_S.max).default(MONTAGE_S.default),
         variant: z.number().int().min(0).default(0).describe("Another edit of the same files: 0, 1, 2…"),
+        pace: Pace.describe("Left out: read from the drums, bass, notes and tempo of the song"),
         keepSound: z.boolean().default(false).describe("Keep the sound of the shots, low, under the song"),
         ...common,
         profile: common.profile.default("cinematic"),
       },
     },
-    async ({ inputs, edlPath, music, title, durationS, variant, keepSound, profile, look }) => {
+    async ({ inputs, edlPath, music, title, durationS, variant, pace, keepSound, profile, look }) => {
       edlPath = confineMontage(edlPath);
       inputs = inputs.map((i) => confinePath(i));
-      const options = { ...(title ? { title } : {}), durationS, variant, keepSound };
+      const options = {
+        ...(title ? { title } : {}),
+        durationS,
+        variant,
+        ...(pace ? { pace } : {}),
+        keepSound,
+      };
       checkOptions(options);
       const p = await profileOf(profile, look);
       if (music) inputs = [...inputs, (await fetchMusic(music, dirname(edlPath), { minDurationS: 60 })).path];
@@ -410,10 +419,11 @@ export function createServer(): McpServer {
           .optional()
           .describe('New title, « A | B »; "" takes it off. Only words the user gave'),
         variant: z.number().int().min(0).optional().describe("Start again from another edit of the rules"),
+        pace: Pace.describe("Start again, slower or livelier"),
         profile: edlProfile,
       },
     },
-    async ({ edlPath, change, steps, title, variant, profile }) => {
+    async ({ edlPath, change, steps, title, variant, pace, profile }) => {
       edlPath = confineMontage(edlPath);
       const made = await editMontage(
         edlPath,
@@ -422,6 +432,7 @@ export function createServer(): McpServer {
           ...(steps ? { steps } : {}),
           ...(title !== undefined ? { title } : {}),
           ...(variant !== undefined ? { variant } : {}),
+          ...(pace ? { pace } : {}),
         },
         profile ? await profileOf(profile) : undefined,
       );

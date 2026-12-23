@@ -75,12 +75,15 @@ cutkiller montage beach.mp4 city.mp4 photo.jpg … --music song.mp3 --title "Lis
 
 No speech needed: CutKiller finds the beats and the parts of the song, keeps the best moments of the shots (nothing blurred, dark or shaky, never the same instant twice) and follows the song: held shots when it is calm, mosaics that fill beat by beat as it builds, a burst when it hits. Ten shots or more give the best result.
 
+The pace comes from the song too: its drums, its bass, how many notes are played and how fast the beat is. Strings or a slow piano give long shots that melt into each other, one mosaic at most and no burst; an acoustic guitar, a cell or a shot on each beat; drums and bass, cells on the half beat and bursts. CutKiller measures how a song sounds, it does not recognise its genre: `--pace` corrects it.
+
 | Option | |
 |---|---|
 | `--music` | A file, or a search for a free song. Without it: held shots, in silence |
 | `--title "A \| B"` | One or two lines, 40 characters each. Without it there is no text |
 | `--duration 20` | 8 to 60 s; the edit ends on a beat, so it may differ by a second or two |
 | `--variant 1` | Another edit of the same files (0, 1, 2…) |
+| `--pace soft` | `soft`, `moderate` or `driving`, instead of what the song calls for |
 | `--keep-sound` | Keeps the sound of the shots, low, under the song |
 | `--look modern` | Fonts of the title, or an image style |
 

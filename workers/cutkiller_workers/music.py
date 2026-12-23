@@ -10,6 +10,7 @@ import numpy as np
 BASS_HZ = 150
 FRAME = 2048
 FLOOR_DB = -60.0
+ATTACK = 1.5  # onset strength of a note one hears struck
 # Smallest spread of each series (dB, bass share, Hz, onsets/s) worth calling a
 # change: below it, the z-score would only magnify the measuring noise.
 SPREAD_FLOOR = (1.5, 0.08, 300.0, 1.0)
@@ -104,6 +105,39 @@ def sections(y: np.ndarray, beats: list[float], rate: int) -> list[dict[str, Any
         end = beats[b] if b < len(loud) else duration
         parts.append(_section(start, end, level, trend, typical))
     return parts
+
+
+def add_traits(y: np.ndarray, parts: list[dict[str, Any]], rate: int) -> None:
+    """What plays in each part: how much of it is drums, how heavy the bass, how many attacks a second.
+
+    Unlike the level, these do not depend on the rest of the song: two songs compare.
+    """
+    import librosa
+
+    hop = FRAME // 4
+    power = np.abs(librosa.stft(y, n_fft=FRAME, hop_length=hop)) ** 2
+    freqs = np.fft.rfftfreq(FRAME, 1 / rate)
+    highs = power[freqs > 2000]
+    # A hit fills a column of the spectrogram, a held note a line.
+    _, hits = librosa.decompose.hpss(np.sqrt(highs))
+    drums, treble = (hits**2).sum(0), highs.sum(0)
+    bass, total = power[(freqs > 30) & (freqs < BASS_HZ)].sum(0), power.sum(0)
+    # The detector scales to the song: on a held chord it would count the noise as notes.
+    env = librosa.onset.onset_strength(y=y, sr=rate)
+    found = librosa.onset.onset_detect(onset_envelope=env, sr=rate) if np.any(y) else np.array([], int)
+    onsets = librosa.frames_to_time(found[env[found] > ATTACK], sr=rate)
+    for part in parts:
+        a = int(part["start"] * rate / hop)
+        b = max(a + 1, int(part["end"] * rate / hop))
+        count = int(np.sum((onsets >= part["start"]) & (onsets < part["end"])))
+        part["drums"] = _share(drums[a:b], treble[a:b])
+        part["bass"] = _share(bass[a:b], total[a:b])
+        part["attacks"] = round(count / max(0.1, part["end"] - part["start"]), 2)
+
+
+def _share(some: np.ndarray, whole: np.ndarray) -> float:
+    all_of_it = float(whole.sum())
+    return round(float(some.sum()) / all_of_it, 3) if all_of_it > 1e-9 else 0.0
 
 
 def _slope(values: np.ndarray) -> float:

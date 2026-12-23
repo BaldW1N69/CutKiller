@@ -85,7 +85,7 @@ describe("règles du montage musical", () => {
   it("200 montages au hasard : aucune fausse alerte", () => {
     let judged = 0;
     for (const [n, { sheet, where, ...lot }] of randomCases(200).entries()) {
-      const made = edit(sheet, lot, n);
+      const made = edit(sheet, lot, n % 3);
       if (!made) continue;
       for (const r of all(made)) {
         expect(r.violations, `${where} ${r.ruleId}`).toEqual([]);

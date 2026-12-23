@@ -61,17 +61,50 @@ describe("planStoryboard", () => {
     expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
   });
 
+  it("suit le caractère du morceau : posé sur des cordes, nerveux sur une batterie", () => {
+    const { moments, analysis } = shots(45, 8);
+    const at = (drive: number, steady = false) => {
+      const song = steady
+        ? sheetOf([[60, "medium"]], 0.5, true)
+        : sheetOf([
+            [8, "calm"],
+            [16, "medium"],
+            [36, "strong"],
+          ]);
+      const { board, sheet, diagnostics } = plan(options({ ...song, drive }, moments));
+      expect(diagnostics).toEqual([]);
+      expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
+      return board;
+    };
+    const cuts = (b: Storyboard) => b.steps.reduce((n, s) => n + s.shots.length, 0);
+    const count = (b: Storyboard, r: string) => recipes(b).filter((x) => x === r).length;
+    for (const steady of [false, true]) {
+      const [strings, folk, drums] = [at(0.2, steady), at(0.5, steady), at(0.9, steady)];
+      expect(cuts(strings)).toBeLessThan(cuts(folk));
+      expect(cuts(folk)).toBeLessThan(cuts(drums));
+      expect([count(strings, "burst"), count(strings, "freeze")]).toEqual([0, 0]);
+      expect(count(strings, "mosaic")).toBeLessThanOrEqual(1);
+      expect(strings.steps.filter((s) => s.enter === "fade").length).toBeGreaterThan(2);
+      expect(folk.steps.every((s) => s.every === 1)).toBe(true);
+      expect(drums.steps.some((s) => s.every === 0.5)).toBe(true);
+      expect(drums.steps.some((s) => s.enter === "fade")).toBe(false);
+    }
+  });
+
   it("mêmes fichiers : même déroulé ; une variante en donne un autre", () => {
     const { moments } = shots(30);
     const one = JSON.stringify(plan(options(SONG, moments)).board.steps);
     expect(JSON.stringify(plan(options(SONG, moments)).board.steps)).toBe(one);
-    expect(JSON.stringify(plan(options(SONG, moments, { variant: 1 })).board.steps)).not.toBe(one);
+    const variants = [1, 2, 3].map((variant) =>
+      JSON.stringify(plan(options(SONG, moments, { variant })).board.steps),
+    );
+    expect(new Set([one, ...variants]).size).toBe(4);
   });
 
   it("300 morceaux et lots de plans au hasard : aucun trou, aucune répétition, aucune image manquante", () => {
     let none = 0;
     for (const [n, { sheet, moments, analysis, where, wide }] of randomCases(300).entries()) {
-      const made = planStoryboard(options(sheet, moments, { wide, variant: n }));
+      const made = planStoryboard(options(sheet, moments, { wide, variant: n % 3 }));
       if (!made) {
         none++;
         continue;

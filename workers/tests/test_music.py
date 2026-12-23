@@ -98,3 +98,15 @@ def test_beats_tempo_and_duration_are_unchanged(tmp_path):
     assert (result["tempoBpm"], result["durationS"]) == (120.19, 12.5)
     assert len(result["beats"]) >= 20
     assert all(min(abs(b - h) for h in hits) < 0.005 for b in result["beats"])
+
+
+def test_drums_and_bass_stand_out_from_a_held_chord(tmp_path):
+    drums = _analyze(tmp_path, _strong(32))["sections"][0]
+    t = np.arange(16 * RATE) / RATE
+    chord = sum(0.05 * np.sin(2 * np.pi * f * t) for f in (440, 554, 659, 2637, 3322))
+    held = _analyze(tmp_path, chord)["sections"][0]
+    assert drums["bass"] > 0.6
+    assert held["bass"] < 0.1
+    assert drums["drums"] > held["drums"] + 0.3
+    assert drums["attacks"] > 1.5
+    assert held["attacks"] < 0.5

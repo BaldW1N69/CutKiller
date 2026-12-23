@@ -1,19 +1,20 @@
 import { type Diagnostic, tr } from "@cutkiller/core";
 import { rng } from "@cutkiller/motion";
 import { cells, type Layout, layoutsFor } from "./layouts";
-import type { CueSheet } from "./music";
+import { type CueSheet, DRIVING, PACES, SOFT } from "./music";
 import type { Framed, Moment } from "./shots";
-import {
-  PASSAGE_FRAMES,
-  placements,
-  type Shot,
-  SLIDE_FRAMES,
-  type Step,
-  type Storyboard,
-} from "./storyboard";
+import { passageFrames, placements, type Shot, SLIDE_FRAMES, type Step, type Storyboard } from "./storyboard";
 
-/** A held shot, seconds: at least a bar of a lively song, longer drags. */
-const LONG_S = { min: 1.75, ideal: 2.4, max: 5 };
+/** A held shot, seconds, by how much the song drives: about 2 s on drums and bass, 3.5 s on strings. */
+const LONG_MAX_S = 5;
+const holdS = (drive: number) => ({
+  min: 1.75 + 0.7 * (USUAL_DRIVE - drive),
+  ideal: 2.4 + 1.9 * (USUAL_DRIVE - drive),
+});
+const USUAL_DRIVE = 0.75;
+const SPARES = [2, 8, 16];
+/** On a driving song, beats from one burst to the next. */
+const BURST_AGAIN = 16;
 const BURST_S = { max: 2, shot: 0.2 };
 const MOSAIC_S = 5.5;
 /** A face wider than this share of its cell reads badly: another shot goes first. */
@@ -58,11 +59,14 @@ function shorten(sheet: CueSheet, last: number): CueSheet {
 /** What happens on which beats, from the shape of the song alone. */
 function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft[] {
   const last = sheet.beats.length - 1;
+  const drive = sheet.drive ?? USUAL_DRIVE;
+  const [soft, driving] = [drive < SOFT, drive >= DRIVING];
+  const held = holdS(drive);
   const beat = (sheet.beats[last] as number) / last / sheet.fps;
   const beatsOf = (s: number, round: (v: number) => number) =>
     round(s / beat + (round === Math.ceil ? -1e-6 : 1e-6));
-  const least = Math.max(1, beatsOf(LONG_S.min, Math.ceil));
-  const most = Math.max(least, beatsOf(LONG_S.max, Math.floor));
+  const least = Math.max(1, beatsOf(held.min, Math.ceil));
+  const most = Math.max(least, beatsOf(LONG_MAX_S, Math.floor));
   const drafts: Draft[] = [];
   const push = (recipe: Draft["recipe"], from: number, to: number, every: Draft["every"] = 1) =>
     drafts.push({ recipe, from, to, every, enter: "cut" });
@@ -87,7 +91,14 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
       before.to = to;
       return;
     }
-    const ideal = richness === 0 ? LONG_S.max : LONG_S.ideal;
+    // Else the two share the time evenly, rather than a long shot then a blink.
+    if (length < least && before?.recipe === "long" && to - before.from >= 2 * least) {
+      const middle = before.from + Math.ceil((to - before.from) / 2);
+      before.to = middle;
+      push("long", middle, to);
+      return;
+    }
+    const ideal = richness === 0 ? LONG_MAX_S : held.ideal;
     const fewest = Math.ceil(length / most);
     const count = Math.max(
       fewest,
@@ -101,7 +112,10 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
   /** Beats a mosaic is worth: its cells, then one or two beats to look at it. */
   const spanOf = (every: number) => Math.min(Math.ceil(5 * every) + 2, beatsOf(MOSAIC_S, Math.floor));
   const mosaicAllowed = () =>
-    richness > 0 && !(latest()?.recipe === "mosaic" && latest(2)?.recipe === "mosaic");
+    richness > 0 &&
+    !(latest()?.recipe === "mosaic" && latest(2)?.recipe === "mosaic") &&
+    // A soft song is watched, not counted: one is enough.
+    !(soft && drafts.some((d) => d.recipe === "mosaic"));
 
   /** A mosaic and held shots in `from`..`to`, the mosaic at the end when a strong part follows. */
   const mosaic = (from: number, to: number, every: Draft["every"], atEnd: boolean) => {
@@ -120,8 +134,12 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
   };
   const burst = (from: number, to: number): number => {
     const length = Math.min(to - from, Math.max(2, Math.floor(beatsOf(BURST_S.max, Math.floor) / 2) * 2));
+    if (soft || latest()?.recipe === "burst") return from;
     if (richness < 2 || length < 2 || length * beat > BURST_S.max + 1e-6) return from;
-    push("burst", from, from + length, richness === 3 && halves && to - from >= 8 ? 0.5 : 1);
+    const every = richness === 3 && driving && halves && to - from >= 8 ? 0.5 : 1;
+    // Two quick shots are a stumble, not a burst.
+    if (length / every < 3) return from;
+    push("burst", from, from + length, every);
     return from + length;
   };
   /** Held shots and mosaics in turn, up to `to`. */
@@ -133,13 +151,13 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     let [at, hold, burstAt] = [start, o.hold, o.burstAt];
     while (at < to) {
       if (burstAt !== undefined && at >= burstAt) {
-        burstAt = undefined;
         const after = to - at >= least + 2 ? burst(at, to - least) : at;
+        burstAt = driving && after > at ? after + BURST_AGAIN : undefined;
         if (after > at) [at, hold] = [after, true];
       }
       const left = to - at;
       if (hold) {
-        const length = Math.max(least, Math.min(beatsOf(LONG_S.ideal, Math.round), most));
+        const length = Math.max(least, Math.min(beatsOf(held.ideal, Math.round), most));
         if (left < length + 4) return longs(at, to);
         push("long", at, at + length);
         at += length;
@@ -162,18 +180,18 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
   };
 
   const [first] = sheet.sections;
-  let open = first?.level === "calm" && first.toBeat >= 8 && 8 * beat <= LONG_S.max && last >= 16 ? 8 : 4;
+  let open = first?.level === "calm" && first.toBeat >= 8 && 8 * beat <= LONG_MAX_S && last >= 16 ? 8 : 4;
   while (open < least && open + 8 <= last) open += 4;
   const fades = sheet.sections.at(-1);
-  const slow = fades?.trend === "down" && fades.toBeat - fades.fromBeat >= 8 && 8 * beat <= LONG_S.max;
+  const slow = fades?.trend === "down" && fades.toBeat - fades.fromBeat >= 8 && 8 * beat <= LONG_MAX_S;
   const close = (4 < least || slow) && last - open >= 12 ? 8 : 4;
   const end = last - close;
   push("opening", 0, open);
   // Slow songs fill their mosaics on the half beat: six cells would take too long.
-  const pace = beat > 0.65 ? 0.5 : 1;
+  const pace = beat > 0.65 && !soft ? 0.5 : 1;
 
   if (sheet.steady) {
-    const lively = first?.level === "strong";
+    const lively = first?.level === "strong" || (driving && sheet.drive !== undefined);
     const every = lively && halves ? 0.5 : pace;
     if (first?.level === "calm") longs(open, end);
     else turns(open, end, { every, hold: false, chain: lively, burstAt: open + (end - open) / 2 });
@@ -187,14 +205,19 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
         // The picture stops for a beat, then the song hits.
         const before = latest();
         const hush = beat >= 0.45 ? 1 : 2;
-        const held = before?.recipe === "long" || before?.recipe === "opening";
-        if (!dropped && richness > 0 && before && held && before.to - before.from - hush >= 2) {
+        const still = before?.recipe === "long" || before?.recipe === "opening";
+        if (!dropped && !soft && richness > 0 && before && still && before.to - before.from - hush >= 2) {
           before.to -= hush;
           push("freeze", from - hush, from);
         }
         dropped = true;
         const at = burst(from, to);
-        turns(at, to, { every: halves ? 0.5 : 1, hold: true, chain: true });
+        turns(at, to, {
+          every: driving && halves ? 0.5 : pace,
+          hold: true,
+          chain: driving,
+          ...(driving && at > from ? { burstAt: at + BURST_AGAIN } : {}),
+        });
       } else if (part.level === "calm" || part.trend === "down") longs(from, to);
       else mosaic(from, to, pace, next?.level === "strong" && next.fromBeat < end);
     });
@@ -206,6 +229,7 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     const before = drafts[i - 1];
     if (!before || d.recipe === "mosaic") return;
     if (before.recipe === "mosaic") d.enter = "cover";
+    else if (soft && richness > 0) d.enter = "fade";
     else if (d.recipe === "long" && before.recipe === "long" && borders.has(d.from) && richness > 0) {
       const draw = rand();
       d.enter = draw < 0.4 ? "center" : draw < 0.55 ? "squares" : "cut";
@@ -245,7 +269,14 @@ interface Slot {
 }
 
 /** Gives every step its shots, or undefined when these moments cannot fill it. */
-function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => number): Step[] | undefined {
+function cast(
+  drafts: Draft[],
+  o: PlanOptions,
+  sheet: CueSheet,
+  rand: () => number,
+  /** Moments cut in addition to those needed: more to choose from, but shorter ones. */
+  spare: number,
+): Step[] | undefined {
   const { fps } = sheet;
   const full = o.wide ? 16 / 9 : 9 / 16;
   let shape: Layout | undefined;
@@ -286,7 +317,6 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
     return s.shots.map(() => ({ lead: 0, run: 0, aspect }));
   });
   const behind = new Map<number, number>();
-  const passage = PASSAGE_FRAMES / 2 / fps;
   for (const p of placements({ version: 1, variant: 0, steps }, sheet)) {
     const length = (p.to - p.from) / fps;
     if (p.role === "hold") continue;
@@ -294,13 +324,14 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
     else (slots[p.step]?.[p.shot] as Slot)[p.role === "cover" ? "lead" : "run"] += length;
   }
   steps.forEach((s, i) => {
-    if (s.enter !== "center" && s.enter !== "squares") return;
+    const passage = passageFrames(s.enter) / 2 / fps;
+    if (passage === 0) return;
     (slots[i]?.[0] as Slot).lead += passage;
     (slots[i - 1]?.at(-1) as Slot).run += passage;
   });
 
   const wanted = steps.reduce((n, s) => n + (s.recipe === "freeze" ? 0 : s.shots.length), 0);
-  let pool = split(o.moments, wanted + 2);
+  let pool = split(o.moments, wanted + spare);
   const fits = (m: Moment, s: Slot, run = s.run): Framed | undefined =>
     m.out - m.in + 1e-6 >= s.lead + run ? o.frame(m, s.aspect, s.lead + run) : undefined;
   /** The best of `from` for a slot; ties go to the first. */
@@ -374,7 +405,9 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
     // A burst flashes the whole trip; the rest follows its order.
     const anywhere = step.recipe === "burst";
     const most = anywhere ? from.length : from.length - (left - count);
-    for (let size = anywhere ? most : Math.floor((count * from.length) / left); ; size++) {
+    // Two more than its share, to choose: the next pieces of the same shot are not a choice.
+    const share = Math.max(Math.floor((count * from.length) / left), Math.min(count + 2, most));
+    for (let size = anywhere ? most : share; ; size++) {
       if (size > most) return undefined;
       const window = from.slice(0, Math.max(size, count));
       chosen.length = 0;
@@ -383,7 +416,8 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
         const value = (m: Moment) => {
           const seen =
             chosen.filter((c) => c.source === m.source).length +
-            (start > 0 && step.shots[0]?.source === m.source ? 1 : 0);
+            (start > 0 && step.shots[0]?.source === m.source ? 1 : 0) +
+            (k === 0 && steps[i - 1]?.shots.at(-1)?.source === m.source ? 1 : 0);
           const contrast = before
             ? (before.close !== m.close ? 0.15 : 0) + Math.abs(before.luma - m.luma) / 2
             : 0;
@@ -451,34 +485,60 @@ function cast(drafts: Draft[], o: PlanOptions, sheet: CueSheet, rand: () => numb
 }
 
 /** A number drawn from the shots, the song and the variant: same files, same edit. */
-function seedOf(o: PlanOptions): number {
+function seedOf(o: PlanOptions, draw: number): number {
   let h = 2166136261;
   const text = JSON.stringify([
     o.moments.map((m) => m.id),
     o.sheet.beats,
     o.sheet.sections,
+    o.sheet.drive,
     o.wide,
-    o.variant,
+    draw,
   ]);
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+interface Planned {
+  board: Storyboard;
+  sheet: CueSheet;
+  diagnostics: Diagnostic[];
 }
 
 /**
  * The edit, from the song and the shots. When the shots cannot fill the whole song
  * it first does simpler things, then ends earlier, on a beat: `sheet` is what it kept.
  */
-export function planStoryboard(
-  o: PlanOptions,
-): { board: Storyboard; sheet: CueSheet; diagnostics: Diagnostic[] } | undefined {
-  const rand = rng(seedOf(o));
+export function planStoryboard(o: PlanOptions): Planned | undefined {
+  // A variant is another edit than those before it, as long as the draws give one.
+  const seen = new Set<string>();
+  let made: Planned | undefined;
+  for (let draw = 0; draw < 4 * (o.variant + 1); draw++) {
+    const next = planOnce(o, draw);
+    if (!next) return undefined;
+    const steps = JSON.stringify(next.board.steps);
+    if (seen.has(steps)) continue;
+    seen.add(steps);
+    made = next;
+    if (seen.size > o.variant) break;
+  }
+  return made;
+}
+
+function planOnce(o: PlanOptions, draw: number): Planned | undefined {
+  const rand = rng(seedOf(o, draw));
   const few = o.moments.length < 5;
   const whole = o.sheet.beats.length - 1;
   for (let last = whole; last >= 1; last -= last > 8 ? 4 : 1) {
     const sheet = last === whole ? o.sheet : shorten(o.sheet, last);
-    for (let richness = few ? 1 : 3; richness >= 0; richness--)
+    // Before giving up its mosaics, a driving song is cut like a moderate one.
+    const calmer =
+      (sheet.drive ?? USUAL_DRIVE) >= DRIVING ? [sheet, { ...sheet, drive: PACES.moderate }] : [sheet];
+    const tries = (few ? [1] : [3, 2, 1]).flatMap((richness) => calmer.map((song) => ({ richness, song })));
+    for (const { richness, song } of [...tries, { richness: 0, song: sheet }])
       for (let attempt = 0; attempt < (richness === 0 ? 1 : 12); attempt++) {
-        const steps = cast(outline(sheet, richness as Richness, rand), o, sheet, rand);
+        const spare = SPARES[attempt % SPARES.length] as number;
+        const steps = cast(outline(song, richness as Richness, rand), o, sheet, rand, spare);
         if (!steps) continue;
         const seconds = (sheet.beats[last] as number) / sheet.fps;
         if (o.title && steps[0]) steps[0].title = true;

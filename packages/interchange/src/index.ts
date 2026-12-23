@@ -133,6 +133,13 @@ export function leftOut(edl: Edl, kind: "xml" | "otio"): string[] {
     );
   if (moves.has("scale"))
     out.push(tr("the slow pushes in are not exported", "les poussées lentes ne sont pas exportées"));
+  if (edl.output.texture?.letterbox)
+    out.push(
+      tr(
+        `the black bars are not exported: add them at ${edl.output.texture.letterbox}:1, the mosaics stop at their edge`,
+        `les bandes noires ne sont pas exportées : ajoutez-les en ${edl.output.texture.letterbox}:1, les mosaïques s'arrêtent à leur bord`,
+      ),
+    );
   if (edl.transitions.length > 0)
     out.push(
       tr(

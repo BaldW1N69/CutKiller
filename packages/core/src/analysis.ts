@@ -65,6 +65,10 @@ export interface MusicSection {
   level: "calm" | "medium" | "strong";
   trend: "up" | "flat" | "down";
   loudnessDb: number;
+  /** Share of drums in the treble and of bass in the whole (0–1), attacks per second. */
+  drums?: number;
+  bass?: number;
+  attacks?: number;
 }
 
 export interface BeatGrid {

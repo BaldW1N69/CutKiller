@@ -14,6 +14,40 @@ export interface CueSheet {
   }[];
   steady: boolean;
   fps: number;
+  /** How much the song drives, 0 (strings, a slow piano) to 1 (drums and bass). Unknown: a pop song. */
+  drive?: number;
+}
+
+/** Under it a song is soft: no burst, long shots melting into each other. Over it, it is driving. */
+export const SOFT = 0.35;
+export const DRIVING = 0.65;
+
+/** A pace asked for, whatever the song: the drive it stands for. */
+export const PACES = { soft: 0.2, moderate: 0.5, driving: 0.9 } as const;
+export type Pace = keyof typeof PACES;
+export const paceOf = (drive: number): Pace =>
+  drive < SOFT ? "soft" : drive < DRIVING ? "moderate" : "driving";
+
+const ramp = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+/**
+ * What the instruments and the tempo ask of an edit over a stretch of the song: half from
+ * drums and bass playing together, the rest from how many notes are struck and how fast the
+ * beat is. The quiet parts do not count when there are others: the edit slows down there anyway.
+ */
+export function driveOf(grid: BeatGrid, range: { in: number; out: number }): number | undefined {
+  const parts = (grid.sections ?? []).flatMap((s) => {
+    const seconds = Math.min(s.end, range.out) - Math.max(s.start, range.in);
+    if (seconds <= 0 || s.drums === undefined || s.bass === undefined || s.attacks === undefined) return [];
+    const band = Math.sqrt(ramp(s.drums, 0.25, 0.85) * ramp(s.bass, 0.1, 0.6));
+    return [{ seconds, calm: s.level === "calm", value: 0.5 * band + 0.3 * ramp(s.attacks, 1.5, 4.5) }];
+  });
+  const lively = parts.filter((p) => !p.calm);
+  const heard = lively.length > 0 ? lively : parts;
+  const total = heard.reduce((n, p) => n + p.seconds, 0);
+  if (total <= 0) return undefined;
+  const played = heard.reduce((n, p) => n + p.value * p.seconds, 0) / total;
+  return Math.round(100 * (played + 0.2 * ramp(grid.tempoBpm, 80, 150))) / 100;
 }
 
 /** Times where the level of the song changes. */
@@ -84,6 +118,7 @@ export function cueSheet(grid: BeatGrid, range: { in: number; out: number }, fps
     else sections.push({ fromBeat, toBeat, level, trend });
   }
   if (sections.length === 0) sections.push({ fromBeat: 0, toBeat: last, level: "medium", trend: "flat" });
+  const drive = driveOf(grid, range);
   return {
     // Each beat is rounded from its own time: the error never adds up.
     beats: times.map((t) => Math.round((t - range.in) * fps)),
@@ -94,6 +129,7 @@ export function cueSheet(grid: BeatGrid, range: { in: number; out: number }, fps
     sections,
     steady: new Set(sections.map((s) => s.level)).size === 1,
     fps,
+    ...(drive !== undefined ? { drive } : {}),
   };
 }
 

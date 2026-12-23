@@ -23,8 +23,8 @@ export const StepSchema = z.object({
   shots: z.array(ShotSchema).min(1).max(12),
   /** Mosaic and burst: one shot every beat, or every half beat. */
   every: z.union([z.literal(0.5), z.literal(1)]).default(1),
-  /** How the step arrives. `cover`: its first shot slides over the picture and lands on the beat. */
-  enter: z.enum(["cut", "cover", "center", "squares"]).default("cut"),
+  /** How the step arrives. `cover`: its first shot slides over the picture and lands on the beat. `fade`: melts in. */
+  enter: z.enum(["cut", "cover", "center", "squares", "fade"]).default("cut"),
   layout: LayoutSchema.optional(),
   /** Mosaic: the shot seen behind while it fills, when the one before cannot last that long. */
   under: ShotSchema.optional(),
@@ -36,6 +36,8 @@ export const StepSchema = z.object({
 export const StoryboardSchema = z.object({
   version: z.literal(1),
   variant: z.number().int().min(0).default(0),
+  /** Pace asked for; left out, the one the song calls for. */
+  pace: z.enum(["soft", "moderate", "driving"]).optional(),
   title: z.string().max(81).optional(),
   music: z.object({ source: z.string(), in: z.number(), out: z.number() }).optional(),
   steps: z.array(StepSchema).min(1),
@@ -49,6 +51,11 @@ export type Storyboard = z.infer<typeof StoryboardSchema>;
 export const SLIDE_FRAMES = 8;
 /** Length of the other visible passages, centred on the beat. */
 export const PASSAGE_FRAMES = 10;
+const FADE_FRAMES = 20;
+
+/** Frames of the passage a step arrives by, centred on its beat; 0 when it has none. */
+export const passageFrames = (enter: Step["enter"]): number =>
+  enter === "fade" ? FADE_FRAMES : enter === "center" || enter === "squares" ? PASSAGE_FRAMES : 0;
 
 /** A shot on the timeline, in output frames; `in` is the file's time at `from`. */
 export interface Placement {

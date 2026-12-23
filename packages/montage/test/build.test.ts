@@ -64,7 +64,7 @@ describe("buildMontage", () => {
 
   it("300 déroulés au hasard : chacun donne un montage valide, toutes ses coupes sur la grille", () => {
     for (const [n, { sheet, moments, analysis, where, wide: across }] of randomCases(300).entries()) {
-      const made = planStoryboard(options(sheet, moments, { wide: across, variant: n, title: "A | B" }));
+      const made = planStoryboard(options(sheet, moments, { wide: across, variant: n % 3, title: "A | B" }));
       if (!made) continue;
       const { edl, errors } = build(made.board, made.sheet, analysis, across ? wide : tall, n % 3 === 0);
       expect(errors, where).toEqual([]);

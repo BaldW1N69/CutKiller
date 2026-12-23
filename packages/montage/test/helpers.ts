@@ -90,9 +90,9 @@ export function randomCases(count: number) {
       parts.push([length, pick(["calm", "medium", "strong"]), pick(["up", "flat", "down"])]);
       total += length;
     }
-    const sheet = sheetOf(parts, beatS, rand() < 0.2);
+    const sheet = { ...sheetOf(parts, beatS, rand() < 0.2), drive: rand() };
     const lot = shots(1 + Math.floor(rand() * 45), 1 + rand() * 8);
-    const where = `cas ${n} : ${JSON.stringify(parts)} ${beatS} ${lot.moments.length}`;
+    const where = `cas ${n} (${sheet.drive.toFixed(2)}) : ${JSON.stringify(parts)} ${beatS} ${lot.moments.length}`;
     return { ...lot, sheet, where, wide: rand() < 0.5 };
   });
 }
