@@ -7,7 +7,6 @@ import { captionsPass, toSrt } from "@cutkiller/captions";
 import { colorPass } from "@cutkiller/color";
 import {
   type Analysis,
-  clipEnd,
   type Diagnostic,
   dominantLanguage,
   type Edl,
@@ -35,18 +34,19 @@ import {
   toRanges,
 } from "@cutkiller/editorial";
 import {
+  busySpans,
   choreograph,
   findMoments,
   graphicsPass,
   motionPass,
   type SpokenWord,
-  TransitionParamsSchema,
-  transitionWindow,
+  spokenWords,
+  withoutChoices,
 } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render } from "@cutkiller/render";
-import { PresetRegistry } from "@cutkiller/style";
+import { listProfiles, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
 
@@ -74,11 +74,26 @@ function timing(stage: string, since: number): void {
   console.error(`ℹ [timing] ${stage} ${((performance.now() - since) / 1000).toFixed(1)} s`);
 }
 
+/**
+ * An EDL from the disk. The error of one that is not valid says where, never what the file holds:
+ * it may be any file, and the error goes to whoever asked for it.
+ */
 export async function readEdl(path: string): Promise<Edl> {
-  const result = parseEdl(JSON.parse(await readFile(path, "utf8")));
+  const content = await readFile(path, "utf8");
+  const invalid = (why: string) =>
+    new Error(tr(`not a valid EDL: ${path} (${why})`, `EDL non valide : ${path} (${why})`));
+  let json: unknown;
+  try {
+    json = JSON.parse(content);
+  } catch {
+    throw invalid(tr("not JSON", "pas du JSON"));
+  }
+  const result = parseEdl(json);
   printDiagnostics(result.diagnostics);
-  if (!result.ok) throw new Error(tr(`invalid EDL: ${path}`, `EDL invalide : ${path}`));
-  return result.edl;
+  if (result.ok) return result.edl;
+  const errors = result.diagnostics.filter((d) => d.level === "error");
+  const where = errors.slice(0, 5).map((d) => (d.path ? `${d.path}: ${d.code}` : d.code));
+  throw invalid([...where, ...(errors.length > 5 ? [`+ ${errors.length - 5}`] : [])].join(", "));
 }
 
 export async function plan(
@@ -328,15 +343,55 @@ const isClaude = (g: Graphic) => g.id.startsWith("claude-");
 const ids = (graphics: readonly Graphic[]) => graphics.map((g) => g.id).join();
 const isOurs = (g: Graphic) => isClaude(g) || g.id.startsWith("manual-");
 
-/** A planned edit, the analysis next to it, and the profile in the theme of the edit. */
-async function forMotion(edlPath: string, profile: StyleProfile): Promise<{ edl: Edl; ctx: PassContext }> {
+/** The profile an edit was planned with. The one given must be it, and is needed when it is not built in. */
+async function plannedProfile(edl: Edl, given: StyleProfile | undefined): Promise<StyleProfile> {
+  // As `assembleEdl` writes it: « id@version ».
+  const id = edl.meta.profile?.replace(/@[^@]*$/, "");
+  if (given) {
+    if (id === undefined || id === given.id) return given;
+    throw new Error(
+      tr(
+        `this edit was planned with the profile « ${id} », not « ${given.id} »: leave the profile out, or give that one`,
+        `ce montage a été planifié avec le profil « ${id} », pas « ${given.id} » : ne donnez pas de profil, ou donnez celui-là`,
+      ),
+    );
+  }
+  if (id === undefined) return loadProfile("short");
+  // Only a name: a path written in an EDL is never opened.
+  if ((await listProfiles()).includes(id)) return loadProfile(id);
+  throw new Error(
+    tr(
+      `this edit was planned with the profile « ${id} », which is not built in: give the path of its .yaml file`,
+      `ce montage a été planifié avec le profil « ${id} », qui n'est pas fourni avec CutKiller : donnez le chemin de son fichier .yaml`,
+    ),
+  );
+}
+
+/** A planned edit, the analysis next to it, and its profile (`given`, or its own) in the theme of the edit. */
+async function forMotion(
+  edlPath: string,
+  given: StyleProfile | undefined,
+): Promise<{ edl: Edl; ctx: PassContext }> {
   const edl = await readEdl(edlPath);
-  const analysis = await readAnalysis(edlPath);
+  const profile = await plannedProfile(edl, given);
+  const analysis = await readAnalysis(edlPath).catch((e: unknown) => {
+    // Its message quotes the file.
+    if (!(e instanceof SyntaxError)) throw e;
+    throw new Error(tr(`${analysisPath(edlPath)} is not JSON`, `${analysisPath(edlPath)} n'est pas du JSON`));
+  });
   if (!analysis)
     throw new Error(
       tr(
         `${analysisPath(edlPath)} not found: it is written next to the EDL when the edit is planned (plan_edit, auto_edit)`,
         `${analysisPath(edlPath)} introuvable : ce fichier est écrit à côté de l'EDL quand le montage est planifié (plan_edit, auto_edit)`,
+      ),
+    );
+  const unknown = (edl.video[0]?.clips ?? []).find((c) => !analysis.sources?.[c.source])?.source;
+  if (unknown !== undefined)
+    throw new Error(
+      tr(
+        `${analysisPath(edlPath)} is not the analysis of this edit: it does not hold the source « ${unknown} »`,
+        `${analysisPath(edlPath)} n'est pas l'analyse de ce montage : la source « ${unknown} » n'y est pas`,
       ),
     );
   if (edl.output.format !== profile.format.kind)
@@ -357,20 +412,6 @@ async function forMotion(edlPath: string, profile: StyleProfile): Promise<{ edl:
       noMotion: process.env.CUTKILLER_NO_MOTION === "1",
     },
   };
-}
-
-/** The words of the edit as they were said, in the order `MotionChoice` counts them. */
-function saidWords(edl: Edl, analysis: Analysis): SpokenWord[] {
-  return edl.captions
-    .flatMap((c) => c.words)
-    .sort((a, b) => a.fromFrame - b.fromFrame)
-    .map((w) => {
-      const t =
-        w.source !== undefined && w.wordId !== undefined
-          ? analysis.transcripts?.[w.source]?.words[w.wordId]
-          : undefined;
-      return { text: t?.text ?? w.text, fromFrame: w.fromFrame, toFrame: w.toFrame };
-    });
 }
 
 /** « 12.4 s  35:On 36:garde … », a line per sentence, and the index of the first word left out. */
@@ -419,12 +460,16 @@ function describe(g: Graphic): string {
  */
 export async function motionBrief(
   edlPath: string,
-  profile: StyleProfile,
+  profile?: StyleProfile,
   fromWord = 0,
 ): Promise<MotionBrief> {
   const { edl, ctx } = await forMotion(edlPath, profile);
   const fps = edl.output.fps;
-  const words = saidWords(edl, ctx.analysis);
+  // Numbered as `choreograph` counts them.
+  const words = spokenWords(
+    edl.captions.flatMap((c) => c.words).sort((a, b) => a.fromFrame - b.fromFrame),
+    ctx,
+  );
   if (fromWord > 0 && fromWord >= words.length)
     throw new Error(
       tr(
@@ -438,57 +483,63 @@ export async function motionBrief(
     lines.push(
       `[Cut here: words ${end} to ${words.length - 1}, from ${(next.fromFrame / fps).toFixed(1)} s on, are not shown. Ask again with fromWord ${end}.]`,
     );
-  const clips = (edl.video[0]?.clips ?? []).map((c) => ({ ...c, end: clipEnd(c, fps) }));
   const busy = [
-    ...edl.transitions.map((t) => {
-      const preset = ctx.presets?.resolve(t.preset);
-      const [from, to] = transitionWindow(t, TransitionParamsSchema.parse(preset?.params));
-      return { from, to, what: "transition" };
-    }),
-    ...edl.video
-      .slice(1)
-      .flatMap((t) => t.clips.map((c) => ({ from: c.at, to: clipEnd(c, fps), what: "footage" }))),
-    ...clips
-      .filter((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"))
-      .map((c) => ({ from: c.at, to: c.end, what: "teaser" })),
-    ...edl.graphics
-      .filter((g) => !isClaude(g))
-      .map((g) => ({ from: g.fromFrame, to: g.toFrame, what: describe(g) })),
-  ].sort((a, b) => a.from - b.from);
+    ...busySpans(edl, ctx),
+    ...edl.graphics.filter((g) => !isClaude(g)).map((g) => ({ ...g, what: describe(g) })),
+  ].sort((a, b) => a.fromFrame - b.fromFrame);
   return {
     words: lines.join("\n"),
     moments: findMoments(words, dominantLanguage(ctx.analysis.transcripts), fps).filter(
       (m) => m.wordFrom >= fromWord && m.wordFrom < end,
     ),
-    busy: busy.map(({ from, to, what }) => ({ fromS: from / fps, toS: to / fps, what })),
+    busy: busy.map((b) => ({ fromS: b.fromFrame / fps, toS: b.toFrame / fps, what: b.what })),
     catalogue: catalogue(),
     limits: limits(ctx.profile, {
       seconds: edlDurationFrames(edl) / fps,
-      facesKnown: clips.every((c) => ctx.analysis.subjects?.[c.source]),
+      facesKnown: (edl.video[0]?.clips ?? []).every((c) => ctx.analysis.subjects?.[c.source]),
     }),
   };
+}
+
+/** Whether sounds, music ducking or mix targets that an edit had are no longer there as they were. */
+function soundsReplaced(before: Edl, after: Edl): boolean {
+  if (before.audio.length === 0) return false;
+  const settings = (e: Edl) => [
+    JSON.stringify(e.output.audio),
+    ...e.audio.flatMap((t) => t.clips.map(({ id: _, ...clip }) => JSON.stringify(clip))),
+  ];
+  const now = new Set(settings(after));
+  return settings(before).some((x) => !now.has(x));
 }
 
 /**
  * Places the graphics asked for in an edit already planned, with their sounds, and saves it. They
  * replace those Claude asked for before (`claude-*`); the others stay, except the automatic ones
- * they cover. The same choices again give the same EDL.
+ * they cover. The same choices again give the same EDL. The audio pass makes the sound effects,
+ * the ducking and the mix targets of the whole edit again.
  */
 export async function applyMotion(
   edlPath: string,
-  profile: StyleProfile,
+  profile: StyleProfile | undefined,
   choices: readonly MotionChoice[],
-): Promise<{ edl: Edl; placed: number; refused: { index: number; reason: string }[] }> {
+): Promise<{
+  edl: Edl;
+  placed: number;
+  refused: { index: number; reason: string }[];
+  /** Sounds already in the edit were replaced. */
+  soundsReplaced: boolean;
+}> {
   const { edl: before, ctx } = await forMotion(edlPath, profile);
   const theme = ctx.profile.graphics.motion.theme;
   if (!theme || ctx.noMotion) {
     const reason = theme
       ? tr("animations are off (CUTKILLER_NO_MOTION)", "les animations sont coupées (CUTKILLER_NO_MOTION)")
       : tr(
-          `neither the edit nor the profile « ${profile.id} » has a theme`,
-          `ni le montage ni le profil « ${profile.id} » n'ont de thème`,
+          `neither the edit nor the profile « ${ctx.profile.id} » has a theme`,
+          `ni le montage ni le profil « ${ctx.profile.id} » n'ont de thème`,
         );
-    return { edl: before, placed: 0, refused: choices.map((_, index) => ({ index, reason })) };
+    const refused = choices.map((_, index) => ({ index, reason }));
+    return { edl: before, placed: 0, refused, soundsReplaced: false };
   }
   const place = (edl: Edl): { graphics: Graphic[]; diagnostics: Diagnostic[] } => {
     let taken = edl.graphics.filter((g) => !isClaude(g));
@@ -524,7 +575,26 @@ export async function applyMotion(
     // Its number and model are the caller's to say.
     return [{ index: Number(index), reason: d.message.replace(/^.*? (not placed: |non posée : )/, "") }];
   });
-  return { edl, placed: choices.length - refused.length, refused };
+  // Two choices that come to the same graphic: the second is not one more.
+  const off = new Set(refused.map((r) => r.index));
+  const given = new Set<string>();
+  for (const [index, choice] of choices.entries()) {
+    if (off.has(index)) continue;
+    const others = withoutChoices(edl, { ...ctx, motionChoices: [choice] }, edl.graphics);
+    const own = edl.graphics.filter((g) => !others.includes(g)).map((g) => g.id);
+    if (own.length > 0 && own.every((id) => given.has(id)))
+      refused.push({
+        index,
+        reason: tr("the same graphic as an earlier choice", "le même graphisme qu'un choix précédent"),
+      });
+    for (const id of own) given.add(id);
+  }
+  return {
+    edl,
+    placed: choices.length - refused.length,
+    refused,
+    soundsReplaced: soundsReplaced(before, edl),
+  };
 }
 
 export async function doRender(edl: Edl, edlPath: string, out: string, draft: boolean, keepStems: boolean) {

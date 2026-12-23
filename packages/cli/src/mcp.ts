@@ -8,7 +8,8 @@
  *
  * The protocol owns stdout: everything the pipeline prints goes to stderr.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   type MotionBrief,
@@ -17,6 +18,7 @@ import {
   parseEdl,
   type StyleProfile,
   SUPPORTED_LANGUAGES,
+  tr,
 } from "@cutkiller/core";
 import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { confinePath } from "@cutkiller/media";
@@ -27,7 +29,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { doctor, doctorReport } from "./doctor";
 import { fetchMusic } from "./music";
-import { analysisPath, applyMotion, check, doRender, motionBrief, plan } from "./pipeline";
+import { analysisPath, applyMotion, check, doRender, motionBrief, plan, readEdl } from "./pipeline";
 
 const VERSION = "1.0.0";
 const PROFILES = ["short", "long", "cinematic", "cinematic-short", "tutorial"] as const;
@@ -94,6 +96,18 @@ function confineEdl(edlPath: string): string {
   return path;
 }
 
+/** Why the file of a Lottie choice cannot be used: the renderer reads it next to the EDL, in the workspace. */
+function lottieProblem(edlPath: string, { content }: MotionChoice): string | undefined {
+  if (content.model !== "lottie") return undefined;
+  try {
+    const file = confinePath(resolve(dirname(edlPath), content.src));
+    if (statSync(file, { throwIfNoEntry: false })?.isFile()) return undefined;
+    return tr(`file not found: ${content.src}`, `fichier introuvable : ${content.src}`);
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 const common = {
   profile: z
     .enum(PROFILES)
@@ -105,9 +119,12 @@ const common = {
   look: z.string().optional().describe("Image style (see list_styles), e.g. film-print, neon-80s"),
 };
 
-const edlProfile = common.profile.describe(
-  "The profile the edit was planned with: its format, rhythm and margins apply",
-);
+const edlProfile = z
+  .string()
+  .optional()
+  .describe(
+    "Leave it out: the profile the edit was planned with applies, and another one is refused. Only for an edit planned with your own .yaml profile: its path",
+  );
 
 /** Read one by one, so that a malformed choice only costs itself; the shape is for the caller. */
 const Choice = z.unknown().meta({
@@ -123,7 +140,7 @@ const Choice = z.unknown().meta({
     wordTo: { type: "integer", description: "Number after the last one" },
     atS: { type: "number", description: "Start in seconds, instead of the time of its words" },
     durationS: { type: "number", description: "Time on screen, instead of the one worked out" },
-    note: { type: "string", description: "Why this graphic, in a few words" },
+    note: { type: "string", maxLength: 200, description: "Why this graphic, in a few words" },
   },
   required: ["content"],
 });
@@ -254,9 +271,7 @@ export function createServer(): McpServer {
     },
     async ({ edlPath }) => {
       // Only an EDL is ever returned, never the raw content of another file.
-      const result = parseEdl(JSON.parse(await readFile(confinePath(edlPath), "utf8")));
-      if (!result.ok) return { ...text("Not a valid EDL."), isError: true };
-      return text(JSON.stringify(result.edl, null, 2));
+      return text(JSON.stringify(await readEdl(confinePath(edlPath)), null, 2));
     },
   );
 
@@ -301,7 +316,11 @@ export function createServer(): McpServer {
       },
     },
     async ({ edlPath, fromWord, profile }) =>
-      text(briefText(await motionBrief(confineEdl(edlPath), await profileOf(profile), fromWord))),
+      text(
+        briefText(
+          await motionBrief(confineEdl(edlPath), profile ? await profileOf(profile) : undefined, fromWord),
+        ),
+      ),
   );
 
   server.registerTool(
@@ -311,8 +330,9 @@ export function createServer(): McpServer {
       description: [
         "Places your graphics in the EDL, on the words they go with, with their sounds; then render_edl. Read motion_brief first.",
         "Choose as a good editor would: no graphic without a reason, and none is better than one for show; show the very thing being talked about, when it is talked about; vary the models; keep the texts short, in the language spoken. Never show a figure, a name or a quote that is not said: it is refused.",
-        "Give ALL the graphics you want, the most important first (it is placed first): each call replaces those of your previous call (claude-…), an empty list removes them. Those asked for by hand stay. An automatic one (auto-…) that yours covers is gone for good.",
-        "A refused or malformed choice does not cancel the others: read the reason, fix it, and send the whole list again. After the render, look at the result.",
+        "Give ALL the graphics you want, the most important first (it is placed first): each call replaces those of your previous call (claude-…), an empty list (choices: []) removes them. Those asked for by hand stay. An automatic one (auto-…) that yours covers is gone for good.",
+        "Each call makes the sounds of the whole edit again: the sound effects (tracks sfx1, sfx2…), the ducking of the music and the mix targets go back to those of the profile. What was changed there by hand is lost: place the graphics first, adjust the sound after. Sounds on other tracks stay.",
+        "A refused or malformed choice does not cancel the others: read the reason, fix it, and send the whole list again. When none of the choices can be read, nothing is changed. After the render, look at the result.",
       ].join("\n"),
       inputSchema: {
         edlPath: z.string(),
@@ -326,30 +346,41 @@ export function createServer(): McpServer {
       const refused: { index: number; reason: string }[] = [];
       for (const [index, c] of choices.entries()) {
         const choice = parseClaudeChoice(c);
-        if ("invalid" in choice) refused.push({ index, reason: choice.invalid });
-        else valid.push({ choice, index });
+        const reason = "invalid" in choice ? choice.invalid : lottieProblem(edlPath, choice);
+        if (reason !== undefined) refused.push({ index, reason });
+        else valid.push({ choice: choice as MotionChoice, index });
       }
-      const result = await applyMotion(
-        edlPath,
-        await profileOf(profile),
-        valid.map((v) => v.choice),
-      );
-      for (const r of result.refused)
+      // Nothing to go by: the earlier graphics are not to be lost for it. An empty list removes them.
+      const result =
+        choices.length > 0 && valid.length === 0
+          ? undefined
+          : await applyMotion(
+              edlPath,
+              profile ? await profileOf(profile) : undefined,
+              valid.map((v) => v.choice),
+            );
+      for (const r of result?.refused ?? [])
         refused.push({ index: valid[r.index]?.index as number, reason: r.reason });
-      const fps = result.edl.output.fps;
+      const fps = result?.edl.output.fps ?? 1;
       const model = (index: number) => {
         const m = (choices[index] as { content?: { model?: unknown } } | null)?.content?.model;
         return typeof m === "string" ? ` (${m.slice(0, 40)})` : "";
       };
       return text(
         [
-          `${result.placed} graphic(s) placed of the ${choices.length} asked for: ${edlPath}`,
-          ...result.edl.graphics
+          `${result?.placed ?? 0} graphic(s) placed of the ${choices.length} asked for: ${edlPath}`,
+          ...(result ? [] : ["None of the choices can be used: nothing was changed in the EDL."]),
+          ...(result?.edl.graphics ?? [])
             .filter((g) => g.id.startsWith("claude-"))
             .map(
               (g) =>
                 `- ${g.id} ${g.type === "motion" ? `${g.content.model}, ${g.zone === "full" ? "full frame" : "over the shot"}` : g.type}, ${(g.fromFrame / fps).toFixed(1)}–${(g.toFrame / fps).toFixed(1)} s`,
             ),
+          ...(result?.soundsReplaced
+            ? [
+                "The sound effects, music ducking and mix targets already in the edit were made again: any change made to them by hand is lost.",
+              ]
+            : []),
           ...(refused.length > 0 ? ["Refused:"] : []),
           ...refused
             .sort((a, b) => a.index - b.index)
@@ -377,9 +408,7 @@ export function createServer(): McpServer {
     async ({ edlPath, out, draft }) => {
       edlPath = confinePath(edlPath);
       out = confinePath(out);
-      const result = parseEdl(JSON.parse(await readFile(edlPath, "utf8")));
-      if (!result.ok) return { ...text(result.diagnostics.map((d) => d.message).join("\n")), isError: true };
-      const log = await doRender(result.edl, edlPath, out, draft, true);
+      const log = await doRender(await readEdl(edlPath), edlPath, out, draft, true);
       return text(
         [`Rendered: ${out} (${log.frames} frames)`, ...log.warnings.map((w) => `⚠ ${w}`)].join("\n"),
       );
@@ -457,7 +486,10 @@ export function createServer(): McpServer {
           `Ranking: ${outDir}/shorts.md`,
           ...(render
             ? []
-            : ["Nothing was rendered. Files written: the EDLs above, shorts.md and shorts.json."]),
+            : [
+                "Nothing was rendered. Files written: the EDLs above, shorts.md, shorts.json, and the analysis of each edit:",
+                ...results.map((r) => `- ${analysisPath(r.edl)}`),
+              ]),
         ].join("\n"),
       );
     },
@@ -504,10 +536,9 @@ export function createServer(): McpServer {
     async ({ edlPath, out }) => {
       edlPath = confinePath(edlPath);
       out = confinePath(out);
-      const result = parseEdl(JSON.parse(await readFile(edlPath, "utf8")));
-      if (!result.ok) return { ...text(result.diagnostics.map((d) => d.message).join("\n")), isError: true };
+      const edl = await readEdl(edlPath);
       const opts = { baseDir: dirname(resolve(edlPath)) };
-      await writeFile(out, /\.xml$/i.test(out) ? toFcp7Xml(result.edl, opts) : toOtio(result.edl, opts));
+      await writeFile(out, /\.xml$/i.test(out) ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
       return text(`Timeline written: ${out}`);
     },
   );

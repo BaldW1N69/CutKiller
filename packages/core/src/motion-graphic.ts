@@ -195,7 +195,11 @@ export const ClaudeChoiceSchema = z.object({
   wordTo: z.number().int().min(1).optional(),
   atS: z.number().min(0).optional(),
   durationS: z.number().positive().optional(),
-  note: z.string().optional(),
+  /** Kept in the EDL: a few words, not an essay. */
+  note: z
+    .string()
+    .transform((s) => s.slice(0, 200))
+    .optional(),
 });
 
 /** A choice as Claude gave it, or why it cannot be read: one bad choice never costs the others. */

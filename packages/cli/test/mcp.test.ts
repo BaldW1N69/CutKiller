@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { ChoiceContentSchema, type EdlInput } from "@cutkiller/core";
 import { generateFixtures } from "@cutkiller/fixtures";
 import { loadProfile } from "@cutkiller/style";
@@ -121,6 +121,8 @@ async function planned(
 ) {
   const profile = await loadProfile(o.profile ?? "short");
   const { edl, analysis } = talk(profile, { said: SPOKEN, seconds: 26, face: "none", ...o });
+  for (const [id, x] of Object.entries(edl.sources))
+    analysis.sources[id] = { path: x.path, durationS: x.durationS ?? 1, hasVideo: true, hasAudio: true };
   o.edit?.(edl);
   const dir = o.dir ?? (await mkdtemp(join(tmpdir(), "ck-motion-")));
   const edlPath = join(dir, "edit.edl.json");
@@ -302,6 +304,135 @@ describe("Claude chooses the animations", () => {
     expect(await call("motion_brief", { edlPath })).toMatch(/no spoken word/i);
   });
 
+  it("the rhythm, theme and sounds are those of the profile the edit was planned with", async () => {
+    // 4 s between the two: enough for a Short, not for a calm one.
+    const said = [
+      ["On garde 65 % de nos clients fidèles.", 1],
+      ["On a dépensé 5000 euros en trois mois.", 7],
+    ] as const;
+    const recorded = (profile: string) => (e: EdlInput) => void Object.assign(e, { meta: { profile } });
+    const calm = { said, seconds: 16, profile: "cinematic-short", edit: recorded("cinematic-short@1.0.0") };
+    const choices = [RING, { ...SAID, wordFrom: 8, wordTo: 16 }];
+    const { edlPath, read } = await planned(calm);
+    const before = await read();
+    // Another one than the edit's is an error, not a choice.
+    for (const name of ["motion_brief", "place_motion"]) {
+      const text = await call(name, { edlPath, choices, profile: "short" });
+      expect(text).toContain("cinematic-short");
+      expect(text).not.toContain("## Limits");
+    }
+    expect(await read()).toEqual(before);
+
+    expect(await call("motion_brief", { edlPath })).toMatch(/6 s apart/);
+    const text = await call("place_motion", { edlPath, choices });
+    expect(text).toMatch(/choices\[1\] \(number\): .*6 s/);
+    const edl = await read();
+    expect(edl.output.theme).toBe("cinema@1");
+    expect(edl.output.audio.targetLufs).toBe((await loadProfile("cinematic-short")).audio.integratedLufs);
+    const named = await planned(calm);
+    await call("place_motion", { edlPath: named.edlPath, choices, profile: "cinematic-short" });
+    expect(await named.read()).toEqual(edl);
+
+    const short = await planned({ said, seconds: 16, edit: recorded("short@1.0.0") });
+    expect(await call("place_motion", { edlPath: short.edlPath, choices })).toMatch(/^2 graphic/);
+  });
+
+  it("a profile of one's own: asks for its file, and never opens what the EDL names", async () => {
+    const yaml = await readFile(join(ROOT, "profiles", "short.yaml"), "utf8");
+    const { edlPath } = await planned({
+      edit: (e) => void Object.assign(e, { meta: { profile: "ma-chaine@1.0.0" } }),
+    });
+    const mine = join(dirname(edlPath), "ma-chaine.yaml");
+    await writeFile(mine, yaml.replace(/^id: short$/m, "id: ma-chaine"));
+    expect(await call("motion_brief", { edlPath })).toMatch(/ma-chaine.*\.yaml/);
+    expect(await call("motion_brief", { edlPath, profile: mine })).toContain("## Limits");
+    const sly = await planned({ edit: (e) => void Object.assign(e, { meta: { profile: `${mine}@1.0.0` } }) });
+    expect(await call("motion_brief", { edlPath: sly.edlPath })).toMatch(/\.yaml/);
+    expect(await call("motion_brief", { edlPath: sly.edlPath })).not.toContain("## Limits");
+  });
+
+  it("says when it replaced the sounds of the edit", async () => {
+    const { edlPath, read } = await planned();
+    expect(await call("place_motion", { edlPath, choices: [RING] })).not.toMatch(/by hand/);
+    // Made again just as they were: nothing to say.
+    expect(await call("place_motion", { edlPath, choices: [RING] })).not.toMatch(/by hand/);
+    const edl = await read();
+    const [sound] = edl.audio.flatMap((t) => t.clips);
+    if (!sound) throw new Error("no sound");
+    const gainDb = sound.gainDb;
+    sound.gainDb = gainDb - 10;
+    await writeFile(edlPath, JSON.stringify(edl));
+    expect(await call("place_motion", { edlPath, choices: [RING] })).toMatch(/sound.*by hand/i);
+    expect((await read()).audio[0]?.clips[0]?.gainDb).toBe(gainDb);
+    const { tools } = await client.listTools();
+    expect(tools.find((t) => t.name === "place_motion")?.description).toMatch(/ducking.*by hand/);
+  });
+
+  it("no choice can be read: the earlier ones stay, the file is not written", async () => {
+    const { edlPath } = await planned();
+    await call("place_motion", { edlPath, choices: [RING] });
+    const before = await readFile(edlPath, "utf8");
+    // As written by hand: a new write would show.
+    await writeFile(edlPath, JSON.stringify(JSON.parse(before)));
+    const text = await call("place_motion", { edlPath, choices: [null, { content: { model: "pie" } }] });
+    expect(text).toMatch(/choices\[0\].*\n.*choices\[1\] \(pie\)/);
+    expect(text).toMatch(/nothing was changed/i);
+    expect(await readFile(edlPath, "utf8")).toBe(JSON.stringify(JSON.parse(before)));
+  });
+
+  it("the same graphic twice counts once", async () => {
+    const { edlPath, read } = await planned();
+    const twice = [RING, { ...RING, note: "encore" }, LIST];
+    const text = await call("place_motion", { edlPath, choices: twice });
+    expect(text).toMatch(/^2 graphic\(s\) placed of the 3/);
+    expect(text).toMatch(/choices\[1\] \(ring\): .*(earlier|précédent)/);
+    expect(ids(await read())).toEqual(["claude-001", "claude-002"]);
+  });
+
+  it("refuses an analysis that is not that of the edit, or that cannot be read", async () => {
+    const { edlPath, analysis } = await planned();
+    const before = await readFile(edlPath, "utf8");
+    const file = join(dirname(edlPath), "edit.analysis.json");
+    const { s: _, ...others } = analysis.sources;
+    for (const content of [JSON.stringify({ ...analysis, sources: others }), "{}", "do-not-leak"]) {
+      await writeFile(file, content);
+      for (const name of ["motion_brief", "place_motion"]) {
+        const text = await call(name, { edlPath, choices: [RING] });
+        expect(text).toContain("edit.analysis.json");
+        expect(text).not.toMatch(/do-not|## Limits/);
+      }
+    }
+    expect(await readFile(edlPath, "utf8")).toBe(before);
+  });
+
+  it("a file that is not an EDL: says so and where, never what it holds", async () => {
+    const { edlPath, read } = await planned();
+    const edl = await read();
+    const wrong = { ...edl, output: { ...edl.output, fps: "do-not-leak" } };
+    const args = { choices: [RING], out: join(dirname(edlPath), "x.otio") };
+    for (const [content, where] of [
+      ["do-not-leak", "JSON"],
+      ['{"token":"do-not-leak"}', "output"],
+      [JSON.stringify(wrong), "output.fps"],
+    ] as const) {
+      await writeFile(edlPath, content);
+      for (const name of ["read_edl", "motion_brief", "place_motion", "export_timeline"]) {
+        const r = (await client.callTool({ name, arguments: { ...args, edlPath } })) as TextResult;
+        expect(r.isError).toBe(true);
+        expect(textOf(r)).toMatch(/not a valid EDL|EDL non valide/);
+        expect(textOf(r)).toContain(where);
+        expect(textOf(r)).not.toMatch(/do-not|leak/);
+      }
+      expect(await readFile(edlPath, "utf8")).toBe(content);
+    }
+  });
+
+  it("the note of a graphic stays short", async () => {
+    const { edlPath, read } = await planned();
+    await call("place_motion", { edlPath, choices: [{ ...RING, note: "a".repeat(5000) }] });
+    expect((await read()).graphics[0]?.why?.note).toHaveLength(200);
+  });
+
   it("make_shorts with render: false stops at the EDLs and says which files it wrote", async () => {
     const said = SPOKEN.map(([t], k) => [t, 1 + 3 * k] as const);
     const { analysis } = await planned({ said, seconds: 30 });
@@ -331,6 +462,7 @@ describe("Claude chooses the animations", () => {
     const edlPath = join(outDir, "short-01", "edit.edl.json");
     expect(existsSync(edlPath)).toBe(true);
     expect(text).toContain(edlPath);
+    expect(text).toContain(join(outDir, "short-01", "edit.analysis.json"));
     expect(text).toContain(join(outDir, "shorts.md"));
     expect(text).not.toMatch(/undefined|quality/);
     expect(await readFile(join(outDir, "shorts.md"), "utf8")).toContain("edit.edl.json");
@@ -414,5 +546,32 @@ describe("MCP server confined to a workspace (shared service)", () => {
     await symlink(join(outside, "edit.analysis.json"), join(workspace, "edit.analysis.json"));
     const r = await client.callTool({ name: "motion_brief", arguments: { edlPath: inside.edlPath } });
     expect(textOf(r)).toMatch(/CUTKILLER_WORKSPACE/);
+  });
+
+  it("a Lottie file is in the workspace, and there", async () => {
+    const { copyFile, mkdir, symlink } = await import("node:fs/promises");
+    const dir = join(workspace, "lottie");
+    await mkdir(dir);
+    const { edlPath, read } = await planned({ dir });
+    const check = join(ROOT, "fixtures", "lottie", "check.json");
+    await copyFile(check, join(dir, "check.json"));
+    await copyFile(check, join(outside, "check.json"));
+    await symlink(join(outside, "check.json"), join(dir, "link.json"));
+    const lottie = (src: string, atS: number) => ({ content: { model: "lottie", src }, atS, durationS: 2 });
+    const choices = [
+      lottie(join(outside, "check.json"), 1),
+      lottie(join("..", "..", basename(outside), "check.json"), 1),
+      lottie("link.json", 1),
+      lottie("nowhere.json", 1),
+      lottie(".", 1),
+      lottie("check.json", 1),
+    ];
+    const text = textOf(await client.callTool({ name: "place_motion", arguments: { edlPath, choices } }));
+    for (const i of [0, 1, 2])
+      expect(text).toMatch(new RegExp(`choices\\[${i}\\] \\(lottie\\): .*CUTKILLER_WORKSPACE`));
+    for (const i of [3, 4])
+      expect(text).toMatch(new RegExp(`choices\\[${i}\\] \\(lottie\\): .*(introuvable|not found)`));
+    expect(text).not.toContain("choices[5]");
+    expect((await read()).graphics.map((g) => g.type === "lottie" && g.src)).toEqual(["check.json"]);
   });
 });
