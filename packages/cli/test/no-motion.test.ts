@@ -11,8 +11,9 @@ import { describe, expect, it } from "vitest";
 import { PASSES } from "../src/pipeline";
 
 /**
- * Whole edits planned before the animations existed (`graphics.motion`, its placement and its
- * theme): the snapshots were taken from the code of that time. `--no-motion` must still give them.
+ * Whole edits planned without the animations (`graphics.motion`, its placement and its theme): the
+ * snapshots were taken from `main` before it had them (dff2d65), `output.language` aside.
+ * `--no-motion` must still give them.
  */
 const FR = [
   "Aujourd'hui je vous montre comment on a fait grandir notre atelier.",

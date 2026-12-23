@@ -7,8 +7,8 @@ import {
   tr,
   type VideoClip,
 } from "@cutkiller/core";
-
 import { lightnessToY, linearToSrgb, lumaLinear, type Rgb, srgbToLab, srgbToLinear } from "./lab";
+import { applyLook, LookParamsSchema } from "./look";
 
 export const toLinear = (rgb: Rgb): Rgb => rgb.map((v) => Math.max(1e-4, srgbToLinear(v))) as Rgb;
 
@@ -28,6 +28,27 @@ export function skinTone(subjects: Subjects, from: number, to: number, minShare 
   );
   if (inside.length === 0 || skins.length < Math.max(1, minShare * inside.length)) return undefined;
   return [0, 1, 2].map((c) => median(skins.map((rgb) => rgb[c] as number))) as Rgb;
+}
+
+/** Picture this bright (median luma) with a skin this far under it: the light is behind. */
+const BRIGHT_BEHIND = 0.7;
+const UNDER_BEHIND = 0.4;
+
+/** Whether most of the kept pictures with a face are taken against the light. */
+function backlit(
+  subjects: Readonly<Record<string, Subjects>> | undefined,
+  bySource: ReadonlyMap<string, readonly VideoClip[]>,
+): boolean {
+  const against = [...bySource].flatMap(([source, clips]) =>
+    (subjects?.[source]?.samples ?? []).flatMap((s) => {
+      if (!s.luma || s.faces.length === 0 || !clips.some((c) => s.t >= c.in - 1e-6 && s.t <= c.out + 1e-6))
+        return [];
+      const [r, g, b] = s.faces.reduce((x, y) => (x.w * x.h >= y.w * y.h ? x : y)).rgb;
+      const skin = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return [s.luma[1] >= BRIGHT_BEHIND && skin <= UNDER_BEHIND * s.luma[1] ? 1 : 0];
+    }),
+  );
+  return against.length >= 3 && median(against) === 1;
 }
 
 /**
@@ -135,12 +156,23 @@ export const colorPass: Pass = {
       }
     }
 
-    // Floor: a reference skin darker than L* minSkinLightness is lifted (all shots alike).
+    // Floor: a reference skin darker than L* minSkinLightness is lifted (all shots alike),
+    // higher against the light. The floor holds after the look, whose contrast darkens it.
     let lift = 0;
     if (reference) {
+      const floor = backlit(ctx.analysis.subjects, bySource)
+        ? Math.max(cfg.minSkinLightness, cfg.backlitSkinLightness)
+        : cfg.minSkinLightness;
       const lightness = srgbToLab(reference.map(linearToSrgb) as Rgb)[0];
-      if (lightness < cfg.minSkinLightness)
-        lift = Math.log2(lightnessToY(cfg.minSkinLightness) / lumaLinear(reference));
+      if (lightness < floor) {
+        const params = preset ? LookParamsSchema.parse(preset.params) : undefined;
+        const seen = (ev: number) => {
+          const skin = (reference as Rgb).map((v) => Math.min(1, linearToSrgb(v * 2 ** ev))) as Rgb;
+          return srgbToLab(params ? applyLook(params, skin) : skin)[0];
+        };
+        lift = Math.log2(lightnessToY(floor) / lumaLinear(reference));
+        while (lift < cfg.maxExposureEv && seen(lift) < floor - 0.1) lift += 0.02;
+      }
     }
 
     // Scene contrast: per source, from its tonal range over the kept samples.

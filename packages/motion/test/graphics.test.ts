@@ -6,6 +6,15 @@ import { graphicsPass, parseAmount, spokenNumbers } from "../src";
 const words = (text: string, step = 10) =>
   text.split(" ").map((t, i) => ({ text: t, fromFrame: i * step, toFrame: i * step + step - 1 }));
 
+/** The profile as it is without a theme: no designed animation, and none of their rhythm. */
+const unthemed = async (id: string) => {
+  const profile = await loadProfile(id);
+  return {
+    ...profile,
+    graphics: { ...profile.graphics, motion: { ...profile.graphics.motion, theme: undefined } },
+  };
+};
+
 describe("spoken numbers", () => {
   it("reads thousands separators and decimal commas", () => {
     expect(parseAmount("1,000,000")).toEqual({ value: 1_000_000, decimals: 0 });
@@ -29,9 +38,24 @@ describe("spoken numbers", () => {
   it("reads « 10 pour cent » and « 3 millions de dollars »", () => {
     expect(spokenNumbers(words("10 POUR CENT"))[0]).toMatchObject({ value: 10, suffix: "%" });
     expect(spokenNumbers(words("3 MILLIONS DOLLARS"))[0]).toMatchObject({ value: 3e6, prefix: "$" });
+    // Shown with what is counted; a decade is no figure, a figure taken back neither.
+    expect(
+      spokenNumbers(words("Dans les années 70, les 31 minutes ont coûté 700, 780 quelques dollars.")).map(
+        (n) => [n.value, n.prefix, n.suffix],
+      ),
+    ).toEqual([
+      [31, "", " minutes"],
+      [780, "$", ""],
+    ]);
   });
 
   it("skips small bare numbers and years", () => {
+    // The sign goes where the language puts it.
+    const sum = words("ça coûtait 10$ la minute, 780 dollars");
+    expect(spokenNumbers(sum, sum, "fr").map((n) => [n.prefix, n.suffix])).toEqual([
+      ["", "\u00a0$"],
+      ["", "\u00a0$"],
+    ]);
     expect(spokenNumbers(words("I HAVE 2 KIDS SINCE 2019"))).toEqual([]);
     expect(spokenNumbers(words("IN 2019 WE MADE 40 VIDEOS")).map((n) => n.value)).toEqual([40]);
   });
@@ -92,7 +116,56 @@ describe("graphics pass", () => {
 });
 
 describe("keyword pictures", () => {
-  it("shows each picture on its word, spaced, alternating cutaway and card", async () => {
+  it("puts a counter above the eyes in a vertical frame, where it was otherwise", async () => {
+    const profile = await unthemed("short");
+    const at = (faceY: number, faceH: number) => {
+      const parsed = parseEdl({
+        version: "1.2.0",
+        output: {
+          format: "short",
+          width: 1080,
+          height: 1920,
+          fps: 30,
+          video: { bitrateMbps: 16, preset: "veryfast", crf: 20 },
+          audio: {},
+          captions: { safeArea: { top: 0.14, bottom: 0.25, left: 0.05, right: 0.2 } },
+        },
+        sources: { s: { path: "s.mp4", width: 1920, height: 1080, hasAudio: true } },
+        video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 8, at: 0 }] }],
+        captions: [
+          {
+            id: "k1",
+            style: "karaoke-pop@1",
+            fromFrame: 60,
+            toFrame: 90,
+            words: [
+              { text: "31", fromFrame: 60, toFrame: 70 },
+              { text: "MINUTES", fromFrame: 70, toFrame: 90 },
+            ],
+          },
+        ],
+      });
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+      const rgb = [0.6, 0.4, 0.3] as [number, number, number];
+      const samples = Array.from({ length: 40 }, (_, k) => ({
+        t: k / 5,
+        faces: [{ x: 0.5, y: faceY, w: 0.24, h: faceH, score: 0.9, rgb }],
+        rgb,
+      }));
+      const subjects = { s: { width: 1920, height: 1080, sampleFps: 5, samples } };
+      const { edl } = graphicsPass.run(parsed.edl, { analysis: { sources: {}, subjects }, profile });
+      const counter = edl.graphics.find((g) => g.type === "counter");
+      return counter?.type === "counter" ? counter.y : undefined;
+    };
+    // Close-up: the eyes are at 0.35–0.57 of the frame, where the counter goes by default.
+    const y = at(0.23, 0.62) ?? 1;
+    expect(y).toBeGreaterThan(0.14);
+    expect(y).toBeLessThan(0.25);
+    // A face lower or smaller leaves the place free.
+    expect(at(0.1, 0.25)).toBe(profile.graphics.y);
+  });
+
+  it("shows each picture on its word, spaced, over the whole of a vertical frame", async () => {
     const profile = await loadProfile("short");
     const parsed = parseEdl({
       version: "1.2.0",
@@ -138,7 +211,7 @@ describe("keyword pictures", () => {
       pics.map((g) => [g.fromFrame, g.type === "image" && g.src, g.type === "image" && g.style]),
     ).toEqual([
       [18, "illustrations/01.jpg", "full"],
-      [298, "illustrations/02.jpg", "card"],
+      [298, "illustrations/02.jpg", "full"],
     ]);
     expect(pics[0]).toMatchObject({ label: "SPACE SHUTTLE", credit: "NASA", enter: "right" });
     const off = {

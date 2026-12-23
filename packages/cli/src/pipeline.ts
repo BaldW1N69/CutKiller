@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
@@ -309,12 +310,25 @@ async function keywordPictures(
   if (spoken.length === 0) return [];
   const minutes = spans.reduce((m, r) => m + (r.end - r.start), 0) / 60;
   const max = Math.max(1, Math.min(20, Math.ceil(g.images.maxPerMin * minutes)));
+  const list = join(edlDir, "illustrations", "found.json");
+  const key = pictureKey(spoken, [max, g.images, profile.format.width > profile.format.height]);
+  const kept = await picturesFound(list, key, edlDir);
+  if (kept) {
+    console.error(
+      tr(
+        `ℹ [illustrate] ${kept.length} picture(s) of the previous run used again (delete illustrations/found.json to search anew)`,
+        `ℹ [illustrate] ${kept.length} image(s) du passage précédent reprises (supprimer illustrations/found.json pour chercher de nouveau)`,
+      ),
+    );
+    return kept;
+  }
   const t0 = performance.now();
   const found = await illustrate(spoken, join(edlDir, "illustrations"), {
     max,
     credits: join(edlDir, "credits.txt"),
     log: (m) => console.error(m),
     look: (images, terms) => runWorker("look", { images, terms }),
+    translate: (texts) => runWorker<string[][]>("translate", { texts, language }),
     videos: g.images.videos ? Math.ceil(max / 2) : 0,
     videoS: g.images.videoS,
     wide: profile.format.width > profile.format.height,
@@ -327,7 +341,37 @@ async function keywordPictures(
       `ℹ [illustrate] ${found.length} image(s) pour ${max} voulues`,
     ),
   );
-  return found.map((i) => ({ ...i, file: relative(edlDir, i.file) }));
+  const pictures = found.map((i) => ({ ...i, file: relative(edlDir, i.file).replaceAll("\\", "/") }));
+  if (pictures.length > 0) await writeFile(list, `${JSON.stringify({ key, pictures }, null, 2)}\n`);
+  return pictures;
+}
+
+/** What the pictures depend on: the words of the edit, the settings, the libraries with a key. */
+export const pictureKey = (spoken: readonly { text: string }[], settings: unknown): string =>
+  createHash("sha256")
+    .update(
+      JSON.stringify([
+        spoken.map((w) => w.text),
+        settings,
+        ["PEXELS_API_KEY", "PIXABAY_API_KEY"].map((k) => Boolean(process.env[k])),
+      ]),
+    )
+    .digest("hex");
+
+/** The pictures found by an earlier run for the same words, when every file is still there. */
+export async function picturesFound(
+  list: string,
+  key: string,
+  edlDir: string,
+): Promise<Illustration[] | undefined> {
+  try {
+    const saved = JSON.parse(await readFile(list, "utf8")) as { key?: string; pictures?: Illustration[] };
+    if (saved.key !== key || !Array.isArray(saved.pictures)) return undefined;
+    await Promise.all(saved.pictures.map((p) => access(join(edlDir, p.file))));
+    return saved.pictures;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Analysis results are written next to the EDL so `check` can reuse them. */

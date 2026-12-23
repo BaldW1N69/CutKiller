@@ -10,6 +10,7 @@ dependencies = [
     "num2words>=0.5.13",
     "numpy>=2.4.6",
     "opencv-python-headless>=4.10",
+    "sentencepiece>=0.2.3",
     "silero-vad>=6.2.3",
     "soundfile>=0.14.0",
     "torch>=2.14.0",

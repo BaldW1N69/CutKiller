@@ -12,11 +12,11 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
-import { fetchPublic, fetchTimed, type HostResolver } from "./net";
+import { fetchPublic, fetchTimed, type HostResolver, USER_AGENT } from "./net";
 
 const API = "https://freesound.org/apiv2/search/text/";
 const MAX_SFX_BYTES = 20 * 1024 * 1024;
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 
 export interface Sfx {
   id: string;

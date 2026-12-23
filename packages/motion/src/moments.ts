@@ -27,7 +27,17 @@ const ITEM_CHARS = 40;
 const REACH = 12;
 
 /** Scores on the scale of the strong phrases (2.3 to about 7). */
-const SCORES = { chart: 6, checklist: 6, ring: 5, amount: 4, number: 3, unsure: 1 } as const;
+export const SCORES = {
+  chart: 6,
+  checklist: 6,
+  money: 5.5,
+  ring: 5,
+  amount: 4,
+  number: 3,
+  unsure: 1,
+} as const;
+/** An amount of money, the point of the story: it goes before any other figure. */
+export const isMoney = (n: { prefix: string; suffix: string }): boolean => /[$€£]/.test(n.prefix + n.suffix);
 
 const seq = (...phrases: string[]) => phrases.map((p) => p.split(" "));
 /** Said before a value that is a limit or a frequency, not a measure. */
@@ -379,7 +389,8 @@ function figures(s: Speech, told: readonly Range[]) {
     const k = s.tok(n.from);
     const ratio = n.role === "ratio" || ratioOf(s, n) !== undefined;
     const clock = CLOCK.test(n.noun ?? "");
-    const lasts = clock && isDuration(s, n);
+    // « 31 minutes » is a length by itself; « 15 heures » is mostly a time of day.
+    const lasts = clock && (isDuration(s, n) || (value >= 10 && !/^(heures?|hours?)$/.test(n.noun ?? "")));
     const measured = n.symbol !== undefined || n.multiplied || n.grouped;
     if (!measured && !lasts && value < 10 && !ratio) continue;
     worth.push(n);
@@ -394,7 +405,13 @@ function figures(s: Speech, told: readonly Range[]) {
       kind,
       n.from,
       n.to,
-      content.model === "ring" ? SCORES.ring : measured ? SCORES.amount : SCORES.number,
+      content.model === "ring"
+        ? SCORES.ring
+        : content.model === "number" && isMoney(content)
+          ? SCORES.money
+          : measured
+            ? SCORES.amount
+            : SCORES.number,
       content,
     );
   }
@@ -483,12 +500,14 @@ function ring(s: Speech, n: ReadNumber): ChoiceContent | undefined {
 function counter(s: Speech, n: ReadNumber): ChoiceContent {
   const label = n.noun ? shown(s.texts[n.to - 1] ?? "").replace(/^d['’]/i, "") : "";
   const money = n.symbol === "$" || n.symbol === "£" ? n.symbol : "";
+  // « 780 $ » in French, « $780 » in English.
+  const after = money && s.lang === "fr" ? `\u00a0${money}` : "";
   return {
     model: "number",
     value: n.value as number,
     decimals: n.decimals,
-    prefix: `${n.plus ? "+" : ""}${money}`,
-    suffix: n.symbol === "%" ? "%" : n.symbol === "€" ? " €" : "",
+    prefix: `${n.plus ? "+" : ""}${after ? "" : money}`,
+    suffix: n.symbol === "%" ? "%" : n.symbol === "€" ? " €" : after,
     ...(label ? { label } : {}),
   };
 }

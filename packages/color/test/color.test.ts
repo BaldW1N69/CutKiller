@@ -279,6 +279,19 @@ describe("passe color", () => {
     expect(lab(after)[0]).toBeCloseTo(short.color.minSkinLightness, 0);
   });
 
+  it("relève davantage un visage à contre-jour, plancher tenu après le look", () => {
+    const dark: Rgb = [0.34, 0.17, 0.145];
+    const look = LookParamsSchema.parse(registry.resolve(short.color.look).params);
+    const after = (behind: number) => {
+      const { edl } = graded({ a: dark }, { a: 4 }, undefined, { a: [0.03, behind, 0.97] });
+      const ev = edl.video[0]?.clips[0]?.color?.exposureEv ?? 0;
+      return lab(applyLook(look, dark.map((v) => linearToSrgb(srgbToLinear(v) * 2 ** ev)) as Rgb))[0];
+    };
+    // A dark room: the skin floor alone. A window behind: much more.
+    expect(after(0.2)).toBeCloseTo(short.color.minSkinLightness, 0);
+    expect(after(0.88)).toBeCloseTo(short.color.backlitSkinLightness, 0);
+  });
+
   it("raccorde isolément un plan dont la peau s'écarte de sa source", () => {
     const { edl } = graded({ a: warm }, { a: 6 });
     const subjects = skinOf(warm, 6);

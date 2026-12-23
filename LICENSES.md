@@ -74,6 +74,7 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 | opencv-python-headless 5.0 | détection de visages (`FaceDetectorYN`) | Apache-2.0 ; la wheel embarque FFmpeg (LGPL-2.1+) et d'autres bibliothèques sous licences permissives | pip | ✅ (PyPI, phase 6) |
 | Modèle YuNet `face_detection_yunet_2023mar.onnx` (opencv_zoo) | détecteur de visages et 5 points (yeux, nez, bouche) | **MIT**, © 2020 Shiqi Yu (`models/face_detection_yunet/LICENSE`) | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ (fichier LICENSE, phase 6) |
 | `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` | vérifie que chaque image montre ce qui est dit (tâche `look`) | **MIT** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
+| `Helsinki-NLP/opus-mt-fr-en` | traduit les mots-clés français pour chercher et vérifier les images (tâche `translate`) | **Apache-2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
 | espeak-ng | génération de fixtures de test uniquement | GPL-3.0 | outil de dev, non redistribué | 🔎 |
 | OpenTimelineIO (optionnel) | export vers Resolve / Premiere | Apache-2.0 | pip | 🔎 |
 

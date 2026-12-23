@@ -13,7 +13,14 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
 import { ffmpeg, MEDIA_FORMATS } from "@cutkiller/media";
-import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
+import {
+  commonsJson,
+  fetchTimed,
+  type HostResolver,
+  publicHttpsUrl,
+  REMOTE_INPUT_GUARD,
+  USER_AGENT,
+} from "./net";
 
 export interface StockClip {
   provider: "pexels" | "pixabay" | "commons";
@@ -37,7 +44,7 @@ export interface StockOptions {
   resolveHost?: HostResolver;
 }
 
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 const FREE = /^(public domain|cc0|cc-0|cc by \d|cc-by-\d|cc by-\d)/i;
 const SHARE_ALIKE = /^(cc by-sa|cc-by-sa)/i;
 
@@ -52,17 +59,14 @@ export async function searchCommons(query: string, opts: StockOptions = {}): Pro
     action: "query",
     format: "json",
     generator: "search",
-    gsrsearch: `filetype:video ${query}`,
+    gsrsearch: `filetype:video fileheight:>${(opts.minHeight ?? 720) - 1} ${query}`,
     gsrnamespace: "6",
-    gsrlimit: "30",
+    // Most are share-alike and left out below.
+    gsrlimit: "50",
     prop: "imageinfo",
     iiprop: "url|size|mime|extmetadata",
     iiextmetadatafilter: "LicenseShortName|Artist",
   });
-  const res = await fetchTimed(opts.fetchImpl ?? fetch, `https://commons.wikimedia.org/w/api.php?${params}`, {
-    headers: UA,
-  });
-  if (!res.ok) throw new Error(`Wikimedia Commons: HTTP ${res.status}`);
   type Page = {
     title: string;
     index?: number;
@@ -75,7 +79,11 @@ export async function searchCommons(query: string, opts: StockOptions = {}): Pro
       extmetadata?: Record<string, { value: string }>;
     }[];
   };
-  const body = (await res.json()) as { query?: { pages?: Record<string, Page> } };
+  const body = await commonsJson<{ query?: { pages?: Record<string, Page> } }>(
+    opts.fetchImpl ?? fetch,
+    `https://commons.wikimedia.org/w/api.php?${params}`,
+    { headers: UA },
+  );
   const pages = Object.values(body.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   const out: StockClip[] = [];
   for (const p of pages) {

@@ -2,7 +2,14 @@
  * Title over the shot: the phrase in its frame, over the picture with nothing but a soft
  * shadow behind it, each word coming in as it is said, the line that matters marked by hand.
  */
-import { type Box, type Graphic, type ThemeParams, TITLE_MARK, TITLE_OVER_BOX } from "@cutkiller/core";
+import {
+  type Box,
+  type Edl,
+  type Graphic,
+  type ThemeParams,
+  TITLE_MARK,
+  titleOverBox,
+} from "@cutkiller/core";
 import type { CanvasRenderingContext2D } from "canvas";
 import { hashString } from "../texture";
 import {
@@ -40,6 +47,8 @@ export interface Stage {
   fps: number;
   theme: ThemeParams;
   language: string | undefined;
+  /** What the platforms hide on each side, as fractions of the frame. */
+  hidden: Edl["output"]["captions"]["safeArea"];
   cache: BlockCache;
 }
 
@@ -97,7 +106,7 @@ interface Row {
 function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, mark?: MarkKind): Row[] {
   const { W, H, theme } = stage;
   const { display: font, tracking } = theme;
-  const frame = g.box ?? TITLE_OVER_BOX;
+  const frame = titleOverBox(g, stage.hidden);
   const [w, h] = [frame.w * W, frame.h * H];
   const base = Math.min(W, H);
   const roomOf = (accent: boolean) => (accent && mark ? MARK_ROOM[mark] : { side: 0, up: 0, down: 0 });

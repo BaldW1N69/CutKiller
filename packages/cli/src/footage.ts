@@ -10,9 +10,9 @@
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Illustration } from "@cutkiller/core";
+import { type Illustration, tr } from "@cutkiller/core";
 import { ffmpeg, ffmpegBin, ffprobeBin, MEDIA_FORMATS, mediaInput, probeSource, run } from "@cutkiller/media";
-import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD } from "./net";
+import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD, USER_AGENT } from "./net";
 import { type StockClip, searchCommons, searchPexels, searchPixabay } from "./stock";
 
 /** What the `look` worker says of a picture: how much it looks like each term, and like something else. */
@@ -44,6 +44,7 @@ export const margin = (l: Look | null | undefined): number =>
 export const shows = (l: Look | null | undefined): l is Look => margin(l) >= 0;
 
 export type FootageProvider = StockClip["provider"] | "nasa";
+export const VIDEO_PROVIDERS = ["pexels", "pixabay", "commons", "nasa"] as const;
 export interface FootageClip extends Omit<StockClip, "provider"> {
   provider: FootageProvider;
   /** NASA: list of the renditions, read only for the clips that are kept. */
@@ -65,11 +66,23 @@ export interface FootageOptions {
   seconds?: number;
 }
 
-const UA = { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" };
+const UA = { "User-Agent": USER_AGENT };
 /** People talking about the thing, not the thing. */
 const TALK =
-  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|tutorial)\b/i;
-const CLIPS = 4;
+  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
+const GENERATED =
+  /\b(ai[- ]generated|(generated|made|created) (by|with|using) (an )?ai|dall[-· ]?e|midjourney|stable diffusion|génér[ée]e? par (une )?ia)\b/i;
+const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffusion)\b/i;
+/**
+ * Made by a machine: nothing of the sort ever existed, and an edit about real life is
+ * not to show it. A title may name the maker (« OpenAI's offices »), an author may not.
+ */
+export const aiMade = (title: string, credit: string): boolean =>
+  GENERATED.test(`${title} ${credit}`) || GENERATOR.test(credit.replace(title, ""));
+/** A news channel: its logo, its captions, and the news of the day instead of the thing. */
+const NEWS_CHANNEL =
+  /\b(news|voa(news)?|isna|irna|tasnim|fars|mehr|press ?tv|anadolu|xinhua|cgtn|news agency|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
+const CLIPS = 6;
 const SAMPLES = 6;
 const MIN_SHOT_S = 2;
 /** Least width / height of a clip for a wide edit (4:3 and up). */
@@ -125,6 +138,11 @@ const remote = (url: string) => [
   "20000000",
   "-user_agent",
   UA["User-Agent"],
+  // « Too many requests », « busy »: ask again after 1, 3, 7, 15 s.
+  "-reconnect_on_http_error",
+  "429,503",
+  "-reconnect_delay_max",
+  "16",
   ...REMOTE_INPUT_GUARD,
   "-format_whitelist",
   MEDIA_FORMATS,
@@ -174,6 +192,27 @@ async function pool<T, R>(
   );
   return out;
 }
+
+/**
+ * Wikimedia serves two files at a time to one visitor and refuses the rest: read all
+ * at once, twenty frames of a clip failed and the clip was taken for a bad one.
+ */
+const WIKIMEDIA_SLOTS = 2;
+let busy = 0;
+const waiting: (() => void)[] = [];
+const politely = async <T>(url: string, fn: () => Promise<T>): Promise<T> => {
+  if (!new URL(url).hostname.endsWith("wikimedia.org")) return fn();
+  if (busy >= WIKIMEDIA_SLOTS) await new Promise<void>((go) => waiting.push(go));
+  else busy++;
+  try {
+    return await fn();
+  } finally {
+    // The slot goes to the next in line, or is given back.
+    const next = waiting.shift();
+    if (next) next();
+    else busy--;
+  }
+};
 
 const still = async (input: readonly string[], t: number, path: string): Promise<string> => {
   await ffmpeg([
@@ -240,7 +279,7 @@ export async function findFootage(
   look: LookFn,
   opts: FootageOptions = {},
 ): Promise<Footage | undefined> {
-  const providers = opts.videoProviders ?? (["pexels", "pixabay", "commons", "nasa"] as const);
+  const providers = opts.videoProviders ?? VIDEO_PROVIDERS;
   const search: Record<FootageProvider, () => Promise<FootageClip[]>> = {
     pexels: () => searchPexels(query, opts),
     pixabay: () => searchPixabay(query, opts),
@@ -251,7 +290,13 @@ export async function findFootage(
   // Each source in turn, so that one of them never takes every place.
   const ranked = lists.map((l) =>
     (l ?? [])
-      .filter((c) => !TALK.test(c.title) && c.durationS <= MAX_CLIP_S)
+      .filter(
+        (c) =>
+          !TALK.test(c.title) &&
+          !NEWS_CHANNEL.test(c.credit) &&
+          !aiMade(c.title, c.credit) &&
+          c.durationS <= MAX_CLIP_S,
+      )
       .filter((c) => !opts.wide || c.width >= c.height * WIDE)
       .map((clip) => ({ clip, r: rank(clip.title) }))
       .filter(({ r }) => r >= 0)
@@ -270,7 +315,7 @@ export async function findFootage(
         const found = clip.manifest ? await nasaUrl(clip.manifest, opts) : clip.url;
         if (!found) return undefined;
         const url = await publicHttpsUrl(found, opts.resolveHost);
-        const probe = await remoteProbe(url);
+        const probe = await politely(url, () => remoteProbe(url));
         if (!probe || probe.height < 720 || probe.durationS < 4 || probe.durationS > MAX_CLIP_S)
           return undefined;
         if (opts.wide && probe.width < probe.height * WIDE) return undefined;
@@ -285,9 +330,16 @@ export async function findFootage(
         file: join(dir, `${i}-${k}.jpg`),
       })),
     );
-    const taken = (await pool(moments, 8, (m) => still(remote(m.url), m.t, m.file).then(() => m))).filter(
-      (m) => m !== undefined,
-    );
+    const taken = (
+      await pool(moments, 8, (m) => politely(m.url, () => still(remote(m.url), m.t, m.file)).then(() => m))
+    ).filter((m) => m !== undefined);
+    if (taken.length < moments.length || clips.length < mixed.length)
+      opts.log?.(
+        tr(
+          `« ${query} »: ${clips.length} of ${mixed.length} clip(s) usable, ${taken.length} of ${moments.length} frame(s) read`,
+          `« ${query} » : ${clips.length} vidéo(s) utilisables sur ${mixed.length}, ${taken.length} image(s) lues sur ${moments.length}`,
+        ),
+      );
     if (taken.length === 0) return undefined;
     const looks = await look(
       taken.map((m) => m.file),
@@ -302,28 +354,30 @@ export async function findFootage(
     for (const m of best) {
       const start = Math.max(0, m.t - seconds);
       try {
-        await ffmpeg([
-          "-v",
-          "error",
-          "-ss",
-          start.toFixed(2),
-          "-t",
-          String(2 * seconds),
-          ...remote(m.url),
-          "-an",
-          "-vf",
-          "scale=-2:'min(1080,ih)'",
-          "-c:v",
-          "libx264",
-          "-preset",
-          "veryfast",
-          "-crf",
-          "18",
-          "-pix_fmt",
-          "yuv420p",
-          "-y",
-          path,
-        ]);
+        await politely(m.url, () =>
+          ffmpeg([
+            "-v",
+            "error",
+            "-ss",
+            start.toFixed(2),
+            "-t",
+            String(2 * seconds),
+            ...remote(m.url),
+            "-an",
+            "-vf",
+            "scale=-2:'min(1080,ih)'",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            path,
+          ]),
+        );
         const probe = await probeSource(path);
         const shot = shotAround(m.t - start, await changeTimes(path), probe.durationS, seconds);
         if (!shot || !probe.width || !probe.height) continue;

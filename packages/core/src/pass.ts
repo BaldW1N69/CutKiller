@@ -53,6 +53,8 @@ export interface Illustration {
    * when its subject is named alone (« SpaceX »), or fill a long stretch of face-cam.
    */
   topic?: number;
+  /** Words the edit keeps coming back to: near one of them, the picture belongs. */
+  about?: string[];
   /** `file` is footage: the window to show, full frame, in place of the speaker. */
   video?: { in: number; out: number; durationS: number; width: number; height: number; fps?: number };
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
-import { BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
 
 export const EDL_VERSION = "1.6.0";
 
@@ -213,6 +213,21 @@ const GraphicText = z.string().min(1).max(80);
 /** Frame of an « over » title that has no `box`, and its mark when it has no `mark`. */
 export const TITLE_OVER_BOX = { x: 0.08, y: 0.55, w: 0.84, h: 0.25 } as const;
 export const TITLE_MARK = "underline";
+
+/** Frame of an « over » title: its own, else the usual one, clear of what the platforms hide. */
+export function titleOverBox(
+  g: { box?: Box | undefined },
+  hidden: { top: number; bottom: number; left: number; right: number },
+): Box {
+  if (g.box) return g.box;
+  const { x, y, w, h } = TITLE_OVER_BOX;
+  const [left, top] = [Math.max(x, hidden.left), Math.max(y, hidden.top)];
+  const [right, bottom] = [Math.min(x + w, 1 - hidden.right), Math.min(y + h, 1 - hidden.bottom)];
+  // Margins that leave nothing of it are no reason to draw nothing.
+  return right > left && bottom > top
+    ? { x: left, y: top, w: right - left, h: bottom - top }
+    : TITLE_OVER_BOX;
+}
 
 /**
  * Motion graphics drawn over the pictures (under the captions): a number that

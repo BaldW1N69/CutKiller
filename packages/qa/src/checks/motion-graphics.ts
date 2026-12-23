@@ -17,7 +17,7 @@ import {
   type PassContext,
   profileSafeArea,
   type StyleProfile,
-  TITLE_OVER_BOX,
+  titleOverBox,
   tr,
 } from "@cutkiller/core";
 import { captionZone, faceBoxes, modelOf, readingS, unspoken } from "@cutkiller/motion";
@@ -160,7 +160,7 @@ export function checkMotionPlacement(
   const violations: Violation[] = [];
   let unchecked = 0;
   for (const g of items) {
-    const box = g.box ?? TITLE_OVER_BOX;
+    const box = g.type === "title" ? titleOverBox(g, edl.output.captions.safeArea) : g.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     const problems: string[] = [];
     if (right > 1 + 1e-6 || bottom > 1 + 1e-6) problems.push(tr("out of the frame", "hors de l'image"));

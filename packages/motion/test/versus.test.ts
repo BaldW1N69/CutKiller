@@ -38,6 +38,8 @@ describe("oppositions (« A vs B »)", () => {
     expect(found("en", "So it works, it's not broken. I swear.")).toEqual([]);
     expect(found("en", "It's not only fast but also cheap.")).toEqual([]);
     expect(found("fr", "Ce n'est pas grave, on continue.")).toEqual([]);
+    expect(found("fr", "Ils n'ont pas de connexion satellite. C'est encore coupé du monde.")).toEqual([]);
+    expect(found("fr", "Ce n'est pas de la chance, c'est du travail.")).toHaveLength(1);
     expect(found("de", "iPhone vs Android")).toEqual([]);
   });
 });
