@@ -1089,8 +1089,19 @@ describe("figures and titles at both ends, with a theme", () => {
     if (long?.type !== "counter") throw new Error("no counter");
     expect(long.label).toBe("minutes");
     expect(long.y + 1.9 * long.sizeRel).toBeLessThanOrEqual(eyes);
-    // A forehead at the very top leaves nothing; a wide frame has its sides.
-    expect(at({ ...close, y: 0.02 })).toBeUndefined();
+    // A face at the very top: under the chin, clear of the captions; when it comes down to them, nothing.
+    const high = { ...close, y: 0.02 };
+    const under = set({
+      said: [["Ça coûtait 780 dollars la minute.", 1]],
+      seconds: 8,
+      face: high,
+      profile: "short",
+    });
+    const low = only(under, "counter");
+    expect(low[0]?.type === "counter" && low[0].y - low[0].sizeRel / 2).toBeGreaterThan(high.y + high.h);
+    wellPlaced(under, low);
+    expect(at({ ...high, h: 0.62 })).toBeUndefined();
+    // A wide frame has its sides.
     const beside = at(LEFT, undefined, "long");
     expect(beside?.type === "counter" && beside.x).toBeGreaterThan(0.5);
   });
