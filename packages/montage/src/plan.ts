@@ -13,6 +13,9 @@ const holdS = (drive: number) => ({
 });
 const USUAL_DRIVE = 0.75;
 const SPARES = [2, 8, 16];
+/** Moments a step may look at past its own stretch of the trip, for other places. */
+const LOOK_AHEAD = 10;
+const places = (moments: Moment[]) => new Set(moments.map((m) => m.source)).size;
 /** On a driving song, beats from one burst to the next. */
 const BURST_AGAIN = 16;
 const BURST_S = { max: 2, shot: 0.2 };
@@ -401,16 +404,17 @@ function cast(
     const count = step.shots.length - start;
     if (count === 0) continue;
     if (from.length < left) return undefined;
-    const chosen: Moment[] = [];
+    let chosen: Moment[] = [];
+    let kept: Moment[] | undefined;
     // A burst flashes the whole trip; the rest follows its order.
     const anywhere = step.recipe === "burst";
     const most = anywhere ? from.length : from.length - (left - count);
     // Two more than its share, to choose: the next pieces of the same shot are not a choice.
     const share = Math.max(Math.floor((count * from.length) / left), Math.min(count + 2, most));
     for (let size = anywhere ? most : share; ; size++) {
-      if (size > most) return undefined;
+      if (size > most || (kept && size > share + LOOK_AHEAD)) break;
       const window = from.slice(0, Math.max(size, count));
-      chosen.length = 0;
+      chosen = [];
       for (let k = start; k < step.shots.length; k++) {
         const before = chosen.at(-1);
         const value = (m: Moment) => {
@@ -432,8 +436,13 @@ function cast(
         if (!m) break;
         chosen.push(m);
       }
-      if (chosen.length === count) break;
+      if (chosen.length < count) continue;
+      // The same places over and over are dull: look a little further along the trip.
+      if (!kept || places(chosen) > places(kept)) kept = chosen;
+      if (places(kept) >= Math.ceil(0.75 * count)) break;
     }
+    if (!kept) return undefined;
+    chosen = kept;
     chosen.forEach((m, n) => {
       take(step, start + n, m, slots[i]?.[start + n] as Slot);
     });
