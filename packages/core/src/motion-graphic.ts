@@ -9,6 +9,9 @@ const text = (max: number) => z.string().min(1).max(max);
 /** A part of a phrase or a caption that may be left empty. */
 const extra = (max: number) => z.string().max(max).default("");
 
+/** How the accent of a title is drawn. */
+export const TitleMarkSchema = z.enum(["underline", "highlight", "circle"]);
+
 export const MotionContentSchema = z.discriminatedUnion("model", [
   /** A sentence with one slot, filled by each option in turn. */
   z.object({
@@ -124,3 +127,102 @@ const SOUND_FAMILIES: Record<MotionModel, "text" | "number" | "list" | "card"> =
 };
 
 export const soundFamily = (m: MotionModel) => SOUND_FAMILIES[m];
+
+/**
+ * What can be chosen to go with some words: a motion graphic, a phrase (placed as a
+ * `title`), a number (placed as a `counter`) or a Lottie file (placed as a `lottie`).
+ */
+export const ChoiceContentSchema = z.discriminatedUnion("model", [
+  MotionContentSchema,
+  z.object({
+    model: z.literal("phrase"),
+    text: text(120),
+    emphasis: text(40).optional(),
+    mark: TitleMarkSchema.optional(),
+  }),
+  z.object({
+    model: z.literal("number"),
+    value: z.number(),
+    decimals: z.number().int().min(0).max(3).default(0),
+    prefix: extra(12),
+    suffix: extra(16),
+    label: text(40).optional(),
+  }),
+  /** A ready-made animation (Lottie JSON file), placed as a `lottie`: it shows no text of the edit. */
+  z.object({ model: z.literal("lottie"), src: z.string().min(1).max(1024) }),
+]);
+export type ChoiceContent = z.infer<typeof ChoiceContentSchema>;
+
+export type MomentKind =
+  | "number"
+  | "percent"
+  | "series"
+  | "enumeration"
+  | "strong-line"
+  | "definition"
+  | "quote"
+  | "person"
+  | "topic";
+
+/** A stretch of speech worth a graphic. */
+export interface Moment {
+  id: string;
+  kind: MomentKind;
+  /** Range of the words, `wordTo` excluded. */
+  wordFrom: number;
+  wordTo: number;
+  /** How much it is worth, on the scale of the strong phrases (2.3 and up are worth a graphic). */
+  score: number;
+  /** Only when the words leave no doubt; without it, the moment is for Claude to judge. */
+  suggestion?: ChoiceContent;
+}
+
+/** A graphic asked for by Claude or by hand, on a range of words (`wordTo` excluded) or at a time. */
+export interface MotionChoice {
+  content: ChoiceContent;
+  wordFrom?: number;
+  wordTo?: number;
+  atS?: number;
+  durationS?: number;
+  origin: "claude" | "manual";
+  note?: string;
+}
+
+/** What Claude gives for each graphic it asks for (`origin` is not its to say). */
+export const ClaudeChoiceSchema = z.object({
+  content: ChoiceContentSchema,
+  wordFrom: z.number().int().min(0).optional(),
+  wordTo: z.number().int().min(1).optional(),
+  atS: z.number().min(0).optional(),
+  durationS: z.number().positive().optional(),
+  /** Kept in the EDL: a few words, not an essay. */
+  note: z
+    .string()
+    .transform((s) => s.slice(0, 200))
+    .optional(),
+});
+
+/** A choice as Claude gave it, or why it cannot be read: one bad choice never costs the others. */
+export function parseClaudeChoice(input: unknown): MotionChoice | { invalid: string } {
+  const parsed = ClaudeChoiceSchema.safeParse(input);
+  if (parsed.success) return { ...parsed.data, origin: "claude" };
+  return {
+    invalid: parsed.error.issues
+      .slice(0, 3)
+      .map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ${i.message}` : i.message))
+      .join("; "),
+  };
+}
+
+/** All Claude needs to choose the graphics of an edit. The words, and what is quoted from them, are data. */
+export interface MotionBrief {
+  /** The words said, numbered: `wordFrom` and `wordTo` of a choice are these numbers. */
+  words: string;
+  /** What the rules found worth a graphic, in the words given. */
+  moments: Moment[];
+  /** What is on screen already. */
+  busy: { fromS: number; toS: number; what: string }[];
+  /** The models, their fields, and when to use each. */
+  catalogue: string;
+  limits: string;
+}

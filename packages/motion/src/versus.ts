@@ -11,13 +11,38 @@
  * Each side is a short noun phrase (1 to 3 words, at least one that is not a
  * function word): a long clause after « not » is a sentence, not a side.
  */
-import { lexicon } from "@cutkiller/core";
+import { type Edl, lexicon, type PassContext } from "@cutkiller/core";
 
 export interface SpokenWord {
   /** Transcript text, punctuation included. */
   text: string;
   fromFrame: number;
   toFrame: number;
+}
+
+export type CaptionWord = Edl["captions"][number]["words"][number];
+
+/**
+ * The transcript words behind the captions: captions are styled for display (no
+ * punctuation, capitals), so what was said is read back from the transcript when
+ * the caption says where from.
+ */
+export function spokenWords(
+  words: readonly CaptionWord[],
+  ctx: PassContext,
+): (SpokenWord & { prob?: number })[] {
+  return words.map((w) => {
+    const t =
+      w.source !== undefined && w.wordId !== undefined
+        ? ctx.analysis.transcripts?.[w.source]?.words[w.wordId]
+        : undefined;
+    return {
+      text: t?.text ?? w.text,
+      fromFrame: w.fromFrame,
+      toFrame: w.toFrame,
+      ...(t?.prob !== undefined ? { prob: t.prob } : {}),
+    };
+  });
 }
 
 export interface Opposition {

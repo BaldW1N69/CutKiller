@@ -161,6 +161,14 @@ const GRAMMARS: Readonly<Record<string, Grammar>> = {
   },
 };
 
+/** Whether a word is a unit of time or a thing counted (« clients », « years »). */
+export const isCounted = (word: string, language: string | undefined): boolean =>
+  GRAMMARS[(language ?? "").slice(0, 2).toLowerCase()]?.units.has(word) ?? false;
+
+/** Whether a word is a month or a season. */
+export const isMonth = (word: string, language: string | undefined): boolean =>
+  GRAMMARS[(language ?? "").slice(0, 2).toLowerCase()]?.months.has(word) ?? false;
+
 /** Longest phrase shown, in words and characters: more is a sentence to read, not a title. */
 const MAX_WORDS = 10;
 const MAX_CHARS = 54;

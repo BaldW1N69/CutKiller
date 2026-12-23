@@ -96,6 +96,7 @@ Le moteur de rendu décode un clip qui zoome avec la marge nécessaire (jusqu'à
 | `push` (whip-pan) | à cheval sur la coupe | Les deux images se déplacent ensemble. Avant la coupe, le plan entrant montre sa première image figée ; après, le plan sortant garde sa dernière image figée. Le flou de mouvement masque ces images figées |
 | `slide` (smooth-slide) | à partir de la coupe | Le plan entrant glisse par-dessus la dernière image du plan sortant |
 | `glitch` (glitch-cut) | à cheval sur la coupe | Séparation RVB et bandes décalées, déterministes (graine fixe), au maximum sur la coupe |
+| `invert` (flash-invert) | à cheval sur la coupe | Toute l'image (graphismes et sous-titres compris) en négatif gris BT.709, sans mouvement ; jamais posé automatiquement |
 | `dissolve`, `via: direct` (cross-dissolve) | à cheval sur la coupe | Le plan entrant apparaît en fondu par-dessus le plan sortant, sans mouvement. Comme pour `push`, chaque plan montre une image figée de l'autre côté de la coupe |
 | `dissolve`, `via: black` (dip-to-black) | à cheval sur la coupe | Le plan sortant s'éteint sur la première moitié, le plan entrant s'allume sur la seconde, avec 15 % de la durée tenus au noir autour de la coupe. `image.black-frames` ne compte pas ce noir voulu |
 
@@ -166,6 +167,18 @@ Autres champs de l'EDL 1.6, tous facultatifs :
 - `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;
 - `counter.label` (40) ;
 - `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
+
+### Animations Lottie
+
+Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (coche, flèche, icône, logo) par-dessus l'image, sur fond transparent. Aucune règle n'en pose : seulement Claude (choix `{ model: "lottie", src }`) ou toi.
+
+`{ id, type: "lottie", fromFrame, toFrame, src, box, speed?, loop?, credit?, why? }`
+
+- `src` : fichier Lottie **JSON** (pas `.lottie`), chemin relatif à l'EDL. `credit` : auteur et licence, à vérifier fichier par fichier.
+- `box` : `{ x, y, w, h }`, en fractions de l'image. L'animation y est centrée, sans déformation.
+- `speed` : 0,1 à 4 (défaut 1). `loop` : recommence à la fin ; par défaut (`false`), la dernière image reste. Elle s'efface sur les 0,25 dernières secondes.
+
+Rien n'est téléchargé au rendu. Un fichier est refusé, avec un avertissement et sans arrêter le rendu, s'il est illisible, hors de l'espace de travail, de plus de 5 Mo ou de 18 000 images, trop lourd ou trop long à dessiner, ou s'il contient une expression (du code), appelle une image ou une police externe, ou contient des images autres que PNG, JPEG ou WebP non animé, mal formées, ou de plus de 4096 × 4096 pixels en tout. Toutes les images que le montage montrera sont dessinées une fois avant le rendu, dans un fil séparé (celles d'une boucle, à chaque passage) : 1 s au plus pour une image, et en tout 5 s, ou 0,1 s par image si c'est plus. Un texte dont la police n'est pas dans le fichier est dessiné avec une autre, avec un avertissement.
 
 ## Audio
 

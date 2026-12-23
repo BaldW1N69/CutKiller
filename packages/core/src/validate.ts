@@ -306,7 +306,7 @@ export function validateEdl(edl: Edl): Diagnostic[] {
   const captionIds = new Set(edl.captions.map((c) => c.id));
   edl.graphics.forEach((g, k) => {
     const path = `graphics.${k}`;
-    const box = g.type === "motion" || g.type === "title" ? g.box : undefined;
+    const box = g.type === "motion" || g.type === "title" || g.type === "lottie" ? g.box : undefined;
     if (box && (box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9))
       err(
         "graphics.box",

@@ -285,6 +285,9 @@ importers:
       '@cutkiller/style':
         specifier: workspace:*
         version: link:../style
+      '@lottiefiles/dotlottie-web':
+        specifier: 0.84.0
+        version: 0.84.0
       canvas:
         specifier: 3.2.3
         version: 3.2.3
@@ -552,6 +555,10 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lottiefiles/dotlottie-web@0.84.0':
+    resolution: {integrity: sha512-SpJjhGKDuyNPlJynkwos7pnjqTO7qONLVuHFWAUm7VQ33M8RUQins7PMxEcsCoeFUFuPWhiQ5Aqca+hliDh6bg==}
+    engines: {node: '>=18.17.0', npm: '>=9.5.0'}
 
   '@modelcontextprotocol/sdk@1.32.2':
     resolution: {integrity: sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==}
@@ -1798,6 +1805,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lottiefiles/dotlottie-web@0.84.0': {}
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.6)':
     dependencies:

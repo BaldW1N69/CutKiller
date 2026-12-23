@@ -14,7 +14,13 @@ import {
   type VideoClip,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, filterPath, mediaInput, waitFor } from "@cutkiller/media";
-import { applyGlitch, type LayerPlan, MotionTimeline, resolveTransitions } from "@cutkiller/motion";
+import {
+  applyGlitch,
+  applyInvert,
+  type LayerPlan,
+  MotionTimeline,
+  resolveTransitions,
+} from "@cutkiller/motion";
 import { loadGlCatalog, type PresetRegistry, themeOf } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
@@ -301,7 +307,7 @@ export async function renderVideo(
 
   // Before any canvas: it registers the graphics fonts.
   const graphics = new GraphicsPainter(edl, W, H, theme, captions);
-  await graphics.load(baseDir, (m) => console.error(`⚠ [graphics.image] ${m}`));
+  await graphics.load(baseDir, (m, type) => console.error(`⚠ [graphics.${type}] ${m}`));
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
@@ -555,12 +561,15 @@ export async function renderVideo(
           frame = out.toBuffer("raw");
         }
       }
+      // Last of all: the negative takes the whole frame, graphics and captions included.
+      if (timeline.invertAt(f)) applyInvert(frame);
       if (caption) motion.captionFrames++;
       await write(stdin, frame);
       if (onProgress && f % fps === 0) onProgress(f, total);
     }
   } finally {
     gl?.mixer.dispose();
+    graphics.close();
     for (const d of [...decoders.values()]) await close(d);
     stdin.end();
   }

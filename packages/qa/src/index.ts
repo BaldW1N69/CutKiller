@@ -59,6 +59,12 @@ import {
   checkPresets,
   checkPunchIns,
 } from "./checks/motion";
+import {
+  checkMotionPlacement,
+  checkMotionReading,
+  checkMotionRhythm,
+  checkMotionTruth,
+} from "./checks/motion-graphics";
 import { checkColor, checkReframe } from "./checks/subject";
 import { buildReport, type CheckResult, type Report } from "./report";
 import { checkCaptionSyncTruth, checkFillersTruth, type Label } from "./truth";
@@ -76,6 +82,12 @@ export { contrastRatio, luminance, parseColor } from "./checks/captions";
 export { spokenSentences, visualEvents } from "./checks/editorial";
 export { cellLuminances, flashBursts, luminanceChanges, MAX_FLASHES_PER_SECOND } from "./checks/flashes";
 export { checkSharpness, DUPLICATE_MAD, parseIdet } from "./checks/image";
+export {
+  checkMotionPlacement,
+  checkMotionReading,
+  checkMotionRhythm,
+  checkMotionTruth,
+} from "./checks/motion-graphics";
 export { renderSubjects } from "./checks/subject";
 export {
   type Comparison,
@@ -165,6 +177,10 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     await run(() => checkDurations(edl, profile, registry));
     await run(() => checkOvershoot(edl, registry, profile));
     await run(() => checkMotionBlur(video, edl, registry, profile));
+    await run(() => checkMotionTruth(edl, profile, analysis));
+    await run(() => checkMotionPlacement(edl, profile, analysis, registry));
+    await run(() => checkMotionReading(edl, profile));
+    await run(() => checkMotionRhythm(edl, profile));
     await run(() => checkBeatCuts(edl, profile, analysis));
     await run(() => checkReframe(video, edl, profile, analysis));
     await run(() => checkColor(video, edl, profile));

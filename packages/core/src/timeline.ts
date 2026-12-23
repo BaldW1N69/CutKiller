@@ -91,3 +91,18 @@ export function mainAudioSpans(edl: Edl): AudioSpan[] {
   }
   return spans;
 }
+
+/**
+ * A key of its own for each graphic (the EDL does not require their ids to be unique): its id,
+ * then `id#2`, `id#3`… for the next ones bearing it. No id holds a `#`.
+ */
+export function graphicKeys<G extends { id: string }>(graphics: readonly G[]): Map<G, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    graphics.map((g) => {
+      const n = (seen.get(g.id) ?? 0) + 1;
+      seen.set(g.id, n);
+      return [g, n === 1 ? g.id : `${g.id}#${n}`];
+    }),
+  );
+}

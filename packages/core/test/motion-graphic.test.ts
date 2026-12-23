@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import {
+  ChoiceContentSchema,
   cueCount,
   type EdlInput,
   EdlSchema,
@@ -214,6 +215,29 @@ describe("motion graphic", () => {
       ],
     });
     expect(validateEdl(edl)).toContainEqual(expect.objectContaining({ code: "graphics.box" }));
+  });
+
+  it("takes a Lottie animation: once, at its own speed, in a box inside the frame", () => {
+    const lottie = {
+      id: "l",
+      type: "lottie",
+      src: "check.json",
+      fromFrame: 0,
+      toFrame: 60,
+      box: { x: 0.3, y: 0.1, w: 0.4, h: 0.2 },
+    };
+    expect(GraphicSchema.parse(lottie)).toEqual({ ...lottie, speed: 1, loop: false });
+    for (const bad of [{ speed: 0 }, { speed: 5 }, { src: "" }, { box: undefined }])
+      expect(GraphicSchema.safeParse({ ...lottie, ...bad }).success).toBe(false);
+    const r = parseEdl({
+      ...edl15,
+      graphics: [{ ...lottie, box: { ...lottie.box, x: 0.8 } }],
+    });
+    expect(r.diagnostics.map((d) => d.code)).toEqual(["graphics.box"]);
+    expect(ChoiceContentSchema.parse({ model: "lottie", src: "check.json" })).toEqual({
+      model: "lottie",
+      src: "check.json",
+    });
   });
 
   it("warns about a hidden caption that does not exist", () => {

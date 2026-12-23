@@ -1630,6 +1630,25 @@
                 "type": "string"
               }
             },
+            "motion": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "list",
+                  "card"
+                ]
+              },
+              "additionalProperties": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
             "gainDb": {
               "default": -10,
               "type": "number"

@@ -119,7 +119,7 @@ function checkPresetDefinition(preset: Preset, profile: StyleProfile, fps: numbe
           `${id} : ${params.durationMs} ms (attendu ${tLo}–${tHi} ms)`,
         ),
       );
-    if (params.type !== "glitch") {
+    if (params.type !== "glitch" && params.type !== "invert") {
       if (isLinearEase(params.ease)) problems.push(tr(`${id}: linear curve`, `${id} : courbe linéaire`));
       const o = easeOvershoot(params.ease, params.durationMs / 1000);
       if (o > NO_OVERSHOOT)
@@ -206,8 +206,10 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
   return graded("motion.presets", items, violations, { presets: library.length });
 }
 
-/** Duration range of a transition: moves (push, slide, glitch) or dissolves. */
+/** Duration range of a transition: moves (push, slide, glitch), dissolves or flashes. */
 function transitionRange(params: TransitionParams, profile: StyleProfile): [number, number] {
+  // A negative flash is a few frames: shorter than any move.
+  if (params.type === "invert") return [0, profile.motion.transitionDurationMs[0]];
   return params.type === "dissolve" ? profile.motion.dissolveDurationMs : profile.motion.transitionDurationMs;
 }
 
@@ -264,7 +266,7 @@ export function checkOvershoot(edl: Edl, registry: PresetRegistry, profile: Styl
     }
   }
   for (const t of resolveTransitions(edl, registry)) {
-    if (t.params.type === "glitch") continue;
+    if (t.params.type === "glitch" || t.params.type === "invert") continue;
     items++;
     const o = easeOvershoot(t.params.ease, framesToSeconds(t.durationFrames, fps));
     if (o > NO_OVERSHOOT)

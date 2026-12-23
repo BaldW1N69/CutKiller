@@ -8,16 +8,19 @@
  * gain and fades, static punch-ins (scale), and one marker per edit decision
  * (« cut before: « um » (filler) »). What does not: animated keyframes, grading,
  * captions (use the .srt written next to the render) and synthesized SFX
- * (markers at their impact frames): the editor finishes those by hand.
+ * (markers at their impact frames): the editor finishes those by hand. Graphics
+ * travel as transparent clips on their own tracks when they were rendered (`layers`).
  */
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AudioClip, Edl, VideoClip } from "@cutkiller/core";
+import { type AudioClip, type Edl, graphicKeys, type VideoClip } from "@cutkiller/core";
 
 export interface ExportOptions {
   /** Directory the EDL's relative source paths are relative to. */
   baseDir: string;
   title?: string;
+  /** Graphics rendered as transparent clips: key (see `graphicKeys`) → file (see `renderGraphicLayers`). */
+  layers?: ReadonlyMap<string, string>;
 }
 
 interface Placed {
@@ -34,6 +37,8 @@ interface Placed {
   scale?: number;
   gainDb?: number;
   note?: string;
+  /** A clip with a straight alpha and no sound. */
+  alpha?: boolean;
 }
 
 const clipFrames = (c: { in: number; out: number }, fps: number) => Math.round((c.out - c.in) * fps);
@@ -69,6 +74,31 @@ function placedAudio(edl: Edl, opts: ExportOptions, c: AudioClip): Placed | unde
     ...(src.durationS ? { sourceFrames: Math.round(src.durationS * fps) } : {}),
     gainDb: c.gainDb ?? 0,
   };
+}
+
+/**
+ * The graphic layers as video tracks above the shots, one per level of overlap: a graphic goes
+ * above those on screen with it that the render draws before it.
+ */
+function layerTracks(edl: Edl, opts: ExportOptions): Placed[][] {
+  const tracks: Placed[][] = [];
+  for (const [g, key] of graphicKeys(edl.graphics)) {
+    const file = opts.layers?.get(key);
+    if (!file) continue;
+    const [at, end] = [g.fromFrame, g.toFrame];
+    const level = tracks.findLastIndex((t) => t.some((p) => p.at < end && at < p.at + p.frames)) + 1;
+    tracks[level] ??= [];
+    tracks[level].push({
+      name: g.id,
+      path: resolve(opts.baseDir, file),
+      at,
+      frames: end - at,
+      inFrame: 0,
+      sourceFrames: end - at,
+      alpha: true,
+    });
+  }
+  return tracks.map((t) => t.sort((a, b) => a.at - b.at));
 }
 
 /** Timeline markers: one per edit decision with a reason, one per generated sound effect. */
@@ -163,6 +193,7 @@ export function toOtio(edl: Edl, opts: ExportOptions): string {
       rate,
     ),
   );
+  const motion = layerTracks(edl, opts).map((clips, i) => otioTrack(`Motion ${i + 1}`, "Video", clips, rate));
   const sourceAudio = otioTrack(
     "A1",
     "Audio",
@@ -191,7 +222,7 @@ export function toOtio(edl: Edl, opts: ExportOptions): string {
       OTIO_SCHEMA: "Stack.1",
       name: "tracks",
       source_range: null,
-      children: [...video, sourceAudio, ...extra],
+      children: [...video, ...motion, sourceAudio, ...extra],
       effects: [],
       markers,
       enabled: true,
@@ -226,9 +257,11 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
     const id = `file-${files.size + 1}`;
     files.set(p.path, id);
     const media =
-      kind === "video"
-        ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video><audio><channelcount>2</channelcount></audio></media>`
-        : "<media><audio><channelcount>2</channelcount></audio></media>";
+      kind === "video" && p.alpha
+        ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video></media>`
+        : kind === "video"
+          ? `<media><video><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height></samplecharacteristics></video><audio><channelcount>2</channelcount></audio></media>`
+          : "<media><audio><channelcount>2</channelcount></audio></media>";
     return `<file id="${id}"><name>${esc(p.path.split("/").pop() ?? id)}</name><pathurl>${esc(pathToFileURL(p.path).href)}</pathurl>${xRate(fps)}${p.sourceFrames ? `<duration>${p.sourceFrames}</duration>` : ""}${media}</file>`;
   };
   let n = 0;
@@ -242,10 +275,16 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
       kind === "audio" && p.gainDb
         ? `<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><value>${(10 ** (p.gainDb / 20)).toFixed(4)}</value></parameter></effect></filter>`
         : "";
-    return `<clipitem id="clipitem-${n}"><name>${esc(p.name)}</name><enabled>TRUE</enabled><duration>${p.sourceFrames ?? p.inFrame + p.frames}</duration>${xRate(fps)}<start>${p.at}</start><end>${p.at + p.frames}</end><in>${p.inFrame}</in><out>${p.inFrame + p.frames}</out>${fileRef(p, kind)}${motion}${level}</clipitem>`;
+    return `<clipitem id="clipitem-${n}"><name>${esc(p.name)}</name><enabled>TRUE</enabled><duration>${p.sourceFrames ?? p.inFrame + p.frames}</duration>${xRate(fps)}<start>${p.at}</start><end>${p.at + p.frames}</end><in>${p.inFrame}</in><out>${p.inFrame + p.frames}</out>${p.alpha ? "<alphatype>straight</alphatype>" : ""}${fileRef(p, kind)}${motion}${level}</clipitem>`;
   };
   const vtracks = edl.video
     .map((t) => `<track>${t.clips.map((c) => clipitem(placedVideo(edl, opts, c), "video")).join("")}</track>`)
+    .join("");
+  const layers = layerTracks(edl, opts)
+    .map(
+      (t, i) =>
+        `<track MZ.TrackName="Motion ${i + 1}">${t.map((p) => clipitem(p, "video")).join("")}</track>`,
+    )
     .join("");
   const main = (edl.video[0]?.clips ?? [])
     .filter((c) => edl.sources[c.source]?.hasAudio)
@@ -263,6 +302,6 @@ export function toFcp7Xml(edl: Edl, opts: ExportOptions): string {
   const name = esc(opts.title ?? edl.meta.title ?? "CutKiller edit");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
-<xmeml version="5"><sequence id="sequence-1"><name>${name}</name><duration>${total}</duration>${xRate(fps)}<timecode>${xRate(fps)}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><format><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height><pixelaspectratio>square</pixelaspectratio></samplecharacteristics></format>${vtracks}</video><audio>${atracks}</audio></media>${markers}</sequence></xmeml>
+<xmeml version="5"><sequence id="sequence-1"><name>${name}</name><duration>${total}</duration>${xRate(fps)}<timecode>${xRate(fps)}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode><media><video><format><samplecharacteristics>${xRate(fps)}<width>${width}</width><height>${height}</height><pixelaspectratio>square</pixelaspectratio></samplecharacteristics></format>${vtracks}${layers}</video><audio>${atracks}</audio></media>${markers}</sequence></xmeml>
 `;
 }

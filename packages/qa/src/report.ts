@@ -140,7 +140,11 @@ export function buildReport(
   });
   const evaluated = full.filter((r) => r.status !== "not-evaluated");
   const evaluatedWeight = evaluated.reduce((s, r) => s + r.weight, 0);
-  const totalWeight = full.reduce((s, r) => s + r.weight, 0);
+  /** A rule about what this edit does not have at all does not lower the coverage. */
+  const counted = full.filter(
+    (r) => r.status !== "not-evaluated" || !RULES.find((x) => x.id === r.ruleId)?.optional,
+  );
+  const totalWeight = counted.reduce((s, r) => s + r.weight, 0);
   const score =
     evaluatedWeight === 0 ? 0 : evaluated.reduce((s, r) => s + r.weight * r.score, 0) / evaluatedWeight;
   const categories = {} as Report["categories"];
@@ -151,7 +155,7 @@ export function buildReport(
     categories[cat] = {
       score: w === 0 ? null : round1((100 * ev.reduce((s, r) => s + r.weight * r.score, 0)) / w),
       evaluatedWeight: w,
-      totalWeight: inCat.reduce((s, r) => s + r.weight, 0),
+      totalWeight: counted.filter((r) => r.category === cat).reduce((s, r) => s + r.weight, 0),
     };
   }
   const partial = (keep: (r: (typeof evaluated)[number]) => boolean) => {

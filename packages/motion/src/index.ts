@@ -1,3 +1,4 @@
+export { choreograph, modelOf, readingS, withoutChoices } from "./choreograph";
 export { emphasisScores } from "./emphasis";
 export { applyGlitch, rng } from "./glitch";
 export {
@@ -8,6 +9,8 @@ export {
   type SpokenNumber,
   spokenNumbers,
 } from "./graphics";
+export { applyInvert } from "./invert";
+export { findMoments } from "./moments";
 export { motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
@@ -22,5 +25,8 @@ export {
   transitionParams,
   transitionWindow,
 } from "./presets";
+export { busySpans } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
-export { type Opposition, oppositions, type SpokenWord } from "./versus";
+export { cuesFor, unspoken } from "./truth";
+export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
+export { captionZone, faceBoxes, freeBox } from "./zone";

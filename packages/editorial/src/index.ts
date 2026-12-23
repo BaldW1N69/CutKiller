@@ -608,5 +608,6 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
   return { ...edl, video: [{ ...main, clips }, ...edl.video.slice(1)] };
 }
 
-export { type ClaudeLike, claudeShorts, hasAnthropicCredentials } from "./claude";
+export { type ClaudeLike, claudeShorts, hasAnthropicCredentials, MODEL } from "./claude";
 export { type KeywordCandidate, keywordCandidates, type TopicWord, topicWords, vocatives } from "./keywords";
+export { claudeMotion } from "./motion-director";

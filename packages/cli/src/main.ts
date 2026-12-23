@@ -4,7 +4,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname as dirOf, join, resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
 import { edlJsonSchema, profileJsonSchema, tr } from "@cutkiller/core";
-import { toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { ffmpegVersion, probeSource } from "@cutkiller/media";
 import {
   captionLabels,
@@ -21,7 +20,7 @@ import { calibrate, calibrationMarkdown } from "./calibrate";
 import { doctor, doctorReport } from "./doctor";
 import { loadUserEnv } from "./env";
 import { fetchMusic } from "./music";
-import { check, doRender, plan, readEdl } from "./pipeline";
+import { check, doRender, exportTimeline, plan, readEdl } from "./pipeline";
 
 const USAGE_FR = `cutkiller <commande> [options]
 
@@ -32,13 +31,14 @@ const USAGE_FR = `cutkiller <commande> [options]
   validate <edl.json>                       vérifie une EDL (schéma + invariants)
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
+                                            graphismes en calques transparents (--no-layers : sans eux)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
   looks                                     liste les styles d'image (--look)
-  transitions [mot]                         liste les transitions (5 natives + 212 shaders gl-*), filtrables par mot
+  transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
                                             empreinte de style d'une vidéo (rythme, image, son), comparée à un rendu
   calibrate -o <dossier> [--only a,b]       calibre la QA : un défaut injecté par règle sur un montage propre
@@ -48,7 +48,8 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --music : « <recherche> » ajoute une musique libre trouvée sur Openverse (CC0 / CC BY), crédit dans credits.txt.
 --draft : encodage rapide (preset veryfast) pour itérer.
 --lang  : langue parlée (fr, en, es, de, it, pt, nl…) ; par défaut détectée automatiquement.
---target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue) ; --ai : choisies par Claude.
+--target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue).
+--ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
 --look  : style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
           teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
@@ -56,6 +57,7 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
 Images des mots-clés (profils short et long) : une image libre par mot-clé dit (Pexels, Wikimedia Commons, Openverse, NASA), crédits dans credits.txt ; --no-images pour s'en passer.
+Animations (profils short et long) : listes, graphiques, chiffres et phrases dites, sans jamais couvrir un visage ; --no-motion pour s'en passer.
 --min-technical : seuil sur la seule note technique (la note globale compte l'éditorial pour moitié).
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
@@ -69,16 +71,17 @@ const USAGE_EN = `cutkiller <command> [options]
   check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
                                             ${RULES.length}-rule quality check
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
+                                            graphics as transparent clips (--no-layers: without them)
   shorts <long video…> -p short -o <dir> [--count 5] [--min 15] [--max 60] [--ai]
                                             one long video → N Shorts chosen for their hook, edited, scored and ranked
-                                            (--ai: Claude picks the clips; needs Anthropic credentials)
+                                            (--ai: Claude picks the clips and animations; needs Anthropic credentials)
   music <query> [-o <dir>]                  downloads free music (CC0 / CC BY: Jamendo with JAMENDO_CLIENT_ID, Openverse) and writes its credit
   sfx <query> [-o <dir>]                    downloads a recorded sound effect from Freesound (CC0 / CC BY, needs FREESOUND_API_KEY)
   validate <edl.json>                       checks an EDL (schema + invariants)
   doctor                                    checks the installation (FFmpeg, workers, models, GPU)
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
   looks                                     lists image styles (--look)
-  transitions [word]                        lists transitions (5 native + 212 gl-* shaders), filtered by a word
+  transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
   probe <files…>                            rush metadata
   reference <ref.mp4> [--against render.mp4] [--md r.md] [--json r.json]
                                             style fingerprint of a video (rhythm, image, sound), compared with a render
@@ -88,7 +91,8 @@ const USAGE_EN = `cutkiller <command> [options]
 
 Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), tutorial (16:9 screen recordings), or a path to a .yaml.
 --lang  : spoken language (en, fr, es, de, it, pt, nl…); detected by default.
---target: <seconds> keeps only the strongest sentences up to that length (a 60 s version of a long video); --ai: chosen by Claude.
+--target: <seconds> keeps only the strongest sentences up to that length (a 60 s version of a long video).
+--ai    : Claude picks the clips (shorts, --target) and the animations (auto, plan, shorts); needs Anthropic credentials.
 --music : "<query>" adds free music found on Openverse (CC0 / CC BY), credit in credits.txt.
 --draft : fast encode (veryfast preset) to iterate.
 --fast  : no speech or beat analysis (raw assembly).
@@ -96,6 +100,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
+Animations (short and long profiles): lists, charts, figures and phrases said, never over a face; --no-motion to skip them.
 --min-technical : threshold on the technical score only (the overall score counts the editorial for half).
 API keys: write them once in ./.env or in the user config folder (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).
 Messages in French: CUTKILLER_LANG=fr.`;
@@ -153,6 +158,8 @@ async function main(argv: string[]): Promise<void> {
       "min-score": { type: "string" },
       "min-technical": { type: "string" },
       "no-images": { type: "boolean" },
+      "no-motion": { type: "boolean" },
+      "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
@@ -205,6 +212,7 @@ async function main(argv: string[]): Promise<void> {
   };
 
   if (values["no-images"]) process.env.CUTKILLER_NO_IMAGES = "1";
+  if (values["no-motion"]) process.env.CUTKILLER_NO_MOTION = "1";
   switch (command) {
     case "probe":
       for (const p of positionals) console.log(JSON.stringify(await probeSource(p), null, 2));
@@ -225,6 +233,7 @@ async function main(argv: string[]): Promise<void> {
         await withBroll(values.broll, values["broll-search"], dirOf(resolvePath(out))),
         values.lang,
         ranges,
+        values.ai,
       );
       console.log(`✔ ${out} : ${edl.video[0]?.clips.length ?? 0} clip(s)`);
       return;
@@ -255,6 +264,7 @@ async function main(argv: string[]): Promise<void> {
         await withBroll(values.broll, values["broll-search"], dir),
         values.lang,
         ranges,
+        values.ai,
       );
       await doRender(edl, edlPath, video, values.draft, true);
       const report = await check(video, profile, edlPath, {
@@ -340,7 +350,7 @@ async function main(argv: string[]): Promise<void> {
       });
       for (const r of results)
         console.log(
-          `${r.rank}. ${r.plan.title} — ${r.plan.durationS} s — ${r.report.score}/100 — ${r.video}`,
+          `${r.rank}. ${r.plan.title} — ${r.plan.durationS} s — ${r.rendered ? `${r.rendered.report.score}/100 — ${r.rendered.video}` : r.edl}`,
         );
       console.log(`✔ ${join(dir, "shorts.md")}`);
       return;
@@ -368,23 +378,28 @@ async function main(argv: string[]): Promise<void> {
     case "export": {
       const edlPath = need(positionals[0], "edl");
       const out = need(values.out, "out");
-      const edl = await readEdl(edlPath);
-      const opts = { baseDir: dirOf(resolvePath(edlPath)) };
-      const xml = /\.xml$/i.test(out);
-      if (!xml && !/\.otio$/i.test(out))
+      if (!/\.(xml|otio)$/i.test(out))
         throw new Error(
           tr(
             "export: -o must end with .otio (DaVinci Resolve, Avid…) or .xml (Premiere Pro, Final Cut Pro 7, Resolve)",
             "export : -o doit finir par .otio (DaVinci Resolve, Avid…) ou .xml (Premiere Pro, Final Cut Pro 7, Resolve)",
           ),
         );
-      await writeFile(out, xml ? toFcp7Xml(edl, opts) : toOtio(edl, opts));
+      const done = await exportTimeline(edlPath, out, { layers: !values["no-layers"] });
+      for (const m of done.problems) console.error(`⚠ [graphics.layers] ${m}`);
       console.log(
         tr(
-          `✔ ${out}: ${edl.video.reduce((n, t) => n + t.clips.length, 0)} shot(s) — captions: use the .srt written next to the render`,
-          `✔ ${out} : ${edl.video.reduce((n, t) => n + t.clips.length, 0)} plan(s) — sous-titres : le .srt écrit à côté du rendu`,
+          `✔ ${out}: ${done.shots} shot(s) — captions: use the .srt written next to the render`,
+          `✔ ${out} : ${done.shots} plan(s) — sous-titres : le .srt écrit à côté du rendu`,
         ),
       );
+      if (done.folder)
+        console.log(
+          tr(
+            `✔ ${done.folder}: ${done.clips} transparent graphic clip(s), on their own tracks`,
+            `✔ ${done.folder} : ${done.clips} calque(s) transparent(s), sur leurs pistes`,
+          ),
+        );
       return;
     }
     case "doctor": {

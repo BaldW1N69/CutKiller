@@ -59,6 +59,7 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 |---|---|---|---|---|
 | FFmpeg (build Ubuntu 24.04, 6.1.1) | décodage, encodage x264/x265, loudnorm, ebur128, lut3d, blackdetect | GPL-2.0+ (build avec x264/x265) | exécutable externe, non lié, non redistribué | 🔎 |
 | canvas (node-canvas) 3.2.3 | compositeur 2D | MIT ; binaires précompilés embarquant Cairo (LGPL-2.1 / MPL-1.1), Pango (LGPL-2.1) et leurs dépendances, liés dynamiquement | npm | ✅ (npm) |
+| `@lottiefiles/dotlottie-web` 0.84.0 | dessin des animations Lottie (sans navigateur ; module WASM lu dans le paquet, jamais téléchargé) | MIT, © 2023 LottieFiles.com ; le module WASM embarque ThorVG (MIT) et libwebp (BSD-3-Clause) | npm | ✅ (npm) |
 | zod 4 | schémas EDL / profils | MIT | npm | ✅ (npm) |
 | yaml 2 | lecture des profils | ISC | npm | ✅ (npm) |
 | typescript 7, vitest 5, tsx, @biomejs/biome | build, tests, lint | Apache-2.0 / MIT / MIT / MIT-Apache-2.0 | dev | 🔎 |
@@ -87,7 +88,8 @@ Assets :
   | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
 
 - SFX **générés procéduralement** par le repo ;
-- LUT **générées** par le repo, aucun pack commercial.
+- LUT **générées** par le repo, aucun pack commercial ;
+- animation Lottie `fixtures/lottie/check.json` (coche) : écrite à la main pour ce dépôt. Les animations Lottie de l'utilisateur gardent leur propre licence, à vérifier une par une (`credit`).
 
 ## 5. Médias de test (jamais commités)
 
