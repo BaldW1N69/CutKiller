@@ -428,7 +428,7 @@ describe("passe audio", () => {
         fromFrame: 200,
         toFrame: 290,
         content: { model: "quote" as const, quote: "Un mot", name: "Lui" },
-        cues: [200],
+        cues: [],
         zone: "full" as const,
         box: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 },
         origin: "rules" as const,
