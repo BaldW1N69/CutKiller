@@ -25,7 +25,9 @@ import { type TitleLine, titleLines } from "./phrases";
 import {
   busySpans,
   crowded,
+  cutHold,
   isAuto,
+  LAST_WORD_S,
   motionOn,
   offBeat,
   overlap,
@@ -202,6 +204,14 @@ function timed(
     to,
     manual ? (durationS === undefined && atS === undefined ? Math.max(limit, from + read) : total) : limit,
   );
+  if (range && atS === undefined && durationS === undefined) {
+    // What comes next cuts the hold short, when there is still the time to see it all.
+    const next = busySpans(edl, ctx).filter((b) => !manual || b.what !== "teaser");
+    const last = frames(content.model === "phrase" ? LAST_WORD_S : CUE_HOLD_S);
+    const at = { said: (words[range[1] - 1] as SpokenWord).toFrame, seen: (cues.at(-1) ?? from) + last };
+    const cut = cutHold(to, at, next, fps);
+    if (cut - (manual ? from : readableFrom(from, cut, read, fps)) >= read) to = cut;
+  }
   if (!manual && atS === undefined) from = readableFrom(from, to, read, fps);
   if (to <= from) return no("outside of the edit", "hors du montage");
   if (!manual && to - from < read)

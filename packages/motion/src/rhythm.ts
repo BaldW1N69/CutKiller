@@ -24,6 +24,11 @@ const SENTENCE_PAUSE_S = 0.8;
 /** It comes in this much sooner than usual when what it says is said faster than it is read. */
 const EARLIER_S = 0.5;
 
+/** The last word of a title takes this long to come in: never less, even with its hold cut short. */
+export const LAST_WORD_S = 0.3;
+/** This much of the last word may be heard once the graphic has left for a transition. */
+const LAST_SOUND_S = 0.1;
+
 /** The first frame of a graphic gone by `to`, moved up a little when it takes `read` frames to read. */
 export const readableFrom = (from: number, to: number, read: number, fps: number): number =>
   to - from < read ? Math.max(0, to - read, from - Math.round(EARLIER_S * fps)) : from;
@@ -130,6 +135,25 @@ export function busySpans(
       .filter((c) => c.id === "cold-open" || c.id.startsWith("cold-open-"))
       .map((c) => ({ ...span(c), what: "teaser" as const })),
   ];
+}
+
+/**
+ * The end of a graphic held until `to`, moved up to what comes next: its last word has been said
+ * by then (`said`), and what it shows last has been seen (`seen`). When it cannot be, `to`: it
+ * stays over what comes next, and is refused for it.
+ */
+export function cutHold(
+  to: number,
+  { said, seen }: { said: number; seen: number },
+  next: readonly { fromFrame: number; what?: string }[],
+  fps: number,
+): number {
+  const sound = Math.floor(LAST_SOUND_S * fps);
+  const starts = next.flatMap((n) =>
+    n.fromFrame >= said - (n.what === "transition" ? sound : 0) ? [n.fromFrame] : [],
+  );
+  const cut = Math.min(to, ...starts);
+  return cut >= seen ? cut : to;
 }
 
 /** Last word of the sentence of word `i`. */

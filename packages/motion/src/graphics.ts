@@ -22,7 +22,9 @@ import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import {
   busySpans,
   crowded,
+  cutHold,
   isAuto,
+  LAST_WORD_S,
   modelOf,
   motionOn,
   offBeat,
@@ -407,7 +409,19 @@ export function placeTitles(
     /** It covers the end of the picture before it: full frame. */
     over?: boolean;
   }
+  // Footage and pictures already there, those of the EDL's own overlay tracks included.
+  const busy = [
+    ...taken,
+    ...edl.video
+      .slice(1)
+      .filter((x) => x.id !== FOOTAGE_TRACK)
+      .flatMap((x) => x.clips.map((c) => ({ fromFrame: c.at, toFrame: clipEnd(c, fps) }))),
+  ].sort((x, y) => x.fromFrame - y.fromFrame);
   const blocked = motion ? busySpans(edl, motion.ctx) : [];
+  const next = [
+    ...blocked.filter((b) => b.what !== "footage"),
+    ...[...busy.map((b) => b.fromFrame), total].map((f) => ({ fromFrame: f - margin })),
+  ];
   const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
     let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
     const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);
@@ -416,6 +430,8 @@ export function placeTitles(
     if (motion) {
       const last = words.findLastIndex((w) => w.toFrame <= phrase.endFrame);
       toFrame = Math.min(toFrame, sentenceLimit(words, last, fps));
+      const seen = (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps);
+      toFrame = cutHold(toFrame, { said: phrase.endFrame, seen }, next, fps);
       least = Math.ceil(readingS(phrase.words.map((w) => w.text)) * fps);
       fromFrame = readableFrom(fromFrame, toFrame, least, fps);
       const span = { fromFrame, toFrame };
@@ -429,14 +445,6 @@ export function placeTitles(
       .join(" ");
     return [{ phrase, fromFrame, toFrame, key }];
   });
-  // Footage and pictures already there, those of the EDL's own overlay tracks included.
-  const busy = [
-    ...taken,
-    ...edl.video
-      .slice(1)
-      .filter((x) => x.id !== FOOTAGE_TRACK)
-      .flatMap((x) => x.clips.map((c) => ({ fromFrame: c.at, toFrame: clipEnd(c, fps) }))),
-  ].sort((x, y) => x.fromFrame - y.fromFrame);
   const gaps: { from: number; to: number }[] = [];
   let end = 0;
   for (const b of [...busy, { fromFrame: total, toFrame: total }]) {

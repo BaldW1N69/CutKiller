@@ -705,6 +705,84 @@ describe("other languages", () => {
   });
 });
 
+describe("a hold cut short by what follows", () => {
+  /** One line, its words at these frames. */
+  const line = (text: string, frames: [number, number][], o: Partial<Talk>): Set => {
+    const s = set({ said: [[text, 1]], seconds: 12, language: "en", face: CENTRE, ...o });
+    const words = s.edl.captions.flatMap((c) => c.words);
+    words.forEach((w, i) => {
+      [w.fromFrame, w.toFrame] = frames[i] as [number, number];
+    });
+    for (const c of s.edl.captions) {
+      c.fromFrame = c.words[0]?.fromFrame ?? 0;
+      c.toFrame = c.words.at(-1)?.toFrame ?? 0;
+    }
+    return s;
+  };
+  const spans = (s: Set) => {
+    const { edl } = run(s);
+    expect(run({ edl, ctx: s.ctx }).edl).toEqual(edl);
+    wellPlaced({ edl, ctx: s.ctx }, edl.graphics);
+    return counted(edl.graphics).map((g) => [g.type, g.fromFrame, g.toFrame]);
+  };
+  /** A transition that starts on this frame. */
+  const cutAt = (frame: number): Partial<Talk> => ({
+    clips: [
+      { id: "c1", source: "s", in: 0, out: (frame + 4) / FPS, at: 0 },
+      { id: "c2", source: "s", in: (frame + 4) / FPS, out: 12, at: frame + 4 },
+    ],
+    transitions: [{ id: "t1", preset: "whip-pan@1", atFrame: frame + 4, durationFrames: 9 }],
+  });
+  const footageAt = (frame: number): Partial<Talk> => ({
+    overlays: [{ id: "b1", source: "b", in: 0, out: 2, at: frame }],
+  });
+
+  it("a line whose last word ends just inside a transition is gone when it starts", () => {
+    const ago = (from: number, to: number): [number, number][] => [
+      [131, 136],
+      [141, 145],
+      [145, 148],
+      [from, to],
+    ];
+    const at = (from: number, to: number) => spans(line("about two years ago.", ago(from, to), cutAt(160)));
+    // In a little earlier, to be read all the same.
+    expect(at(150, 161)).toEqual([["title", 120, 160]]);
+    // The same when it is asked for.
+    const asked = line("about two years ago.", ago(150, 161), cutAt(160));
+    const phrase = choice({ model: "phrase", text: "two years ago" }, { wordFrom: 0, wordTo: 4 });
+    const titles = counted(run({ ...asked, ctx: { ...asked.ctx, motionChoices: [phrase] } }).edl.graphics);
+    expect(titles.map((g) => [g.id, g.toFrame])).toEqual([["claude-001", 160]]);
+    // Still being said during the transition, or come in too late to be seen: refused.
+    expect(at(150, 166)).toEqual([]);
+    expect(at(154, 160)).toEqual([]);
+  });
+
+  it("a line before footage leaves the face its time, and is not said across it", () => {
+    const said: [number, number][] = [
+      [112, 114],
+      [121, 134],
+      [140, 164],
+      [169, 176],
+    ];
+    const at = (frame: number) => spans(line("it's been incredibly exciting.", said, footageAt(frame)));
+    expect(at(260)).toEqual([["title", 106, 191]]);
+    expect(at(200)).toEqual([["title", 106, 179]]);
+    expect(at(196)).toEqual([]);
+    expect(at(172)).toEqual([]);
+  });
+
+  it("a counter too, as long as it has landed and can be read", () => {
+    const at = (frame: number) =>
+      spans(set({ said: [["On a dépensé 5000 euros en trois mois.", 4]], seconds: 12, ...cutAt(frame) }));
+    const [[type, from = 0, to] = []] = at(300) as [string, number, number][];
+    expect(type).toBe("counter");
+    expect(at((to as number) - 10)).toEqual([["counter", from, (to as number) - 10]]);
+    // In a little earlier, to be read all the same; then its figure would not be seen.
+    expect(at(from + 30)).toEqual([["counter", from - 6, from + 30]]);
+    expect(at(from + 25)).toEqual([]);
+  });
+});
+
 /** Speech with an opposition, a list, numbers and strong lines, in an order drawn at random. */
 it("60 edits drawn at random, with choices: well placed, and the same the second time", () => {
   let seed = 7;
@@ -754,11 +832,35 @@ it("60 edits drawn at random, with choices: well placed, and the same the second
           : { wordFrom, wordTo: wordFrom + 1 + Math.floor(random() * 7) };
       return choice(pick(contents), { ...at, origin: random() < 0.4 ? "manual" : "claude" });
     });
+    const seconds = Math.ceil(t + 1);
+    // Transitions and footage that cut the holds short.
+    const cuts = k % 2 ? [8, 22, 36].map((at) => Math.round((at + random() * 6) * FPS)) : [];
+    const overlays = [15, 29].map((at, i) => ({
+      id: `b${i}`,
+      source: "b",
+      in: 0,
+      out: 2,
+      at: Math.round((at + random() * 5) * FPS),
+    }));
     const s = set({
       profile: pick(["short", "long"]),
       language,
       said,
-      seconds: Math.ceil(t + 1),
+      seconds,
+      clips: [0, ...cuts].map((at, i) => ({
+        id: `c${i}`,
+        source: "s",
+        in: at / FPS,
+        out: (cuts[i] ?? seconds * FPS) / FPS,
+        at,
+      })),
+      transitions: cuts.map((atFrame, i) => ({
+        id: `t${i}`,
+        preset: "whip-pan@1",
+        atFrame,
+        durationFrames: 9,
+      })),
+      ...(k % 2 && { overlays }),
       face: pick([CENTRE, { x: 0.05, y: 0.1, w: 0.25, h: 0.35 }, "none", undefined] as const),
     });
     const ctx = { ...s.ctx, motionChoices };
@@ -767,6 +869,12 @@ it("60 edits drawn at random, with choices: well placed, and the same the second
     expect(run({ edl: once, ctx }).edl, `edit ${k}`).toEqual(once);
     expect(validateEdl(once).filter((d) => d.level === "error")).toEqual([]);
     wellPlaced({ edl: once, ctx }, once.graphics);
+    const under = [
+      ...cuts.map((f) => [f - 4, f + 5]),
+      ...(k % 2 ? overlays.map((b) => [b.at, b.at + 60]) : []),
+    ];
+    for (const g of counted(once.graphics))
+      for (const [from = 0, to = 0] of under) expect(g.fromFrame < to && from < g.toFrame, g.id).toBe(false);
     // Choices added to a finished edit: asking again changes nothing either.
     const added = choreograph(once, ctx, [], once.graphics).graphics;
     expect(choreograph(once, ctx, [], added).graphics, `edit ${k}, choices`).toEqual(added);
