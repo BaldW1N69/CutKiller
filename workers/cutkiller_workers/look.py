@@ -37,6 +37,11 @@ OTHERS = (
     "a document",
     "a logo",
     "text on a slide",
+    "a cartoon",
+    "an infographic",
+    "smoke and fire",
+    "a thermal camera image",
+    "a storefront with a shop sign",
 )
 # A subject this close to the term is the term (« a car » for « vehicle »), not a wrong picture.
 SAME = 0.8

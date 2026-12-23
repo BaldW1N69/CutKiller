@@ -56,6 +56,21 @@ describe("keywords", () => {
     expect(terms).not.toContain("angeles");
   });
 
+  it("keeps French things, not the words that join or act", () => {
+    const words = ws(
+      "On était à l'ancre au large de Beyrouth, au Liban, puis je voyais passer les bateaux. Alors j'ai quitté avant de travailler sur les bateaux, parce que certains bateaux ont un téléphone satellite. Les bateaux et le marché.",
+    );
+    const terms = keywordCandidates(words, "fr", 30).map((c) => c.term);
+    for (const t of ["beyrouth", "liban", "téléphone satellite", "bateaux", "marché"])
+      expect(terms).toContain(t);
+    expect(terms.filter((t) => /puis|avant|passer|quitté|travailler|parce|certains|voyais/.test(t))).toEqual(
+      [],
+    );
+    expect(topicWords(words, "fr").map((t) => t.word)).toEqual(["bateaux"]);
+    // A stranger's picture on « my father » shows no one.
+    expect(keywordCandidates(ws("Mon père parle à ma femme et aux enfants."), "fr")).toEqual([]);
+  });
+
   it("finds what the edit is about", () => {
     const words = ws(
       "Hey, Kristen, thanks. The SpaceX vehicle is great. SpaceX built the vehicle, and the vehicle flew. Kristen asked about NASA and SpaceX.",
@@ -73,6 +88,9 @@ describe("payoff", () => {
     expect(payoffScore(sentence("Can you hear me OK, guys."), "en")).toBe(0);
     expect(payoffScore(sentence("Yeah."), "en")).toBe(0);
     expect(payoffScore(sentence("and then of course we went back"), "en")).toBe(1);
+    expect(payoffScore(sentence("Avant de poursuivre sur ton cheminement scolaire, je vais..."), "fr")).toBe(
+      1,
+    );
   });
 });
 

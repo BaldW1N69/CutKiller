@@ -2,7 +2,14 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { downloadPicture, findPicture, illustrate, namesTerm, relevance } from "../src/illustrate";
+import {
+  aboutSpace,
+  downloadPicture,
+  findPicture,
+  illustrate,
+  namesTerm,
+  relevance,
+} from "../src/illustrate";
 
 const publicHost = async () => ["93.184.216.34"];
 const ws = (text: string) => text.split(" ").map((t) => ({ text: t }));
@@ -146,6 +153,116 @@ describe("keyword pictures", () => {
     );
   });
 
+  it("looks for a French word in English, and keeps the French label", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      [
+        { title: "Ships at anchor", license: "Public domain" },
+        { title: "Satellite phone in use", license: "Public domain" },
+      ],
+      calls,
+    );
+    const en: Record<string, string[]> = {
+      bateaux: ["vessels", "ships"],
+      "téléphone satellite": ["satellite phone"],
+    };
+    const asked: string[][] = [];
+    const base = { fetchImpl, resolveHost: publicHost, providers: ["commons"] as const, language: "fr" };
+    const text = ws(
+      "Les bateaux ont un téléphone satellite. Je regarde les bateaux. Oui, les bateaux sont partis.",
+    );
+    const found = await illustrate(text, join(dir, "a"), {
+      ...base,
+      translate: async (terms) => terms.map((t) => en[t] ?? [t]),
+      look: async (images, terms) => {
+        asked.push([...terms]);
+        return images.map(() => ({ matches: terms.map(() => 0.3), other: 0.2, otherLabel: "a car" }));
+      },
+    });
+    expect(found.map((f) => [f.term, f.label]).sort()).toEqual([
+      ["bateaux", undefined],
+      ["téléphone satellite", "téléphone satellite"],
+    ]);
+    expect(asked.flat().sort()).toEqual(["satellite phone", "vessels"]);
+    expect(calls.some((u) => /vessels/.test(decodeURIComponent(u)))).toBe(true);
+    // Without the translation (offline first run), the words are searched as said.
+    const asIs = await illustrate(text, join(dir, "b"), {
+      ...base,
+      translate: async () => {
+        throw new Error("no model");
+      },
+    });
+    expect(asIs).toEqual([]);
+  });
+
+  it("gives no picture to a French quality or notion said in passing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(
+      ws(
+        "Mon père dirige la polyvalente, une polyvalente promotionnelle. On parlait du matelas, un fameux matelas.",
+      ),
+      dir,
+      {
+        fetchImpl: fakeFetch([
+          { title: "Polyvalente armored vehicle", license: "Public domain" },
+          { title: "Promotionnelle ceremony", license: "Public domain" },
+          { title: "Matelas in a shop", license: "Public domain" },
+        ]),
+        resolveHost: publicHost,
+        providers: ["commons"],
+        language: "fr",
+      },
+    );
+    expect(found.map((f) => f.term)).toEqual(["matelas"]);
+  });
+
+  it("in French, falls back to the thing, never to what qualifies it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(ws("Je restais pas loin de la baie Saint-François, à côté."), dir, {
+      fetchImpl: fakeFetch([{ title: "Saint-François statue", license: "Public domain" }]),
+      resolveHost: publicHost,
+      providers: ["commons"],
+      language: "fr",
+    });
+    expect(found).toEqual([]);
+  });
+
+  it("searches the subject by every name it has, the same picture only once", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const found = await illustrate(ws(Array.from({ length: 6 }, () => "Les bateaux.").join(" ")), dir, {
+      fetchImpl: fakeFetch([
+        { title: "Vessels in port", license: "Public domain" },
+        { title: "Ships at sea", license: "Public domain" },
+        { title: "Boats ashore", license: "Public domain" },
+      ]),
+      resolveHost: publicHost,
+      providers: ["commons"],
+      language: "fr",
+      translate: async (texts) => texts.map(() => ["vessels", "ships", "boats"]),
+    });
+    expect(found.map((f) => f.credit?.split('"')[1])).toEqual([
+      "Vessels in port",
+      "Ships at sea",
+      "Boats ashore",
+    ]);
+  });
+
+  it("asks NASA only when the edit is about space", async () => {
+    expect(aboutSpace(ws("The shuttle left, and the astronauts waved."))).toBe(true);
+    expect(aboutSpace(ws("Les bateaux ont un téléphone satellite, une place dans la cale."))).toBe(false);
+    const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
+    const calls: string[] = [];
+    await illustrate(ws("Les bateaux, les bateaux, encore les bateaux."), dir, {
+      fetchImpl: fakeFetch([], calls),
+      resolveHost: publicHost,
+      language: "fr",
+      env: {},
+    });
+    expect(calls.some((u) => /wikimedia/.test(u))).toBe(true);
+    expect(calls.some((u) => /nasa/.test(u))).toBe(false);
+  });
+
   it("refuses what is not a picture, and private addresses", async () => {
     const dir = await mkdtemp(join(tmpdir(), "ck-ill-"));
     const html = (async () =>
@@ -167,12 +284,29 @@ describe("keyword pictures", () => {
   });
 
   it("leaves out officials, buildings and dramas named after the thing", () => {
+    // A sailor's boats are not a regatta, nor a tour of Paris; a mattress is not its shop.
+    expect(relevance("Manning River Dragon Boat Regatta", "boat")).toBeLessThan(0);
+    expect(relevance("Tourist Boat in Sundarbans", "boat")).toBeLessThan(0);
+    expect(relevance("Mattress superstore", "mattress")).toBeLessThan(0);
     expect(relevance("Ambassador visits Boeing", "boeing", [], true)).toBeLessThan(0);
     expect(relevance("Vehicle Assembly Building at SpaceX", "vehicle", ["spacex"])).toBeLessThan(0);
     expect(relevance("Space Shuttle Challenger launch and breakup", "space shuttle")).toBeLessThan(0);
     // Behind something else.
     expect(relevance("Ares I-X and Space Shuttle Atlantis", "space shuttle")).toBeLessThan(0);
     expect(relevance("Space Shuttle Atlantis and Mir", "space shuttle")).toBeGreaterThan(0);
+    expect(relevance("Plan de la Baie Saint François", "baie saint-françois", [], true)).toBeLessThan(0);
+    expect(relevance("Naufrage du bateau", "bateau")).toBeLessThan(0);
+    expect(relevance("U S Disables 2 More Vessels Violating Blockade", "vessels")).toBeLessThan(0);
+    // The words of a name go together.
+    expect(
+      relevance(
+        "Saint-Malo (Tombe de François-René, vue d'ensemble de la baie)",
+        "baie saint-françois",
+        [],
+        true,
+      ),
+    ).toBeLessThan(0);
+    expect(relevance("La baie de Saint-François", "baie saint-françois", [], true)).toBeGreaterThan(0);
     // Unless that is what is said.
     expect(relevance("Old building in Paris", "building")).toBeGreaterThan(0);
   });

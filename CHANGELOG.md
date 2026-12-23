@@ -5,6 +5,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **French interviews** (first training on a French rush): joining words and verbs are no longer keywords (« Liban puis », « quitter avant »); keywords are translated to English on the machine (worker `translate`, opus-mt-fr-en, Apache-2.0, about 300 MB downloaded once) with their synonyms (« bateaux » → vessels, ships, boats) to search and check the pictures, the label staying as said; titles leave out relative clauses on their own (« qui était bien important »), times of day read as lengths (« à cinq heures ») and « twice » without what was done twice. When the edit names no one, its subject no longer needs a second word in the title of its picture.
+- **Cards and side titles sit where the speaker is not**: left, right, or full frame when the face is in the middle (they were always on the right).
+- Free libraries that answer « too many requests » are asked again after the pause they ask for (60 s at most); Wikimedia Commons is asked one request at a time, its footage read two files at a time, and « search is too busy » is no longer taken for « nothing found ». News channels (logo, captions, news of the day) no longer provide footage.
+- **Pictures, French and space**: NASA's library is asked only when the edit is about space (« bateaux » brought a cargo spacecraft); French plans, ceremonies and tragedies are left out like the English ones; no picture on a person (« mon père ») or a quality said in passing (« polyvalente »).
+- **Figures say what they count**: « 31 minutes » instead of « 31 »; a decade (« les années 70 ») and a figure taken back (« 700, 780 dollars ») get none; an amount of money may follow another figure closely, and weighs more in the choice of the cold open.
+- **Pictures kept out**: AI-made pictures, violence, press agencies, cartoons, shop fronts, and leisure for a trade (a regatta for a sailor's boats). Names stay whole (« baie Saint-François »).
+- **The subject of the edit gets more pictures** (up to 6, and a second clip), searched by every name it has; they fill the gaps where the speaker is on it, and are spaced by 8 s at least.
+- **The pictures of the previous run are used again** when the words and the settings are the same (`illustrations/found.json`; delete it to search anew).
+- **Privacy**: requests to the free libraries no longer carry the address of the repository, only a generic name (`video-editor/1.0`); `CUTKILLER_USER_AGENT` sets another one, with a contact if wanted.
+- **Backlit faces**: against a bright window, the skin is lifted to L* 36 (`color.backlitSkinLightness`) and the floor holds after the look, whose contrast used to darken it again.
+- Counters go beside the face in a wide frame, « 780 $ » in French; a quotation in a title is kept whole.
+- Titles may last 4.6 s in the `long` profile (slower speakers had none).
+- The interviewer's last question, left unfinished, is cut from the end; no title on half a clause or on a question.
 - **Animated titles** (graphic type `title`, profile `long`, `graphics.titles`): where no picture fits, a strong phrase of the speech is written in moving typography, each word on the frame it is said: a duration (« 8.5 years ago », the figure counts up over blocks), a date, a strong statement (« we're beyond excited »). In turn full frame, in place of the speaker, and beside them on a shaded half; the captions step aside. Phrases that say nothing are never used, even to fill a gap. English and French.
 - **Stronger opening**: an abandoned start is cut (« After all of this time, I mean, » → opens on « you've had this nine-year… wait »); « you know », « I mean » set off by commas are cut when there is a breath to cut in.
 - « STS 135 », « Apollo 11 »: an acronym and its number are one name, searched as such, and no longer get a counter.

@@ -111,6 +111,11 @@ export const StyleProfileSchema = z.object({
        * the skin type (backlit face) and is lifted, up to maxExposureEv.
        */
       minSkinLightness: z.number().min(0).max(100).default(25),
+      /**
+       * Floor for a face against the light (the picture behind is bright, the skin far under
+       * it): a window at the back fools the camera's meter, whatever the skin type.
+       */
+      backlitSkinLightness: z.number().min(0).max(100).default(36),
       /** A shot whose own skin is further than this (CIE ΔE76) from its source's is matched on its own. */
       shotMatchDeltaE: z.number().positive().default(4),
       /** QA: largest skin difference between a shot and the edit's reference, CIELAB lightness and chroma. */
@@ -137,6 +142,7 @@ export const StyleProfileSchema = z.object({
       maxBalance: 0.3,
       minCorrection: 0.04,
       minSkinLightness: 25,
+      backlitSkinLightness: 36,
       shotMatchDeltaE: 4,
       maxSkinDeltaL: 6,
       maxSkinDeltaAb: 6,

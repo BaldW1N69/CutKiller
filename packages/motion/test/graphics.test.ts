@@ -29,9 +29,24 @@ describe("spoken numbers", () => {
   it("reads « 10 pour cent » and « 3 millions de dollars »", () => {
     expect(spokenNumbers(words("10 POUR CENT"))[0]).toMatchObject({ value: 10, suffix: "%" });
     expect(spokenNumbers(words("3 MILLIONS DOLLARS"))[0]).toMatchObject({ value: 3e6, prefix: "$" });
+    // Shown with what is counted; a decade is no figure, a figure taken back neither.
+    expect(
+      spokenNumbers(words("Dans les années 70, les 31 minutes ont coûté 700, 780 quelques dollars.")).map(
+        (n) => [n.value, n.prefix, n.suffix],
+      ),
+    ).toEqual([
+      [31, "", " minutes"],
+      [780, "$", ""],
+    ]);
   });
 
   it("skips small bare numbers and years", () => {
+    // The sign goes where the language puts it.
+    const sum = words("ça coûtait 10$ la minute, 780 dollars");
+    expect(spokenNumbers(sum, sum, "fr").map((n) => [n.prefix, n.suffix])).toEqual([
+      ["", "\u00a0$"],
+      ["", "\u00a0$"],
+    ]);
     expect(spokenNumbers(words("I HAVE 2 KIDS SINCE 2019"))).toEqual([]);
     expect(spokenNumbers(words("IN 2019 WE MADE 40 VIDEOS")).map((n) => n.value)).toEqual([40]);
   });

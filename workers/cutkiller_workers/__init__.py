@@ -81,6 +81,12 @@ def _look(request: dict[str, Any]) -> Any:
     return look(request)
 
 
+def _translate(request: dict[str, Any]) -> Any:
+    from .translate import translate
+
+    return translate(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -91,4 +97,5 @@ TASKS: dict[str, Task] = {
     "subjects": _subjects,
     "activity": _activity,
     "look": _look,
+    "translate": _translate,
 }

@@ -13,7 +13,7 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tr } from "@cutkiller/core";
-import { fetchPublic, fetchTimed, type HostResolver } from "./net";
+import { fetchPublic, fetchTimed, type HostResolver, USER_AGENT } from "./net";
 
 const API = "https://api.openverse.org/v1/audio/";
 /** A music bed is a few MB; anything far larger is not one. */
@@ -110,7 +110,7 @@ export async function searchJamendo(
     order: "relevance",
   });
   const res = await fetchTimed(opts.fetchImpl ?? fetch, `https://api.jamendo.com/v3.0/tracks/?${params}`, {
-    headers: { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" },
+    headers: { "User-Agent": USER_AGENT },
   });
   if (!res.ok) throw new Error(`Jamendo: HTTP ${res.status}`);
   const body = (await res.json()) as { results?: JamendoTrack[] };
@@ -148,7 +148,7 @@ async function searchOpenverse(
     mature: "false",
   });
   const res = await fetchTimed(opts.fetchImpl ?? fetch, `${API}?${params}`, {
-    headers: { "User-Agent": "cutkiller (https://github.com/BaldW1N69/CutKiller)" },
+    headers: { "User-Agent": USER_AGENT },
   });
   if (!res.ok) throw new Error(tr(`Openverse: HTTP ${res.status}`, `Openverse : HTTP ${res.status}`));
   const body = (await res.json()) as { results?: OpenverseAudio[] };

@@ -13,6 +13,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
+import { type FreeSide, freeSideOf } from "./free-side";
 import { type Phrase, strongPhrases, titleLines } from "./phrases";
 import { oppositions, type SpokenWord } from "./versus";
 
@@ -51,6 +52,10 @@ const SUFFIX_UNITS: Record<string, string> = {
   MILES: " miles",
 };
 
+/** Said after a number, shown with it (« 31 minutes »): a bare « 31 » tells nothing. */
+const COUNTED =
+  /^(ANS?|ANNÉES?|MOIS|SEMAINES?|JOURS?|HEURES?|MINUTES?|SECONDES?|PERSONNES|FOIS|YEARS?|MONTHS?|WEEKS?|DAYS?|HOURS?|SECONDS?|PEOPLE|TIMES)$/;
+
 const clean = (w: string) =>
   w
     .toUpperCase()
@@ -79,6 +84,7 @@ export function parseAmount(text: string): { value: number; decimals: number } |
 export function spokenNumbers(
   words: readonly { text: string; fromFrame: number }[],
   said: readonly { text: string }[] = words,
+  language?: string,
 ): SpokenNumber[] {
   // A text all in capitals tells nothing about names.
   const cased = said.some((w) => /\p{Ll}/u.test(w.text));
@@ -110,6 +116,8 @@ export function spokenNumbers(
       decimals = 0;
       used++;
     }
+    // « 780 quelques dollars ».
+    if (next(used) === "QUELQUES") used++;
     const unit = next(used);
     if (PREFIX_UNITS[unit]) {
       prefix = PREFIX_UNITS[unit] as string;
@@ -122,8 +130,22 @@ export function spokenNumbers(
       used += 2;
     }
     const hasUnit = prefix !== "" || suffix !== "" || mult !== undefined || m[3] !== undefined;
-    const year = !hasUnit && Number.isInteger(value) && value >= 1900 && value <= 2100;
+    if (!hasUnit) {
+      // « les années 70 » is a time; « 700, 780 dollars »: the first figure is taken back.
+      const takenBack = /[,…]$/.test(words[i]?.text ?? "") && /^\d/.test(next(1));
+      if (/^ANNÉES?$/.test(clean(words[i - 1]?.text ?? "")) || takenBack) continue;
+      if (COUNTED.test(unit) && value >= 10) {
+        suffix = ` ${(words[i + used]?.text ?? "").replace(/[^\p{L}]/gu, "").toLowerCase()}`;
+        used++;
+      }
+    }
+    const year = !hasUnit && suffix === "" && Number.isInteger(value) && value >= 1900 && value <= 2100;
     if (year || (!hasUnit && (value < 10 || named(i))) || value > 1e12) continue;
+    // « 780 $ » in French, « $780 » in English.
+    if (prefix !== "" && language?.startsWith("fr")) {
+      suffix = `\u00a0${prefix}`;
+      prefix = "";
+    }
     out.push({
       value,
       decimals,
@@ -142,6 +164,8 @@ export function spokenNumbers(
 
 /** The counter starts a little before the word, so the number is climbing as it is said. */
 const LEAD_FRAMES = 3;
+/** Least time between a figure and an amount of money after it (s). */
+const MONEY_AFTER_S = 0.7;
 
 /**
  * Passe « graphics » : chaque nombre prononcé avec du poids (montant, pourcentage,
@@ -163,17 +187,29 @@ export const graphicsPass: Pass = {
     let lastEnd = Number.NEGATIVE_INFINITY;
     let n = 0;
     const said = spokenWords(words, ctx);
+    const freeSide = freeSideOf(edl, ctx.analysis.subjects);
+    // Beside the speaker in a wide frame, when a face was seen on one side: never on the hair.
+    const wide = edl.output.width > edl.output.height;
+    const seen = Object.values(ctx.analysis.subjects ?? {}).some((x) =>
+      x.samples.some((y) => y.faces.length),
+    );
+    const counterX = (from: number, to: number) => {
+      const side = wide && seen ? freeSide(from, to) : undefined;
+      return side === "left" ? 0.27 : side === "right" ? 0.73 : 0.5;
+    };
     if (g.numbers)
-      for (const num of spokenNumbers(words, said)) {
+      for (const num of spokenNumbers(words, said, dominantLanguage(ctx.analysis.transcripts))) {
         const from = Math.max(0, num.frame - LEAD_FRAMES);
         const to = Math.min(total, from + span);
-        if (from < lastEnd + spacing || to - from < Math.round(0.8 * fps)) continue;
+        // An amount of money is the point of the story: it may follow another figure closely.
+        const near = /[$€£]/.test(num.prefix + num.suffix) ? Math.round(MONEY_AFTER_S * fps) : spacing;
+        if (from < lastEnd + near || to - from < Math.round(0.8 * fps)) continue;
         graphics.push({
           id: `auto-counter-${String(++n).padStart(3, "0")}`,
           type: "counter",
           fromFrame: from,
           toFrame: to,
-          x: 0.5,
+          x: counterX(from, to),
           y: g.y,
           color: g.color,
           accent: g.accent,
@@ -190,7 +226,15 @@ export const graphicsPass: Pass = {
     const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
     graphics.push(...versus);
     const placed = g.images.enabled
-      ? placeImages(edl, words, graphics, ctx.illustrations ?? [], g, ctx.profile.montage.maxVisualGapS)
+      ? placeImages(
+          edl,
+          words,
+          graphics,
+          ctx.illustrations ?? [],
+          g,
+          ctx.profile.montage.maxVisualGapS,
+          freeSide,
+        )
       : { pictures: [], footage: [], sources: {} };
     graphics.push(...placed.pictures);
     const titles = g.titles.enabled
@@ -201,6 +245,7 @@ export const graphicsPass: Pass = {
           dominantLanguage(ctx.analysis.transcripts),
           g,
           ctx.profile.montage.maxVisualGapS,
+          freeSide,
         )
       : [];
     graphics.push(...titles);
@@ -277,6 +322,7 @@ export function placeTitles(
   language: string | undefined,
   g: StyleProfile["graphics"],
   maxGapS: number,
+  freeSide: FreeSide = () => "right",
 ): Graphic[] {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -387,7 +433,9 @@ export function placeTitles(
     .map((s, n): Graphic => {
       // Full frame and beside the speaker in turn; what counts up gets the frame.
       const full = s.over || s.phrase.kind === "quantity" || t.style === "full";
-      const side = wide && !full && (t.style === "side" || !lastSide);
+      const free =
+        wide && !full && (t.style === "side" || !lastSide) ? freeSide(s.fromFrame, s.toFrame) : undefined;
+      const side = free !== undefined;
       lastSide = side;
       return {
         id: `auto-title-${String(n + 1).padStart(3, "0")}`,
@@ -395,12 +443,12 @@ export function placeTitles(
         style: side ? "side" : "full",
         fromFrame: s.fromFrame,
         toFrame: s.toFrame,
-        x: side ? 0.76 : 0.5,
+        x: free === "left" ? 0.24 : side ? 0.76 : 0.5,
         y: side ? 0.45 : 0.5,
         color: g.color,
         accent: g.accent,
         sizeRel: g.sizeRel,
-        enter: n % 4 < 2 ? "right" : "left",
+        enter: free ?? (n % 4 < 2 ? "right" : "left"),
         lines: titleLines(s.phrase, language).map((l) => ({
           accent: l.accent,
           words: l.words.map((w) => ({
@@ -470,6 +518,12 @@ const bare = (t: string) =>
     .replace(/[^\p{L}\p{N}' -]+/gu, "")
     .trim();
 
+/** Least time between two pictures of the subject, when the speaker names it again (s). */
+const SAME_AGAIN_S = 8;
+/** The subject fills a gap where one of its words is said this close (s)… */
+const ABOUT_S = 3;
+/** …or anywhere, when the gap is this many times too long. */
+const LONG_GAPS = 3;
 /** A blocked picture may come this long after its word, no later. */
 const LATE_S = 1.2;
 /** The hook picture starts here… */
@@ -507,6 +561,7 @@ export function placeImages(
   illustrations: readonly Illustration[],
   g: StyleProfile["graphics"],
   maxGapS = Number.POSITIVE_INFINITY,
+  freeSide: FreeSide = () => "right",
 ): PlacedImages {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -530,14 +585,16 @@ export function placeImages(
       : Math.round(g.images.durationS * fps);
   const late = Math.round(LATE_S * fps);
   // A card never hides the face: in a vertical frame the face fills the upper half and the
-  // captions sit around 2/3, so the card goes under them; in a wide frame, to the right.
-  const cardSpot = edl.output.height > edl.output.width ? { x: 0.5, y: 0.85 } : { x: 0.76, y: 0.4 };
+  // captions sit around 2/3, so the card goes under them; in a wide frame, beside the
+  // speaker; a speaker in the middle leaves no room, and the picture takes the frame.
+  const vertical = edl.output.height > edl.output.width;
   interface Slot {
     pic: Illustration;
     fromFrame: number;
     toFrame: number;
     note: string;
   }
+  const subjectSaid = Math.max(0, ...illustrations.map((i) => i.topic ?? 0));
   const plan = (hook: Illustration | undefined): Slot[] => {
     const left = new Map([...byTerm].map(([k, v]) => [k, [...v]]));
     const slots: Slot[] = [];
@@ -556,11 +613,14 @@ export function placeImages(
       const toFrame = Math.min(total, from + spanOf(pic));
       slots.push({ pic, fromFrame: from, toFrame, note: `${pic.term}${why}` });
     };
-    /** What is left of the subject, the most talked about first; about `word` when given. */
+    /**
+     * What is left of the subject, the most talked about first; about `word` when given.
+     * Without a word, the subject alone: a side topic (a phone) would come from nowhere.
+     */
     const onTopic = (word?: string) =>
       [...left]
         .filter(([k]) => !word || k.split(" ").includes(word))
-        .flatMap(([, v]) => v.filter((p) => p.topic))
+        .flatMap(([, v]) => v.filter((p) => p.topic && (word || p.topic >= 0.75 * subjectSaid)))
         .sort((x, y) => (y.topic ?? 0) - (x.topic ?? 0))[0];
     if (hook) {
       const from = Math.round(HOOK_AT_S * fps);
@@ -574,6 +634,9 @@ export function placeImages(
       const pair = next ? left.get(`${one} ${mention(next.text)}`)?.[0] : undefined;
       const pic = pair ?? left.get(one)?.[0] ?? (one ? onTopic(one) : undefined);
       if (!pic) continue;
+      // Just shown: its next picture is worth more where nothing else comes.
+      const same = slots.findLast((s) => mention(s.pic.term) === mention(pic.term));
+      if (pic.topic && same && w.fromFrame - same.toFrame < SAME_AGAIN_S * fps) continue;
       const span = spanOf(pic);
       // On the word; if the previous picture is still too close, a little later, while the
       // sentence is still about it (at most LATE_S after the word ends), never skipped outright.
@@ -606,11 +669,22 @@ export function placeImages(
       const { from: a, to: b } = gap;
       const span = spanOf(pic);
       const middle = (a + b - span) / 2;
+      // Where the speaker is on the subject: a boat over a line about his father says nothing.
+      const about = new Set((pic.about ?? []).map((w) => mention(w)));
+      const related = words.filter((w) => about.has(mention(w.text))).map((w) => w.fromFrame);
+      const near = (frame: number) =>
+        related.some((r) => r >= frame - ABOUT_S * fps && r <= frame + span + ABOUT_S * fps);
+      const anywhere = about.size === 0 || b - a > LONG_GAPS * maxGap;
       const at = words
         .map((w, k) => ({ frame: w.fromFrame - 2, pause: w.fromFrame - (words[k - 1]?.toFrame ?? 0) }))
         .filter((w) => w.frame >= a + spacing / 3 && w.frame + span <= b - spacing / 3)
+        .map((w) => ({ ...w, near: near(w.frame) }))
+        .filter((w) => anywhere || w.near)
         // A pause of half a second is worth two seconds away from the middle.
-        .map((w) => ({ ...w, cost: Math.abs(w.frame - middle) - 4 * Math.min(w.pause, fps / 2) }))
+        .map((w) => ({
+          ...w,
+          cost: Math.abs(w.frame - middle) - 4 * Math.min(w.pause, fps / 2) - (w.near ? b - a : 0),
+        }))
         .sort((x, y) => x.cost - y.cost)[0];
       if (at) push(pic, at.frame, " (subject)");
       else skipped.add(a);
@@ -650,20 +724,30 @@ export function placeImages(
       continue;
     }
     const label = pic.label ?? (pic.term.includes(" ") ? pic.term : undefined);
-    const style: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const wanted: "full" | "card" = g.images.style === "mix" ? (lastFull ? "card" : "full") : g.images.style;
+    const free: ReturnType<FreeSide> =
+      wanted === "card" && !vertical ? freeSide(fromFrame, toFrame) : undefined;
+    const style: "full" | "card" = wanted === "card" && !vertical && !free ? "full" : wanted;
+    const spot =
+      style === "full"
+        ? { x: 0.5, y: 0.5 }
+        : vertical
+          ? { x: 0.5, y: 0.85 }
+          : { x: free === "left" ? 0.24 : 0.76, y: 0.4 };
     lastFull = style === "full";
     out.pictures.push({
       id: `auto-image-${String(out.pictures.length + 1).padStart(3, "0")}`,
       type: "image",
       fromFrame,
       toFrame,
-      ...(style === "card" ? cardSpot : { x: 0.5, y: 0.5 }),
+      ...spot,
       color: g.color,
       accent: g.accent,
       sizeRel: 0.08,
       src: pic.file,
       style,
-      enter: n % 2 === 0 ? "right" : "left",
+      // A card slides in from its own side, never across the face.
+      enter: free ?? (n % 2 === 0 ? "right" : "left"),
       ...(label ? { label: label.toUpperCase().slice(0, 40) } : {}),
       ...(pic.credit ? { credit: pic.credit.slice(0, 300) } : {}),
       why: { kind: "keyword-image", note },
