@@ -64,6 +64,9 @@ function sfxClip(
   };
 }
 
+/** Dialogue loudness the profiles' effect gains are written for. */
+const SFX_VOICE_LUFS = -20;
+
 interface SoundEvent {
   ref: string;
   frame: number;
@@ -119,6 +122,7 @@ export const audioPass: Pass = {
         targetLufs: a.integratedLufs,
         truePeakDbtp: a.renderTruePeakDbtp,
         musicBedLu: a.musicBedLu,
+        sfxVoiceLufs: SFX_VOICE_LUFS,
         voiceCompression: a.voiceCompression,
         voiceCleanup: a.voiceCleanup,
       },

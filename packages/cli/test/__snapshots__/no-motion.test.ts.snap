@@ -47,6 +47,7 @@ exports[`an edit without animations > cinematic: the same as before, with --no-m
    "targetLufs": -14,
    "truePeakDbtp": -1.5,
    "musicBedLu": -6,
+   "sfxVoiceLufs": -20,
    "voiceCompression": {
     "thresholdLu": 4,
     "ratio": 3,
@@ -1104,6 +1105,7 @@ exports[`an edit without animations > long without pictures: the same as before,
    "targetLufs": -14,
    "truePeakDbtp": -1.5,
    "musicBedLu": -7,
+   "sfxVoiceLufs": -20,
    "voiceCompression": {
     "thresholdLu": 4,
     "ratio": 3,
@@ -2426,6 +2428,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
    "targetLufs": -14,
    "truePeakDbtp": -1.5,
    "musicBedLu": -7,
+   "sfxVoiceLufs": -20,
    "voiceCompression": {
     "thresholdLu": 4,
     "ratio": 3,
@@ -3685,6 +3688,7 @@ exports[`an edit without animations > short without speech: the same as before, 
    "targetLufs": -14,
    "truePeakDbtp": -1.5,
    "musicBedLu": -5,
+   "sfxVoiceLufs": -20,
    "voiceCompression": {
     "thresholdLu": 4,
     "ratio": 3,
@@ -4120,6 +4124,7 @@ exports[`an edit without animations > short: the same as before, with --no-motio
    "targetLufs": -14,
    "truePeakDbtp": -1.5,
    "musicBedLu": -5,
+   "sfxVoiceLufs": -20,
    "voiceCompression": {
     "thresholdLu": 4,
     "ratio": 3,

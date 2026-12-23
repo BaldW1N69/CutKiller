@@ -259,6 +259,10 @@
             "musicBedLu": {
               "type": "number"
             },
+            "sfxVoiceLufs": {
+              "type": "number",
+              "maximum": 0
+            },
             "voiceCompression": {
               "type": "object",
               "properties": {

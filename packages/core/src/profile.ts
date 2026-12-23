@@ -576,6 +576,7 @@ export const StyleProfileSchema = z.object({
          */
         maxPerMin: z.number().positive().optional(),
         minSpacingS: z.number().nonnegative().default(3),
+        /** Level of every effect, for a dialogue at -20 LUFS (they follow the voice, louder or quieter). */
         gainDb: z.number().default(-10),
       })
       .default({ transitions: {}, sectionChange: [], minSpacingS: 3, gainDb: -10 }),

@@ -488,6 +488,11 @@ export const OutputSchema = z.object({
      */
     musicBedLu: z.number().optional(),
     /**
+     * Dialogue loudness (LUFS) the gains of the sound effects are written for: a voice
+     * recorded quieter or louder moves every effect with it. Unset: the gains only.
+     */
+    sfxVoiceLufs: z.number().max(0).optional(),
+    /**
      * Light compression of the dialogue before the mix, so that the final limiter
      * only catches stray peaks. `thresholdLu` is relative to the dialogue's own
      * integrated loudness (measured at render).

@@ -251,6 +251,8 @@ export interface AudioMixLog {
   musicLufs: number | null;
   /** Gain given to the music so that it sits `musicBedLu` under the voice. */
   musicGainDb: number;
+  /** Gain given to the effects so that they follow the loudness of the voice. */
+  sfxGainDb: number;
   ducks: number;
   sfx: number;
   /** Loudness before the final gain and limiter. */
@@ -376,6 +378,15 @@ export async function renderAudio(
     if (Number.isFinite(voiceLufs) && Number.isFinite(musicLufs))
       musicGainDb = voiceLufs + target.musicBedLu - musicLufs;
   }
+  // A quiet recording must not leave the effects louder than the voice.
+  const sfxGainDb =
+    sfx && target.sfxVoiceLufs !== undefined && Number.isFinite(voiceLufs)
+      ? Math.max(-15, Math.min(6, voiceLufs - target.sfxVoiceLufs))
+      : 0;
+  if (sfx && sfxGainDb !== 0) {
+    const g = dbToGain(sfxGainDb);
+    for (let i = 0; i < sfx.length; i++) sfx[i] = (sfx[i] as number) * g;
+  }
   const env = duckEnvelope(edl);
   const bed = dbToGain(musicGainDb);
   const n = total * 2;
@@ -437,6 +448,7 @@ export async function renderAudio(
     voiceLufs: finite(voiceLufs),
     musicLufs: finite(musicLufs),
     musicGainDb: Math.round(musicGainDb * 100) / 100,
+    sfxGainDb: Math.round(sfxGainDb * 100) / 100,
     ducks: edl.audio.reduce((s, t) => s + t.clips.reduce((c, k) => c + k.duck.length, 0), 0),
     sfx: edl.audio.reduce((s, t) => s + t.clips.filter((k) => k.asset).length, 0),
     preLufs: finite(before.integrated),
