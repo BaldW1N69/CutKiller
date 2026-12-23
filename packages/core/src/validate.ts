@@ -89,7 +89,8 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       checkId(clip.id, path);
       if (clip.out <= clip.in) err("clip.empty", tr("out must be > in", "out doit être > in"), path);
       else if (clipFrames(clip, fps) < 1) err("clip.empty", "clip plus court qu'une frame", path);
-      checkSourceRange(clip.source, clip.in, clip.out, path);
+      // A frozen clip reads the picture of its in point only.
+      checkSourceRange(clip.source, clip.in, clip.freeze ? clip.in + 1 / fps : clip.out, path);
       if (clip.box) {
         const { x, y, w, h } = clip.box;
         const rect = clipRect(edl, clip);
@@ -149,6 +150,8 @@ export function validateEdl(edl: Edl): Diagnostic[] {
   for (const span of mainAudioSpans(edl)) {
     const path = `video.0.${span.clip.id}`;
     if (span.endFrame <= span.startFrame) err("split.range", "J/L cut plus long que le clip", path);
+    // Nothing is heard of a silent source, and a held picture may outlast the sound of its file.
+    if (edl.sources[span.clip.source]?.hasAudio === false || span.clip.freeze) continue;
     checkSourceRange(span.clip.source, span.sourceIn, span.sourceOut, `${path}.audio`);
   }
 

@@ -1,0 +1,136 @@
+import { type Analysis, clipEnd, type Edl, type PassContext, parseEdl } from "@cutkiller/core";
+import { loadProfile, PresetRegistry } from "@cutkiller/style";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  buildMontage,
+  type CueSheet,
+  checkStoryboard,
+  planStoryboard,
+  SLIDE_FRAMES,
+  type Storyboard,
+  titleLines,
+} from "../src";
+import { options, plan, randomCases, sheetOf, shots } from "./helpers";
+
+let wide: Omit<PassContext, "analysis">;
+let tall: Omit<PassContext, "analysis">;
+beforeAll(async () => {
+  const presets = await PresetRegistry.load();
+  wide = { profile: await loadProfile("long"), presets, illustrations: [] };
+  tall = { profile: await loadProfile("short"), presets, illustrations: [] };
+});
+
+function build(board: Storyboard, sheet: CueSheet, analysis: Analysis, base = wide, keepSound = false) {
+  const song = { path: "song.mp3", durationS: 200, hasVideo: false, hasAudio: true };
+  const ctx = { ...base, analysis: { ...analysis, sources: { ...analysis.sources, song } } as Analysis };
+  const music = { source: "song", in: 10, out: 10 + (sheet.beats.at(-1) as number) / 30 };
+  const made = buildMontage({ board: { ...board, music }, sheet, ctx, edlDir: "/tmp", keepSound });
+  const parsed = parseEdl(made.edl);
+  return { ...made, errors: parsed.diagnostics.filter((d) => d.level === "error") };
+}
+const track = (edl: Edl, id: string) => edl.video.find((t) => t.id === id)?.clips ?? [];
+
+const SONG = sheetOf([
+  [8, "calm"],
+  [16, "medium", "up"],
+  [20, "strong"],
+]);
+
+describe("buildMontage", () => {
+  it("piste principale continue, cases sur leur temps, recouvrement qui finit sur le temps", () => {
+    const { moments, analysis } = shots(32);
+    const { board, sheet } = plan(options(SONG, moments));
+    const { edl, errors, diagnostics } = build(board, sheet, analysis);
+    expect(errors).toEqual([]);
+    expect(diagnostics).toEqual([]);
+    expect(edl.meta.kind).toBe("music-montage");
+    const main = track(edl, "main");
+    main.forEach((c, i) => {
+      expect(c.at).toBe(i === 0 ? 0 : clipEnd(main[i - 1] as typeof c, 30));
+    });
+    const mosaic = board.steps.find((s) => s.recipe === "mosaic");
+    mosaic?.shots.forEach((shot, i) => {
+      const cell = track(edl, `cell-${i + 1}`)[0];
+      expect(cell).toMatchObject({ source: shot.source, at: sheet.beats[mosaic.fromBeat + i] });
+      expect(cell?.box).toBeDefined();
+    });
+    // The shot that slides in goes on where it was: next picture of the same file.
+    const cover = track(edl, "cover")[0];
+    const landed = main.find((c) => c.at === clipEnd(cover as NonNullable<typeof cover>, 30));
+    expect(landed?.source).toBe(cover?.source);
+    expect(landed?.in).toBeCloseTo((cover?.in ?? 0) + SLIDE_FRAMES / 30);
+    expect(sheet.beats).toContain(landed?.at);
+  });
+
+  it("300 déroulés au hasard : chacun donne un montage valide, toutes ses coupes sur la grille", () => {
+    for (const [n, { sheet, moments, analysis, where, wide: across }] of randomCases(300).entries()) {
+      const made = planStoryboard(options(sheet, moments, { wide: across, variant: n, title: "A | B" }));
+      if (!made) continue;
+      const { edl, errors } = build(made.board, made.sheet, analysis, across ? wide : tall, n % 3 === 0);
+      expect(errors, where).toEqual([]);
+      const grid = new Set(
+        made.sheet.beats.flatMap((b, i) => [b, Math.round((b + (made.sheet.beats[i + 1] ?? b)) / 2)]),
+      );
+      const off = edl.video.flatMap((t) =>
+        t.clips.map((c) => (t.id === "cover" ? clipEnd(c, 30) : c.at)).filter((at) => !grid.has(at)),
+      );
+      expect(off, where).toEqual([]);
+    }
+  });
+
+  it("titre : dans la zone sûre, sur une ou deux lignes ; trop long : erreur ; absent : aucun texte", () => {
+    const { moments, analysis } = shots(32);
+    const { board, sheet } = plan(options(SONG, moments));
+    expect(build(board, sheet, analysis).edl.graphics).toEqual([]);
+    const titled = build({ ...board, title: "Lisbonne | juin 2026" }, sheet, analysis).edl.graphics[0];
+    expect(titled).toMatchObject({ type: "motion", fromFrame: 0, content: { model: "headline" } });
+    const long = build({ ...board, title: "x".repeat(41) }, sheet, analysis);
+    expect(long.diagnostics).toMatchObject([{ level: "error", code: "montage.title" }]);
+    expect(titleLines("a | b | c")).toBeUndefined();
+  });
+
+  it("gel : l'image tenue est la dernière du plan d'avant, à la même taille", () => {
+    const song = sheetOf([
+      [16, "calm"],
+      [16, "strong"],
+      [8, "medium"],
+    ]);
+    const { moments, analysis } = shots(32);
+    const { board, sheet } = plan(options(song, moments));
+    const { edl } = build(board, sheet, analysis);
+    const main = track(edl, "main");
+    const i = main.findIndex((c) => c.why?.kind === "montage-freeze");
+    const [before, held] = [main[i - 1], main[i]];
+    expect(held?.freeze).toBe(true);
+    expect(held?.source).toBe(before?.source);
+    expect(held?.in).toBeCloseTo((before?.out ?? 0) - 1 / 30, 2);
+    const size = (id?: string) => edl.keyframes.find((k) => k.target === `${id}.scale`)?.keys.at(-1)?.value;
+    expect(size(held?.id)).toBe(size(before?.id));
+  });
+
+  it("fin : fondu quand le morceau s'éteint, coupe nette sinon ; son des plans coupé sauf demande", () => {
+    const { moments, analysis } = shots(32);
+    for (const source of Object.values(analysis.sources)) source.hasAudio = true;
+    const fade = sheetOf([
+      [16, "strong"],
+      [16, "calm", "down"],
+    ]);
+    const soft = plan(options(fade, moments));
+    const faded = build(soft.board, soft.sheet, analysis).edl;
+    expect(faded.keyframes.some((k) => k.target.endsWith(".opacity"))).toBe(true);
+    const { board, sheet } = plan(options(SONG, moments));
+    const { edl } = build(board, sheet, analysis);
+    expect(edl.keyframes.some((k) => k.target.endsWith(".opacity"))).toBe(false);
+    expect(edl.sources.p0?.hasAudio).toBe(false);
+    const kept = build(board, sheet, analysis, wide, true).edl;
+    expect(kept.sources.p0?.hasAudio).toBe(true);
+    expect(track(kept, "main")[0]?.gainDb).toBe(-20);
+  });
+
+  it("deux fois la même demande : le même montage", () => {
+    const { moments, analysis } = shots(32);
+    const { board, sheet } = plan(options(SONG, moments));
+    expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
+    expect(build(board, sheet, analysis).edl).toEqual(build(board, sheet, analysis).edl);
+  });
+});

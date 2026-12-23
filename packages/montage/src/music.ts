@@ -52,7 +52,8 @@ export function excerpt(
     for (const turn of turns) {
       const place = (turn.at - start) / (out - start);
       if (place <= 0 || place >= 1) continue;
-      score += turn.drop && place >= 0.3 && place <= 0.75 ? 3 : 1;
+      // Before the middle rather than after: what the build-up promised needs room.
+      score += turn.drop && place >= 0.3 && place <= 0.75 ? (place <= 0.55 ? 3 : 2) : 1;
     }
     if (!best || score > best.score + 1e-6) best = { in: start, out, score };
   }

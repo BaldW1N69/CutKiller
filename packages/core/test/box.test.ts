@@ -42,6 +42,16 @@ describe("clipRect", () => {
 });
 
 describe("diagnostics of cells and frozen clips", () => {
+  it("a frozen clip needs the picture of its in point only", () => {
+    const beyond = (freeze: boolean) => {
+      const input = edlOf(1080, 1920, [clip({ in: 9.5, out: 14, freeze })]);
+      for (const source of Object.values(input.sources)) source.durationS = 10;
+      return parseEdl(input).diagnostics.filter((d) => d.code === "source.range").length;
+    };
+    expect(beyond(true)).toBe(0);
+    expect(beyond(false)).toBeGreaterThan(0);
+  });
+
   it("accepts a box, a freeze and the montage kind", () => {
     const input = edlOf(1080, 1920, [clip({ box: { x: 0, y: 0, w: 0.5, h: 1 }, freeze: true })]);
     expect(errors({ ...input, meta: { kind: "music-montage" } })).toEqual([]);

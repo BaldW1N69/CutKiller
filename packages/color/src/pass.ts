@@ -3,6 +3,7 @@ import {
   type Edl,
   EdlSchema,
   type Pass,
+  type PassContext,
   type Subjects,
   tr,
   type VideoClip,
@@ -51,6 +52,61 @@ function backlit(
   return against.length >= 3 && median(against) === 1;
 }
 
+/** Median luma of a shot this far from the edit's is brought half-way, within these stops. */
+const LEVEL = { share: 0.5, most: 0.6 };
+
+/**
+ * Shots cut on a song: other places, other people, other light. No skin to match: each file
+ * is brought half-way to the level of the edit, the same everywhere it shows (a shot that
+ * slides in, then lands, is on two tracks), then the look is laid over all.
+ */
+function levelled(
+  edl: Edl,
+  ctx: PassContext,
+  look: string | undefined,
+): { edl: Edl; diagnostics: Diagnostic[] } {
+  const clips = edl.video.flatMap((t) => t.clips);
+  const levels = new Map<string, number>();
+  for (const source of new Set(clips.map((c) => c.source))) {
+    const seen = (ctx.analysis.shots?.[source]?.samples ?? []).filter((s) =>
+      clips.some((c) => c.source === source && s.t >= c.in - 1e-6 && s.t <= c.out + 1e-6),
+    );
+    if (seen.length > 0) levels.set(source, srgbToLinear(Math.max(0.02, median(seen.map((s) => s.luma)))));
+  }
+  const reference = levels.size > 0 ? median([...levels.values()]) : 1;
+  const evOf = (source: string) => {
+    const ev = LEVEL.share * Math.log2(reference / (levels.get(source) ?? reference));
+    const kept = Math.max(-LEVEL.most, Math.min(LEVEL.most, ev));
+    return Math.abs(kept) < ctx.profile.color.minCorrection ? 0 : Math.round(kept * 1e3) / 1e3;
+  };
+  const video = edl.video.map((track) => ({
+    ...track,
+    clips: track.clips.map((clip) => ({
+      ...clip,
+      color: {
+        exposureEv: evOf(clip.source),
+        balance: [1, 1, 1],
+        ...(look ? { look } : {}),
+        why: { kind: "level-match" },
+      },
+    })),
+  }));
+  const matched = [...levels.keys()].filter((s) => evOf(s) !== 0).length;
+  return {
+    edl: EdlSchema.parse({ ...edl, video }),
+    diagnostics: [
+      {
+        level: "info",
+        code: "color.summary",
+        message: tr(
+          `${matched} file(s) brought closer to the level of the edit, look ${look ?? "none"}`,
+          `${matched} fichier(s) rapproché(s) du niveau du montage, look ${look ?? "aucun"}`,
+        ),
+      },
+    ],
+  };
+}
+
 /**
  * Passe « color » : l'exposition et la balance des blancs de chaque source (caméra,
  * prise) sont ramenées sur la teinte de peau de référence du montage (médiane
@@ -67,6 +123,8 @@ export const colorPass: Pass = {
     if (!cfg.enabled) return { edl, diagnostics };
     const preset = ctx.presets?.resolve(cfg.look);
     const look = preset ? `${preset.name}@${preset.version}` : undefined;
+
+    if (edl.meta.kind === "music-montage") return levelled(edl, ctx, look);
 
     // Skin tone per source (one camera, one take): every shot of a source gets the
     // same correction, so jump cuts within a take never flicker. Measured over the
