@@ -166,7 +166,11 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 >   DM Serif Display. Licences lues à la source : six sont sous OFL, copiables dans le dépôt ; **Satoshi et Clash Display non** (licence ITF 2.0 du
 >   2026-08-17 : ni dépôt public, ni police proposée au choix dans un outil) ; seule voie : une police que l'utilisateur installe lui-même.
 > - Bruitages : « pas 50 à la seconde », pas répétitifs, s'inspirer de ses vidéos. Mesure (Short Hurley, 42 s) : 12 à 15 bruitages, soit 17 à 21 par
->   minute, tirés de 8 sons synthétisés. S'il faut une grande bibliothèque, la lui demander.
+>   minute, tirés de 8 sons synthétisés. Banque reçue le 2026-12-23 (voir plus bas).
+> - **Ses réponses (2026-12-23)** : paire A par défaut (titres Instrument Serif, sous-titres Geist) ; une paire par vidéo, **choisie selon le ton**,
+>   qu'il peut imposer ; bruitages aux **moments forts seulement** (5 ou 6 pour 40 s) ; sons libres **et** les siens ; lui faire écouter avant d'adopter.
+> - Sa banque : 4 archives (« Ultimate », « Random », « My favorite », voix d'anime ; 1 607 fichiers), sans licence, avec des sons Epidemic Sound,
+>   Zapsplat et Mixkit, des extraits d'anime et des chansons. **Jamais dans le dépôt** ; lues dans la session cloud, à garder sur son PC.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
