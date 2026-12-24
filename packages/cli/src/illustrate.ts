@@ -61,6 +61,8 @@ export interface IllustrateOptions {
   videoS?: number;
   /** The edit is wider than tall. */
   wide?: boolean;
+  /** Width / height of the edit. */
+  aspect?: number;
   videoProviders?: readonly FootageProvider[];
 }
 

@@ -206,7 +206,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; pas choisissable par Claude dans `place_motion` ; environ 2 images/s pendant une scène.
 > Vus en route : liseré noir de 6 px en haut du rush Hurley, visible au rendu.
 > **« Trier les illustrations » (2026-12-24)** : FAIT. Chaque image est comparée à la phrase où le mot est dit ; un nom d'un seul mot (Boeing, Tesla, Apple) est jugé sur
-> la phrase **sans le nom** ; seuils réglés sur 215 images triées à l'œil. Une image fausse vaut moins que l'orateur : mieux vaut rien. Reste : un métier dont l'extrait
+> la phrase **sans le nom** ; seuils réglés sur 215 images triées à l'œil. Une image fausse vaut moins que l'orateur : mieux vaut rien. En vertical, chaque vidéo est cadrée sur son sujet (5 cadrages jugés). Reste : un métier dont l'extrait
 > ne dit pas le domaine (« pilote » de bateau montré en avion) ; un nom dont la phrase ne dit rien n'a pas d'image.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
 > « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et

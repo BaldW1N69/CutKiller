@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import {
   aiMade,
   appeal,
+  bestFraming,
   changeTimes,
   findFootage,
+  framings,
   margin,
   searchNasaVideos,
   shotAround,
@@ -16,6 +18,29 @@ import {
 } from "../src/footage";
 
 const look = (matches: number[], other: number, bars = false) => ({ matches, other, otherLabel: "x", bars });
+
+describe("footage framed on the thing", () => {
+  it("looks across a clip wider than the edit, never past its edges", () => {
+    expect(framings(16 / 9, 9 / 16)).toEqual([0.5, 0.329, 0.671, 0.158, 0.842]);
+    expect(framings(16 / 9, 16 / 9)).toEqual([]);
+    expect(framings(9 / 16, 9 / 16)).toEqual([]);
+  });
+
+  it("goes to the thing, stays in the middle when it is as good, and gives up when it is cut off", () => {
+    const [capsule, flag] = [look([0.32], 0.2), look([0.2], 0.27)];
+    // A capsule at the left of a hangar: the middle shows a flag.
+    expect(
+      bestFraming([
+        [flag, flag],
+        [capsule, flag],
+        [flag, flag],
+        [capsule, capsule],
+      ]),
+    ).toBe(3);
+    expect(bestFraming([[capsule], [look([0.33], 0.2)]])).toBe(0);
+    expect(bestFraming([[flag], [flag]])).toBeUndefined();
+  });
+});
 
 describe("footage of what is said", () => {
   it("shows the thing: more than anything else, and more still with the context alone", () => {

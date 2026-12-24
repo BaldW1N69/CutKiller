@@ -58,7 +58,16 @@ export interface Illustration {
   /** Words the edit keeps coming back to: near one of them, the picture belongs. */
   about?: string[];
   /** `file` is footage: the window to show, full frame, in place of the speaker. */
-  video?: { in: number; out: number; durationS: number; width: number; height: number; fps?: number };
+  video?: {
+    in: number;
+    out: number;
+    durationS: number;
+    width: number;
+    height: number;
+    fps?: number;
+    /** Where the thing is across the picture (0–1), when the frame is narrower than the clip. */
+    focus?: number;
+  };
 }
 
 export interface PassContext {

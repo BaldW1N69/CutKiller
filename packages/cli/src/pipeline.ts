@@ -367,6 +367,7 @@ async function keywordPictures(
     videos: g.images.videos ? Math.ceil(max / 2) : 0,
     videoS: g.images.videoS,
     wide: profile.format.width > profile.format.height,
+    aspect: profile.format.width / profile.format.height,
     ...(language ? { language } : {}),
   });
   timing("illustrations", t0);
@@ -387,7 +388,7 @@ export const pictureKey = (spoken: readonly { text: string }[], settings: unknow
     .update(
       JSON.stringify([
         // Raised when pictures are chosen otherwise: those of an earlier run are searched anew.
-        2,
+        3,
         spoken.map((w) => w.text),
         settings,
         ["PEXELS_API_KEY", "PIXABAY_API_KEY"].map((k) => Boolean(process.env[k])),

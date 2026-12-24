@@ -963,7 +963,7 @@ export function placeImages(
     if (pic.video) {
       lastFull = true;
       const id = `footage-${String(out.footage.length + 1).padStart(3, "0")}`;
-      const { in: start, durationS, width, height, fps: rate } = pic.video;
+      const { in: start, durationS, width, height, fps: rate, focus } = pic.video;
       out.sources[id] = {
         path: pic.file,
         durationS,
@@ -979,6 +979,8 @@ export function placeImages(
         in: start,
         out: Math.round((start + (toFrame - fromFrame) / fps) * 1e6) / 1e6,
         at: fromFrame,
+        // Framed on the thing, which is not in the middle of the clip.
+        ...(focus !== undefined && { reframe: { axis: "x", keys: [{ frame: fromFrame, value: focus }] } }),
         why: { kind: "broll", note },
       });
       continue;

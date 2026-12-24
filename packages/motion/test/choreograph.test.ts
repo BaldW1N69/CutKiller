@@ -632,6 +632,22 @@ describe("again", () => {
       }
   });
 
+  it("footage is framed on the thing it shows", () => {
+    const video = { in: 0, out: 4, durationS: 9, width: 1920, height: 1080 };
+    const said = [["La navette est prête et la navette décolle.", 6]] as const;
+    const framed = (focus?: number) => {
+      const illustrations = [
+        { term: "navette", file: "n.mp4", topic: 2, video: { ...video, ...(focus && { focus }) } },
+      ];
+      const { edl } = run(set({ profile: "short", said, seconds: 14, face: CENTRE, ctx: { illustrations } }));
+      expect(validateEdl(edl).filter((d) => d.level === "error")).toEqual([]);
+      return edl.video.find((t) => t.id === "footage")?.clips[0];
+    };
+    const clip = framed(0.158);
+    expect(clip?.reframe?.keys.map((k) => [k.frame, k.value])).toEqual([[clip?.at, 0.158]]);
+    expect(framed()?.reframe).toBeUndefined();
+  });
+
   it("the rules stop when `auto` is off, not what is asked for", () => {
     const s = set({ profile: "cinematic", said: [[LIST, 1]], seconds: 12, face: "none" });
     expect(run(s).edl.graphics).toEqual([]);

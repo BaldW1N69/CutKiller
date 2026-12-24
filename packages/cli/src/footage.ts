@@ -85,6 +85,8 @@ export interface FootageOptions {
   videoProviders?: readonly FootageProvider[];
   /** The edit is wider than tall: a clip filmed upright would lose two thirds of its picture. */
   wide?: boolean;
+  /** Width / height of the edit: a wider clip is framed on the thing, not on its middle. */
+  aspect?: number;
   /** Longest window kept, in seconds. */
   seconds?: number;
 }
@@ -316,6 +318,29 @@ export async function standsStill(path: string, part: { in: number; out: number 
   return stderr.includes("freeze_start");
 }
 
+/** Where a narrower frame may look across a wider clip: the middle first, then the sides. */
+export function framings(clip: number, frame: number): number[] {
+  const half = frame / clip / 2;
+  if (half > 0.45) return [];
+  return [0.5, 0.25, 0.75, 0, 1].map((p) => Math.round((half + p * (1 - 2 * half)) * 1000) / 1000);
+}
+
+/** The middle is left only for a framing that shows the thing clearly better. */
+const OFF_CENTRE = 0.05;
+/**
+ * The framing whose every frame shows the thing, the best first; undefined when none does:
+ * the thing is in the clip, but would not be on the screen. `looks`: per framing, per frame.
+ */
+export function bestFraming(looks: readonly (readonly (Look | null)[])[]): number | undefined {
+  const scores = looks.map((l, k) =>
+    l.length > 0 && l.every(shows)
+      ? l.reduce((sum, x) => sum + appeal(x), 0) / l.length - (k === 0 ? 0 : OFF_CENTRE)
+      : -Infinity,
+  );
+  const top = Math.max(...scores);
+  return Number.isFinite(top) ? scores.indexOf(top) : undefined;
+}
+
 export async function findFootage(
   query: string,
   terms: readonly string[],
@@ -434,6 +459,31 @@ export async function findFootage(
           ),
         );
         if (!(await look(checks, terms)).every(shows)) continue;
+        const aspect = opts.aspect ?? probe.width / probe.height;
+        const views = framings(probe.width / probe.height, aspect);
+        let focus: number | undefined;
+        if (views.length > 0) {
+          const files = await pool(
+            views.flatMap((v, i) =>
+              checks.map((from, k) => ({ v, from, to: join(dir, `view-${i}-${k}.jpg`) })),
+            ),
+            4,
+            async ({ v, from, to }) => {
+              const crop = `crop=ih*${aspect}:ih:iw*${v}-ow/2:0`;
+              await ffmpeg(["-v", "error", "-i", from, "-vf", crop, "-y", to]);
+              return to;
+            },
+          );
+          const seen = await look(
+            files.filter((f) => f !== undefined),
+            terms,
+          );
+          if (seen.length < files.length) continue;
+          const n = checks.length;
+          const best = bestFraming(views.map((_, i) => seen.slice(i * n, (i + 1) * n)));
+          if (best === undefined) continue;
+          focus = views[best];
+        }
         return {
           clip: m.clip,
           video: {
@@ -442,6 +492,7 @@ export async function findFootage(
             width: probe.width,
             height: probe.height,
             ...(probe.fps ? { fps: probe.fps } : {}),
+            ...(focus !== undefined && focus !== 0.5 ? { focus } : {}),
           },
         };
       } catch (e) {
