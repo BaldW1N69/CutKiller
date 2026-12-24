@@ -19,7 +19,7 @@ describe("looks: one pair of fonts per video", () => {
       return [name, t.display.family, t.display.weight, font.family, t.marker, t.pace, t.tracking < -0.03];
     });
     expect(summary).toEqual([
-      ["editorial", "Instrument Serif", 400, "Geist", true, "lively", false],
+      ["editorial", "Instrument Serif", 400, "Instrument Sans", true, "lively", false],
       ["modern", "Bricolage Grotesque", 800, "Manrope", true, "lively", false],
       ["classic", "DM Serif Display", 400, "IBM Plex Sans", false, "calm", false],
       ["clean", "Geist", 800, "Geist", false, "lively", true],

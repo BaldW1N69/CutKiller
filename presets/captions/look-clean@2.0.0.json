@@ -5,11 +5,11 @@
   "description": "Look « clean » à deux voix : 1 à 3 mots Geist blancs, chacun à son tour, le mot fort de la phrase en Geist jaune ; ombre douce, plus dense sur fond clair.",
   "params": {
     "font": {
-      "file": "assets/fonts/geist/Geist-Bold.ttf",
+      "file": "assets/fonts/geist/Geist-Medium.ttf",
       "family": "Geist",
-      "weight": "700"
+      "weight": "500"
     },
-    "sizeRel": 0.04,
+    "sizeRel": 0.041,
     "lineHeight": 1.15,
     "uppercase": false,
     "stripPunctuation": true,

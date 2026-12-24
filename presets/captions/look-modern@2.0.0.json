@@ -5,11 +5,11 @@
   "description": "Look « modern » à deux voix : 1 à 3 mots Manrope blancs, chacun à son tour, le mot fort de la phrase en Bricolage Grotesque jaune ; ombre douce, plus dense sur fond clair.",
   "params": {
     "font": {
-      "file": "assets/fonts/manrope/Manrope-ExtraBold.ttf",
+      "file": "assets/fonts/manrope/Manrope-SemiBold.ttf",
       "family": "Manrope",
-      "weight": "800"
+      "weight": "600"
     },
-    "sizeRel": 0.04,
+    "sizeRel": 0.041,
     "lineHeight": 1.15,
     "uppercase": false,
     "stripPunctuation": true,

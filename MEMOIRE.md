@@ -169,7 +169,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 >   2026-08-17 : ni dépôt public, ni police proposée au choix dans un outil) ; seule voie : une police que l'utilisateur installe lui-même.
 > - Bruitages : « pas 50 à la seconde », pas répétitifs, s'inspirer de ses vidéos. Mesure (Short Hurley, 42 s) : 12 à 15 bruitages, soit 17 à 21 par
 >   minute, tirés de 8 sons synthétisés. Banque reçue le 2026-12-23 (voir plus bas).
-> - **Ses réponses (2026-12-23)** : paire A par défaut (titres Instrument Serif, sous-titres Geist) ; une paire par vidéo, **choisie selon le ton**,
+> - **Ses réponses (2026-12-23)** : paire A par défaut (titres Instrument Serif, sous-titres Geist, remplacé le 24/12 par Instrument Sans) ; une paire par vidéo, **choisie selon le ton**,
 >   qu'il peut imposer ; bruitages aux **moments forts seulement** (5 ou 6 pour 40 s) ; sons libres **et** les siens ; lui faire écouter avant d'adopter.
 > - Sa banque : 4 archives (« Ultimate », « Random », « My favorite », voix d'anime ; 1 607 fichiers), sans licence, avec des sons Epidemic Sound,
 >   Zapsplat et Mixkit, des extraits d'anime et des chansons. **Jamais dans le dépôt** ; lues dans la session cloud, à garder sur son PC.
@@ -186,8 +186,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > `docs/superpowers/plans/2026-12-23-motion-design-pro.md`. MODNet (Apache-2.0, 25 Mo) essayé : 0,53 s par image, sans carte graphique.
 > **« Lancer le motion design » (2026-12-24)** : tâches 1 à 4 FAITES : détourage (MODNet), titre en profondeur, sous-titres à deux voix, listes et mots
 > posés dans le plan au lieu d'une diapositive. Avant/après envoyés ; **attendre son avis avant les tâches 5 à 8**. Refus connu : contre-jour très serré.
-> **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux hors motion design car c'est **crispant** » (Geist gras) : planche
-> envoyée (A Instrument Sans, conseillée ; B Instrument Serif partout ; C Newsreader ; D Figtree ; E Geist fin), il choisit ; (b) « un module pour le choix
+> **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
+> « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. Reste à trancher avec lui : très
+> gros plan (visage ≥ 65 % de la hauteur, rush français), le sous-titre tombe sur la bouche, aucune place dans la zone sûre ; (b) « un module pour le choix
 > des **couleurs** […] pour le thème de ton edit » ; (c) « un module pour des **animations 3D** » : lui poser d'abord des questions groupées avec exemples.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
