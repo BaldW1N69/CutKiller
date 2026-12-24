@@ -1,4 +1,15 @@
-export { choreograph, modelOf, readingS, withoutChoices } from "./choreograph";
+export { choreograph, modelOf, readingS, repeated, withoutChoices } from "./choreograph";
+export {
+  type DepthGraphic,
+  type DepthLine,
+  type DepthSpan,
+  type DepthWord,
+  depthLines,
+  depthSpans,
+  isDepthGraphic,
+  matteName,
+  writtenBy,
+} from "./depth";
 export { emphasisScores } from "./emphasis";
 export { type FreeSide, freeSideOf } from "./free-side";
 export { applyGlitch, rng } from "./glitch";
@@ -30,4 +41,4 @@ export { busySpans, repeats } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
-export { captionZone, faceBoxes, freeBox } from "./zone";
+export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeOf } from "./zone";

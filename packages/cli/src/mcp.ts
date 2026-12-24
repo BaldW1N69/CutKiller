@@ -42,11 +42,11 @@ import {
 import { fetchMusic } from "./music";
 import {
   analysisPath,
-  applyMotion,
   check,
   doRender,
   exportTimeline,
   motionBrief,
+  placeMotion,
   plan,
   readEdl,
 } from "./pipeline";
@@ -502,7 +502,7 @@ export function createServer(): McpServer {
       const result =
         choices.length > 0 && valid.length === 0
           ? undefined
-          : await applyMotion(
+          : await placeMotion(
               edlPath,
               profile ? await profileOf(profile) : undefined,
               valid.map((v) => v.choice),

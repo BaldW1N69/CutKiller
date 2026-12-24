@@ -9,18 +9,18 @@ import {
   type Analysis,
   type Box,
   type ChoiceContent,
+  type Depth,
   dominantLanguage,
   type Edl,
   firstDrawn,
   type Graphic,
-  motionText,
   type PassContext,
   profileSafeArea,
   type StyleProfile,
   titleOverBox,
   tr,
 } from "@cutkiller/core";
-import { captionZone, faceBoxes, modelOf, readingS, repeats, unspoken } from "@cutkiller/motion";
+import { captionZone, faceBoxes, modelOf, readingS, repeats, unspoken, writtenBy } from "@cutkiller/motion";
 import type { PresetRegistry } from "@cutkiller/style";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 import { spokenSentences } from "./editorial";
@@ -62,7 +62,7 @@ const wordsIn = (texts: readonly string[]) =>
  */
 function visibleCaptions(edl: Edl, g: Placed): Edl["captions"] {
   if (g.type !== "motion") return edl.captions;
-  const shown = new Set(g.zone === "full" ? wordsIn(motionText(g.content)) : []);
+  const shown = new Set(g.zone === "full" ? wordsIn(writtenBy(g)) : []);
   return edl.captions.filter((c) => {
     if (g.hides.includes(c.id)) return false;
     const words = wordsIn(c.words.map((w) => w.text));
@@ -141,6 +141,33 @@ export function checkMotionTruth(edl: Edl, _profile: StyleProfile, analysis?: An
 const meets = (a: Box, b: Box) =>
   a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
 
+/** A title behind the person: nothing in front of their face, nor under a caption; undefined without the faces. */
+function depthProblems(
+  edl: Edl,
+  ctx: PassContext,
+  g: Drawn,
+  { lead, tail, scale, shift }: Depth,
+  analysis?: Analysis,
+): string[] | undefined {
+  const problems: string[] = [];
+  const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
+  if (!faces) return undefined;
+  // Where the person is once they have stepped back.
+  const moved = faces.map((f) => ({
+    x: 0.5 + (f.x - 0.5) * scale,
+    y: 1 + (f.y - 1) * scale + shift,
+    w: f.w * scale,
+    h: f.h * scale,
+  }));
+  if (tail && moved.some((f) => meets(tail, f))) problems.push(tr("on a face", "sur un visage"));
+  if (g.type === "motion") {
+    const zone = captionZone({ ...edl, captions: visibleCaptions(edl, g) }, ctx, g.fromFrame, g.toFrame);
+    if (zone && [lead, tail].some((b) => b && meets(b, zone)))
+      problems.push(tr("on a caption", "sur un sous-titre"));
+  }
+  return problems;
+}
+
 /**
  * The box of each graphic stays in the frame and out of the platform's interface; over the
  * shot, it also leaves the faces free. No caption still on screen runs into it. `registry`
@@ -160,6 +187,12 @@ export function checkMotionPlacement(
   const violations: Violation[] = [];
   let unchecked = 0;
   for (const g of items) {
+    if (g.type !== "lottie" && g.depth) {
+      const problems = depthProblems(edl, ctx, g, g.depth, analysis);
+      if (!problems) unchecked++;
+      else if (problems.length > 0) violations.push(violation(g, problems));
+      continue;
+    }
     const box = g.type === "title" ? titleOverBox(g, edl.output.captions.safeArea) : g.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     const problems: string[] = [];
@@ -202,7 +235,7 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
   if (items.length === 0) return none(id);
   const fps = edl.output.fps;
   const violations = items.flatMap((g) => {
-    const need = readingS(g.type === "motion" ? motionText(g.content) : [titleText(g)]);
+    const need = readingS(g.type === "motion" ? writtenBy(g) : [titleText(g)]);
     const problems: string[] = [];
     if (g.toFrame - g.fromFrame < Math.ceil(need * fps)) {
       const on = ((g.toFrame - g.fromFrame) / fps).toFixed(1);
@@ -223,7 +256,7 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
       );
     // Its own picture behind it, if it has one, is there from the start.
     const empty =
-      g.type === "motion" && g.zone === "full" && !g.background
+      g.type === "motion" && g.zone === "full" && !g.background && !g.depth
         ? (firstDrawn(g.content, g.fromFrame, g.cues) - g.fromFrame) / fps
         : 0;
     if (empty > EMPTY_S)

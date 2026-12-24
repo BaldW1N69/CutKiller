@@ -17,12 +17,14 @@ import {
   tr,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
+import { isDepthGraphic } from "@cutkiller/motion";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
+import { type Behind, behindOf, type Decode, DepthFilms, drawDepth } from "./motion/depth";
 import {
   BlockCache,
   blockAt,
@@ -148,7 +150,10 @@ export class GraphicsPainter {
   private readonly language: string | undefined;
   /** Whether things spring and breathe: always in the plain style, only « lively » in a theme. */
   private readonly springy: boolean;
-  private warn: (m: string, type: "image" | "lottie") => void = () => {};
+  private warn: (m: string, type: "image" | "lottie" | "depth") => void = () => {};
+  /** The people cut out of the shots titles stand behind of, and what these are drawn with. */
+  private films: DepthFilms | undefined;
+  private behind: Behind | undefined;
   /** The graphic being drawn, which what is kept in the cache belongs to. */
   private current: object = {};
 
@@ -157,7 +162,7 @@ export class GraphicsPainter {
    * `theme` is that of `edl.output.theme`, resolved; without it, the plain style.
    */
   constructor(
-    edl: Edl,
+    private readonly edl: Edl,
     private readonly W: number,
     private readonly H: number,
     private readonly theme?: ThemeParams,
@@ -188,8 +193,15 @@ export class GraphicsPainter {
    * to the EDL, confined to the workspace). A file that cannot be read is skipped with a
    * warning: the edit renders without it rather than failing.
    */
-  async load(baseDir: string, warn = this.warn): Promise<void> {
+  async load(
+    baseDir: string,
+    warn = this.warn,
+    /** Reads the shots people are cut out of: without it, no title stands behind them. */
+    pictures?: Decode,
+  ): Promise<void> {
     this.warn = warn;
+    if (this.theme && pictures)
+      this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
     for (const src of new Set(this.graphics.flatMap(sourcesOf))) {
       try {
         this.images.set(src, await loadImage(confinePath(resolve(baseDir, src))));
@@ -229,8 +241,23 @@ export class GraphicsPainter {
     );
   }
 
+  /** Reads what the titles in depth of frame `f` need. Frames come in order. */
+  async prepare(f: number): Promise<void> {
+    await this.films?.prepare(f);
+  }
+
+  /** A title behind the person, when its matte can be read; false when it is to be drawn otherwise. */
+  private depth(ctx: CanvasRenderingContext2D, g: Graphic, t: number): boolean {
+    const person = this.films?.of(g);
+    if (!person || !isDepthGraphic(g)) return false;
+    this.behind ??= behindOf(this.W, this.H);
+    drawDepth(ctx, g, t, this.stage, person, this.behind, this.films?.cut(g) ?? false);
+    return true;
+  }
+
   /** Frees the animations: nothing is drawn after that. */
   close(): void {
+    this.films?.close();
     for (const layer of this.lotties.values()) layer.destroy();
     this.lotties.clear();
   }
@@ -272,6 +299,7 @@ export class GraphicsPainter {
       ctx.save();
       // Restored even when a drawing throws: its transform and alpha are not those of the next one.
       try {
+        if (this.depth(ctx, g, t)) continue;
         switch (g.type) {
           case "counter":
             this.counter(ctx, g, ph);

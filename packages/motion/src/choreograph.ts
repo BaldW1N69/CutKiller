@@ -307,7 +307,7 @@ function untrue(
  * (half their words at most) when the animation outlasts them: the same words twice, in two
  * sizes, is the first thing one sees.
  */
-function repeated(edl: Edl, at: Span, texts: readonly string[]): string[] {
+export function repeated(edl: Edl, at: Span, texts: readonly string[]): string[] {
   const words = (t: string) =>
     t
       .toLowerCase()

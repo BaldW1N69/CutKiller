@@ -42,7 +42,9 @@ function projection(
   timeline: MotionTimeline,
   clip: VideoClip,
   seen: { width: number; height: number },
+  /** The layers are those of this frame, placed as they are at `t`. */
   f: number,
+  t = f,
 ): (x: number, y: number) => [number, number] {
   const { width: W, height: H } = edl.output;
   const rect = clipRect(edl, clip);
@@ -69,12 +71,22 @@ function projection(
   const state = timeline
     .layersAt(f)
     .find((l) => l.clip.id === clip.id)
-    ?.state(f) ?? { x: 0, y: 0, scale: 1 };
+    ?.state(t) ?? { x: 0, y: 0, scale: 1 };
   return (x, y) => [
     (rect.x + rect.w / 2) / W + state.x + (state.scale * drawn[0] * ((x * iw - kept.x) / kept.w - 0.5)) / W,
     (rect.y + rect.h / 2) / H + state.y + (state.scale * drawn[1] * ((y * ih - kept.y) / kept.h - 0.5)) / H,
   ];
 }
+
+/** Position on the frame of a point of a shot's source, at time `t` of frame `f` (see `projection`). */
+export const placeOf = (edl: Edl, clip: VideoClip, f: number, t = f) =>
+  projection(edl, timelineOf(edl), clip, { width: edl.output.width, height: edl.output.height }, f, t);
+
+/** Whether a clip is alone on screen at frame `f`: no other picture over it, no transition. */
+export const aloneAt = (edl: Edl, clip: VideoClip, f: number): boolean => {
+  const layers = timelineOf(edl).layersAt(f);
+  return layers.length === 1 && layers[0]?.clip.id === clip.id;
+};
 
 /**
  * The faces of the shots on screen from frame `from` to `to` (excluded), where they are on

@@ -323,7 +323,17 @@ export async function renderVideo(
 
   // Before any canvas: it registers the graphics fonts.
   const graphics = new GraphicsPainter(edl, W, H, theme, captions, "shot");
-  await graphics.load(baseDir, (m, type) => console.error(`⚠ [graphics.${type}] ${m}`));
+  await graphics.load(
+    baseDir,
+    (m, type) => console.error(`⚠ [graphics.${type}] ${m}`),
+    (span, { w, h }) => {
+      // The whole picture of the shot, graded: as if it were an edit of its size.
+      const { box: _, reframe: __, ...clip } = span.clip;
+      const length = { at: 0, in: span.start, out: span.start + span.frames / fps };
+      const whole = { ...edl, output: { ...edl.output, width: w, height: h } };
+      return decoderArgs(whole, { ...clip, ...length, fit: "contain" }, baseDir, 1, looks);
+    },
+  );
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
@@ -519,6 +529,8 @@ export async function renderVideo(
       // Clips no longer on screen and past their end will not come back.
       for (const d of [...decoders.values()])
         if (f >= clipEnd(d.clip, fps) && !layers.some((l) => l.clip.id === d.clip.id)) await close(d);
+
+      await graphics.prepare(f);
 
       const v = Math.max(timeline.velocityAt(f), captions.velocityAt(f));
       const glitch = timeline.glitchAt(f);

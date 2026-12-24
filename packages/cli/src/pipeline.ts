@@ -55,6 +55,7 @@ import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render, renderGraphicLayers } from "@cutkiller/render";
 import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkiller/style";
+import { setInDepth } from "./depth";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
 import { userSounds, withUserSounds } from "./sounds";
@@ -189,17 +190,36 @@ export async function plan(
   const illustrations = await keywordPictures(analysis, profile, edlDir, selection, spoken);
   const tPlan = performance.now();
   const assembled = selection && selection.length > 0 ? applySelection(full, selection) : full;
-  const { edl, diagnostics } = runPasses(assembled, PASSES, {
+  const ctx: PassContext = {
     analysis,
     profile: withUserSounds(profile, await userSounds(), basename(edlPath)),
     presets: await PresetRegistry.load(),
     illustrations,
     noMotion,
-  });
+  };
+  const { edl, diagnostics } = runPasses(assembled, PASSES, ctx);
   printDiagnostics(diagnostics);
   timing("planning", tPlan);
   await writeEdl(edlPath, edl);
-  return ai ? directMotion(edlPath, profile, edl) : edl;
+  // Claude may change the titles: they are set in depth once it has.
+  return inDepth(ai ? await directMotion(edlPath, profile, edl) : edl, ctx, edlPath);
+}
+
+/** The edit with its strongest titles behind the person, written when that changes it. */
+async function inDepth(edl: Edl, ctx: PassContext, edlPath: string): Promise<Edl> {
+  const t0 = performance.now();
+  const set = await setInDepth(edl, ctx, edlPath);
+  if (set === edl) return edl;
+  await writeEdl(edlPath, set);
+  timing("depth", t0);
+  return set;
+}
+
+/** `applyMotion`, then the titles that can be behind the person. */
+export async function placeMotion(...asked: Parameters<typeof applyMotion>): ReturnType<typeof applyMotion> {
+  const [edlPath, profile] = asked;
+  const result = await applyMotion(...asked);
+  return { ...result, edl: await inDepth(result.edl, (await forMotion(edlPath, profile)).ctx, edlPath) };
 }
 
 export async function writeEdl(edlPath: string, edl: Edl): Promise<void> {

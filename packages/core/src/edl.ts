@@ -22,6 +22,24 @@ export const SourceSchema = z.object({
   role: z.enum(["broll"]).optional(),
 });
 
+/**
+ * A title set in the depth of the shot: the person steps back and comes down to make room, the strong
+ * words stand behind them, the others in front or above. Boxes hold the ink of each line, in
+ * fractions of the frame. The person comes from `matte`, a grey film of the same pictures.
+ */
+export const DepthSchema = z.object({
+  /** Film of the person (white) over these frames: path relative to the EDL. Its name says of which pictures. */
+  matte: z.string().min(1).max(1024),
+  /** How far the person comes down, as a fraction of the frame's height. */
+  shift: z.number().min(0).max(0.5),
+  /** Size of the person, from the bottom of the frame: less than 1, they step back. */
+  scale: z.number().min(0.5).max(1.2),
+  hero: BoxSchema,
+  lead: BoxSchema.optional(),
+  tail: BoxSchema.optional(),
+});
+export type Depth = z.infer<typeof DepthSchema>;
+
 /** Why a clip exists: kept so a human can audit and override automatic decisions. */
 export const ReasonSchema = z.object({
   kind: z.string(),
@@ -319,6 +337,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     box: BoxSchema.optional(),
     /** How the accent is drawn on an "over" title (default `TITLE_MARK`). */
     mark: TitleMarkSchema.optional(),
+    /** Set behind the person rather than as `style` says, which stays what is drawn without its matte. */
+    depth: DepthSchema.optional(),
     /** Edge the panel comes in from (it leaves by the opposite one). */
     enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
     lines: z
@@ -361,6 +381,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     origin: z.enum(["rules", "claude", "manual"]),
     /** Ids of the captions not shown while it says the same words. */
     hides: z.array(Id),
+    /** A headline set behind the person rather than as `zone` says, which stays what is drawn without its matte. */
+    depth: DepthSchema.optional(),
   }),
   /** A ready-made Lottie animation over the shot, on a transparent background. */
   z.object({

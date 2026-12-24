@@ -5,11 +5,10 @@ import {
   easeProgress,
   framesToSeconds,
   type MotionGraphic,
-  motionText,
   type PresetResolver,
   secondsToFrames,
 } from "@cutkiller/core";
-import { type MotionParams, MotionParamsSchema } from "@cutkiller/motion";
+import { type MotionParams, MotionParamsSchema, writtenBy } from "@cutkiller/motion";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { type CaptionLayout, layoutCaption } from "./layout";
 import { type CaptionStyle, captionStyle, fontCss } from "./style";
@@ -65,7 +64,7 @@ const wordsIn = (texts: readonly string[]) =>
 /** The captions an animation writes itself: those it names, and in place of the shot those whose every word it shows. */
 function replacedBy(g: MotionGraphic, captions: readonly Caption[]): Caption[] {
   const named = new Set(g.hides);
-  const shown = new Set(g.zone === "full" ? wordsIn(motionText(g.content)) : []);
+  const shown = new Set(g.zone === "full" ? wordsIn(writtenBy(g)) : []);
   return captions.filter((c) => {
     if (named.has(c.id)) return true;
     const words = wordsIn(c.words.map((w) => w.text));
