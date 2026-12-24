@@ -29,10 +29,12 @@ def device() -> str:
 def from_disk(load: Callable[..., Any]) -> Any:
     """Loads a pinned Hugging Face model without asking anything of the network when it is here.
 
-    Asked all the same, a busy server (HTTP 429) made every run wait 30 to 60 s."""
+    Asked all the same, a busy server (HTTP 429) made every run wait 30 to 60 s. A model that
+    is not here, or half here, fails in as many ways as there are models (a TypeError for the
+    translator): any failure is followed by a download."""
     try:
         return load(local_files_only=True)
-    except (OSError, ValueError):
+    except Exception:  # noqa: BLE001 - what is really wrong comes back from the second load
         return load()
 
 
