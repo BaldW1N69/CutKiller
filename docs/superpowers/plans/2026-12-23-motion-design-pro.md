@@ -40,7 +40,7 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
   suite devant, sous les lèvres. Refuse si moins de 75 % du mot reste visible. **Vidéo envoyée, avant/après sur 3 rushs.**
 - [x] **3. Sous-titres à deux voix** : apparition mot à mot ; le mot fort de la phrase (accentuation déjà mesurée) dans la police du titre ; ombre douce au
   lieu du contour épais, contour gardé si le contraste mesuré ne suffit pas.
-- [ ] **4. Fin de la diapositive** : `swap`, `checklist`, `quote`, `number`, `chart` posés dans le plan (personne décalée et cadre élargi, ou bande basse) ;
+- [x] **4. Fin de la diapositive** : `swap`, `checklist`, `quote`, `number`, `chart` posés dans le plan (personne décalée et cadre élargi, ou bande basse) ;
   trois entrées au choix, sortie qui part dans le sens de la coupe suivante. **Vidéo envoyée.**
 - [ ] **5. Mouvement** : flou de vitesse sur lettres et cadre, dérive lente pendant la tenue, courbes communes au texte et à la caméra.
 - [ ] **6. Révélations** : mot rempli par une autre image, trait dessiné à la main qui devient le titre, titre qui tient par-dessus plusieurs plans.
@@ -50,6 +50,7 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
 ### Ajoutés par l'utilisateur le 2026-12-24, après la tâche 4
 Ses mots : « un module pour des animations 3D et un module pour le choix des couleurs que tu utilises pour le thème de ton edit ».
 Questions groupées, avec exemples à regarder, **avant** de coder.
+- [ ] **0 bis. Police des sous-titres** (le 24/12 : « c'est crispant » sur le Geist gras) : planche de 5 polices envoyée, il choisit.
 - [ ] **9. Couleurs de l'edit** : une palette par vidéo, tirée des images (couleurs dominantes, peau exclue) et du ton, au lieu du jaune unique d'aujourd'hui ;
   imposable par lui, comme les polices ; textes toujours lisibles (4,5:1). Proposition à lui montrer : trois palettes sur le même Short.
 - [ ] **10. Animations 3D** : à cadrer (titres en volume, objets, mouvements de caméra). Moteur open source sans carte graphique à comparer, sous licence libre.

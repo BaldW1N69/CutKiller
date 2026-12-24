@@ -27,6 +27,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
+| Titres et animations dans le plan (EDL 1.7) | auto dès qu'il y a un look : `depth` (mot fort derrière la personne, 1 sur 3) et `aside` (contenu au-dessus de la tête, ou à côté en large). `packages/cli/src/depth.ts` (placement), `packages/render/src/motion/depth.ts` (dessin), worker `matte`, cache `mattes/` |
 | Motion design (EDL 1.6) | auto (`short`, `long`) ; `--no-motion` pour s'en passer ; `--ai` ou MCP `motion_brief` → `place_motion` : Claude choisit. 8 modèles `motion` (`swap, annotate, chart, ring, checklist, quote, lower-third, headline`) + phrase et nombre, fichiers `lottie`, thèmes `presets/theme/` (`magazine, minimal, cinema, cinema-bold`), transition `flash-invert`. Moments : `packages/motion/src/moments.ts` ; placement : `choreograph.ts` ; dessins : `packages/render/src/motion/`. **Un faux graphique est pire que rien** : rien qui ne soit dit |
 | Animations dans DaVinci / Premiere | `export` écrit chaque graphisme en clip transparent (ProRes 4444) dans `<sortie>-calques/`, pistes « Motion » ; `--no-layers` pour s'en passer |
 | Images et vidéos des mots-clés | auto (profils short/long) : mots-clés concrets → **vidéo libre plein cadre à la place de l'orateur** (NASA, Commons ; Pexels/Pixabay si clé ; piste `footage`), sinon image (plein cadre ou carte) ; **chaque image est regardée par CLIP** (tâche worker `look`, ~600 Mo au 1er usage, recherche ≈ 2 min) ; le sujet du montage revient dans les trous ; 3 sons d'entrée qui alternent ; `--no-images` pour couper |
@@ -183,6 +184,11 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **« Est-ce qu'on est au niveau pro ou des noobs ? » (2026-12-23)** : jugé sur planches, exécution propre mais mise en scène débutante (le plan caché
 > par un fond flou, comme une diapositive ; aucune profondeur). Plan en 8 tâches, maquette envoyée ; il a choisi « **Musique d'abord** », ce plan vient donc après :
 > `docs/superpowers/plans/2026-12-23-motion-design-pro.md`. MODNet (Apache-2.0, 25 Mo) essayé : 0,53 s par image, sans carte graphique.
+> **« Lancer le motion design » (2026-12-24)** : tâches 1 à 4 FAITES : détourage (MODNet), titre en profondeur, sous-titres à deux voix, listes et mots
+> posés dans le plan au lieu d'une diapositive. Avant/après envoyés ; **attendre son avis avant les tâches 5 à 8**. Refus connu : contre-jour très serré.
+> **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux hors motion design car c'est **crispant** » (Geist gras) : planche
+> envoyée (A Instrument Sans, conseillée ; B Instrument Serif partout ; C Newsreader ; D Figtree ; E Geist fin), il choisit ; (b) « un module pour le choix
+> des **couleurs** […] pour le thème de ton edit » ; (c) « un module pour des **animations 3D** » : lui poser d'abord des questions groupées avec exemples.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
@@ -228,6 +234,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 4) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix. | PR #20 |
 | 2026-12-23 | **Montage en musique livré** : commande `montage`, MCP `plan_montage`/`edit_montage`, 4 contrôles, export des cases, et rythme choisi selon la musique (« adapte-toi au type de musique ») : cordes 9 changements de plan (dont 3 fondus), guitare folk 20, batterie 40, sur les mêmes 19 plans NASA. QA 98,5 à 100. | PR #20 |
 | 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |
 | 2026-12-23 | Sous-titres des Shorts descendus sous la bouche (0,66 → 0,715), réglage choisi sur 10 images des Shorts n°11. | PR #24 |

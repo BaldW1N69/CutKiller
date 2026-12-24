@@ -174,6 +174,14 @@ Autres champs de l'EDL 1.6, tous facultatifs :
 - `counter.label` (40) ;
 - `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
 
+### Dans la profondeur du plan (EDL 1.7)
+
+Posés par `plan` quand le montage a un look de polices et que la personne se détoure bien ; tous facultatifs. Un détourage illisible au rendu donne la mise en page ordinaire.
+
+- `title.depth` : le titre passe derrière la personne. `aside` (sur `title` et `motion`) : le contenu d'un graphisme plein cadre est posé dans le plan, au-dessus de la tête ou à côté, au lieu de le remplacer.
+- Champs communs : `matte` (détourage, chemin relatif à l'EDL, dans `mattes/`), `shift` (la personne descend, -0,2 à 0,5 de la hauteur), `scale` (elle recule, 0,4 à 1,2), `leave?` (sortie dans le sens de la transition qui suit).
+- `aside` : `x` (elle se décale, -0,4 à 0,4 de la largeur), `box` (cadre du contenu), `enter` : `rise` (de derrière elle), `side` (par le côté) ou `depth` (de loin).
+
 ### Animations Lottie
 
 Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (coche, flèche, icône, logo) par-dessus l'image, sur fond transparent. Aucune règle n'en pose : seulement Claude (choix `{ model: "lottie", src }`) ou toi.
