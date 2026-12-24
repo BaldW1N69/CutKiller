@@ -505,6 +505,8 @@ const without = (edl: Edl, id: string): Edl => ({
 
 /** One title in 3D for this many seconds of a short, and of a longer video past its first minute. */
 const SPACE_S = { short: 25, long: 60 };
+/** Longest strong line whose letters are large enough to be thick. */
+const THICK_LETTERS = 9;
 /** How many of its strong moments an edit shows in 3D: one or two in a short. */
 export function spaceBudget(seconds: number): number {
   const minute = Math.max(1, Math.round(Math.min(60, seconds) / SPACE_S.short));
@@ -591,12 +593,18 @@ export async function setInDepth(
   const inSpace =
     ctx.profile.graphics.motion.space !== false && theme.pace !== "still" ? spaceBudget(seconds) : 0;
   let solid = 0;
-  /** What the next title in depth is in 3D, the strongest first: thick letters, then the view that moves. */
+  let last: Depth["space"];
+  /**
+   * What the next title in depth is in 3D, the strongest first: a short word in thick letters, large
+   * enough for their sides to show, a longer one in a view that moves; never the same twice in a row.
+   */
   const spaceOf = (g: DepthGraphic): Depth["space"] => {
     if (solid >= inSpace) return undefined;
     // A figure counts up: its letters are not the same all along.
-    if (depthLines(g, fps)?.hero.words.some((w) => w.count !== undefined)) return undefined;
-    return solid % 2 === 0 ? "volume" : "camera";
+    const words = depthLines(g, fps)?.hero.words ?? [];
+    if (words.some((w) => w.count !== undefined)) return undefined;
+    if (last) return last === "volume" ? "camera" : "volume";
+    return words.map((w) => w.text).join(" ").length <= THICK_LETTERS ? "volume" : "camera";
   };
 
   for (const g of candidates(edl)) {
@@ -613,7 +621,10 @@ export async function setInDepth(
       if (typeof at === "string") return at;
       const placed = at;
       return (film) => {
-        if (space) solid++;
+        if (space) {
+          solid++;
+          last = space;
+        }
         const enter = space ? { space } : strokes(g) ? { enter: "stroke" as const } : {};
         const depth: Depth = { ...film, ...placed, ...enter };
         return ending.type === "motion"

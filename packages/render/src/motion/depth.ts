@@ -997,9 +997,11 @@ export function drawDepth(
   } else if (solid && depth.space) {
     ctx.save();
     ctx.translate(behind.aside, behind.away);
+    // Flat, it would not follow a word seen from the side.
+    const shade = bright || depth.space === "camera" ? 0 : 0.4;
     const landed = clamp01((s - Math.max(...solid.letters.map((l) => l.at)) - 0.35) / 0.35);
     ctx.save();
-    drawShadow(ctx, text.hero, theme.tracking, behind.alpha * landed * (bright ? 0 : 0.6));
+    drawShadow(ctx, text.hero, theme.tracking, behind.alpha * landed * shade);
     ctx.restore();
     stage.space?.drawWord(ctx, solid, depth.space, s, smooth(drift), behind);
     ctx.restore();

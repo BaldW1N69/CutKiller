@@ -60,7 +60,7 @@ interface Outlines {
 }
 
 /** Letters this thick, of their size: solid ones, and those the view moves around. */
-const THICK = { volume: 0.22, camera: 0.035 };
+const THICK = { volume: 0.17, camera: 0.035 };
 /** A thick letter turns into place over this long (s). */
 export const TURN_S = 0.75;
 const RISE_S = 0.6;
