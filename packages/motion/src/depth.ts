@@ -90,6 +90,29 @@ export interface DepthSpan {
 }
 
 /** The shots of the main track from one frame to another; undefined when they do not fill it. */
+type TitleLine = Extract<Graphic, { type: "title" }>["lines"][number];
+/** A small line holds this many letters before the next one starts. */
+const SMALL_LINE = 26;
+
+/**
+ * The lines of a title set beside a person: one strong line, the last of those that matter, the
+ * others small around it, together when they are short.
+ */
+export function asideLines(lines: readonly TitleLine[]): TitleLine[] {
+  const strong = lines.findLastIndex((l) => l.accent);
+  if (strong < 0) return [...lines];
+  const small = (some: readonly TitleLine[]) =>
+    some.reduce<TitleLine[]>((rows, l) => {
+      const last = rows.at(-1);
+      const words = [...(last?.words ?? []), ...l.words];
+      if (last && words.map((w) => w.text).join(" ").length <= SMALL_LINE)
+        rows[rows.length - 1] = { accent: false, words };
+      else rows.push({ accent: false, words: l.words });
+      return rows;
+    }, []);
+  return [...small(lines.slice(0, strong)), lines[strong] as TitleLine, ...small(lines.slice(strong + 1))];
+}
+
 export function depthSpans(edl: Edl, from: number, to: number): DepthSpan[] | undefined {
   const { fps } = edl.output;
   const spans: DepthSpan[] = [];

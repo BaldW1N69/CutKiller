@@ -42,9 +42,9 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
   lieu du contour épais, contour gardé si le contraste mesuré ne suffit pas.
 - [x] **4. Fin de la diapositive** : `swap`, `checklist`, `quote`, `number`, `chart` posés dans le plan (personne décalée et cadre élargi, ou bande basse) ;
   trois entrées au choix, sortie qui part dans le sens de la coupe suivante. **Vidéo envoyée.**
-- [ ] **5. Mouvement** : flou de vitesse sur lettres et cadre, dérive lente pendant la tenue, courbes communes au texte et à la caméra.
-- [ ] **6. Révélations** : mot rempli par une autre image, trait dessiné à la main qui devient le titre, titre qui tient par-dessus plusieurs plans.
-- [ ] **7. Garde-fous** : contrôle qualité qui refuse visage couvert, mot illisible, trois polices, entrée répétée, animation figée plus de 1,5 s.
+- [x] **5. Mouvement** : flou de vitesse sur lettres et cadre, dérive lente pendant la tenue, courbes communes au texte et à la caméra.
+- [x] **6. Révélations** : trait dessiné à la main d'où sort le titre, titre qui tient par-dessus plusieurs plans. **Mot rempli par une image : écarté** après essai avec les vraies illustrations (lettres trop fines : l'image brute camoufle le mot, éclaircie elle ne donne que du gris) ; à reprendre avec une police épaisse.
+- [x] **7. Garde-fous** : contrôle qualité qui refuse visage couvert, mot illisible, trois polices, entrée répétée, animation figée plus de 1,5 s (rendu impossible par la dérive lente, vérifié par un test du rendu plutôt que par la note).
 - [ ] **8. Verdict** : trois Shorts (un anglais, deux français), planche côte à côte avec les modèles, note par critère du tableau. L'utilisateur juge.
 
 ### Ajoutés par l'utilisateur le 2026-12-24, après la tâche 4

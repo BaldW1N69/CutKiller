@@ -2,6 +2,7 @@ import { type Analysis, type Edl, parseEdl, profileSafeArea } from "@cutkiller/c
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkIllustrations, checkVisualRhythm, visualEvents } from "../src/checks/editorial";
+import { checkPresets } from "../src/checks/motion";
 import {
   checkMotionPlacement,
   checkMotionReading,
@@ -312,6 +313,56 @@ describe("contrôle des animations", () => {
     const r = run(checkMotionRhythm, [motion({ toFrame: 60, cues: [30] }), manual]);
     expect(r).toMatchObject({ status: "pass", score: 1, measured: { graphics: 1 } });
     expect(run(checkMotionRhythm, [manual]).status).toBe("not-evaluated");
+  });
+
+  /** A headline set in the shot with its person. */
+  const inShot = (k: number, from: number, set: object) =>
+    motion({
+      ...{ id: `auto-motion-00${k}`, fromFrame: from, toFrame: from + 60, cues: [from + 10] },
+      ...{ zone: "full", box: { x: 0.1, y: 0.2, w: 0.7, h: 0.4 } },
+      content: { model: "headline", lines: [{ text: "sales grew", voice: "accent" }], align: "center" },
+      ...set,
+    });
+  const deep = (o: object = {}) => ({
+    depth: {
+      ...{ matte: "mattes/x.mkv", shift: 0.1, scale: 0.9 },
+      hero: { x: 0.05, y: 0.15, w: 0.9, h: 0.14 },
+      ...o,
+    },
+  });
+
+  it("rythme : deux animations de suite n'entrent pas de la même façon", () => {
+    const aside = (enter: string) => ({
+      aside: {
+        matte: "mattes/y.mkv",
+        shift: 0.1,
+        scale: 0.9,
+        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.2 },
+        enter,
+      },
+    });
+    const two = (a: object, b: object) => said(run(checkMotionRhythm, [inShot(1, 0, a), inShot(2, 200, b)]));
+    expect(two(deep({ enter: "stroke" }), aside("stroke"))).toMatch(/même entrée/);
+    expect(two(deep(), deep())).toMatch(/même entrée/);
+    expect(two(deep({ enter: "stroke" }), aside("rise"))).not.toMatch(/même entrée/);
+  });
+
+  it("lecture : une ligne minuscule posée dans le plan échoue", () => {
+    const tail = (h: number) => inShot(1, 0, deep({ tail: { x: 0.3, y: 0.6, w: 0.4, h } }));
+    expect(run(checkMotionReading, [tail(0.05)]).status).toBe("pass");
+    expect(said(run(checkMotionReading, [tail(0.008)]))).toMatch(/trop petite/);
+  });
+
+  it("polices : deux familles au plus par vidéo, sous-titres compris", () => {
+    const fonts = (theme: string, style: string) => {
+      const { edl } = edlOf([motion()]);
+      edl.output.theme = theme;
+      edl.captions = [{ id: "k", style, fromFrame: 0, toFrame: 20, words: [] }];
+      return said(checkPresets(edl, registry, profile));
+    };
+    expect(fonts("editorial@1", "look-editorial@2")).not.toMatch(/polices/);
+    expect(fonts("editorial@1", "karaoke-pop@1")).not.toMatch(/polices/);
+    expect(fonts("magazine@1", "karaoke-pop@1")).toMatch(/3 polices/);
   });
 
   it("lecture : le dernier élément reste au moins 0,4 s", () => {

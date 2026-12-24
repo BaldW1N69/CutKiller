@@ -11,6 +11,22 @@ import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 export const ease = (name: NamedEase, p: number) => easeProgress(name, clamp01(p), 0.35);
 
+/** A person and the drawing they make room for move as one: the same curve, over the same time (s). */
+export const GLIDE_S = 0.7;
+export const glide = (elapsedS: number, lengthS = GLIDE_S) =>
+  easeProgress({ cubicBezier: [0.2, 0.7, 0.1, 1] }, clamp01(elapsedS / lengthS), lengthS);
+
+/** What a drawing gains on its way through the screen: it ends at its size, never past its box. */
+const HOLD = 0.045;
+/** Brings what is drawn next slowly nearer: `p` of its time on screen is past. */
+export function hold(ctx: CanvasRenderingContext2D, area: Box, p: number): void {
+  const k = 1 - HOLD * (1 - clamp01(p));
+  const [cx, cy] = [area.x + area.w / 2, area.y + area.h / 2];
+  ctx.translate(cx, cy);
+  ctx.scale(k, k);
+  ctx.translate(-cx, -cy);
+}
+
 // ---------------------------------------------------------------- fonts
 
 /** Smallest size (px) a text is set at: too small to read, but still a size. */

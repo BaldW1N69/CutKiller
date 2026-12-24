@@ -14,17 +14,26 @@ import {
   type Graphic,
   type ThemeParams,
   ThemeParamsSchema,
+  titleOverBox,
   tr,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
-import { isDepthGraphic } from "@cutkiller/motion";
+import { asideLines, isDepthGraphic } from "@cutkiller/motion";
 import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
-import { type Behind, behindOf, type Decode, DepthFilms, drawAside, drawDepth } from "./motion/depth";
+import {
+  type Behind,
+  behindOf,
+  type Decode,
+  DepthFilms,
+  drawAside,
+  drawDepth,
+  setSpeed,
+} from "./motion/depth";
 import {
   BlockCache,
   blockAt,
@@ -38,6 +47,7 @@ import {
   extents,
   fontCss,
   formatNumber,
+  hold,
   inkOn,
   registerFonts,
   roundRect,
@@ -265,11 +275,23 @@ export class GraphicsPainter {
     return true;
   }
 
+  /**
+   * How fast the quickest drawing set in the shot goes at frame `f` (px a frame), the person who
+   * makes room for it included: they are blurred like anything a camera sees move.
+   */
+  speedAt(f: number): number {
+    if (!this.films) return 0;
+    const speeds = this.at(f).map((g) =>
+      this.films?.of(g) ? setSpeed(g, f, this.stage, this.films.cut(g)) : 0,
+    );
+    return Math.max(0, ...speeds);
+  }
+
   /** A title in the box it has beside its person, the same object at each frame: what is made for it is kept. */
   private beside(g: TitleGraphic): TitleGraphic {
     let set = this.asides.get(g);
     if (!set) {
-      set = { ...g, style: "over", ...(g.aside && { box: g.aside.box }) };
+      set = { ...g, style: "over", lines: asideLines(g.lines), ...(g.aside && { box: g.aside.box }) };
       this.asides.set(g, set);
     }
     return set;
@@ -348,9 +370,13 @@ export class GraphicsPainter {
             this.versus(ctx, g, ph);
             break;
           case "title":
-            if (g.style === "over")
+            if (g.style === "over") {
+              if (this.theme && this.theme.pace !== "still") {
+                const { x, y, w, h } = titleOverBox(g, this.hidden);
+                hold(ctx, { x: x * this.W, y: y * this.H, w: w * this.W, h: h * this.H }, ph.s / ph.d);
+              }
               drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
-            else this.title(ctx, g, ph);
+            } else this.title(ctx, g, ph);
             break;
           case "motion": {
             const image = g.background ? this.images.get(g.background) : undefined;
@@ -360,7 +386,17 @@ export class GraphicsPainter {
                 : undefined;
             const theme = this.theme ?? MAGAZINE;
             const { under } = this;
-            drawMotion({ ...this.stage, ctx, g, t, theme, keepOff, under, ...(image && { image }) });
+            drawMotion({
+              ...this.stage,
+              ctx,
+              g,
+              t,
+              theme,
+              keepOff,
+              under,
+              drift: true,
+              ...(image && { image }),
+            });
             break;
           }
           case "lottie":

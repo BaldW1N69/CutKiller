@@ -2159,6 +2159,10 @@
                       "down"
                     ]
                   },
+                  "enter": {
+                    "type": "string",
+                    "const": "stroke"
+                  },
                   "hero": {
                     "type": "object",
                     "properties": {
@@ -2330,7 +2334,8 @@
                     "enum": [
                       "rise",
                       "side",
-                      "depth"
+                      "depth",
+                      "stroke"
                     ]
                   }
                 },
@@ -2826,6 +2831,10 @@
                       "down"
                     ]
                   },
+                  "enter": {
+                    "type": "string",
+                    "const": "stroke"
+                  },
                   "hero": {
                     "type": "object",
                     "properties": {
@@ -2997,7 +3006,8 @@
                     "enum": [
                       "rise",
                       "side",
-                      "depth"
+                      "depth",
+                      "stroke"
                     ]
                   }
                 },

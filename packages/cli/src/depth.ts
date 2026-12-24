@@ -24,6 +24,7 @@ import {
 import { confinePath } from "@cutkiller/media";
 import {
   aloneAt,
+  asideLines,
   CAPTION_GAP,
   captionZone,
   type DepthGraphic,
@@ -262,12 +263,17 @@ export function depthPlace(
 /** Air between the person and what stands beside them; room it is given past the least it needs. */
 const ASIDE_AIR = 0.02;
 const EASE = 1.6;
+/** Side margin of what stands over the head, and height under which the platforms put their buttons. */
+const ASIDE_MARGIN = 0.07;
+const BUTTONS = 0.42;
 /** Where the person's face goes across a wide frame, from its nearest edge. */
 const THIRD = 0.27;
 
 /** Shape and least size (in shorter sides) of what goes beside the person. */
 const needs = (g: Drawn) =>
-  g.type === "title" ? { aspect: 1.9, w: 0.5, h: 0.05 + 0.08 * g.lines.length } : shape(g.content);
+  g.type === "title"
+    ? { aspect: 1.9, w: 0.5, h: 0.14 + 0.07 * asideLines(g.lines).length }
+    : shape(g.content);
 
 /**
  * Where a drawing stands in the shot: over the head of a person who steps back and comes down in
@@ -297,7 +303,6 @@ export function asidePlace(
   const points = outlines.flatMap((o) => o.filter((p) => p.body));
   if (W < H) {
     const top = safe.top + 0.012;
-    const w = 1 - 2 * Math.max(safe.left, safe.right, 0.06);
     const head = Math.min(...points.map((p) => p.at[1]));
     let best: { shift: number; scale: number; h: number } | undefined;
     for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
@@ -311,12 +316,14 @@ export function asidePlace(
       if (h > (best?.h ?? 0)) best = { shift, scale, h };
       if (h >= EASE * wanted.h - 1e-6) break;
     }
-    if (!best || best.h < wanted.h || w < wanted.w)
-      return tr("no room over the head", "pas de place au-dessus de la tête");
+    if (!best || best.h < wanted.h) return tr("no room over the head", "pas de place au-dessus de la tête");
     const { shift, scale } = best;
     const h = Math.min(best.h, 1.8 * wanted.h);
+    const y = top + 0.6 * (best.h - h);
+    // The buttons of the platforms are lower, on the right: over them, the whole width serves.
+    const w = 1 - 2 * (y + h < BUTTONS ? ASIDE_MARGIN : Math.max(safe.left, safe.right, ASIDE_MARGIN));
     // Near the head rather than against the top of the frame.
-    return { shift, scale, x: 0, box: { x: (1 - w) / 2, y: top + 0.6 * (best.h - h), w, h } };
+    return { shift, scale, x: 0, box: { x: (1 - w) / 2, y, w, h } };
   }
   const middle = faces.reduce((sum, f) => sum + f.x + f.w / 2, 0) / faces.length;
   const [y0, y1] = [safe.top + 0.02, floor - 0.02];
@@ -446,6 +453,18 @@ export async function setInDepth(
     }
   };
 
+  /** Whether a title may come out of a line drawn by hand: in a theme that draws, never twice in a row. */
+  const strokes = (g: DepthGraphic) => {
+    if (!theme.marker || (g.type === "title" && g.mark && g.mark !== "underline")) return false;
+    const i = inOrder.indexOf(g.id);
+    return !out.graphics.some(
+      (x) =>
+        (x.type === "title" || x.type === "motion") &&
+        (x.depth ?? x.aside)?.enter === "stroke" &&
+        Math.abs(inOrder.indexOf(x.id) - i) === 1,
+    );
+  };
+
   for (const g of candidates(edl)) {
     const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
     if (deep.length >= most) break;
@@ -454,7 +473,7 @@ export async function setInDepth(
       const at = depthPlace(out, ctx, ending, theme, matte);
       if (typeof at === "string") return at;
       return (film) => {
-        const depth: Depth = { ...film, ...at };
+        const depth: Depth = { ...film, ...at, ...(strokes(g) && { enter: "stroke" as const }) };
         return ending.type === "motion"
           ? { ...ending, depth, hides: repeats(out, ending) }
           : { ...ending, depth };
@@ -464,12 +483,13 @@ export async function setInDepth(
   // The others that would hide the shot stand in it too, beside the person.
   let n = 0;
   for (const g of slides(out)) {
-    const enter = ENTERS[n % ENTERS.length] as Aside["enter"];
+    const drawn = g.type === "title" && strokes(g);
+    const enter = drawn ? "stroke" : (ENTERS[n % ENTERS.length] as Aside["enter"]);
     const done = await set(toCut(out, g, presets), (ending, matte) => {
       const at = asidePlace(out, ctx, ending, matte);
       return typeof at === "string" ? at : (film) => ({ ...ending, aside: { ...film, ...at, enter } });
     });
-    if (done) n++;
+    if (done && !drawn) n++;
   }
   return out;
 }

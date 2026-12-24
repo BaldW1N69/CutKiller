@@ -15,6 +15,7 @@ import {
   type FontRef,
   type Graphic,
   sortedClips,
+  type ThemeParams,
   tr,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, mediaInput } from "@cutkiller/media";
@@ -29,23 +30,27 @@ import {
 } from "@cutkiller/motion";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { FrameReader } from "../frames";
+import { hashString } from "../texture";
 import {
   blockAt,
   clamp01,
   drawText,
   ease,
   extents,
+  GLIDE_S,
+  glide,
   graphemes,
+  hold,
+  marker,
   SHADOW_PAD,
   shadowOf,
   spaced,
   textWidth,
   withAlpha,
 } from "./kit";
-import { type Stage, wordText } from "./title-over";
+import { CLIMB_S, STROKE_AT, STROKE_S, type Stage, wordText } from "./title-over";
 
-/** The person comes down, and goes back, over these times (s). */
-const IN_S = 0.65;
+/** The person goes back over this long (s). */
 const OUT_S = 0.3;
 /** How much nearer the person comes, slowly over the whole title. */
 export const PERSON_DRIFT = 0.03;
@@ -548,6 +553,61 @@ interface Setting {
   stand: () => void;
 }
 
+/** How far a drawing set in the shot is on its way at a time. */
+function progress(g: Graphic, t: number, fps: number, theme: ThemeParams, cut: boolean, beside: boolean) {
+  const s = (t - g.fromFrame) / fps;
+  const d = (g.toFrame - g.fromFrame) / fps;
+  const still = theme.pace === "still";
+  const leaving = cut || still ? 0 : clamp01((s - (d - OUT_S)) / OUT_S);
+  // What stands beside them is gone before they come back over its place.
+  const back = beside ? clamp01((leaving - 0.25) / 0.75) : leaving;
+  const q = still ? 1 : glide(s, Math.min(GLIDE_S, d / 3)) * (1 - smooth(back));
+  return { s, d, leaving, q, drift: still ? 0 : clamp01(s / d) };
+}
+
+/** Where a drawing is from its place, in fractions of the frame, and its scale. */
+function wayOf(aside: Aside, s: number, leaving: number, still: boolean) {
+  const late = still ? 0 : 1 - glide(s);
+  const [gx, gy] = goneBy(aside.leave, ease("ease-in-cubic", leaving));
+  return {
+    x: gx + (aside.enter === "side" ? (aside.x < 0 ? 1 : -1) * 0.9 * late : 0),
+    y: gy + (aside.enter === "rise" ? 0.8 * aside.box.h * late : 0),
+    scale: aside.enter === "depth" ? 1 - 0.35 * late : 1,
+  };
+}
+
+/** How fast the quickest part of a drawing set in the shot goes at frame `f`, person included (px a frame). */
+export function setSpeed(
+  g: Graphic,
+  f: number,
+  stage: Pick<Stage, "W" | "H" | "fps" | "theme">,
+  cut: boolean,
+) {
+  const set = standOf(g);
+  if (!set) return 0;
+  const { W, H, fps, theme } = stage;
+  const aside = "box" in set ? set : undefined;
+  const [a, b] = [f - 0.5, f + 0.5].map((t) =>
+    progress(g, Math.max(g.fromFrame, t), fps, theme, cut, !!aside),
+  ) as [ReturnType<typeof progress>, ReturnType<typeof progress>];
+  const reach = Math.hypot((aside?.x ?? 0) * W, Math.abs(set.shift) * H + Math.abs(set.scale - 1) * H);
+  const person = reach * Math.abs(b.q - a.q);
+  if (!aside) return person;
+  const still = theme.pace === "still";
+  const [from, to] = [wayOf(aside, a.s, a.leaving, still), wayOf(aside, b.s, b.leaving, still)];
+  if (aside.enter === "stroke" && g.type === "title") {
+    // Each word climbs from the line at most over the height of the whole.
+    const climbs = g.lines.flatMap((l) =>
+      l.words.map(({ fromFrame: at }) =>
+        f < at ? 0 : glide((f + 0.5 - at) / fps, CLIMB_S) - glide((f - 0.5 - at) / fps, CLIMB_S),
+      ),
+    );
+    return Math.max(person, 0.7 * aside.box.h * H * Math.max(...climbs));
+  }
+  const grown = (Math.abs(to.scale - from.scale) * Math.max(aside.box.w * W, aside.box.h * H)) / 2;
+  return Math.max(person, Math.hypot((to.x - from.x) * W, (to.y - from.y) * H) + grown);
+}
+
 /** Lays the shot without its person, out of focus, darker around `light` than there. */
 function setting(
   ctx: CanvasRenderingContext2D,
@@ -560,14 +620,7 @@ function setting(
   o: { shift: number; scale: number; x?: number; box?: Box },
 ): Setting {
   const { W, H, fps, theme, cache } = stage;
-  const s = (t - g.fromFrame) / fps;
-  const d = (g.toFrame - g.fromFrame) / fps;
-  const still = theme.pace === "still";
-  const leaving = cut || still ? 0 : clamp01((s - (d - OUT_S)) / OUT_S);
-  // What stands beside them is gone before they come back over its place.
-  const back = o.box ? clamp01((leaving - 0.25) / 0.75) : leaving;
-  const q = still ? 1 : smooth(s / Math.min(IN_S, d / 3)) * (1 - smooth(back));
-  const drift = still ? 0 : clamp01(s / d);
+  const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, !!o.box);
 
   const f = Math.round(t);
   if (made.made?.g !== g || made.made.f !== f) {
@@ -650,9 +703,6 @@ const goneBy = (way: Depth["leave"], out: number): [x: number, y: number] => {
   return [(x as number) * out, (y as number) * out];
 };
 
-/** A drawing comes in over this long (s). */
-const ENTER_S = 0.6;
-
 /** A drawing in the room its person makes for it: `draw` draws it, in a box (px), without anything under. */
 export function drawAside(
   ctx: CanvasRenderingContext2D,
@@ -667,23 +717,20 @@ export function drawAside(
   const { aside } = g;
   if (!aside) return;
   const { W, H, theme } = stage;
-  const { s, leaving, stand } = setting(ctx, g, t, stage, person, made, cut, aside);
+  const { s, leaving, drift, stand } = setting(ctx, g, t, stage, person, made, cut, aside);
   const { box } = aside;
   const area = { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H };
   const [cx, cy] = [area.x + area.w / 2, area.y + area.h / 2];
-  const late = theme.pace === "still" ? 0 : 1 - ease("ease-out-expo", s / ENTER_S);
-  const out = ease("ease-in-cubic", leaving);
-  const [gx, gy] = goneBy(aside.leave, out);
+  const still = theme.pace === "still";
+  const way = wayOf(aside, s, leaving, still);
   ctx.save();
-  ctx.globalAlpha *= (1 - clamp01(leaving / 0.4)) * (aside.enter === "side" ? 1 : clamp01(s / 0.25));
-  ctx.translate(gx * W, gy * H);
-  if (aside.enter === "rise") ctx.translate(0, 0.8 * area.h * late);
-  if (aside.enter === "side") ctx.translate((aside.x < 0 ? 1 : -1) * 0.9 * W * late, 0);
-  if (aside.enter === "depth") {
-    ctx.translate(cx, cy);
-    ctx.scale(1 - 0.35 * late, 1 - 0.35 * late);
-    ctx.translate(-cx, -cy);
-  }
+  ctx.globalAlpha *=
+    (1 - clamp01(leaving / 0.4)) *
+    (aside.enter === "side" || aside.enter === "stroke" ? 1 : clamp01(s / 0.25));
+  ctx.translate(way.x * W + cx, way.y * H + cy);
+  ctx.scale(way.scale, way.scale);
+  ctx.translate(-cx, -cy);
+  if (!still) hold(ctx, area, drift);
   draw(area);
   ctx.restore();
   stand();
@@ -722,7 +769,23 @@ export function drawDepth(
     away: depth.leave ? gy * H : -0.12 * H * out,
   };
   if (text.lead) drawLetters(ctx, text.lead, s, stage, { ...behind, shade: 0.8 });
-  drawLetters(ctx, text.hero, s, stage, { ...behind, shade: 0.45 });
+  if (depth.enter === "stroke") {
+    // A line is drawn by hand just before they are said; they come out of it, and it stays under them.
+    const said = Math.min(...text.hero.words.map((w) => w.at));
+    const at = { x: depth.hero.x * W, y: depth.hero.y * H, w: depth.hero.w * W, h: depth.hero.h * H };
+    ctx.save();
+    ctx.globalAlpha *= behind.alpha;
+    ctx.translate(behind.aside, behind.away);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-W, -H, 3 * W, H + at.y + STROKE_AT * at.h);
+    ctx.clip();
+    drawLetters(ctx, text.hero, s, stage, { ...behind, aside: 0, away: 0, shade: 0.45 });
+    ctx.restore();
+    const p = ease("ease-out-cubic", (s - Math.max(0, said - 0.7 * STROKE_S)) / STROKE_S);
+    marker(ctx, "underline", at, p, hashString(g.id), theme.accent);
+    ctx.restore();
+  } else drawLetters(ctx, text.hero, s, stage, { ...behind, shade: 0.45 });
 
   stand();
 

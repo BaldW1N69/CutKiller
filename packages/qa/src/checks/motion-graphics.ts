@@ -31,7 +31,11 @@ type Placed = Drawn | Extract<Graphic, { type: "lottie" }>;
 
 /** Graphics with words: what truth and reading time are about. */
 const drawn = (edl: Edl): Drawn[] =>
-  edl.graphics.filter((g): g is Drawn => g.type === "motion" || (g.type === "title" && g.style === "over"));
+  edl.graphics.filter(
+    (g): g is Drawn =>
+      g.type === "motion" ||
+      (g.type === "title" && (g.style === "over" || g.depth !== undefined || g.aside !== undefined)),
+  );
 
 /** Those with a box: a Lottie animation shows nothing that could be said, but takes room. */
 const placed = (edl: Edl): Placed[] =>
@@ -49,6 +53,8 @@ const byAuthor = (g: Graphic) => (g.type === "motion" ? g.origin === "manual" : 
 const ANNOUNCED_S = 10;
 /** The last thing to come on screen stays at least this long. */
 const LAST_CUE_S = 0.4;
+/** Smallest ink of a line set in the shot, as a fraction of the frame's shorter side: under it, nobody reads it on a phone. */
+const LEAST_INK = 0.022;
 /** What takes the frame shows something by then. */
 const EMPTY_S = 0.5;
 
@@ -270,10 +276,24 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
         : 0;
     if (empty > EMPTY_S)
       problems.push(tr(`empty screen for ${empty.toFixed(2)} s`, `écran vide pendant ${empty.toFixed(2)} s`));
+    if (g.depth) {
+      const { hero, lead, tail } = g.depth;
+      const tall = Math.max(1, edl.output.height / edl.output.width);
+      if ([hero, lead, tail].some((b) => b && b.h * tall < LEAST_INK))
+        problems.push(tr("a line too small to be read", "une ligne trop petite pour être lue"));
+    }
     return problems.length > 0 ? [violation(g, problems)] : [];
   });
   return graded(id, items.length, violations, { graphics: items.length });
 }
+
+/** How a drawing set in the shot comes in; undefined for the others. */
+const entryOf = (g: Graphic): string | undefined =>
+  g.type !== "motion" && g.type !== "title"
+    ? undefined
+    : g.depth
+      ? (g.depth.enter ?? "letters")
+      : g.aside?.enter;
 
 /** Spacing, density and variety of `graphics.motion`, counters, « A vs B » and titles included. */
 export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: Analysis): CheckResult {
@@ -296,6 +316,8 @@ export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: A
       );
     if (prev && repeats(prev, g, profile.montage.maxVisualGapS * fps))
       problems.push(tr("same model as the one before", "même modèle que le précédent"));
+    if (prev && entryOf(g) && entryOf(g) === entryOf(prev))
+      problems.push(tr("comes in as the one before", "même entrée que le précédent"));
     const back = items[k - most];
     if (back && g.fromFrame - back.fromFrame < 60 * fps)
       problems.push(

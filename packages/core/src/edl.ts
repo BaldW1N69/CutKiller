@@ -40,6 +40,8 @@ const DepthBase = {
  */
 export const DepthSchema = z.object({
   ...DepthBase,
+  /** The strong words come out of a line drawn by hand, which stays under them; absent: letter after letter. */
+  enter: z.literal("stroke").optional(),
   hero: BoxSchema,
   lead: BoxSchema.optional(),
   tail: BoxSchema.optional(),
@@ -56,8 +58,11 @@ export const AsideSchema = z.object({
   x: z.number().min(-0.4).max(0.4).default(0),
   /** Where the drawing stands. */
   box: BoxSchema,
-  /** How it comes in: from behind the person, from the side, or from further away. */
-  enter: z.enum(["rise", "side", "depth"]).default("rise"),
+  /**
+   * How it comes in: from behind the person, from the side, from further away, or, for a title,
+   * out of a line drawn by hand that stays under it.
+   */
+  enter: z.enum(["rise", "side", "depth", "stroke"]).default("rise"),
 });
 export type Aside = z.infer<typeof AsideSchema>;
 

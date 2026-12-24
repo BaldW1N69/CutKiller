@@ -1,6 +1,7 @@
 export { captionRoomPass, captionsOnFace } from "./caption-room";
 export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
 export {
+  asideLines,
   type DepthGraphic,
   type DepthLine,
   type DepthSpan,

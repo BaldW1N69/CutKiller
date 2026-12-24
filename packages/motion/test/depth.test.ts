@@ -1,7 +1,7 @@
 import type { Graphic, StyleProfile } from "@cutkiller/core";
 import { loadProfile } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type DepthGraphic, depthLines, depthSpans, matteName, writtenBy } from "../src";
+import { asideLines, type DepthGraphic, depthLines, depthSpans, matteName, writtenBy } from "../src";
 import { CENTRE, talk } from "./speech";
 
 let short: StyleProfile;
@@ -119,5 +119,27 @@ describe("pictures the person is cut out of", () => {
     expect(matteName(edit({ in: 5.5, out: 8.5 }), 45, 90)).not.toBe(name);
     expect(matteName(edit({ freeze: true }), 45, 90)).not.toBe(name);
     expect(matteName(edit(), 45, 91)).not.toBe(name);
+  });
+});
+
+describe("a title beside its person", () => {
+  const line = (text: string, accent = false) => ({
+    accent,
+    words: text.split(" ").map((t, i) => ({ text: t, fromFrame: i })),
+  });
+  const read = (lines: ReturnType<typeof line>[]) =>
+    asideLines(lines).map((l) => `${l.accent ? "*" : ""}${l.words.map((w) => w.text).join(" ")}`);
+
+  it("has one strong line, the last that matters, and the others small around it", () => {
+    const four = [
+      line("LOW-EARTH", true),
+      line("ORBITING", true),
+      line("SATELLITES", true),
+      line("ARE ORBITING"),
+    ];
+    expect(read(four)).toEqual(["LOW-EARTH ORBITING", "*SATELLITES", "ARE ORBITING"]);
+    const long = [line("WE ARE SO VERY PROUD OF"), line("EVERYTHING THAT"), line("HAPPENED", true)];
+    expect(read(long)).toEqual(["WE ARE SO VERY PROUD OF", "EVERYTHING THAT", "*HAPPENED"]);
+    expect(read([line("a"), line("b")])).toEqual(["a", "b"]);
   });
 });

@@ -297,6 +297,9 @@ export function shutterSamples(f: number, n: number, shutterAngle: number): numb
   return Array.from({ length: n }, (_, i) => f - open / 2 + (open * (i + 0.5)) / n);
 }
 
+/** Instants a frame of a drawing set in the shot is the sum of, at most: each one costs a whole picture. */
+const SET_SAMPLES = 14;
+
 /** With a theme, whether a drawing takes the whole frame at `f`. */
 const coversFrame = (edl: Edl, f: number): boolean =>
   edl.output.theme !== undefined &&
@@ -356,6 +359,8 @@ export async function renderVideo(
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
   const sum = new Uint32Array(W * H * 4);
+  /** The shot alone, under drawings that move faster than it. */
+  let still: Canvas | undefined;
   const glitched = ctx.createImageData(W, H);
 
   const texture = edl.output.texture ? new TexturePainter(edl.output.texture, W, H) : undefined;
@@ -564,7 +569,29 @@ export async function renderVideo(
         );
       let frame: Buffer;
       const caption = captions.at(f);
-      if (
+      // Of the graphics, the drawings set in the shot alone, when nothing else moves as fast.
+      const set = samples === 1 && !glitch ? graphics.speedAt(f) : 0;
+      if (set > motionBlur.thresholdPxPerFrame && motionBlur.shutterAngle > 0) {
+        samples = Math.min(
+          SET_SAMPLES,
+          Math.max(2, Math.ceil((set * motionBlur.shutterAngle) / 360 / motionBlur.stepPx)),
+        );
+        // The shot is drawn once: they alone are drawn at each instant of the shutter.
+        draw(ctx, layers, f, f, false, false);
+        still ??= createCanvas(W, H);
+        still.getContext("2d").drawImage(out, 0, 0);
+        sum.fill(0);
+        for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
+          ctx.drawImage(still, 0, 0);
+          graphics.draw(ctx, t);
+          captions.draw(ctx, f, t);
+          const px = out.toBuffer("raw");
+          for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
+        }
+        frame = Buffer.allocUnsafe(sum.length);
+        for (let i = 0; i < sum.length; i++) frame[i] = Math.round((sum[i] as number) / samples);
+        motion.blurredFrames++;
+      } else if (
         samples > 1 &&
         caption &&
         captionsInDraw &&

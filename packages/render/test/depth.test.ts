@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { type Edl, parseEdl } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { matteName } from "@cutkiller/motion";
-import { PresetRegistry } from "@cutkiller/style";
+import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { withoutPerson } from "../src/motion/depth";
+import { setSpeed, withoutPerson } from "../src/motion/depth";
 import { renderVideo } from "../src/video";
 
 const [W, H] = [180, 320];
@@ -107,6 +107,40 @@ describe("a title in the depth of the shot", () => {
     expect(bright(122, 175, 80, 192)).toBeGreaterThan(80);
     expect(bright(66, 114, 136, 192)).toBe(0);
     expect(data.length).toBe(3 * W * H);
+  });
+
+  it("draws a line by hand first: the words come out of it, and it stays under them", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const made = edit(`mattes/${named}`);
+    const [g] = made.graphics;
+    if (g?.type !== "motion" || !g.depth) throw new Error("no title");
+    const stroke = { ...g, cues: [15], depth: { ...g.depth, enter: "stroke" as const } };
+    const lit = async (n: number) => {
+      const { at } = await frame({ ...made, graphics: [stroke] }, n);
+      const count = (y0: number, y1: number) => {
+        let k = 0;
+        for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) if ((at(x, y)[1] ?? 0) > 110) k++;
+        return k;
+      };
+      return { words: count(70, 192), line: count(198, 216) };
+    };
+    const [before, after] = [await lit(14), await lit(33)];
+    expect(before.line).toBeGreaterThan(40);
+    expect(before.words).toBe(0);
+    expect(after.words).toBeGreaterThan(200);
+    expect(after.line).toBeGreaterThan(40);
+  });
+
+  it("goes fast when the person makes room, then hardly moves", () => {
+    const beside = { shift: 0.2, scale: 0.8, enter: "rise", box: { x: 0.05, y: 0.05, w: 0.9, h: 0.4 } };
+    const [g] = edit("mattes/x.mkv", {}, beside).graphics;
+    if (!g) throw new Error("no title");
+    const speed = (f: number, name = "editorial@1") =>
+      setSpeed(g, f, { W: 1080, H: 1920, fps: 30, theme: themeOf(registry, name) }, true);
+    expect(Math.max(...[1, 2, 3].map((f) => speed(f)))).toBeGreaterThan(30);
+    expect(speed(28)).toBeLessThan(3);
+    // In a theme that keeps still, everything is there from the start.
+    expect(speed(2, "cinema@1")).toBe(0);
   });
 
   it("sets a drawing in the shot, over a person who comes down, then lets it leave the way of the cut", async () => {

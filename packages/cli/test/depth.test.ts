@@ -131,6 +131,16 @@ describe("titles set in depth", () => {
     expect(others).toEqual(["rise", "depth", "side"]);
   });
 
+  it("lets one title in two at most come out of a line drawn by hand, in a theme that draws", async () => {
+    const at = [60, 150, 240, 330].map((f, i) => title(`claude-${i}`, f, f + 60));
+    const entered = ({ graphics }: Edl) =>
+      graphics.flatMap((g) => (g.type === "motion" ? [(g.depth ?? g.aside)?.enter] : []));
+    expect(entered((await run(set(at))).out)).toEqual(["stroke", "rise", "stroke", "depth"]);
+    const plain = set(at);
+    plain.edl.output.theme = "classic@1";
+    expect(entered((await run(plain)).out)).not.toContain("stroke");
+  });
+
   it("ends a title on the cut that comes about there", async () => {
     const clips = [
       { id: "a", source: "s", in: 0, out: 4.2, at: 0 },

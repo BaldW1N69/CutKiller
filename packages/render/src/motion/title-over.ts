@@ -22,6 +22,7 @@ import {
   entrance,
   extents,
   formatNumber,
+  glide,
   inkOn,
   MARK_ROOM,
   type MarkKind,
@@ -37,8 +38,17 @@ export const TITLE_COUNT_S = 0.7;
 /** Largest sizes, as fractions of the frame's shorter side: the shot stays the subject. */
 const ACCENT_REL = 0.17;
 const PLAIN_REL = 0.1;
+/** Beside its person, who made room for it, a title is the subject. */
+const ASIDE_ACCENT_REL = 0.32;
+/** Beside its person, the strong line is that much larger than the others. */
+const ASIDE_PLAIN = 0.4;
 /** A mark is drawn over this long (s), once its line has been said. */
 const MARK_S = 0.4;
+/** A line the words come out of is drawn from the start over this long (s), and they over that long. */
+export const STROKE_S = 0.35;
+export const CLIMB_S = 0.6;
+/** Where that line hides what has not come out of it yet, in heights of the text above it. */
+export const STROKE_AT = 1.13;
 
 /** What a graphic is drawn with: the frame, the theme, the language, what is kept between frames. */
 export interface Stage {
@@ -68,11 +78,12 @@ export function drawWord(
   w: TitleWord,
   s: number,
   at: { x: number; baseline: number; width: number; px: number },
-  o: { fill: string; alpha: number; shadow: boolean },
+  o: { fill: string; alpha: number; shadow: boolean; placed?: boolean },
 ): void {
   const { theme, cache } = stage;
   const { x, baseline, width, px } = at;
-  const e = entrance(theme.pace, s);
+  // Brought in by something else, it is there from its cue.
+  const e = entrance(o.placed ? "still" : theme.pace, s);
   if (e.opacity * o.alpha <= 0) return;
   const font = theme.display;
   const { tracking } = theme;
@@ -118,7 +129,10 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
       g.lines.forEach((l, i) => {
         if (l.accent !== accent) return;
         const text = l.words.map((x) => x.text).join(" ");
-        let px = Math.min(k * base * (accent ? ACCENT_REL : PLAIN_REL), accent ? Infinity : largest * 0.8);
+        let px = Math.min(
+          k * base * (accent ? (g.aside ? ASIDE_ACCENT_REL : ACCENT_REL) : PLAIN_REL),
+          accent ? Infinity : largest * (g.aside ? ASIDE_PLAIN : 0.8),
+        );
         const measure = () => {
           const width = textWidth(ctx, text, font, px, tracking);
           const ink = extents(ctx, [text], font, px);
@@ -195,6 +209,32 @@ export function drawTitleOver(
   };
   // Beside its person, one stroke is enough, under the last of the lines that matter.
   const marked = g.aside ? rows.filter((r) => r.accent).at(-1) : undefined;
+  // The words come out of the line, up or down from it to their place.
+  const out = g.aside?.enter === "stroke" && mark === "underline" ? marked : undefined;
+  if (out) {
+    const line = out.box.y + STROKE_AT * out.box.h;
+    for (const above of [true, false]) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, above ? -stage.H : line, stage.W, above ? line + stage.H : 2 * stage.H);
+      ctx.clip();
+      for (const row of rows) {
+        if (row.box.y < line !== above) continue;
+        const from = above ? line - row.box.y + 0.1 * row.px : line - row.box.y - 1.2 * row.box.h;
+        for (const w of row.words) {
+          const elapsed = since(w.word);
+          if (elapsed < 0) continue;
+          const dy = from * (1 - glide(elapsed, CLIMB_S));
+          const at = { x: w.x, baseline: row.baseline + dy, width: w.width, px: row.px };
+          const fill = row.accent ? g.accent : g.color;
+          drawWord(ctx, stage, g, w.word, elapsed, at, { fill, alpha, shadow: true, placed: true });
+        }
+      }
+      ctx.restore();
+    }
+    drawMark(out, grow(s, STROKE_S));
+    return;
+  }
   for (const row of rows) {
     const lit = row.accent && mark === "highlight";
     ctx.save();

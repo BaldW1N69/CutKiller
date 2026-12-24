@@ -301,7 +301,7 @@ const paint = (
   ctx: CanvasRenderingContext2D,
   g: MotionGraphic,
   t: number,
-  o: { theme?: string; keepOff?: Box; cache?: BlockCache } = {},
+  o: { theme?: string; keepOff?: Box; cache?: BlockCache; drift?: boolean } = {},
 ) =>
   drawMotion({
     ctx,
@@ -314,6 +314,7 @@ const paint = (
     language: "fr",
     cache: o.cache ?? new BlockCache(),
     ...(o.keepOff && { keepOff: o.keepOff }),
+    ...(o.drift && { drift: o.drift }),
   });
 
 const MORE: MotionContent[] = [
@@ -505,7 +506,7 @@ describe("in place of the shot, with captions", () => {
     new GraphicsPainter(parsed.edl, 1080, 1920, theme, captions).draw(ctx, 140);
     expect(asked).toEqual([[FROM, TO]]);
     const alone = createCanvas(1080, 1920).getContext("2d");
-    paint(alone, g, 140, { keepOff: band });
+    paint(alone, g, 140, { keepOff: band, drift: true });
     const all = [0, 0, 1080, 1920] as const;
     expect(same(ctx.getImageData(...all).data, alone.getImageData(...all).data)).toBe(true);
   });
@@ -645,7 +646,7 @@ describe("in place of the shot, on what is under it", () => {
   /** The graphic over a picture. */
   const over = (
     picture: ((ctx: CanvasRenderingContext2D) => void) | undefined,
-    o: { theme?: string; under?: Under; t?: number; image?: Image; cache?: BlockCache } = {},
+    o: { theme?: string; under?: Under; t?: number; image?: Image; cache?: BlockCache; drift?: boolean } = {},
   ) => {
     const ctx = createCanvas(W, H).getContext("2d");
     picture?.(ctx);
@@ -660,6 +661,7 @@ describe("in place of the shot, on what is under it", () => {
       cache: o.cache ?? new BlockCache(),
       ...(o.under && { under: o.under }),
       ...(o.image && { image: o.image }),
+      ...(o.drift && { drift: o.drift }),
     });
     return ctx.getImageData(0, 0, W, H).data;
   };
@@ -760,6 +762,29 @@ describe("in place of the shot, on what is under it", () => {
     expect(same(over(stripes, { under: "shot", image }), over(undefined, { image }))).toBe(true);
   });
 
+  it("nothing it draws stands frozen for 1.5 s", () => {
+    const title = (style: string) => ({
+      ...{ id: `t-${style}`, type: "title", style, fromFrame: 0, toFrame: 240 },
+      lines: [{ accent: true, words: [{ text: "MOVING", fromFrame: 0 }] }],
+    });
+    for (const one of [{ ...g, fromFrame: 0, toFrame: 240 }, title("over"), title("full")]) {
+      const parsed = parseEdl({
+        version: "1.7.0",
+        output: { format: "short", width: W, height: H, fps: FPS, video: { bitrateMbps: 4 }, audio: {} },
+        sources: { s: { path: "s.png", still: true, hasAudio: false } },
+        video: [{ id: "m", clips: [{ id: "c", source: "s", in: 0, out: 8, at: 0 }] }],
+        graphics: [one],
+      });
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+      const at = (t: number, theme = "editorial@1") => {
+        const ctx = createCanvas(W, H).getContext("2d");
+        new GraphicsPainter(parsed.edl, W, H, themeOf(registry, theme)).draw(ctx, t);
+        return ctx.getImageData(0, 0, W, H).data;
+      };
+      expect(same(at(150), at(195)), one.id).toBe(false);
+    }
+  });
+
   it("the painter is told what is under it", () => {
     const parsed = parseEdl({
       version: "1.6.0",
@@ -777,7 +802,7 @@ describe("in place of the shot, on what is under it", () => {
       return ctx.getImageData(0, 0, W, H).data;
     };
     for (const under of [undefined, "shot", "veil"] as const)
-      expect(same(painted(under), over(stripes, under && { under }))).toBe(true);
+      expect(same(painted(under), over(stripes, { drift: true, ...(under && { under }) }))).toBe(true);
   });
 });
 

@@ -187,7 +187,7 @@ Posés par `plan` quand le montage a un look de polices et que la personne se d�
 
 - `title.depth` : le titre passe derrière la personne. `aside` (sur `title` et `motion`) : le contenu d'un graphisme plein cadre est posé dans le plan, au-dessus de la tête ou à côté, au lieu de le remplacer.
 - Champs communs : `matte` (détourage, chemin relatif à l'EDL, dans `mattes/`), `shift` (la personne descend, -0,2 à 0,5 de la hauteur), `scale` (elle recule, 0,4 à 1,2), `leave?` (sortie dans le sens de la transition qui suit).
-- `aside` : `x` (elle se décale, -0,4 à 0,4 de la largeur), `box` (cadre du contenu), `enter` : `rise` (de derrière elle), `side` (par le côté) ou `depth` (de loin).
+- `aside` : `x` (elle se décale, -0,4 à 0,4 de la largeur), `box` (cadre du contenu), `enter` : `rise` (de derrière elle), `side` (par le côté) ou `depth` (de loin), ou `stroke` (`title` seulement : les mots sortent d'un trait dessiné à la main, qui les souligne ensuite). `depth.enter: "stroke"` fait la même chose derrière la personne. Un titre en `aside` garde une seule grande ligne, la dernière des lignes `accent` ; les autres sont petites autour.
 
 ### Animations Lottie
 

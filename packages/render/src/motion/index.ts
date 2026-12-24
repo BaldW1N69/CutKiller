@@ -6,7 +6,7 @@ import { backdrop, type Under } from "./backdrop";
 import { drawChart } from "./chart";
 import { drawChecklist } from "./checklist";
 import { drawHeadline } from "./headline";
-import { type BlockCache, ease } from "./kit";
+import { type BlockCache, ease, hold } from "./kit";
 import { drawLowerThird } from "./lower-third";
 import { drawQuote } from "./quote";
 import { drawRing } from "./ring";
@@ -31,6 +31,8 @@ export interface MotionDraw {
   keepOff?: Box | undefined;
   /** Set in the shot, in this box (px): nothing is laid under it, and it comes and goes with its place. */
   aside?: Box | undefined;
+  /** It comes slowly nearer all along: nothing stands frozen on screen. */
+  drift?: boolean | undefined;
   /** Layouts, texts and shadows kept while it is on screen; the caller forgets them afterwards. */
   cache: BlockCache;
 }
@@ -94,6 +96,7 @@ export function drawMotion(d: MotionDraw): void {
     ctx.scale(k, k);
     ctx.translate(-area.x - area.w / 2, -area.y - area.h / 2);
   }
+  if (d.drift && theme.pace !== "still" && !d.aside) hold(ctx, area, s / length);
   const { content: c } = g;
   switch (c.model) {
     case "swap":

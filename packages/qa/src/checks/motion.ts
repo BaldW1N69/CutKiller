@@ -23,13 +23,15 @@ import {
   TransitionParamsSchema,
 } from "@cutkiller/motion";
 import type { MotionLog } from "@cutkiller/render";
-import type { Preset, PresetRegistry } from "@cutkiller/style";
+import { type Preset, type PresetRegistry, themeOf } from "@cutkiller/style";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 
 /** Half a frame of tolerance on durations: animations live on whole frames. */
 const frameTolerance = (fps: number) => 500 / fps;
 /** Overshoot under this is numerical noise, not a bounce. */
 const NO_OVERSHOOT = 0.005;
+/** Font families one video writes with. */
+const MOST_FONTS = 2;
 
 interface Segment {
   durationS: number;
@@ -200,6 +202,28 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
       }
     } catch (e) {
       violations.push({ message: `${ref} : ${(e as Error).message}` });
+    }
+  }
+  // What is written on screen, captions included, speaks with two voices at most.
+  if (edl.output.theme && edl.graphics.some((g) => g.type === "motion" || g.type === "title")) {
+    items++;
+    try {
+      const theme = themeOf(registry, edl.output.theme);
+      const styles = [...new Set(edl.captions.map((c) => c.style))].map((ref) => captionStyle(registry, ref));
+      const fonts = [
+        ...[theme.display, theme.accentFont].map((f) => f.family),
+        ...styles.flatMap((s) => [s.font.family, ...(s.strong ? [s.strong.font.family] : [])]),
+      ];
+      const families = [...new Set(fonts)];
+      if (families.length > MOST_FONTS)
+        violations.push({
+          message: tr(
+            `${families.length} fonts in one video (${families.join(", ")}): two at most`,
+            `${families.length} polices dans une même vidéo (${families.join(", ")}) : deux au plus`,
+          ),
+        });
+    } catch (e) {
+      violations.push({ message: `${edl.output.theme} : ${(e as Error).message}` });
     }
   }
   if (items === 0) return notEvaluated("motion.presets", tr("no preset", "aucun preset"));
