@@ -202,7 +202,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > un orangé devient or (trop proche de la peau) ; pas de 2e couleur dans l'image (rush français) → une seule teinte vive. Sur fond clair, encre de la 1re teinte. Restes : sous-titres blancs avec ombre
 > même sur une fenêtre claire (à cheval sur la veste) ; les calques exportés pour DaVinci gardent le texte clair quand le titre n'est pas détouré.
 > **3D (2026-12-24)**, tâche 10 FAITE. **Ses réponses, sur maquettes** : **les quatre** (écrans, titre en volume, objet, caméra dans le plan), matière « **1 · Satiné** »
-> (ni verre ni métal), « **Moments forts** » (1 ou 2 par Short). Extraits envoyés ; avis attendu. Restes : gros plans serrés sans objet ni volume (pas de place) ; trois
+> (ni verre ni métal), « **Moments forts** » (1 ou 2 par Short). Extraits envoyés : « **Valider la 3D** ». Restes : gros plans serrés sans objet ni volume (pas de place) ; trois
 > écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; pas choisissable par Claude dans `place_motion` ; environ 2 images/s pendant une scène.
 > Vus en route : liseré noir de 6 px en haut du rush Hurley, visible au rendu ; illustrations à refuser : carton de titre NASA, écran partagé, avion KLM pour « Boeing » d'un sujet spatial.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
