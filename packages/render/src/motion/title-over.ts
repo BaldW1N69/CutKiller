@@ -193,6 +193,8 @@ export function drawTitleOver(
     marker(ctx, mark, row.box, p, seed, g.accent);
     ctx.restore();
   };
+  // Beside its person, one stroke is enough, under the last of the lines that matter.
+  const marked = g.aside ? rows.filter((r) => r.accent).at(-1) : undefined;
   for (const row of rows) {
     const lit = row.accent && mark === "highlight";
     ctx.save();
@@ -213,7 +215,7 @@ export function drawTitleOver(
     }
     ctx.restore();
     // A stroke comes over them, once the whole line has been said.
-    if (row.accent && !lit) {
+    if (row.accent && !lit && (!marked || row === marked)) {
       const last = Math.min(...row.words.map((w) => since(w.word)));
       drawMark(row, grow(last - 0.2, MARK_S));
     }

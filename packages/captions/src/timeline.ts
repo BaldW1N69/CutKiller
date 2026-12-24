@@ -269,6 +269,13 @@ export class CaptionTimeline {
     return easeProgress("ease-out-cubic", Math.min(1, Math.max(0, along)), REVEAL_S);
   }
 
+  /** First frame where all of a caption is in its place: its entry over, its last word risen. */
+  settledAt({ caption: c, style, entry }: PlacedCaption): number {
+    const last = style.reveal === "word" ? Math.max(...c.words.map((w) => w.fromFrame)) : c.fromFrame;
+    const comes = style.reveal === "word" ? Math.ceil(REVEAL_S * this.fps) : (entry?.frames ?? 0);
+    return last + comes + 1;
+  }
+
   /** How dark the shade of the letters has to be over what is drawn behind them, 0 to 1. */
   private shade(ctx: CanvasRenderingContext2D, p: PlacedCaption): number {
     const { box } = p.layout;

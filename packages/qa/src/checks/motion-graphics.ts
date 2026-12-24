@@ -7,6 +7,7 @@
 import { timelineWords } from "@cutkiller/captions";
 import {
   type Analysis,
+  type Aside,
   type Box,
   type ChoiceContent,
   type Depth,
@@ -36,7 +37,9 @@ const drawn = (edl: Edl): Drawn[] =>
 const placed = (edl: Edl): Placed[] =>
   edl.graphics.filter(
     (g): g is Placed =>
-      g.type === "motion" || g.type === "lottie" || (g.type === "title" && g.style === "over"),
+      g.type === "motion" ||
+      g.type === "lottie" ||
+      (g.type === "title" && (g.style === "over" || g.depth !== undefined || g.aside !== undefined)),
   );
 
 /** Placed by hand: the author decides. */
@@ -146,23 +149,28 @@ function depthProblems(
   edl: Edl,
   ctx: PassContext,
   g: Drawn,
-  { lead, tail, scale, shift }: Depth,
+  set: Depth | Aside,
   analysis?: Analysis,
 ): string[] | undefined {
   const problems: string[] = [];
   const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
   if (!faces) return undefined;
+  const { scale, shift } = set;
+  const x = "box" in set ? set.x : 0;
+  // What stands in front of them, or beside.
+  const front = "box" in set ? [set.box] : [set.tail];
+  const written = "box" in set ? [set.box] : [set.lead, set.tail];
   // Where the person is once they have stepped back.
   const moved = faces.map((f) => ({
-    x: 0.5 + (f.x - 0.5) * scale,
+    x: 0.5 + (f.x - 0.5) * scale + x,
     y: 1 + (f.y - 1) * scale + shift,
     w: f.w * scale,
     h: f.h * scale,
   }));
-  if (tail && moved.some((f) => meets(tail, f))) problems.push(tr("on a face", "sur un visage"));
+  if (front.some((b) => b && moved.some((f) => meets(b, f)))) problems.push(tr("on a face", "sur un visage"));
   if (g.type === "motion") {
     const zone = captionZone({ ...edl, captions: visibleCaptions(edl, g) }, ctx, g.fromFrame, g.toFrame);
-    if (zone && [lead, tail].some((b) => b && meets(b, zone)))
+    if (zone && written.some((b) => b && meets(b, zone)))
       problems.push(tr("on a caption", "sur un sous-titre"));
   }
   return problems;
@@ -187,8 +195,9 @@ export function checkMotionPlacement(
   const violations: Violation[] = [];
   let unchecked = 0;
   for (const g of items) {
-    if (g.type !== "lottie" && g.depth) {
-      const problems = depthProblems(edl, ctx, g, g.depth, analysis);
+    const set = g.type === "lottie" ? undefined : (g.depth ?? g.aside);
+    if (set && g.type !== "lottie") {
+      const problems = depthProblems(edl, ctx, g, set, analysis);
       if (!problems) unchecked++;
       else if (problems.length > 0) violations.push(violation(g, problems));
       continue;
@@ -256,7 +265,7 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
       );
     // Its own picture behind it, if it has one, is there from the start.
     const empty =
-      g.type === "motion" && g.zone === "full" && !g.background && !g.depth
+      g.type === "motion" && g.zone === "full" && !g.background && !g.depth && !g.aside
         ? (firstDrawn(g.content, g.fromFrame, g.cues) - g.fromFrame) / fps
         : 0;
     if (empty > EMPTY_S)

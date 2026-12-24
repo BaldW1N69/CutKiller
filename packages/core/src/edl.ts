@@ -22,23 +22,44 @@ export const SourceSchema = z.object({
   role: z.enum(["broll"]).optional(),
 });
 
+/** How the person of a shot stands when something is set in it with them. */
+const DepthBase = {
+  /** Film of the person (white) over these frames: path relative to the EDL. Its name says of which pictures. */
+  matte: z.string().min(1).max(1024),
+  /** How far the person comes down, as a fraction of the frame's height; less than 0, up, their foot in the dark. */
+  shift: z.number().min(-0.2).max(0.5),
+  /** Size of the person, from the bottom of the frame: less than 1, they step back. */
+  scale: z.number().min(0.4).max(1.2),
+  /** Where the words go when they leave, as the next cut does; absent: they fade, or that cut takes them away. */
+  leave: z.enum(["left", "right", "up", "down"]).optional(),
+};
 /**
  * A title set in the depth of the shot: the person steps back and comes down to make room, the strong
  * words stand behind them, the others in front or above. Boxes hold the ink of each line, in
  * fractions of the frame. The person comes from `matte`, a grey film of the same pictures.
  */
 export const DepthSchema = z.object({
-  /** Film of the person (white) over these frames: path relative to the EDL. Its name says of which pictures. */
-  matte: z.string().min(1).max(1024),
-  /** How far the person comes down, as a fraction of the frame's height; less than 0, up, their foot in the dark. */
-  shift: z.number().min(-0.2).max(0.5),
-  /** Size of the person, from the bottom of the frame: less than 1, they step back. */
-  scale: z.number().min(0.5).max(1.2),
+  ...DepthBase,
   hero: BoxSchema,
   lead: BoxSchema.optional(),
   tail: BoxSchema.optional(),
 });
 export type Depth = z.infer<typeof DepthSchema>;
+
+/**
+ * A drawing set in the shot: the person steps back and to the side, and it stands in the room
+ * this makes, in the place they were filmed in.
+ */
+export const AsideSchema = z.object({
+  ...DepthBase,
+  /** How far the person goes sideways, as a fraction of the frame's width; less than 0: to the left. */
+  x: z.number().min(-0.4).max(0.4).default(0),
+  /** Where the drawing stands. */
+  box: BoxSchema,
+  /** How it comes in: from behind the person, from the side, or from further away. */
+  enter: z.enum(["rise", "side", "depth"]).default("rise"),
+});
+export type Aside = z.infer<typeof AsideSchema>;
 
 /** Why a clip exists: kept so a human can audit and override automatic decisions. */
 export const ReasonSchema = z.object({
@@ -341,6 +362,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     mark: TitleMarkSchema.optional(),
     /** Set behind the person rather than as `style` says, which stays what is drawn without its matte. */
     depth: DepthSchema.optional(),
+    /** Set beside the person, in the shot, rather than in place of it: without its matte, as `style` says. */
+    aside: AsideSchema.optional(),
     /** Edge the panel comes in from (it leaves by the opposite one). */
     enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
     lines: z
@@ -385,6 +408,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     hides: z.array(Id),
     /** A headline set behind the person rather than as `zone` says, which stays what is drawn without its matte. */
     depth: DepthSchema.optional(),
+    /** Set beside the person, in the shot, rather than in place of it: without its matte, as `zone` says. */
+    aside: AsideSchema.optional(),
   }),
   /** A ready-made Lottie animation over the shot, on a transparent background. */
   z.object({

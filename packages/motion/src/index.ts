@@ -1,4 +1,4 @@
-export { choreograph, modelOf, readingS, repeated, withoutChoices } from "./choreograph";
+export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
 export {
   type DepthGraphic,
   type DepthLine,

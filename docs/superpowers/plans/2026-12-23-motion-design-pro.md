@@ -1,6 +1,6 @@
 # Motion design : du « correct » au niveau des modèles
 
-**Statut : après le montage en musique (choix de l'utilisateur, 2026-12-23) ; à valider par lui avant de commencer.** Demande du 2026-12-23 : dire franchement si le niveau est pro, sinon un plan pour atteindre
+**Statut : lancé par l'utilisateur le 2026-12-24 (« Lancer le motion design ») ; tâches 1 à 4 d'abord, puis son avis.** Demande du 2026-12-23 : dire franchement si le niveau est pro, sinon un plan pour atteindre
 celui de ses vidéos (§ 3 de `MEMOIRE.md`, `docs/research/references-montage-musical.md`).
 
 **But :** un Short parlé dont les titres font partie du plan filmé, au lieu de l'interrompre.
@@ -34,11 +34,11 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
 
 ## Tâches (par impact)
 - [x] **0. Coordination** : quatre paires de polices, sous-titres de la même famille ; un sous-titre qui répète l'animation à moitié ou plus disparaît.
-- [ ] **1. Détourage** : worker `matte` (images → transparence, lissée dans le temps), modèle téléchargé une fois, révision et empreinte fixées, résultat
+- [x] **1. Détourage** : worker `matte` (images → transparence, lissée dans le temps), modèle téléchargé une fois, révision et empreinte fixées, résultat
   en cache par passage. Test : contour stable (écart moyen entre images voisines) et personne entière sur 3 rushs, dont un contre-jour. **Planche envoyée.**
-- [ ] **2. Titre en profondeur** : mise en page `depth` de `headline` et `title`. Mesure la tête, descend le cadre pour faire de la place, mot fort derrière,
+- [x] **2. Titre en profondeur** : mise en page `depth` de `headline` et `title`. Mesure la tête, descend le cadre pour faire de la place, mot fort derrière,
   suite devant, sous les lèvres. Refuse si moins de 75 % du mot reste visible. **Vidéo envoyée, avant/après sur 3 rushs.**
-- [ ] **3. Sous-titres à deux voix** : apparition mot à mot ; le mot fort de la phrase (accentuation déjà mesurée) dans la police du titre ; ombre douce au
+- [x] **3. Sous-titres à deux voix** : apparition mot à mot ; le mot fort de la phrase (accentuation déjà mesurée) dans la police du titre ; ombre douce au
   lieu du contour épais, contour gardé si le contraste mesuré ne suffit pas.
 - [ ] **4. Fin de la diapositive** : `swap`, `checklist`, `quote`, `number`, `chart` posés dans le plan (personne décalée et cadre élargi, ou bande basse) ;
   trois entrées au choix, sortie qui part dans le sens de la coupe suivante. **Vidéo envoyée.**
@@ -46,6 +46,13 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
 - [ ] **6. Révélations** : mot rempli par une autre image, trait dessiné à la main qui devient le titre, titre qui tient par-dessus plusieurs plans.
 - [ ] **7. Garde-fous** : contrôle qualité qui refuse visage couvert, mot illisible, trois polices, entrée répétée, animation figée plus de 1,5 s.
 - [ ] **8. Verdict** : trois Shorts (un anglais, deux français), planche côte à côte avec les modèles, note par critère du tableau. L'utilisateur juge.
+
+### Ajoutés par l'utilisateur le 2026-12-24, après la tâche 4
+Ses mots : « un module pour des animations 3D et un module pour le choix des couleurs que tu utilises pour le thème de ton edit ».
+Questions groupées, avec exemples à regarder, **avant** de coder.
+- [ ] **9. Couleurs de l'edit** : une palette par vidéo, tirée des images (couleurs dominantes, peau exclue) et du ton, au lieu du jaune unique d'aujourd'hui ;
+  imposable par lui, comme les polices ; textes toujours lisibles (4,5:1). Proposition à lui montrer : trois palettes sur le même Short.
+- [ ] **10. Animations 3D** : à cadrer (titres en volume, objets, mouvements de caméra). Moteur open source sans carte graphique à comparer, sous licence libre.
 
 Hors de ce plan : écrans en 3D accrochés à la caméra (chantier 7), étalonnage par zones (chantier 5), mosaïques en musique (chantier 2, qui
 réutilise les tâches 1 et 6).

@@ -313,10 +313,8 @@ function captionMasks(timeline: CaptionTimeline, f: number, W: number, H: number
 }
 
 /** A frame where the caption is fully in (entry over) and still on screen. */
-function sampleFrame(p: PlacedCaption): number {
-  const settled = p.caption.fromFrame + (p.entry?.frames ?? 0) + 1;
-  return Math.min(p.caption.toFrame - 1, settled);
-}
+const sampleFrame = (timeline: CaptionTimeline, p: PlacedCaption): number =>
+  Math.min(p.caption.toFrame - 1, timeline.settledAt(p));
 
 /**
  * Contrast (WCAG ≥ 4.5:1 by default): the text colours against their outline,
@@ -367,12 +365,12 @@ export async function checkCaptionContrast(
   // Pixels: the encoded letters must still stand out from their encoded outline.
   const { width: W, height: H } = edl.output;
   // A caption that steps aside for animated typography is not there to be measured.
-  const shown = timeline.placed.filter((p) => !timeline.hiddenAt(sampleFrame(p)));
+  const shown = timeline.placed.filter((p) => !timeline.hiddenAt(sampleFrame(timeline, p)));
   const step = Math.max(1, shown.length / CONTRAST_SAMPLES);
   const picked: PlacedCaption[] = [];
   for (let k = 0; k < shown.length && picked.length < CONTRAST_SAMPLES; k += step)
     picked.push(shown[Math.floor(k)] as PlacedCaption);
-  const frames = picked.map(sampleFrame);
+  const frames = picked.map((p) => sampleFrame(timeline, p));
   const select = frames.map((f) => `eq(n\\,${f})`).join("+");
   const decoded: Buffer[] = [];
   await streamFrames(

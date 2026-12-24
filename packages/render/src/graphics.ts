@@ -24,7 +24,7 @@ import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./l
 import { drawMotion } from "./motion";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
-import { type Behind, behindOf, type Decode, DepthFilms, drawDepth } from "./motion/depth";
+import { type Behind, behindOf, type Decode, DepthFilms, drawAside, drawDepth } from "./motion/depth";
 import {
   BlockCache,
   blockAt,
@@ -154,6 +154,8 @@ export class GraphicsPainter {
   /** The people cut out of the shots titles stand behind of, and what these are drawn with. */
   private films: DepthFilms | undefined;
   private behind: Behind | undefined;
+  /** The titles set beside their person, as they are drawn there. */
+  private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
   private current: object = {};
 
@@ -249,10 +251,28 @@ export class GraphicsPainter {
   /** A title behind the person, when its matte can be read; false when it is to be drawn otherwise. */
   private depth(ctx: CanvasRenderingContext2D, g: Graphic, t: number): boolean {
     const person = this.films?.of(g);
-    if (!person || !isDepthGraphic(g)) return false;
+    if (!person || (g.type !== "title" && g.type !== "motion")) return false;
     this.behind ??= behindOf(this.W, this.H);
-    drawDepth(ctx, g, t, this.stage, person, this.behind, this.films?.cut(g) ?? false);
+    const { stage, behind } = this;
+    const cut = this.films?.cut(g) ?? false;
+    if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut);
+    else
+      drawAside(ctx, g, t, stage, person, behind, cut, (area) => {
+        const theme = this.theme ?? MAGAZINE;
+        if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area });
+        else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, 1, stage);
+      });
     return true;
+  }
+
+  /** A title in the box it has beside its person, the same object at each frame: what is made for it is kept. */
+  private beside(g: TitleGraphic): TitleGraphic {
+    let set = this.asides.get(g);
+    if (!set) {
+      set = { ...g, style: "over", ...(g.aside && { box: g.aside.box }) };
+      this.asides.set(g, set);
+    }
+    return set;
   }
 
   /** Frees the animations: nothing is drawn after that. */
@@ -283,6 +303,8 @@ export class GraphicsPainter {
   /** Frees what is kept for a graphic while it is on screen. */
   release(g: Graphic): void {
     this.cache.forget(g);
+    const beside = this.asides.get(g as TitleGraphic);
+    if (beside) this.cache.forget(beside);
     this.lotties.get(g as LottieGraphic)?.close();
   }
 

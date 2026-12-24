@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
-const edit = (matte: string | undefined, change: object = {}): Edl => {
+const edit = (matte: string | undefined, change: object = {}, beside?: object): Edl => {
   const parsed = parseEdl({
     version: "1.7.0",
     output: {
@@ -45,9 +45,11 @@ const edit = (matte: string | undefined, change: object = {}): Edl => {
         ...{ id: "claude-1", type: "motion", fromFrame: 0, toFrame: 40, zone: "full", origin: "claude" },
         ...{ box: { x: 0.05, y: 0.1, w: 0.9, h: 0.8 }, cues: [0], hides: [] },
         content: { model: "headline", align: "center", lines: [{ text: "Mot", voice: "accent" }] },
-        ...(matte && {
-          depth: { matte, shift: 0, scale: 1, hero: { x: 0.1, y: 0.25, w: 0.8, h: 0.35 } },
-        }),
+        ...(matte && beside && { aside: { matte, ...beside } }),
+        ...(matte &&
+          !beside && {
+            depth: { matte, shift: 0, scale: 1, hero: { x: 0.1, y: 0.25, w: 0.8, h: 0.35 } },
+          }),
       },
     ],
   });
@@ -66,6 +68,13 @@ async function frame(edl: Edl, n = 25) {
   const at = (x: number, y: number) => [...data.subarray(3 * (y * W + x), 3 * (y * W + x) + 3)];
   return { data, at };
 }
+
+/** Largest difference between two pictures: at a constant bitrate, the encoder never gives twice the same. */
+const apart = (a: Buffer, b: Buffer) =>
+  a.reduce(
+    (most, v, i) => Math.max(most, Math.abs(v - (b[i] as number))),
+    Number(a.length !== b.length) * 255,
+  );
 
 describe("a title in the depth of the shot", () => {
   it("writes behind the person, over the shot without them", async () => {
@@ -100,17 +109,42 @@ describe("a title in the depth of the shot", () => {
     expect(data.length).toBe(3 * W * H);
   });
 
+  it("sets a drawing in the shot, over a person who comes down, then lets it leave the way of the cut", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const made = edit(
+      `mattes/${named}`,
+      {},
+      {
+        ...{ shift: 0.2, scale: 0.8, enter: "rise", leave: "left" },
+        box: { x: 0.05, y: 0.05, w: 0.9, h: 0.4 },
+      },
+    );
+    const { at } = await frame(made);
+    const lit = (see: typeof at, x0: number, x1: number) => {
+      let n = 0;
+      for (let y = 16; y < 144; y++) for (let x = x0; x < x1; x++) if ((see(x, y)[1] ?? 0) > 110) n++;
+      return n;
+    };
+    expect(lit(at, 0, W)).toBeGreaterThan(150);
+    // From 40 % of the height, they now start at 72 %; the shot shows around them, a little darker.
+    expect(at(90, 218)[0]).toBeLessThan(60);
+    expect(at(90, 250)[0]).toBeGreaterThan(130);
+    expect(at(10, 100)[2]).toBeGreaterThan(60);
+    const gone = (await frame(made, 38)).at;
+    expect(lit(gone, 90, W)).toBeLessThan(lit(at, 90, W) / 2);
+  });
+
   it("falls back on the ordinary layout, and says so, without its matte or once the edit has changed", async () => {
     const flat = await frame(edit(undefined));
     const told = vi.spyOn(console, "error").mockImplementation(() => {});
     const missing = await frame(edit("mattes/0123456789abcdef.mkv"));
     expect(told.mock.calls.flat().join()).toContain("posé à plat");
-    expect(missing.data.equals(flat.data)).toBe(true);
+    expect(apart(missing.data, flat.data)).toBeLessThan(8);
     const named = matteName(edit("x.mkv"), 0, 40) as string;
     const moved = { in: 0.2, out: 1.7 };
     const stale = await frame(edit(`mattes/${named}`, moved));
     told.mockRestore();
-    expect(stale.data.equals((await frame(edit(undefined, moved))).data)).toBe(true);
+    expect(apart(stale.data, (await frame(edit(undefined, moved))).data)).toBeLessThan(8);
   });
 });
 

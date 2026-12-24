@@ -6,7 +6,7 @@ import { checkMotionPlacement } from "@cutkiller/qa";
 import { loadProfile, PresetRegistry, themeOf } from "@cutkiller/style";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Talk, talk } from "../../motion/test/speech";
-import { depthPlace, type Matte, setInDepth } from "../src/depth";
+import { asidePlace, depthPlace, type Matte, setInDepth, toCut } from "../src/depth";
 
 let short: StyleProfile;
 let presets: PresetRegistry;
@@ -126,6 +126,9 @@ describe("titles set in depth", () => {
     const at = [60, 150, 240, 330, 420].map((f, i) => title(`claude-${i}`, f, f + 60));
     const { out } = await run(set(at));
     expect(deep(out)).toEqual(["claude-0", "claude-2"]);
+    // The others stand beside the person rather than in place of the shot, never in the same way twice in a row.
+    const others = out.graphics.flatMap((g) => (g.type === "motion" && g.aside ? [g.aside.enter] : []));
+    expect(others).toEqual(["rise", "depth", "side"]);
   });
 
   it("ends a title on the cut that comes about there", async () => {
@@ -153,13 +156,15 @@ describe("titles set in depth", () => {
     expect(failed).toEqual(before);
   });
 
-  it("does nothing without a theme, without animations, or for words too long", async () => {
+  it("does nothing without a theme or without animations; words too long to stand behind go beside", async () => {
     const bare = set([title("claude-1", 60, 130)]);
     bare.edl.output.theme = undefined;
     expect((await run(bare)).asked).toEqual([]);
     const { edl, ctx } = set([title("claude-1", 60, 130)]);
     expect((await run({ edl, ctx: { ...ctx, noMotion: true } })).out).toEqual(edl);
-    expect((await run(set([title("claude-1", 60, 130, "Internationalement")]))).asked).toEqual([]);
+    const { out } = await run(set([title("claude-1", 60, 130, "Internationalement")]));
+    expect(out.graphics[0]).toMatchObject({ aside: { enter: "rise" } });
+    expect(deep(out)).toEqual([]);
   });
 
   it("says why there is no room", () => {
@@ -167,5 +172,65 @@ describe("titles set in depth", () => {
     const g = edl.graphics[0] as Extract<Graphic, { type: "motion" }>;
     const theme = themeOf(presets, "editorial@1");
     expect(depthPlace(edl, ctx, g, theme, outline(0.02))).toMatch(/pas de place/);
+  });
+});
+
+describe("drawings set in the shot", () => {
+  const list = (o: object = {}): Graphic =>
+    ({
+      ...title("claude-1", 60, 150),
+      content: { model: "checklist", title: "Leur force", items: ["La vitesse", "Les idées"] },
+      ...o,
+    }) as never;
+
+  it("stands over the head in a tall frame: clear of the face, the captions and the interface", async () => {
+    const { edl, ctx } = set([list()]);
+    const { out } = await run({ edl, ctx });
+    const g = out.graphics[0] as Extract<Graphic, { type: "motion" }>;
+    const { box, scale, shift, x } = g.aside as NonNullable<typeof g.aside>;
+    expect(x).toBe(0);
+    // Its head, once they have stepped back, is under the list.
+    expect(box.y + box.h).toBeLessThan(1 + (0.17 - 1) * scale + shift);
+    expect(checkMotionPlacement(out, short, ctx.analysis, presets).violations).toEqual([]);
+    expect(validateEdl(out).filter((d) => d.level === "error")).toEqual([]);
+    const low = { ...g, aside: { ...g.aside, box: { ...box, y: 0.4 } } } as Graphic;
+    const check = checkMotionPlacement({ ...out, graphics: [low] }, short, ctx.analysis, presets);
+    expect(check.violations[0]?.message).toContain("visage");
+  });
+
+  it("stands beside a person who steps aside in a wide frame", () => {
+    const { edl, ctx } = set([list()]);
+    Object.assign(edl.output, { width: 1920, height: 1080 });
+    Object.assign(edl.sources.s as object, { width: 1920, height: 1080 });
+    const at = asidePlace(edl, { ...ctx }, edl.graphics[0] as never, outline(0.17));
+    if (typeof at === "string") throw new Error(at);
+    expect(Math.abs(at.x)).toBeGreaterThan(0.1);
+    const shoulder = at.x > 0 ? 0.5 - 0.35 * at.scale + at.x : 0.5 + 0.35 * at.scale + at.x;
+    if (at.x > 0) expect(at.box.x + at.box.w).toBeLessThan(shoulder);
+    else expect(at.box.x).toBeGreaterThan(shoulder);
+    // Cut by the frame on one side, they never move away from it: the cut would show.
+    const cut = outline(0.17);
+    for (const p of cut.profiles) for (let i = 0; i < 48; i++) p.top[i] = 0.4;
+    const moved = asidePlace(edl, ctx, edl.graphics[0] as never, cut);
+    if (typeof moved !== "string") expect(moved.x).toBeLessThanOrEqual(0);
+  });
+
+  it("leaves before a transition, the way its pictures go", () => {
+    const clips = [
+      { id: "a", source: "s", in: 0, out: 5, at: 0 },
+      { id: "b", source: "s", in: 6, out: 18, at: 150 },
+    ];
+    const { edl } = set([list()], { clips });
+    edl.transitions = [{ id: "t", atFrame: 150, preset: "whip-pan@1.0.0", durationFrames: 9 }];
+    const g = edl.graphics[0] as never;
+    expect(toCut(edl, g, presets)).toMatchObject({ toFrame: 146, leave: "left" });
+    edl.transitions = [];
+    expect(toCut(edl, g, presets)).toEqual(g);
+  });
+
+  it("stays as it was when the face takes the whole frame", async () => {
+    const tight = set([list()], { face: { x: 0.1, y: 0.05, w: 0.8, h: 0.75 } });
+    const { out } = await run(tight, outline(0.02));
+    expect(out).toEqual(tight.edl);
   });
 });

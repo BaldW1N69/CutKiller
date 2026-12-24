@@ -29,6 +29,8 @@ export interface MotionDraw {
   under?: Under | undefined;
   /** In place of the shot: the band of the frame captions are still written in. */
   keepOff?: Box | undefined;
+  /** Set in the shot, in this box (px): nothing is laid under it, and it comes and goes with its place. */
+  aside?: Box | undefined;
   /** Layouts, texts and shadows kept while it is on screen; the caller forgets them afterwards. */
   cache: BlockCache;
 }
@@ -50,11 +52,11 @@ export function drawMotion(d: MotionDraw): void {
   const s = (t - g.fromFrame) / fps;
   const length = (g.toFrame - g.fromFrame) / fps;
   const exitS = Math.min(EXIT_S, length / 3);
-  const exit = ease("ease-in-cubic", (s - (length - exitS)) / exitS);
+  const exit = d.aside ? 0 : ease("ease-in-cubic", (s - (length - exitS)) / exitS);
   const base = Math.min(W, H);
-  const over = g.zone === "over";
+  const over = g.zone === "over" && !d.aside;
   const box = { x: g.box.x * W, y: g.box.y * H, w: g.box.w * W, h: g.box.h * H };
-  const area = over ? inset(box, 0.028 * base) : besides(clearOf(box, W, H), d.keepOff, H);
+  const area = d.aside ?? (over ? inset(box, 0.028 * base) : besides(clearOf(box, W, H), d.keepOff, H));
   const roomAfter = (from: number) => length - exitS - SETTLED_S - from;
   const hurried = (elapsed: number, needs: number) => {
     const room = Math.max(FASTEST_S, roomAfter(s - elapsed));
@@ -71,7 +73,7 @@ export function drawMotion(d: MotionDraw): void {
     area,
     over,
     least: over ? 0 : CAPTION_PX[W < H ? "tall" : "wide"] * H,
-    shade: over ? 2 : d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
+    shade: over ? 2 : d.aside || d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
     s,
     d: length,
     since: (i, needs = 0) => hurried(s - cueS(i), needs),
@@ -85,7 +87,7 @@ export function drawMotion(d: MotionDraw): void {
     ctx.beginPath();
     ctx.rect(Math.ceil(box.x), Math.ceil(box.y), Math.floor(box.w), Math.floor(box.h));
     ctx.clip();
-  } else backdrop(d, s);
+  } else if (!d.aside) backdrop(d, s);
   if (theme.pace === "lively") {
     const k = 1 - 0.04 * exit;
     ctx.translate(area.x + area.w / 2, area.y + area.h / 2);

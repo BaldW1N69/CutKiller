@@ -73,7 +73,7 @@ const isNo = <T extends object>(x: T | No): x is No => "no" in x;
 const NEVER_FULL: ReadonlySet<string> = new Set(["annotate", "lower-third"]);
 
 /** Shape (width / height) and least width and height of a drawing over the shot, in shorter sides. */
-function shape(c: MotionContent): { aspect: number; w: number; h: number } {
+export function shape(c: MotionContent): { aspect: number; w: number; h: number } {
   switch (c.model) {
     case "swap":
       return { aspect: 2.4, w: 0.6, h: 0.16 };

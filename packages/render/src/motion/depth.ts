@@ -6,7 +6,17 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { type Box, clipEnd, type Edl, type FontRef, type Graphic, sortedClips, tr } from "@cutkiller/core";
+import {
+  type Aside,
+  type Box,
+  clipEnd,
+  type Depth,
+  type Edl,
+  type FontRef,
+  type Graphic,
+  sortedClips,
+  tr,
+} from "@cutkiller/core";
 import { confinePath, ffmpegBin, mediaInput } from "@cutkiller/media";
 import {
   type DepthGraphic,
@@ -14,7 +24,6 @@ import {
   type DepthSpan,
   depthLines,
   depthSpans,
-  isDepthGraphic,
   matteName,
   placeOf,
 } from "@cutkiller/motion";
@@ -67,8 +76,12 @@ export function inkOfLine(text: string, font: FontRef, tracking: number): { w: n
 /** FFmpeg arguments giving the graded pictures of a shot whole, at this size, as raw RGBA. */
 export type Decode = (span: DepthSpan, size: { w: number; h: number }) => string[];
 
+/** How the person of a drawing set in the shot stands. */
+export const standOf = (g: Graphic): Depth | Aside | undefined =>
+  g.type === "title" || g.type === "motion" ? (g.depth ?? g.aside) : undefined;
+
 interface Film {
-  g: DepthGraphic;
+  g: Graphic;
   spans: DepthSpan[];
   path: string;
   size: { w: number; h: number };
@@ -109,8 +122,9 @@ export class DepthFilms {
     warn: (m: string) => void,
   ) {
     for (const g of edl.graphics) {
-      if (!isDepthGraphic(g) || !g.depth) continue;
-      const path = confinePath(resolve(baseDir, g.depth.matte));
+      const set = standOf(g);
+      if (!set || (g.type !== "title" && g.type !== "motion")) continue;
+      const path = confinePath(resolve(baseDir, set.matte));
       const spans = depthSpans(edl, g.fromFrame, g.toFrame);
       const source = edl.sources[spans?.[0]?.clip.source ?? ""];
       const name = matteName(edl, g.fromFrame, g.toFrame);
@@ -124,8 +138,8 @@ export class DepthFilms {
       else if (!existsSync(path))
         warn(
           tr(
-            `title « ${g.id} »: ${g.depth.matte} not found, set flat`,
-            `titre « ${g.id} » : ${g.depth.matte} introuvable, posé à plat`,
+            `title « ${g.id} »: ${set.matte} not found, set flat`,
+            `titre « ${g.id} » : ${set.matte} introuvable, posé à plat`,
           ),
         );
       else {
@@ -286,13 +300,13 @@ function drawLetters(
   l: Letters,
   s: number,
   stage: Stage,
-  o: { grow: number; alpha: number; away: number; shade: number },
+  o: { grow: number; alpha: number; aside: number; away: number; shade: number },
 ): void {
   const { pace, tracking } = stage.theme;
   const step = pace === "still" ? 0 : LETTER_STEP_S;
   const style = { font: l.font, px: l.px, tracking: 0, fill: l.fill };
   ctx.save();
-  ctx.translate(l.mid.x, l.mid.y + o.away);
+  ctx.translate(l.mid.x + o.aside, l.mid.y + o.away);
   ctx.scale(o.grow, o.grow);
   ctx.translate(-l.mid.x, -l.mid.y);
   // Its shadow comes under the line once the last letter is about there.
@@ -373,6 +387,12 @@ export function withoutPerson(
           const j = (y >> 1) * next.w + (x >> 1);
           to[j] = (to[j] as number) + (from[y * l.w + x] as number) / 4;
         }
+    }
+    // What little is seen counts for the whole of a cell: a hole takes the colours next to it.
+    for (let j = 0; j < next.a.length; j++) {
+      const a = next.a[j] as number;
+      const k = a > 0 ? Math.min(1, 4 * a) / a : 0;
+      for (const p of planesOf(next)) p[j] = (p[j] as number) * k;
     }
     levels.push(next);
     l = next;
@@ -479,7 +499,7 @@ function fillBehind(
   const around = blurred(alpha, w, h, 3);
   for (let i = 0; i < around.length; i++) around[i] = Math.min(1, (around[i] as number) * 8);
   const filled = withoutPerson(shot.data, around, w, h);
-  const soft = filled.map((p) => blurred(p, w, h, 3, 2));
+  const soft = filled.map((p) => blurred(p, w, h, 7, 3));
   const dark = blurred(alpha, w, h, 5, 2);
   const out = far.createImageData(w, h);
   for (let i = 0; i < alpha.length; i++) {
@@ -513,20 +533,33 @@ function nightOf(far: CanvasRenderingContext2D): string {
   return `#${hex.join("")}`;
 }
 
-export function drawDepth(
+/** What a drawing set in the shot has around it. */
+interface Setting {
+  /** Seconds since it appeared. */
+  s: number;
+  /** How far the person has stepped back (0 → 1 → 0). */
+  q: number;
+  /** Of the whole of it, how much is past. */
+  drift: number;
+  /** How far it is on its way out. */
+  leaving: number;
+  night: string;
+  /** Draws the person, in front of what was drawn so far. */
+  stand: () => void;
+}
+
+/** Lays the shot without its person, out of focus, darker around `light` than there. */
+function setting(
   ctx: CanvasRenderingContext2D,
-  g: DepthGraphic,
+  g: Graphic,
   t: number,
   stage: Stage,
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
-  /** The next cut takes it away. */
   cut: boolean,
-): void {
+  o: { shift: number; scale: number; x?: number; box?: Box },
+): Setting {
   const { W, H, fps, theme, cache } = stage;
-  const { depth } = g;
-  const lines = depthLines(g, fps);
-  if (!depth || !lines) return;
   const s = (t - g.fromFrame) / fps;
   const d = (g.toFrame - g.fromFrame) / fps;
   const still = theme.pace === "still";
@@ -546,17 +579,129 @@ export function drawDepth(
   const { width: w, height: h } = mix.canvas;
   mix.clearRect(0, 0, w, h);
   mix.drawImage(made.near.canvas, 0, 0);
-  mix.globalAlpha = 0.75 * q;
+  // Small texts want nothing to read behind them, a sign on the wall least of all.
+  mix.globalAlpha = (o.box ? 0.96 : 0.75) * q;
   mix.drawImage(made.far.canvas, 0, 0);
   mix.globalAlpha = 1;
   const base = Math.max(w, h);
-  const fall = mix.createRadialGradient(w / 2, 0.43 * h, 0.1 * base, w / 2, 0.43 * h, 0.72 * base);
-  fall.addColorStop(0, withAlpha(night, 0.3 * q));
-  fall.addColorStop(1, withAlpha(night, 0.82 * q));
+  const { box } = o;
+  const [cx, cy] = box ? [(box.x + box.w / 2) * w, (box.y + box.h / 2) * h] : [w / 2, 0.43 * h];
+  const dim = box ? cache.get(g, "dim", () => dimFor(made.far, box)) : 0.3;
+  const fall = mix.createRadialGradient(cx, cy, 0.1 * base, cx, cy, 0.72 * base);
+  fall.addColorStop(0, withAlpha(night, dim * q));
+  fall.addColorStop(1, withAlpha(night, Math.max(0.82, dim) * q));
   mix.fillStyle = fall;
   mix.fillRect(0, 0, w, h);
   ctx.drawImage(mix.canvas, 0, 0, W, H);
 
+  const stand = () => {
+    // The person, over their soft shadow.
+    const scale = 1 + (o.scale * (1 + PERSON_DRIFT * drift) - 1) * q;
+    ctx.save();
+    ctx.translate(W / 2 + (o.x ?? 0) * W * q, H + o.shift * H * q);
+    ctx.scale(scale, scale);
+    ctx.translate(-W / 2, -H);
+    ctx.save();
+    ctx.globalAlpha *= 0.5 * q;
+    ctx.drawImage(made.shadow.canvas, 0, 0.008 * H, W, H);
+    ctx.restore();
+    person(ctx, t);
+    ctx.restore();
+    if (o.shift < 0 && q > 0) {
+      // They came up: where the shot ends under them is lost in the dark.
+      const edge = H * (1 + o.shift * q);
+      const from = edge - FOOT * H * q;
+      const foot = ctx.createLinearGradient(0, from, 0, edge);
+      foot.addColorStop(0, withAlpha(night, 0));
+      foot.addColorStop(1, night);
+      ctx.fillStyle = foot;
+      ctx.fillRect(0, from, W, H - from);
+    }
+  };
+  return { s, q, drift, leaving, night, stand };
+}
+
+/** Light left behind small texts (0 → 255): white and the accents of the themes read on it. */
+const LIT = 78;
+
+/** How much of the night goes over what is behind a box, for its texts to read on it. */
+function dimFor(far: CanvasRenderingContext2D, box: Box): number {
+  const { width: w, height: h } = far.canvas;
+  const at = [Math.floor(box.x * w), Math.floor(box.y * h)] as const;
+  const { data } = far.getImageData(
+    ...at,
+    Math.max(1, Math.ceil(box.w * w)),
+    Math.max(1, Math.ceil(box.h * h)),
+  );
+  const light: number[] = [];
+  for (let i = 0; i < data.length; i += 4)
+    light.push(
+      0.2126 * (data[i] as number) + 0.7152 * (data[i + 1] as number) + 0.0722 * (data[i + 2] as number),
+    );
+  const bright = light.sort((a, b) => a - b)[Math.floor(0.9 * light.length)] ?? 255;
+  return Math.min(0.85, Math.max(0.3, 1 - LIT / Math.max(1, bright)));
+}
+
+/** Words that leave go this way, `out` (0 → 1) of the frame further. */
+const goneBy = (way: Depth["leave"], out: number): [x: number, y: number] => {
+  const [x, y] = way ? { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[way] : [0, 0];
+  return [(x as number) * out, (y as number) * out];
+};
+
+/** A drawing comes in over this long (s). */
+const ENTER_S = 0.6;
+
+/** A drawing in the room its person makes for it: `draw` draws it, in a box (px), without anything under. */
+export function drawAside(
+  ctx: CanvasRenderingContext2D,
+  g: Graphic & { aside?: Aside | undefined },
+  t: number,
+  stage: Stage,
+  person: NonNullable<ReturnType<DepthFilms["of"]>>,
+  made: Behind,
+  cut: boolean,
+  draw: (area: Box) => void,
+): void {
+  const { aside } = g;
+  if (!aside) return;
+  const { W, H, theme } = stage;
+  const { s, leaving, stand } = setting(ctx, g, t, stage, person, made, cut, aside);
+  const { box } = aside;
+  const area = { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H };
+  const [cx, cy] = [area.x + area.w / 2, area.y + area.h / 2];
+  const late = theme.pace === "still" ? 0 : 1 - ease("ease-out-expo", s / ENTER_S);
+  const out = ease("ease-in-cubic", leaving);
+  const [gx, gy] = goneBy(aside.leave, out);
+  ctx.save();
+  ctx.globalAlpha *= (1 - out) * (aside.enter === "side" ? 1 : clamp01(s / 0.25));
+  ctx.translate(gx * W, gy * H);
+  if (aside.enter === "rise") ctx.translate(0, 0.8 * area.h * late);
+  if (aside.enter === "side") ctx.translate((aside.x < 0 ? 1 : -1) * 0.9 * W * late, 0);
+  if (aside.enter === "depth") {
+    ctx.translate(cx, cy);
+    ctx.scale(1 - 0.35 * late, 1 - 0.35 * late);
+    ctx.translate(-cx, -cy);
+  }
+  draw(area);
+  ctx.restore();
+  stand();
+}
+
+export function drawDepth(
+  ctx: CanvasRenderingContext2D,
+  g: DepthGraphic,
+  t: number,
+  stage: Stage,
+  person: NonNullable<ReturnType<DepthFilms["of"]>>,
+  made: Behind,
+  /** The next cut takes it away. */
+  cut: boolean,
+): void {
+  const { H, W, fps, theme, cache } = stage;
+  const { depth } = g;
+  const lines = depthLines(g, fps);
+  if (!depth || !lines) return;
+  const { s, q, drift, leaving, night, stand } = setting(ctx, g, t, stage, person, made, cut, depth);
   const text = cache.get(g, "depth", () => {
     const set = (line: DepthLine, box: Box, font: FontRef, fill: string) =>
       letters(ctx, line, box, font, fill, stage, g.fromFrame);
@@ -567,32 +712,17 @@ export function drawDepth(
     };
   });
   const out = ease("ease-in-cubic", leaving);
-  const behind = { grow: 1 + HERO_DRIFT * drift, alpha: 1 - out, away: -0.12 * H * out };
+  const [gx, gy] = goneBy(depth.leave, out);
+  const behind = {
+    grow: 1 + HERO_DRIFT * drift,
+    alpha: 1 - out,
+    aside: gx * W,
+    away: depth.leave ? gy * H : -0.12 * H * out,
+  };
   if (text.lead) drawLetters(ctx, text.lead, s, stage, { ...behind, shade: 0.8 });
   drawLetters(ctx, text.hero, s, stage, { ...behind, shade: 0.45 });
 
-  // The person, over their soft shadow.
-  const scale = 1 + (depth.scale * (1 + PERSON_DRIFT * drift) - 1) * q;
-  ctx.save();
-  ctx.translate(W / 2, H + depth.shift * H * q);
-  ctx.scale(scale, scale);
-  ctx.translate(-W / 2, -H);
-  ctx.save();
-  ctx.globalAlpha *= 0.5 * q;
-  ctx.drawImage(made.shadow.canvas, 0, 0.008 * H, W, H);
-  ctx.restore();
-  person(ctx, t);
-  ctx.restore();
-  if (depth.shift < 0 && q > 0) {
-    // They came up: where the shot ends under them is lost in the dark.
-    const edge = H * (1 + depth.shift * q);
-    const from = edge - FOOT * H * q;
-    const foot = ctx.createLinearGradient(0, from, 0, edge);
-    foot.addColorStop(0, withAlpha(night, 0));
-    foot.addColorStop(1, night);
-    ctx.fillStyle = foot;
-    ctx.fillRect(0, from, W, H - from);
-  }
+  stand();
 
   if (!text.tail) return;
   const top = (depth.tail?.y ?? 1) - 0.08;
@@ -605,7 +735,8 @@ export function drawDepth(
   drawLetters(ctx, text.tail, s, stage, {
     grow: 1 + TAIL_DRIFT * drift,
     alpha: 1 - out,
-    away: 0.1 * H * out,
+    aside: gx * W,
+    away: depth.leave ? gy * H : 0.1 * H * out,
     shade: 1,
   });
 }

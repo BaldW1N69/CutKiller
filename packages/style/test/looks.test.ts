@@ -27,7 +27,7 @@ describe("looks: one pair of fonts per video", () => {
     expect(look("editorial").theme.accentFont).toMatchObject({ family: "Instrument Serif", italic: true });
     for (const { name } of FONT_LOOKS) {
       expect(look(name).theme).toMatchObject({ text: "#FFFFFF", accent: "#FFE14D" });
-      expect(look(name).captions.params).toMatchObject({ uppercase: false, activeFill: "#FFE14D" });
+      expect(look(name).captions.params).toMatchObject({ uppercase: false, strong: { fill: "#FFE14D" } });
     }
   });
 

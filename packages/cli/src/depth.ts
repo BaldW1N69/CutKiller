@@ -8,11 +8,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { runWorker } from "@cutkiller/analyze";
 import {
+  type Aside,
   type Box,
   clipEnd,
   type Depth,
   type Edl,
   type Graphic,
+  motionText,
   type PassContext,
   profileSafeArea,
   sortedClips,
@@ -32,6 +34,8 @@ import {
   matteName,
   placeOf,
   repeated,
+  resolveTransitions,
+  shape,
 } from "@cutkiller/motion";
 import { inkOfLine, PERSON_DRIFT } from "@cutkiller/render";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
@@ -51,6 +55,8 @@ export interface Matte {
 const ONE_IN = 3;
 /** No longer nor shorter than this (s): cutting a person out takes some 0.4 s a picture. */
 const LENGTH_S = [1.2, 6] as const;
+/** Longest drawing set in the shot (s), for the same reason. */
+const ASIDE_S = 8;
 /** Past these, the outline is not to be trusted. */
 const DOUBT = 0.12;
 const FLICKER = 0.02;
@@ -73,31 +79,48 @@ const LINE_WIDTH = 0.7;
 /** The end of a title moves to a cut this near (frames at 30 a second). */
 const NEAR_CUT = 8;
 
-const said = (g: DepthGraphic) =>
+const said = (g: Drawn) =>
   g.type === "title"
     ? g.lines.flatMap((l) => l.words.map((w) => w.text)).join(" ")
     : g.content.model === "headline"
       ? g.content.lines.map((l) => l.text).join(" ")
-      : "";
+      : motionText(g.content).join(" ");
 
-/** A title that a cut can take away ends on it, when one comes about there. */
-function toCut(edl: Edl, g: DepthGraphic): DepthGraphic {
+/** What can be set in the shot with its person. */
+type Drawn = Extract<Graphic, { type: "title" | "motion" }>;
+type Span = Pick<Drawn, "fromFrame" | "toFrame">;
+type Leave = NonNullable<Depth["leave"]>;
+
+/**
+ * A drawing that a cut can take away ends on it, when one comes about there; or, when a transition
+ * plays there, as that begins, leaving the way the pictures go.
+ */
+export function toCut<G extends Drawn>(edl: Edl, g: G, presets: PresetRegistry): G & { leave?: Leave } {
   const { fps } = edl.output;
   const near = (NEAR_CUT * fps) / 30;
-  const ends = sortedClips(edl.video[0]?.clips ?? []).map((c) => clipEnd(c, fps));
-  const cut = ends
-    .filter((f) => Math.abs(f - g.toFrame) <= near)
-    .sort((a, b) => Math.abs(a - g.toFrame) - Math.abs(b - g.toFrame))[0];
-  if (cut === undefined || cut === g.toFrame) return g;
+  const passages = resolveTransitions(edl, presets);
+  const ends = sortedClips(edl.video[0]?.clips ?? []).map((c) => {
+    const at = clipEnd(c, fps);
+    const passage = passages.find((t) => t.atFrame === at);
+    const way = passage && "direction" in passage.params ? (passage.params.direction as Leave) : undefined;
+    return { at: passage ? Math.min(at, passage.window[0]) : at, way };
+  });
+  const next = ends
+    .filter((e) => Math.abs(e.at - g.toFrame) <= near)
+    .sort((a, b) => Math.abs(a.at - g.toFrame) - Math.abs(b.at - g.toFrame))[0];
+  if (!next) return g;
+  const { at: cut, way } = next;
+  const leave: { leave?: Leave } = way ? { leave: way } : {};
+  if (cut === g.toFrame) return { ...g, ...leave };
   const taken = edl.graphics.some(
     (o) => o !== g && o.id !== g.id && o.fromFrame < cut && o.toFrame > g.fromFrame,
   );
   const longer = !taken && (cut > g.toFrame || cut - g.fromFrame >= 0.85 * (g.toFrame - g.fromFrame));
-  return longer ? { ...g, toFrame: cut } : g;
+  return longer ? ({ ...g, ...leave, toFrame: cut } as G & { leave?: Leave }) : g;
 }
 
 /** One person, alone on screen in the main track, all along. */
-function onePerson(edl: Edl, ctx: PassContext, g: DepthGraphic): boolean {
+function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
   const spans = depthSpans(edl, g.fromFrame, g.toFrame);
   if (!spans) return false;
   const sources = new Set(spans.map((s) => s.clip.source));
@@ -112,6 +135,32 @@ function onePerson(edl: Edl, ctx: PassContext, g: DepthGraphic): boolean {
     if (seen.filter((x) => x.faces.length === 1).length < 0.8 * seen.length) return false;
   }
   return true;
+}
+
+/** Where a height of the frame goes with the person. */
+const down = (y: number, scale: number, shift: number) => 1 + (y - 1) * scale + shift;
+
+/** Where the person is in the frame, column after column, and how small they can be made. */
+function outlinesOf(
+  edl: Edl,
+  g: Span,
+  spans: ReturnType<typeof depthSpans> & object,
+  matte: Pick<Matte, "profiles">,
+) {
+  // Where the person starts from the top, at each point across the frame, in the shot as it is.
+  const outlines = matte.profiles.map(({ frame, top }) => {
+    const f = g.fromFrame + frame;
+    const span = spans.find((s) => f >= s.from && f < s.from + s.frames) ?? spans.at(-1);
+    const place = placeOf(edl, (span as (typeof spans)[number]).clip, f);
+    return top.map((y, i) => ({ at: place((i + 0.5) / top.length, y), body: y < 1 }));
+  });
+  if (outlines.length === 0) return undefined;
+  // What the rush holds on each side: no further back than what shows its edge through the person.
+  const reach = Math.min(
+    ...outlines.flatMap((o) => [0.5 - (o[0]?.at[0] ?? 0), (o.at(-1)?.at[0] ?? 1) - 0.5]),
+  );
+  const cutOff = outlines.some((o) => o[0]?.body || o.at(-1)?.body);
+  return { outlines, furthest: cutOff ? Math.max(FURTHEST, 0.5 / reach) : FURTHEST };
 }
 
 /**
@@ -133,20 +182,9 @@ export function depthPlace(
   if (!lines || !spans || !faces?.length) return nobody;
   const size = SIZES[W < H ? "tall" : "wide"];
   const safe = profileSafeArea(ctx.profile);
-  // Where the person starts from the top, at each point across the frame, in the shot as it is.
-  const outlines = matte.profiles.map(({ frame, top }) => {
-    const f = g.fromFrame + frame;
-    const span = spans.find((s) => f >= s.from && f < s.from + s.frames) ?? spans.at(-1);
-    const place = placeOf(edl, (span as (typeof spans)[number]).clip, f);
-    return top.map((y, i) => ({ at: place((i + 0.5) / top.length, y), body: y < 1 }));
-  });
-  if (outlines.length === 0) return nobody;
-  // What the rush holds on each side: no further back than what shows its edge through the person.
-  const reach = Math.min(
-    ...outlines.flatMap((o) => [0.5 - (o[0]?.at[0] ?? 0), (o.at(-1)?.at[0] ?? 1) - 0.5]),
-  );
-  const cutOff = outlines.some((o) => o[0]?.body || o.at(-1)?.body);
-  const furthest = cutOff ? Math.max(FURTHEST, 0.5 / reach) : FURTHEST;
+  const seen = outlinesOf(edl, g, spans, matte);
+  if (!seen) return nobody;
+  const { outlines, furthest } = seen;
 
   const ink = inkOfLine(lines.hero.text, theme.accentFont, theme.tracking);
   const small = (text: string, most: number) => {
@@ -166,7 +204,6 @@ export function depthPlace(
   const floor = captions ? captions.y - CAPTION_GAP : 1 - safe.bottom;
   const chin = Math.max(...faces.map((f) => f.y + f.h));
 
-  const down = (y: number, scale: number, shift: number) => 1 + (y - 1) * scale + shift;
   /** Share of the strong words behind the person, at worst, with their top at `y`. */
   const hidden = (y: number, scale: number, shift: number) =>
     Math.max(
@@ -220,6 +257,89 @@ export function depthPlace(
   return { ...placed, tail: round(tail, floor - tail.h - 0.4 * (room - tail.h)) };
 }
 
+/** Air between the person and what stands beside them; room it is given past the least it needs. */
+const ASIDE_AIR = 0.02;
+const EASE = 1.6;
+/** Where the person's face goes across a wide frame, from its nearest edge. */
+const THIRD = 0.27;
+
+/** Shape and least size (in shorter sides) of what goes beside the person. */
+const needs = (g: Drawn) =>
+  g.type === "title" ? { aspect: 1.9, w: 0.5, h: 0.05 + 0.08 * g.lines.length } : shape(g.content);
+
+/**
+ * Where a drawing stands in the shot: over the head of a person who steps back and comes down in
+ * a tall frame, beside one who steps aside in a wide one; or why it cannot be.
+ */
+export function asidePlace(
+  edl: Edl,
+  ctx: PassContext,
+  g: Drawn,
+  matte: Pick<Matte, "profiles">,
+): Pick<Aside, "shift" | "scale" | "x" | "box"> | string {
+  const { width: W, height: H } = edl.output;
+  const spans = depthSpans(edl, g.fromFrame, g.toFrame);
+  const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame);
+  const seen = spans && outlinesOf(edl, g, spans, matte);
+  if (!faces?.length || !seen) return tr("nobody is seen", "personne à l'image");
+  const { outlines, furthest } = seen;
+  const safe = profileSafeArea(ctx.profile);
+  const hides = g.type === "motion" ? g.hides : edl.captions.map((c) => c.id);
+  const shown = { ...edl, captions: edl.captions.filter((c) => !hides.includes(c.id)) };
+  const captions = captionZone(shown, ctx, g.fromFrame, g.toFrame);
+  const floor = captions ? captions.y - CAPTION_GAP : 1 - safe.bottom;
+  const least = needs(g);
+  const side = Math.min(W, H);
+  const wanted = { w: (least.w * side) / W, h: (least.h * side) / H };
+  const chin = Math.max(...faces.map((f) => f.y + f.h));
+  const points = outlines.flatMap((o) => o.filter((p) => p.body));
+  if (W < H) {
+    const top = safe.top + 0.012;
+    const w = 1 - 2 * Math.max(safe.left, safe.right, 0.06);
+    const head = Math.min(...points.map((p) => p.at[1]));
+    let best: { shift: number; scale: number; h: number } | undefined;
+    for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
+      const last = scale * (1 + PERSON_DRIFT);
+      const lowest = Math.min(DOWN, floor - 0.014 - down(chin, last, 0));
+      if (lowest < -UP) continue;
+      // No lower than what it takes.
+      const enough = top + EASE * wanted.h + ASIDE_AIR - down(head, last, 0);
+      const shift = Math.min(lowest, Math.max(0, enough));
+      const h = down(head, last, shift) - ASIDE_AIR - top;
+      if (h > (best?.h ?? 0)) best = { shift, scale, h };
+      if (h >= EASE * wanted.h - 1e-6) break;
+    }
+    if (!best || best.h < wanted.h || w < wanted.w)
+      return tr("no room over the head", "pas de place au-dessus de la tête");
+    const { shift, scale } = best;
+    const h = Math.min(best.h, 1.8 * wanted.h);
+    // Near the head rather than against the top of the frame.
+    return { shift, scale, x: 0, box: { x: (1 - w) / 2, y: top + 0.6 * (best.h - h), w, h } };
+  }
+  const middle = faces.reduce((sum, f) => sum + f.x + f.w / 2, 0) / faces.length;
+  const [y0, y1] = [safe.top + 0.02, floor - 0.02];
+  const cut = [outlines.some((o) => o[0]?.body), outlines.some((o) => o.at(-1)?.body)];
+  let found: Pick<Aside, "shift" | "scale" | "x" | "box"> | undefined;
+  for (const right of middle >= 0.5 ? [true, false] : [false, true]) {
+    // Moved away from the side the picture cuts them on, that cut would show.
+    if (cut[right ? 0 : 1]) continue;
+    for (let scale = 1; scale >= Math.max(furthest, 0.7) - 1e-9 && !found; scale -= 0.03) {
+      const x = (right ? 1 - THIRD : THIRD) - (0.5 + (middle - 0.5) * scale);
+      if (Math.abs(x) > 0.4 || (right ? x < 0 : x > 0)) continue;
+      const last = scale * (1 + PERSON_DRIFT);
+      const beside = points
+        .filter((p) => down(p.at[1], last, 0) < y1)
+        .map((p) => 0.5 + (p.at[0] - 0.5) * last + x);
+      const from = right ? safe.left + 0.02 : Math.max(...beside) + ASIDE_AIR;
+      const to = right ? Math.min(...beside) - ASIDE_AIR : 1 - safe.right - 0.02;
+      if (to - from < 1.1 * wanted.w || y1 - y0 < wanted.h) continue;
+      found = { shift: 0, scale, x, box: { x: from, y: y0, w: to - from, h: y1 - y0 } };
+    }
+    if (found) break;
+  }
+  return found ?? tr("no room beside the person", "pas de place à côté de la personne");
+}
+
 /** The captions that say again what is written in depth: only those, the others go on. */
 function repeats(edl: Edl, g: DepthGraphic): string[] {
   const lines = depthLines(g, edl.output.fps);
@@ -244,6 +364,15 @@ function candidates(edl: Edl): DepthGraphic[] {
     );
 }
 
+/** Drawings that would take the place of the shot, in time order. */
+const slides = (edl: Edl): Drawn[] =>
+  edl.graphics
+    .filter((g): g is Drawn => g.type === "title" || g.type === "motion")
+    .filter((g) => !g.depth && !g.aside && (g.type === "title" ? g.style : g.zone) === "full")
+    .filter((g) => (g.toFrame - g.fromFrame) / edl.output.fps <= ASIDE_S)
+    .sort((a, b) => a.fromFrame - b.fromFrame);
+const ENTERS = ["rise", "depth", "side"] as const;
+
 /** The measures of a matte already made, kept beside it. */
 async function kept(file: string, make: () => Promise<Matte>): Promise<Matte> {
   const notes = `${file}.json`;
@@ -260,30 +389,35 @@ export async function setInDepth(
   cut: (request: unknown) => Promise<Matte> = (request) => runWorker<Matte>("matte", request),
 ): Promise<Edl> {
   if (!edl.output.theme || ctx.noMotion) return edl;
-  if (candidates(edl).length === 0) return edl;
-  const theme = themeOf(await PresetRegistry.load(), edl.output.theme);
+  if (candidates(edl).length === 0 && slides(edl).length === 0) return edl;
+  const presets = await PresetRegistry.load();
+  const theme = themeOf(presets, edl.output.theme);
   const base = dirname(resolve(edlPath));
   const { fps } = edl.output;
   const drawn = edl.graphics.filter((g) => g.type === "title" || g.type === "motion");
   const most = Math.ceil(drawn.length / ONE_IN);
   const inOrder = [...drawn].sort((a, b) => a.fromFrame - b.fromFrame).map((g) => g.id);
   let out = edl;
-  for (const g of candidates(edl)) {
-    const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
-    if (deep.length >= most) break;
-    if (deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
-    const ending = toCut(out, g);
-    const name = matteName(out, ending.fromFrame, ending.toFrame);
-    const spans = depthSpans(out, ending.fromFrame, ending.toFrame);
-    if (!name || !spans || !onePerson(out, ctx, ending)) continue;
+
+  /** Cuts out the person of a drawing, then sets it as `place` says; false when it stays as it was. */
+  const set = async <G extends Drawn>(
+    { leave, ...rest }: G & { leave?: Leave },
+    place: (g: G, matte: Matte) => string | ((film: { matte: string; leave?: Leave }) => G),
+  ): Promise<boolean> => {
+    const g = rest as unknown as G;
+    const name = matteName(out, g.fromFrame, g.toFrame);
+    const spans = depthSpans(out, g.fromFrame, g.toFrame);
+    if (!name || !spans || !onePerson(out, ctx, g)) return false;
     const file = join(base, "mattes", name);
-    const left = (why: string) =>
+    const flat = (why: string) => {
       console.error(
         tr(
           `ℹ [title.depth] « ${said(g)} » stays flat: ${why}`,
           `ℹ [title.depth] « ${said(g)} » reste à plat : ${why}`,
         ),
       );
+      return false;
+    };
     try {
       console.error(tr(`… cutting the person out for « ${said(g)} »`, `… détourage pour « ${said(g)} »`));
       const request = {
@@ -297,23 +431,43 @@ export async function setInDepth(
         out: file,
       };
       const matte = await kept(file, () => cut(request));
-      if (matte.doubt > DOUBT || matte.flicker > FLICKER || matte.coverMin < 0.5 * matte.cover) {
-        left(tr("the outline is not sure enough", "contour trop incertain"));
-        continue;
-      }
-      const at = depthPlace(out, ctx, ending, theme, matte);
-      if (typeof at === "string") {
-        left(at);
-        continue;
-      }
-      if (!existsSync(file)) continue;
-      const depth: Depth = { matte: `mattes/${name}`, ...at };
-      const set: DepthGraphic =
-        ending.type === "motion" ? { ...ending, depth, hides: repeats(out, ending) } : { ...ending, depth };
-      out = { ...out, graphics: out.graphics.map((x) => (x.id === g.id ? set : x)) };
+      if (matte.doubt > DOUBT || matte.flicker > FLICKER || matte.coverMin < 0.5 * matte.cover)
+        return flat(tr("the outline is not sure enough", "contour trop incertain"));
+      const placed = place(g, matte);
+      if (typeof placed === "string") return flat(placed);
+      if (!existsSync(file)) return false;
+      const made = placed({ matte: `mattes/${name}`, ...(leave && { leave }) });
+      out = { ...out, graphics: out.graphics.map((x) => (x.id === g.id ? made : x)) };
+      return true;
     } catch (e) {
-      left((e as Error).message.split("\n")[0] ?? "");
+      return flat((e as Error).message.split("\n")[0] ?? "");
     }
+  };
+
+  for (const g of candidates(edl)) {
+    const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
+    if (deep.length >= most) break;
+    if (deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
+    await set(toCut(out, g, presets), (ending, matte) => {
+      const at = depthPlace(out, ctx, ending, theme, matte);
+      if (typeof at === "string") return at;
+      return (film) => {
+        const depth: Depth = { ...film, ...at };
+        return ending.type === "motion"
+          ? { ...ending, depth, hides: repeats(out, ending) }
+          : { ...ending, depth };
+      };
+    });
+  }
+  // The others that would hide the shot stand in it too, beside the person.
+  let n = 0;
+  for (const g of slides(out)) {
+    const enter = ENTERS[n % ENTERS.length] as Aside["enter"];
+    const done = await set(toCut(out, g, presets), (ending, matte) => {
+      const at = asidePlace(out, ctx, ending, matte);
+      return typeof at === "string" ? at : (film) => ({ ...ending, aside: { ...film, ...at, enter } });
+    });
+    if (done) n++;
   }
   return out;
 }
