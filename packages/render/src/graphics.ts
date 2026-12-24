@@ -64,6 +64,7 @@ import {
   type TitleGraphic,
   wordText,
 } from "./motion/title-over";
+import { Space } from "./space";
 
 const POPPINS: FontRef = {
   file: "assets/fonts/poppins/Poppins-ExtraBold.ttf",
@@ -174,6 +175,7 @@ export class GraphicsPainter {
   /** The people cut out of the shots titles stand behind of, and what these are drawn with. */
   private films: DepthFilms | undefined;
   private behind: Behind | undefined;
+  private space: Space | undefined;
   /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
@@ -208,7 +210,7 @@ export class GraphicsPainter {
   private get stage(): Stage {
     const { W, H, fps, language, hidden, cache } = this;
     const { palette } = this.edl.output;
-    return { W, H, fps, language, hidden, cache, palette, theme: this.theme ?? PLAIN };
+    return { W, H, fps, language, hidden, cache, palette, space: this.space, theme: this.theme ?? PLAIN };
   }
 
   /** What a title is drawn with: its strong words in the second colour of the edit, over a dark picture. */
@@ -233,6 +235,17 @@ export class GraphicsPainter {
     this.warn = warn;
     if (this.theme && pictures)
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
+    if (this.films && this.graphics.some((g) => "depth" in g && g.depth?.space)) {
+      this.space = await Space.open(this.W, this.H);
+      if (!this.space)
+        warn(
+          tr(
+            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): titles in 3D stay flat",
+            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les titres en 3D restent plats",
+          ),
+          "depth",
+        );
+    }
     for (const src of new Set(this.graphics.flatMap(sourcesOf))) {
       try {
         this.images.set(src, await loadImage(confinePath(resolve(baseDir, src))));
@@ -353,6 +366,8 @@ export class GraphicsPainter {
   /** Frees the animations: nothing is drawn after that. */
   close(): void {
     this.films?.close();
+    this.space?.dispose();
+    this.space = undefined;
     for (const layer of this.lotties.values()) layer.destroy();
     this.lotties.clear();
   }

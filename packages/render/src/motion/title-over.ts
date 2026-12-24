@@ -13,6 +13,7 @@ import {
   titleOverBox,
 } from "@cutkiller/core";
 import type { CanvasRenderingContext2D } from "canvas";
+import type { Space } from "../space";
 import { hashString } from "../texture";
 import {
   type BlockCache,
@@ -68,6 +69,8 @@ export interface Stage {
   palette?: Palette | undefined;
   /** Colour of the strong words of a title, when it is not that of its accent. */
   strong?: string | undefined;
+  /** What draws in three dimensions, where there is an OpenGL. */
+  space?: Space | undefined;
   /** On a bright picture in dark ink, or on one plain colour: it reads without a shadow. */
   flat?: boolean | undefined;
 }

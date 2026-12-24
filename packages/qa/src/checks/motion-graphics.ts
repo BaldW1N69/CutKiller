@@ -22,6 +22,7 @@ import {
   tr,
 } from "@cutkiller/core";
 import {
+  CAMERA,
   captionZone,
   faceBoxes,
   modelOf,
@@ -174,16 +175,19 @@ function depthProblems(
     ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame, window && placeIn(window))
     : undefined;
   if (!faces) return undefined;
-  const { scale, shift } = set;
+  // A view that moves around them ends nearer, and has shown them on each side.
+  const camera = "hero" in set && set.space === "camera" ? CAMERA : { near: 0, side: 0 };
+  const scale = set.scale * (1 + camera.near);
+  const { shift } = set;
   const x = "box" in set ? set.x : 0;
   // What stands in front of them, or beside.
   const front = "box" in set ? [set.box] : [set.tail];
   const written = "box" in set ? [set.box] : [set.lead, set.tail];
   // Where the person is once they have stepped back.
   const moved = faces.map((f) => ({
-    x: 0.5 + (f.x - 0.5) * scale + x,
+    x: 0.5 + (f.x - 0.5) * scale + x - camera.side,
     y: 1 + (f.y - 1) * scale + shift,
-    w: f.w * scale,
+    w: f.w * scale + 2 * camera.side,
     h: f.h * scale,
   }));
   if (front.some((b) => b && moved.some((f) => meets(b, f)))) problems.push(tr("on a face", "sur un visage"));
@@ -308,7 +312,7 @@ const entryOf = (g: Graphic): string | undefined =>
   g.type !== "motion" && g.type !== "title"
     ? undefined
     : g.depth
-      ? (g.depth.enter ?? "letters")
+      ? (g.depth.space ?? g.depth.enter ?? "letters")
       : g.aside?.enter;
 
 /** Spacing, density and variety of `graphics.motion`, counters, « A vs B » and titles included. */

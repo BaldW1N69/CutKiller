@@ -2212,6 +2212,13 @@
                     "type": "string",
                     "const": "stroke"
                   },
+                  "space": {
+                    "type": "string",
+                    "enum": [
+                      "volume",
+                      "camera"
+                    ]
+                  },
                   "hero": {
                     "type": "object",
                     "properties": {
@@ -2954,6 +2961,13 @@
                   "enter": {
                     "type": "string",
                     "const": "stroke"
+                  },
+                  "space": {
+                    "type": "string",
+                    "enum": [
+                      "volume",
+                      "camera"
+                    ]
                   },
                   "hero": {
                     "type": "object",

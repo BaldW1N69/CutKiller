@@ -461,6 +461,8 @@ export const StyleProfileSchema = z.object({
           palette: z
             .union([z.enum(["picture", "theme"]), z.string().regex(/^#[0-9A-Fa-f]{6}(,#[0-9A-Fa-f]{6})?$/)])
             .optional(),
+          /** One or two strong titles of a short in 3D, where the person can be cut out; `false`: none. */
+          space: z.boolean().optional(),
           /** Most graphics per minute of edit, counters, titles and « A vs B » included. */
           maxPerMin: z.number().positive().default(4),
           /** No two of them closer than this. */

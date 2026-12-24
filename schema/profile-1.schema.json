@@ -1411,6 +1411,9 @@
                 }
               ]
             },
+            "space": {
+              "type": "boolean"
+            },
             "maxPerMin": {
               "default": 4,
               "type": "number",

@@ -21,17 +21,20 @@ import {
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, mediaInput } from "@cutkiller/media";
 import {
+  CAMERA,
   type DepthGraphic,
   type DepthLine,
   type DepthSpan,
   depthLines,
   depthSpans,
+  isDepthGraphic,
   matteName,
   placeIn,
   placeOf,
 } from "@cutkiller/motion";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { FrameReader } from "../frames";
+import { settle, TURN_S } from "../space";
 import { hashString } from "../texture";
 import {
   blockAt,
@@ -56,6 +59,10 @@ import { CLIMB_S, STROKE_AT, STROKE_S, type Stage, wordText } from "./title-over
 const OUT_S = 0.3;
 /** How much nearer the person comes, slowly over the whole title. */
 export const PERSON_DRIFT = 0.03;
+/** The place behind them is this much larger, then less so, and goes the other way. */
+const PLACE = { large: 0.16, less: 0.05, side: -0.036 };
+/** Between two thick letters (s). */
+const TURN_STEP_S = 0.06;
 /** The words come nearer too, those in front faster than those behind. */
 const HERO_DRIFT = 0.03;
 const TAIL_DRIFT = 0.045;
@@ -358,6 +365,14 @@ function letters(
   };
 }
 
+function drawShadow(ctx: CanvasRenderingContext2D, l: Letters, tracking: number, alpha: number): void {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha;
+  const text = l.words.map((w) => w.text).join(" ");
+  const up = blockAt(ctx, text, l.font, l.px, tracking).lines[0]?.baseline ?? 0;
+  ctx.drawImage(l.shadow, l.left - l.pad, l.baseline - up - l.pad);
+}
+
 /** A line, its letters rising one after the other, blurred along their way. */
 function drawLetters(
   ctx: CanvasRenderingContext2D,
@@ -375,12 +390,7 @@ function drawLetters(
   ctx.translate(-l.mid.x, -l.mid.y);
   // Its shadow comes under the line once the last letter is about there.
   const landed = clamp01((s - Math.max(...l.words.map((w) => w.at + w.letters.length * step)) - 0.12) / 0.35);
-  if (landed > 0) {
-    ctx.globalAlpha = o.alpha * landed * o.shade;
-    const up =
-      blockAt(ctx, l.words.map((w) => w.text).join(" "), l.font, l.px, tracking).lines[0]?.baseline ?? 0;
-    ctx.drawImage(l.shadow, l.left - l.pad, l.baseline - up - l.pad);
-  }
+  drawShadow(ctx, l, tracking, o.alpha * landed * o.shade);
   for (const w of l.words) {
     if (s < w.at) continue;
     if (w.count !== undefined) {
@@ -533,6 +543,8 @@ export interface Behind {
   shadow: CanvasRenderingContext2D;
   /** Where they are laid together. */
   mix: CanvasRenderingContext2D;
+  /** The whole place, for a view that moves in it. */
+  place?: Canvas;
   /** Frame they were made for. */
   made?: { g: Graphic; f: number };
 }
@@ -651,6 +663,17 @@ export function setSpeed(
   const [a, b] = [f - 0.5, f + 0.5].map((t) =>
     progress(g, Math.max(g.fromFrame, t), fps, theme, cut, !!aside),
   ) as [ReturnType<typeof progress>, ReturnType<typeof progress>];
+  const lines =
+    "space" in set && set.space === "volume" && isDepthGraphic(g) ? depthLines(g, fps) : undefined;
+  if (lines && theme.pace !== "still") {
+    // Their letters turn about themselves: what is at their edge goes by the height of the word.
+    const turns = lines.hero.words.map(({ fromFrame: at }) => {
+      const [p, n] = [f - 0.5, f + 0.5].map((x) => settle((x - at) / fps / TURN_S)) as [number, number];
+      return Math.abs(n - p);
+    });
+    const letters = 0.9 * (set as Depth).hero.h * H * Math.max(...turns);
+    return Math.max(letters, Math.abs(set.shift) * H * Math.abs(b.q - a.q));
+  }
   const reach = aside?.window
     ? WINDOW_REACH * H
     : Math.hypot((aside?.x ?? 0) * W, Math.abs(set.shift) * H + Math.abs(set.scale - 1) * H);
@@ -680,7 +703,7 @@ function setting(
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
   cut: boolean,
-  o: { shift: number; scale: number; x?: number; box?: Box; hero?: Box; raise?: number },
+  o: Pick<Depth, "shift" | "scale" | "space"> & { x?: number; box?: Box; hero?: Box; raise?: number },
 ): Setting {
   const { W, H, fps, theme, cache } = stage;
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, !!o.box);
@@ -714,12 +737,23 @@ function setting(
   mix.fillStyle = fall;
   mix.fillRect(0, 0, w, h);
   ctx.drawImage(mix.canvas, 0, 0, W, H);
+  // The view goes from one side to the other: what is near and what is far part.
+  const way = o.space === "camera" ? smooth(drift) : undefined;
+  if (way !== undefined) {
+    made.place ??= createCanvas(W, H);
+    made.place.getContext("2d").drawImage(ctx.canvas as Canvas, 0, 0, W, H);
+    const large = 1 + (PLACE.large - PLACE.less * way) * q;
+    const x = (2 * way - 1) * PLACE.side * W * q;
+    ctx.drawImage(made.place, W / 2 - (W * large) / 2 + x, (H - H * large) / 2, W * large, H * large);
+  }
 
   const stand = () => {
     // The person, over their soft shadow.
-    const scale = 1 + (o.scale * (1 + PERSON_DRIFT * drift) - 1) * q;
+    const near = 1 + PERSON_DRIFT * drift + (way ?? 0) * CAMERA.near;
+    const aside = (o.x ?? 0) + (way === undefined ? 0 : (2 * way - 1) * CAMERA.side);
+    const scale = 1 + (o.scale * near - 1) * q;
     ctx.save();
-    ctx.translate(W / 2 + (o.x ?? 0) * W * q, H + o.shift * H * q);
+    ctx.translate(W / 2 + aside * W * q, H + o.shift * H * q);
     ctx.scale(scale, scale);
     ctx.translate(-W / 2, -H);
     ctx.save();
@@ -887,6 +921,24 @@ export function drawAside(
   stand();
 }
 
+/** The strong words in three dimensions; undefined when they cannot be: they are then written flat. */
+function solidOf(hero: Letters, { space: as, hero: box }: Depth, { space, W, H, theme }: Stage) {
+  if (!space || !as || theme.pace === "still" || hero.words.some((w) => w.count !== undefined))
+    return undefined;
+  const step = as === "volume" ? TURN_STEP_S : LETTER_STEP_S;
+  const placed = hero.words.flatMap((w) =>
+    w.letters.map((c, k) => ({ text: c.text, x: w.x + c.x, at: w.at + k * step })),
+  );
+  return space.word(placed, {
+    font: hero.font,
+    px: hero.px,
+    baseline: hero.baseline,
+    box: { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H },
+    fill: hero.fill,
+    as,
+  });
+}
+
 export function drawDepth(
   ctx: CanvasRenderingContext2D,
   g: DepthGraphic,
@@ -916,6 +968,7 @@ export function drawDepth(
       tail: lines.tail && depth.tail && set(lines.tail, depth.tail, theme.display, theme.text),
     };
   });
+  const solid = depth.space && cache.get(g, "solid", () => solidOf(text.hero, depth, stage));
   const out = ease("ease-in-cubic", leaving);
   const [gx, gy] = goneBy(depth.leave, out);
   const behind = {
@@ -940,6 +993,15 @@ export function drawDepth(
     ctx.restore();
     const p = ease("ease-out-cubic", (s - Math.max(0, said - 0.7 * STROKE_S)) / STROKE_S);
     marker(ctx, "underline", at, p, hashString(g.id), over.accent);
+    ctx.restore();
+  } else if (solid && depth.space) {
+    ctx.save();
+    ctx.translate(behind.aside, behind.away);
+    const landed = clamp01((s - Math.max(...solid.letters.map((l) => l.at)) - 0.35) / 0.35);
+    ctx.save();
+    drawShadow(ctx, text.hero, theme.tracking, behind.alpha * landed * (bright ? 0 : 0.6));
+    ctx.restore();
+    stage.space?.drawWord(ctx, solid, depth.space, s, smooth(drift), behind);
     ctx.restore();
   } else drawLetters(ctx, text.hero, s, stage, { ...behind, shade: bright ? 0 : 0.45 });
 

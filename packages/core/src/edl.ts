@@ -43,6 +43,11 @@ export const DepthSchema = z.object({
   ...DepthBase,
   /** The strong words come out of a line drawn by hand, which stays under them; absent: letter after letter. */
   enter: z.literal("stroke").optional(),
+  /**
+   * In three dimensions: "volume", the strong words are thick letters that turn into place; "camera",
+   * the view goes around the person, who comes nearer as the place goes away. Absent: flat.
+   */
+  space: z.enum(["volume", "camera"]).optional(),
   hero: BoxSchema,
   lead: BoxSchema.optional(),
   tail: BoxSchema.optional(),

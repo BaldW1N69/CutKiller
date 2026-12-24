@@ -6,7 +6,7 @@ import { checkMotionPlacement } from "@cutkiller/qa";
 import { loadProfile, PresetRegistry, themeOf } from "@cutkiller/style";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Talk, talk } from "../../motion/test/speech";
-import { asidePlace, depthPlace, type Matte, setInDepth, toCut } from "../src/depth";
+import { asidePlace, depthPlace, type Matte, setInDepth, spaceBudget, toCut } from "../src/depth";
 
 let short: StyleProfile;
 let presets: PresetRegistry;
@@ -86,6 +86,39 @@ const run = async ({ edl, ctx }: { edl: Edl; ctx: PassContext }, matte: Matte = 
 const deep = (edl: Edl) =>
   edl.graphics.filter((g) => (g.type === "motion" || g.type === "title") && g.depth).map((g) => g.id);
 
+const withoutSpace = (): StyleProfile => {
+  const profile = structuredClone(short);
+  profile.graphics.motion.space = false;
+  return profile;
+};
+
+describe("strong moments in 3D", () => {
+  const at = [60, 150, 240, 330, 420, 510, 600].map((f, i) => title(`claude-${i}`, f, f + 60));
+  const spaces = ({ graphics }: Edl) =>
+    graphics.flatMap((g) => (g.type === "motion" && g.depth ? [g.depth.space] : []));
+
+  it("are one or two in a short, one a minute past the first", () => {
+    expect([15, 30, 45, 60, 119, 600].map(spaceBudget)).toEqual([1, 1, 2, 2, 2, 11]);
+  });
+
+  it("go to thick letters first, then to a view that moves, clear of the face and the captions", async () => {
+    const { edl, ctx } = set(at, { seconds: 45 });
+    const { out } = await run({ edl, ctx });
+    expect(spaces(out)).toEqual(["volume", "camera", undefined]);
+    expect(checkMotionPlacement(out, short, ctx.analysis, presets).violations).toEqual([]);
+    expect(validateEdl(out).filter((d) => d.level === "error")).toEqual([]);
+  });
+
+  it("are left out on request, and in a still theme", async () => {
+    const asked = set(at, { seconds: 45 });
+    asked.ctx.profile = withoutSpace();
+    expect(spaces((await run(asked)).out)).toEqual([undefined, undefined, undefined]);
+    const still = set(at, { seconds: 45 });
+    still.edl.output.theme = "cinema@1";
+    expect(spaces((await run(still)).out)).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe("titles set in depth", () => {
   it("places the words around the head: never on the face, nor on the captions, a quarter hidden at most", async () => {
     const { edl, ctx } = set([title("claude-1", 60, 130)]);
@@ -135,7 +168,9 @@ describe("titles set in depth", () => {
     const at = [60, 150, 240, 330].map((f, i) => title(`claude-${i}`, f, f + 60));
     const entered = ({ graphics }: Edl) =>
       graphics.flatMap((g) => (g.type === "motion" ? [(g.depth ?? g.aside)?.enter] : []));
-    expect(entered((await run(set(at))).out)).toEqual(["stroke", "rise", "stroke", "depth"]);
+    const flat = set(at);
+    flat.ctx.profile = withoutSpace();
+    expect(entered((await run(flat)).out)).toEqual(["stroke", "rise", "stroke", "depth"]);
     const plain = set(at);
     plain.edl.output.theme = "classic@1";
     expect(entered((await run(plain)).out)).not.toContain("stroke");

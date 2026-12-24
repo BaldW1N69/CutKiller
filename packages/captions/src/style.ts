@@ -80,13 +80,16 @@ export interface FontFace {
 }
 const faces = new Map<string, FontFace>();
 
+/** Where a font of the program is on this computer. */
+export const fontPath = (file: string): string => resolve(ASSETS_ROOT, file);
+
 /**
  * Makes a font file known to the canvas, once for captions, titles and animations alike:
  * a second name for the same file moves the text drawn with the first. The first caller
  * names it.
  */
 export function fontFace(file: string, wanted: FontFace): FontFace {
-  const path = resolve(ASSETS_ROOT, file);
+  const path = fontPath(file);
   const known = faces.get(path);
   if (known) return known;
   if (!existsSync(path)) throw new Error(tr(`font not found: ${file}`, `police introuvable : ${file}`));

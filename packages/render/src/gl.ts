@@ -4,7 +4,7 @@ import type { GlShader } from "@cutkiller/style";
 type Uniform = number | boolean | number[];
 
 /** The few WebGL 1 calls used here (headless-gl implements the whole API). */
-interface Gl {
+export interface Gl {
   [k: string]: unknown;
   createShader(type: number): object;
   shaderSource(s: object, src: string): void;
@@ -78,6 +78,13 @@ function createGl(): CreateGl | null {
     loadError = `module « gl » absent (${(e as Error).message.split("\n")[0]})`;
   }
   return loader;
+}
+
+/** A WebGL 1 context off screen of this size, or undefined where there is none. */
+export function openGl(width: number, height: number): Gl | undefined {
+  return (
+    createGl()?.(width, height, { preserveDrawingBuffer: true, antialias: false, alpha: true }) ?? undefined
+  );
 }
 
 /** Why shader transitions cannot run here, or undefined when they can. */

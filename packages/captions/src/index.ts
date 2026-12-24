@@ -20,6 +20,7 @@ export {
   type FontFace,
   fontCss,
   fontFace,
+  fontPath,
   punctuationAfter,
 } from "./style";
 export { type CaptionState, CaptionTimeline, type PlacedCaption } from "./timeline";

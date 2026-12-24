@@ -131,6 +131,33 @@ describe("a title in the depth of the shot", () => {
     expect(after.line).toBeGreaterThan(40);
   });
 
+  it("draws the strong words in 3D: thick letters that turn into place, or a view that moves", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const made = edit(`mattes/${named}`);
+    const [g] = made.graphics;
+    if (g?.type !== "motion" || !g.depth) throw new Error("no title");
+    const accent = (await frame(made)).data;
+    for (const space of ["volume", "camera"] as const) {
+      const solid = { ...g, depth: { ...g.depth, space } };
+      const [turning, set] = [
+        await frame({ ...made, graphics: [solid] }, 8),
+        await frame({ ...made, graphics: [solid] }, 30),
+      ];
+      const lit = ({ at }: typeof set) => {
+        let n = 0;
+        for (let y = 80; y < 192; y++) for (let x = 5; x < 175; x++) if ((at(x, y)[1] ?? 0) > 110) n++;
+        return n;
+      };
+      expect(lit(set), space).toBeGreaterThan(200);
+      expect(apart(turning.data, set.data), space).toBeGreaterThan(80);
+      // Not the flat title: that is what is drawn without an OpenGL.
+      expect(apart(accent, (await frame({ ...made, graphics: [solid] })).data), space).toBeGreaterThan(80);
+      // The person stays in front.
+      expect(set.at(90, 170)[0], space).toBeGreaterThan(130);
+      expect(set.at(90, 170)[1], space).toBeLessThan(60);
+    }
+  });
+
   it("goes fast when the person makes room, then hardly moves", () => {
     const beside = { shift: 0.2, scale: 0.8, enter: "rise", box: { x: 0.05, y: 0.05, w: 0.9, h: 0.4 } };
     const [g] = edit("mattes/x.mkv", {}, beside).graphics;

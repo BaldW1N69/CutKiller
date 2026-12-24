@@ -22,6 +22,8 @@ export interface DepthLine {
 /** Longest lines, in letters: past that they would be too small beside a person. */
 const HERO_MAX = 14;
 const LINE_MAX = 26;
+/** A view that moves around the person: how much nearer they come, and how far they go sideways (of the width). */
+export const CAMERA = { near: 0.07, side: 0.03 };
 /** Words of one line follow each other this closely (s), when only the line has its cue. */
 const STEP_S = 0.07;
 

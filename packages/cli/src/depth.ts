@@ -25,6 +25,7 @@ import { confinePath } from "@cutkiller/media";
 import {
   aloneAt,
   asideLines,
+  CAMERA,
   CAPTION_GAP,
   captionZone,
   type DepthGraphic,
@@ -176,6 +177,8 @@ export function depthPlace(
   g: DepthGraphic,
   theme: ThemeParams,
   matte: Pick<Matte, "profiles">,
+  /** The view goes around the person: they come nearer, and to each side. */
+  camera = false,
 ): Omit<Depth, "matte"> | string {
   const { width: W, height: H, fps } = edl.output;
   const lines = depthLines(g, fps);
@@ -187,7 +190,13 @@ export function depthPlace(
   const safe = profileSafeArea(ctx.profile);
   const seen = outlinesOf(edl, g, spans, matte);
   if (!seen) return nobody;
-  const { outlines, furthest } = seen;
+  const { outlines } = seen;
+  // Seen from the side, they show no more of the edge of the rush.
+  const furthest = Math.max(
+    seen.furthest,
+    camera && seen.furthest > FURTHEST ? seen.furthest * (1 + 2 * CAMERA.side) : 0,
+  );
+  const grown = 1 + PERSON_DRIFT + (camera ? CAMERA.near : 0);
 
   const ink = inkOfLine(lines.hero.text, theme.accentFont, theme.tracking);
   const small = (text: string, most: number) => {
@@ -223,7 +232,7 @@ export function depthPlace(
   for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
     if (best && scale < BACK - 1e-9) break;
     // As large as at its end.
-    const last = scale * (1 + PERSON_DRIFT);
+    const last = scale * grown;
     let shift = 0;
     while (hidden(top, last, shift) > HIDDEN.wanted && shift < DOWN) shift += 0.005;
     // The face stays above the captions: no lower than that, higher if need be.
@@ -494,6 +503,14 @@ const without = (edl: Edl, id: string): Edl => ({
   })),
 });
 
+/** One title in 3D for this many seconds of a short, and of a longer video past its first minute. */
+const SPACE_S = { short: 25, long: 60 };
+/** How many of its strong moments an edit shows in 3D: one or two in a short. */
+export function spaceBudget(seconds: number): number {
+  const minute = Math.max(1, Math.round(Math.min(60, seconds) / SPACE_S.short));
+  return minute + Math.floor(Math.max(0, seconds - 60) / SPACE_S.long);
+}
+
 export async function setInDepth(
   edl: Edl,
   ctx: PassContext,
@@ -569,15 +586,36 @@ export async function setInDepth(
     );
   };
 
+  const clips = edl.video[0]?.clips ?? [];
+  const seconds = Math.max(0, ...clips.map((c) => clipEnd(c, fps))) / fps;
+  const inSpace =
+    ctx.profile.graphics.motion.space !== false && theme.pace !== "still" ? spaceBudget(seconds) : 0;
+  let solid = 0;
+  /** What the next title in depth is in 3D, the strongest first: thick letters, then the view that moves. */
+  const spaceOf = (g: DepthGraphic): Depth["space"] => {
+    if (solid >= inSpace) return undefined;
+    // A figure counts up: its letters are not the same all along.
+    if (depthLines(g, fps)?.hero.words.some((w) => w.count !== undefined)) return undefined;
+    return solid % 2 === 0 ? "volume" : "camera";
+  };
+
   for (const g of candidates(edl)) {
     const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
     if (deep.length >= most) break;
     if (deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
     await set(toCut(out, g, presets), (ending, matte) => {
-      const at = depthPlace(out, ctx, ending, theme, matte);
+      let space = spaceOf(ending);
+      let at = depthPlace(out, ctx, ending, theme, matte, space === "camera");
+      if (typeof at === "string" && space === "camera") {
+        space = "volume";
+        at = depthPlace(out, ctx, ending, theme, matte);
+      }
       if (typeof at === "string") return at;
+      const placed = at;
       return (film) => {
-        const depth: Depth = { ...film, ...at, ...(strokes(g) && { enter: "stroke" as const }) };
+        if (space) solid++;
+        const enter = space ? { space } : strokes(g) ? { enter: "stroke" as const } : {};
+        const depth: Depth = { ...film, ...placed, ...enter };
         return ending.type === "motion"
           ? { ...ending, depth, hides: repeats(out, ending) }
           : { ...ending, depth };
