@@ -13,7 +13,7 @@ import { CAPTION_GAP, captionZone, faceBoxes } from "@cutkiller/motion";
 import { PERSON_DRIFT } from "@cutkiller/render";
 
 export type SpaceGraphic = Extract<Graphic, { type: "space" }>;
-type Panel = SpaceGraphic["scene"]["panels"][number];
+type Panel = Extract<SpaceGraphic["scene"], { model: "screens" }>["panels"][number];
 type Picture = NonNullable<PassContext["illustrations"]>[number];
 type Stand = Pick<SpaceGraphic["stand"], "shift" | "scale" | "x">;
 

@@ -190,6 +190,16 @@ Posés par `plan` quand le montage a un look de polices et que la personne se d�
 - Champs communs : `matte` (détourage, chemin relatif à l'EDL, dans `mattes/`), `shift` (la personne descend, -0,2 à 0,5 de la hauteur), `scale` (elle recule, 0,4 à 1,2), `leave?` (sortie dans le sens de la transition qui suit).
 - `aside` : `x` (elle se décale, -0,4 à 0,4 de la largeur), `box` (cadre du contenu), `enter` : `rise` (de derrière elle), `side` (par le côté) ou `depth` (de loin), ou `stroke` (`title` seulement : les mots sortent d'un trait dessiné à la main, qui les souligne ensuite). `depth.enter: "stroke"` fait la même chose derrière la personne. `window?` (`{ box, view }`) : pour un visage qui remplit une image verticale, l'image rétrécit jusqu'à `box` (fractions de l'image) et montre la partie `view` du rush (fractions de la source), plus large que le recadrage ; `shift` = 0, `scale` = 1 et `x` = 0. Un titre en `aside` garde une seule grande ligne, la dernière des lignes `accent` ; les autres sont petites autour.
 
+### En trois dimensions (EDL 1.7)
+
+Posé par `plan` aux moments forts : un par Short de moins de 38 s, deux jusqu'à une minute, puis un par minute. `graphics.motion.space: false` dans le profil pour s'en passer. Demande un OpenGL (sous Linux sans écran : `xvfb-run -a`) ; sinon les titres restent plats et le reste est laissé de côté, avec un avertissement.
+
+- `depth.space` : `volume` (lettres épaisses qui tournent en place) ou `camera` (la vue passe d'un côté à l'autre du titre et de la personne).
+- `type: "space"` : une scène autour de la personne. `stand` (`matte`, `shift`, `scale`, `x`, `leave?`, comme ci-dessus) la place dans le plan ; `scene` dit ce qui l'entoure :
+  - `{ "model": "screens", "panels": [...] }` : 1 à 4 écrans, chacun avec `src` (image ou film), `in?` (le film commence là, en secondes), `box` (fractions de l'image), `front` (devant la personne au lieu de derrière) et `credit?`. Posés à la place d'une illustration plein cadre dont on a au moins deux images.
+  - `{ "model": "object", "object": "earth", "box": {...} }` : un objet derrière la tête : `earth` (la Terre et son orbite), `rocket`, `coin` (`sign` : `€`, `$`…), `clock` ou `heart`. Posé quand le mot est dit au sens propre, une fois par montage.
+- Une scène n'a pas de calque transparent à l'export : elle entoure la personne, un avertissement le dit.
+
 ### Animations Lottie
 
 Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (coche, flèche, icône, logo) par-dessus l'image, sur fond transparent. Aucune règle n'en pose : seulement Claude (choix `{ model: "lottie", src }`) ou toi.

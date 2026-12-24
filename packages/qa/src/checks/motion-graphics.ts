@@ -183,7 +183,10 @@ function depthProblems(
   const scale = set.scale * (1 + camera.near);
   const { shift } = set;
   const x = "x" in set ? set.x : 0;
-  const screens = g.type === "space" ? g.scene.panels.filter((p) => p.front).map((p) => p.box) : [];
+  const screens =
+    g.type === "space" && g.scene.model === "screens"
+      ? g.scene.panels.filter((p) => p.front).map((p) => p.box)
+      : [];
   // What stands in front of them, or beside.
   const front = "box" in set ? [set.box] : "hero" in set ? [set.tail] : screens;
   const written = "box" in set ? [set.box] : "hero" in set ? [set.lead, set.tail] : screens;

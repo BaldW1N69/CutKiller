@@ -67,7 +67,8 @@ Questions groupées, avec exemples à regarder, **avant** de coder.
 - [x] **0 bis. Police des sous-titres** (le 24/12 : « c'est crispant » sur le Geist gras) : planche de 5 polices envoyée, il a choisi A, Instrument Sans.
 - [x] **9. Couleurs de l'edit** : une palette par vidéo, tirée des images (couleurs dominantes, peau exclue) et du ton, au lieu du jaune unique d'aujourd'hui ;
   imposable par lui, comme les polices ; textes toujours lisibles (4,5:1). Proposition à lui montrer : trois palettes sur le même Short.
-- [ ] **10. Animations 3D** : à cadrer (titres en volume, objets, mouvements de caméra). Moteur open source sans carte graphique à comparer, sous licence libre.
+- [x] **10. Animations 3D** : les quatre qu'il a choisis (écrans flottants, titre en volume, objet, caméra dans le plan), matière satinée, moments forts
+  seulement. Three.js sur headless-gl, sans carte graphique.
 
 Hors de ce plan : écrans en 3D accrochés à la caméra (chantier 7), étalonnage par zones (chantier 5), mosaïques en musique (chantier 2, qui
 réutilise les tâches 1 et 6).

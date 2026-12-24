@@ -10,7 +10,8 @@ Colonne « Vérifiée » : ✅ = lue dans le fichier de licence de la source (20
 |---|---|---|
 | CutKiller (ce repo) | **Apache-2.0** (fichier `LICENSE`, depuis la phase 1 ; CC0 auparavant) | Compatible avec l'inclusion de code MIT, à condition de conserver les notices ; octroie une licence de brevet |
 | Transitions `presets/gl-transitions.json` | MIT (210 shaders) ; BSD-3 (InvertedPageCurl, Hewlett-Packard) ; BSD-2 (StereoViewer, Ted Schundler) | Collection gl-transitions ; auteur et licence conservés par shader, notice MIT dans `presets/GL_TRANSITIONS_LICENSE` |
-| `gl` (headless-gl, dépendance optionnelle) | BSD-2 | Contexte WebGL sans écran pour les transitions GL |
+| `gl` (headless-gl, dépendance optionnelle) | BSD-2 | Contexte WebGL sans écran pour les transitions GL et la 3D |
+| `three` 0.162.0 (dernière à accepter WebGL 1) | MIT, © Three.js authors | Animations 3D ; embarque opentype.js 1.3.4 (MIT, © Frederik De Bleser), qui lit les contours des polices |
 
 ## 2. Sources auditées (phase 0)
 
@@ -94,6 +95,7 @@ Assets :
   | Geist, Manrope, IBM Plex Sans (graisses fines des sous-titres) | `Geist-Medium.ttf`, `Manrope-SemiBold.ttf`, `IBMPlexSans-Medium.ttf` | npm `@expo-google-fonts/geist` 0.4.2, `manrope` 0.4.3, `ibm-plex-sans` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Geist Project Authors, © 2019 The Manrope Project Authors, © 2019 IBM Corp. | `c9a02ce9…1bba192`, `7efdba6b…d08024c`, `0ebb5ad4…f4a294` |
   | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
 
+- texture de la Terre `assets/3d/earth.jpg` (sha256 `86afca72…0cb6e3`) : « Blue Marble », NASA Earth Observatory, **domaine public** ; copiée du paquet npm `three-globe` (MIT, © Vasco Asturiano), réduite à 2048 × 1024. Les autres objets en 3D sont construits par le code du dépôt ;
 - SFX **générés procéduralement** par le repo ;
 - LUT **générées** par le repo, aucun pack commercial ;
 - animation Lottie `fixtures/lottie/check.json` (coche) : écrite à la main pour ce dépôt. Les animations Lottie de l'utilisateur gardent leur propre licence, à vérifier une par une (`credit`).

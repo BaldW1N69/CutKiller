@@ -97,17 +97,20 @@ const run = ({ edl, ctx }: ReturnType<typeof set>, matte = outline(0.17)) =>
 const around = ({ graphics }: Edl) =>
   graphics.filter((g): g is Extract<Graphic, { type: "space" }> => g.type === "space");
 
+const screens = (g: ReturnType<typeof around>[number] | undefined) =>
+  g?.scene.model === "screens" ? g.scene.panels : [];
+
 describe("screens around the person", () => {
   it("take the place of an illustration that has other pictures of the same thing", async () => {
     const { edl, ctx } = set();
     const out = await run({ edl, ctx });
     const [g] = around(out);
     expect([g?.fromFrame, g?.toFrame]).toEqual([90, 180]);
-    expect(g?.scene.panels.map((p) => [p.src, p.in, p.front])).toEqual([
+    expect(screens(g).map((p) => [p.src, p.in, p.front])).toEqual([
       ["a.mp4", 1, false],
       ["b.jpg", undefined, true],
     ]);
-    expect(g?.scene.panels[1]?.credit).toBe("someone");
+    expect(screens(g)[1]?.credit).toBe("someone");
     // Its film left the timeline, its sound goes with the screens.
     expect(out.video.map((t) => t.id)).not.toContain("footage");
     expect(out.sources.f1).toBeUndefined();
@@ -122,7 +125,7 @@ describe("screens around the person", () => {
     const [g] = around(out);
     if (!g) throw new Error("no screens");
     const at = (y: number) => {
-      const panels = g.scene.panels.map((p) => (p.front ? { ...p, box: { ...p.box, x: 0.3, y } } : p));
+      const panels = screens(g).map((p) => (p.front ? { ...p, box: { ...p.box, x: 0.3, y } } : p));
       const moved = { ...out, graphics: [{ ...g, scene: { ...g.scene, panels } }] };
       return checkMotionPlacement(moved, short, ctx.analysis, presets).violations[0]?.message;
     };

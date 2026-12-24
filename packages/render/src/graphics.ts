@@ -24,7 +24,7 @@ import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
-import { drawScene, ScreenPictures, screenSpeed } from "./motion/around";
+import { drawScene, SceneParts, sceneSpeed } from "./motion/around";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
@@ -178,7 +178,7 @@ export class GraphicsPainter {
   private behind: Behind | undefined;
   private space: Space | undefined;
   /** What the screens around a person show. */
-  private readonly screens = new Map<Graphic, ScreenPictures>();
+  private readonly screens = new Map<Graphic, SceneParts>();
   /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
@@ -254,7 +254,7 @@ export class GraphicsPainter {
         if (g.type === "space")
           this.screens.set(
             g,
-            await ScreenPictures.open(g, baseDir, this.stage, (src, e) =>
+            await SceneParts.open(g, baseDir, this.stage, (src, e) =>
               warn(`image « ${src} » illisible : ${(e as Error).message}`, "image"),
             ),
           );
@@ -353,7 +353,7 @@ export class GraphicsPainter {
     const speeds = this.at(f).map((g) => {
       if (!this.films?.of(g) || (g.type === "space" && !this.space)) return 0;
       const person = setSpeed(g, f, this.stage, this.films.cut(g));
-      return g.type === "space" ? Math.max(person, screenSpeed(g, f, this.W, this.fps)) : person;
+      return g.type === "space" ? Math.max(person, sceneSpeed(g, f, this.W, this.fps)) : person;
     });
     return Math.max(0, ...speeds);
   }

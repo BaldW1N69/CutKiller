@@ -9,6 +9,7 @@ import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas
 import type * as Three from "three";
 import { type Gl, openGl } from "./gl";
 import { clamp01, ease } from "./motion/kit";
+import { type Thing, type ThingKind, thing } from "./objects";
 
 type Lib = typeof Three;
 
@@ -113,6 +114,15 @@ const PLAIN_VERTEX =
   "varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const ROUNDED =
   "varying vec2 at; uniform vec2 size; uniform float corner; float edge() { vec2 d = abs(at) - size / 2.0 + corner; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - corner; }";
+
+/** A thing grows into place over this long (s), turning as it comes. */
+export const GROW_S = 0.9;
+/** One thing in space, ready to be drawn. */
+export interface Set3D extends Thing {
+  scene: Three.Scene;
+  root: Three.Group;
+  outer: Three.Group;
+}
 
 /** How far a screen has come in (0 → 1) `s` seconds after its turn. */
 export const slideIn = (s: number): number => 1 - (1 - clamp01(s / SLIDE_S)) ** 4;
@@ -405,18 +415,46 @@ export class Space {
     }
     // The view goes from one side to the other.
     screens.root.rotation.y = 0.07 - 0.14 * turn;
-    const area = this.taken(screens);
+    const area = this.taken(
+      screens.root,
+      screens.panels.map((p) => p.group),
+    );
     if (area) this.lay(ctx, screens.scene, area);
   }
 
-  /** The part of the frame screens take, their shadows with them: reading the whole of it back is slow. */
-  private taken({ root, panels }: Screens): Area | undefined {
+  /** One thing as large as its box, in the colour of the edit. */
+  thing(kind: ThingKind, box: Area, o: { tint: string; sign: string; font: FontRef }): Set3D {
+    const { T, W, H } = this;
+    const made = thing(kind, o.sign, { T, tint: o.tint, sign: (text) => this.shapes(o.font, text) });
+    const scene = this.lit(made.glow);
+    const [root, outer] = [new T.Group(), new T.Group()];
+    outer.add(made.group);
+    root.add(outer);
+    scene.add(root);
+    root.position.set(box.x + box.w / 2 - W / 2, H / 2 - box.y - box.h / 2, 0);
+    root.userData = { size: Math.min(box.w, box.h) / 2 };
+    return { ...made, scene, root, outer };
+  }
+
+  /** Draws it `s` seconds after it came in, `out` gone (0 → 1). */
+  drawThing(ctx: CanvasRenderingContext2D, set: Set3D, s: number, out: number): void {
+    const grown = settle(s / GROW_S) * (1 - ease("ease-in-cubic", out));
+    if (s <= 0 || grown <= 0.01) return;
+    set.live(s);
+    set.root.scale.setScalar((set.root.userData as { size: number }).size * grown);
+    set.outer.rotation.y = -1.8 * (1 - ease("ease-out-cubic", clamp01(s / (1.2 * GROW_S)))) + 0.6 * out;
+    const area = this.taken(set.root, [set.outer]);
+    if (area) this.lay(ctx, set.scene, area);
+  }
+
+  /** The part of the frame things take, their shadows with them: reading the whole of it back is slow. */
+  private taken(root: Three.Group, groups: readonly Three.Group[]): Area | undefined {
     const { T, W, H } = this;
     root.updateMatrixWorld(true);
     const lens = this.lens();
     lens.updateMatrixWorld(true);
     const [xs, ys]: [number[], number[]] = [[], []];
-    for (const { group } of panels) {
+    for (const group of groups) {
       if (!group.visible) continue;
       const { min, max } = new T.Box3().setFromObject(group);
       for (let k = 0; k < 8; k++) {

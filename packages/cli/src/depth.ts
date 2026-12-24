@@ -44,6 +44,7 @@ import {
 import { inkOfLine, PERSON_DRIFT } from "@cutkiller/render";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { panelsAround, type SpaceGraphic, swaps } from "./around";
+import { heard, thingBox, things } from "./things";
 
 /** What the worker `matte` measures. */
 export interface Matte {
@@ -319,6 +320,8 @@ export function asidePlace(
   const points = outlines.flatMap((o) => o.filter((p) => p.body));
   if (W < H) {
     const top = safe.top + 0.012;
+    // A thing is better large: the person goes further back for it when they can.
+    const ease = g.type === "space" && g.scene.model === "object" ? 2.4 : EASE;
     const head = Math.min(...points.map((p) => p.at[1]));
     let best: { shift: number; scale: number; h: number } | undefined;
     for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
@@ -327,11 +330,11 @@ export function asidePlace(
       // Around someone, nothing is worth the emptiness under a raised picture.
       if (lowest < (g.type === "space" ? 0 : -UP)) continue;
       // No lower than what it takes.
-      const enough = top + EASE * wanted.h + ASIDE_AIR - down(head, last, 0);
+      const enough = top + ease * wanted.h + ASIDE_AIR - down(head, last, 0);
       const shift = Math.min(lowest, Math.max(0, enough));
       const h = down(head, last, shift) - ASIDE_AIR - top;
       if (h > (best?.h ?? 0)) best = { shift, scale, h };
-      if (h >= EASE * wanted.h - 1e-6) break;
+      if (h >= ease * wanted.h - 1e-6) break;
     }
     if (!best || best.h < wanted.h) return tr("no room over the head", "pas de place au-dessus de la tête");
     const { shift, scale } = best;
@@ -529,7 +532,8 @@ export async function setInDepth(
 ): Promise<Edl> {
   if (!edl.output.theme || ctx.noMotion) return edl;
   const around = swaps(edl, ctx);
-  if (candidates(edl).length === 0 && slides(edl).length === 0 && around.length === 0) return edl;
+  const spoken = things(edl, ctx);
+  if ([candidates(edl), slides(edl), around, spoken].every((found) => found.length === 0)) return edl;
   const presets = await PresetRegistry.load();
   const theme = themeOf(presets, edl.output.theme);
   const base = dirname(resolve(edlPath));
@@ -628,6 +632,33 @@ export async function setInDepth(
       return (film) => ({ ...ending, stand: { ...film, ...stand }, scene: { model: "screens", panels } });
     });
     if (done) {
+      solid++;
+      break;
+    }
+    out = before;
+  }
+
+  // Then one thing that is spoken of.
+  for (const g of spoken) {
+    const { scene } = g;
+    if (solid >= inSpace) break;
+    if (
+      scene.model !== "object" ||
+      out.graphics.some((x) => x.fromFrame < g.toFrame && g.fromFrame < x.toFrame)
+    )
+      continue;
+    const before = out;
+    out = { ...out, graphics: [...out.graphics, g].sort((a, b) => a.fromFrame - b.fromFrame) };
+    const done = await set(toCut(out, g, presets), (ending, matte) => {
+      const at = asidePlace(out, ctx, ending, matte);
+      if (typeof at === "string") return at;
+      const standing = thingBox(out, ctx, ending, scene.object, at);
+      if (!standing) return tr("no room over the head", "pas de place au-dessus de la tête");
+      const { box: _, ...stand } = at;
+      return (film) => ({ ...ending, stand: { ...film, ...stand }, scene: { ...scene, box: standing } });
+    });
+    if (done) {
+      out = heard(out, g);
       solid++;
       break;
     }

@@ -3396,6 +3396,67 @@
                       "model",
                       "panels"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "const": "object"
+                      },
+                      "object": {
+                        "type": "string",
+                        "enum": [
+                          "earth",
+                          "rocket",
+                          "coin",
+                          "clock",
+                          "heart"
+                        ]
+                      },
+                      "box": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "w": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1
+                          },
+                          "h": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "w",
+                          "h"
+                        ]
+                      },
+                      "sign": {
+                        "default": "$",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "object",
+                      "box"
+                    ]
                   }
                 ]
               }

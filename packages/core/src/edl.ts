@@ -330,6 +330,15 @@ export const SceneSchema = z.discriminatedUnion("model", [
       .min(1)
       .max(4),
   }),
+  /** One thing that is spoken of, large, behind their head. */
+  z.object({
+    model: z.literal("object"),
+    object: z.enum(["earth", "rocket", "coin", "clock", "heart"]),
+    /** Where it stands, in fractions of the frame: it fits in it, an orbit goes a little past. */
+    box: BoxSchema,
+    /** Sign on a coin. */
+    sign: z.string().min(1).max(2).default("$"),
+  }),
 ]);
 
 /**

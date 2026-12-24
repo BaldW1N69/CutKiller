@@ -206,6 +206,41 @@ describe("a title in the depth of the shot", () => {
     expect(apart(plain.data, (await frame({ ...made, graphics: [] }, 28)).data)).toBeLessThan(8);
   });
 
+  it("puts a thing in space behind the person, which grows into place", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const made = edit(`mattes/${named}`);
+    const show = (object: string, f: number) =>
+      frame(
+        {
+          ...made,
+          graphics: [
+            {
+              ...{ id: "auto-space-1", type: "space" as const, fromFrame: 0, toFrame: 40 },
+              stand: { matte: `mattes/${named}`, shift: 0, scale: 1, x: 0 },
+              scene: {
+                model: "object" as const,
+                object: object as "heart",
+                sign: "$",
+                box: { x: 0.05, y: 0.35, w: 0.9, h: 0.5 },
+              },
+            },
+          ],
+        } as never,
+        f,
+      );
+    const plain = await frame({ ...made, graphics: [] }, 28);
+    for (const object of ["earth", "rocket", "coin", "clock", "heart"]) {
+      const set = await show(object, 28);
+      expect(apart(set.data, plain.data), object).toBeGreaterThan(8);
+      // The person stays in front.
+      const [r = 0, g = 255] = set.at(90, 200);
+      expect(r, object).toBeGreaterThan(130);
+      expect(g, object).toBeLessThan(80);
+    }
+    expect((await show("heart", 0)).at(35, 165)[0]).toBeLessThan(60);
+    expect((await show("heart", 28)).at(35, 165)[0]).toBeGreaterThan(120);
+  });
+
   it("goes fast when the person makes room, then hardly moves", () => {
     const beside = { shift: 0.2, scale: 0.8, enter: "rise", box: { x: 0.05, y: 0.05, w: 0.9, h: 0.4 } };
     const [g] = edit("mattes/x.mkv", {}, beside).graphics;
