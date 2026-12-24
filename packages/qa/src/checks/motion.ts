@@ -212,6 +212,7 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
     const pairs = [
       ["text", palette.text, palette.background],
       ["accent", palette.accent, palette.background],
+      ...(palette.second ? ([["second", palette.second, palette.background]] as const) : []),
       ["ink", palette.ink, palette.accent],
       ["onLight.text", palette.onLight.text, "#D6D6D6"],
       ["onLight.accent", palette.onLight.accent, "#D6D6D6"],

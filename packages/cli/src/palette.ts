@@ -5,8 +5,8 @@ import { confinePath, ffmpeg, mediaInput } from "@cutkiller/media";
 
 /** Pictures looked at: enough for a few rushes, a second or two of work. */
 const PICTURES = 12;
-/** Their width (px): what matters is how much of each colour there is. */
-const WIDTH = 64;
+/** Their width (px): a badge on a jacket is still there. */
+const WIDTH = 192;
 
 /** Instants of the rushes, evenly spread over the edit. */
 function instants(edl: Edl): { source: string; t: number }[] {
@@ -47,7 +47,10 @@ export async function editPalette(
   edlPath: string,
 ): Promise<Palette | undefined> {
   if (!motion.theme || motion.palette === "theme") return undefined;
-  if (motion.palette && motion.palette !== "picture") return givenPalette(motion.palette);
+  if (motion.palette && motion.palette !== "picture") {
+    const [first = "", second] = motion.palette.split(",");
+    return givenPalette(first, second);
+  }
   const base = dirname(resolve(edlPath));
   // The key picture before: nothing in between to decode, and the same colours.
   const nearest = ["-noaccurate_seek", "-skip_frame", "nokey"];

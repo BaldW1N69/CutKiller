@@ -15,6 +15,7 @@ const readable = (p: ReturnType<typeof givenPalette>) => {
   for (const c of [p.text, p.accent]) expect(contrast(c, p.background)).toBeGreaterThanOrEqual(READABLE);
   for (const c of [p.onLight.text, p.onLight.accent])
     expect(contrast(c, "#D6D6D6")).toBeGreaterThanOrEqual(READABLE);
+  if (p.second) expect(contrast(p.second, p.background)).toBeGreaterThanOrEqual(READABLE);
   expect(contrast(p.ink, p.accent)).toBeGreaterThanOrEqual(READABLE);
 };
 
@@ -41,7 +42,20 @@ describe("palette of an edit", () => {
   it("one loud picture does not colour the others", () => {
     const blue = { pixels: flat([100, [40, 90, 170]]) };
     const red = { pixels: flat([100, [250, 20, 20]]) };
-    expect(picturePalette([blue, blue, red])).toEqual(picturePalette([blue]));
+    expect(picturePalette([blue, blue, red])).toMatchObject(picturePalette([blue]));
+  });
+
+  it("finds a second colour as small as a badge, none when only the skin is left", () => {
+    const skin = [0.78, 0.55, 0.42] as [number, number, number];
+    const suit: [number, [number, number, number]] = [900, [30, 80, 170]];
+    const face: [number, [number, number, number]] = [98, [199, 140, 107]];
+    const none = picturePalette([{ pixels: flat(suit, face), skin }]);
+    expect(none.second).toBeUndefined();
+    const badge = picturePalette([{ pixels: flat(suit, face, [2, [235, 190, 40]]), skin }]);
+    expect(badge.accent).toBe(none.accent);
+    expect(hue(badge.second as string)).toBeGreaterThan(32);
+    expect(hue(badge.second as string)).toBeLessThan(60);
+    readable(badge);
   });
 
   it("reads whatever the hue", () => {
@@ -55,6 +69,7 @@ describe("palette of an edit", () => {
   it("keeps the colour given as it is where it reads, and the edit readable where it does not", () => {
     for (const hex of ["#FFE14D", "#8FD6F5"]) expect(givenPalette(hex).accent).toBe(hex);
     expect(givenPalette("#0e5a7a").onLight.accent).toBe("#0E5A7A");
+    expect(givenPalette("#0E5A7A", "#ffc436")).toMatchObject({ second: "#FFC436" });
     for (const hex of [
       "#FFE14D",
       "#0E5A7A",

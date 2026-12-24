@@ -120,7 +120,7 @@ function layout(sc: SceneOf<"swap">): Layout {
   const { ctx, c, theme, area, base, over, shade } = sc;
   const { display: font, tracking } = theme;
   const said: Style = { font, tracking, fill: theme.text, shade };
-  const key: Style = { font, tracking, fill: theme.accent, shade };
+  const key: Style = { font, tracking, fill: sc.strong, shade };
   // A full stop alone goes with each option: on its own it would wander along the line.
   const [prefix, rest] = [plain(c.prefix), plain(c.suffix)];
   const stop = onlyStops(rest) ? rest : "";

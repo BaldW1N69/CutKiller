@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseEdl, TITLE_OVER_BOX } from "@cutkiller/core";
+import { type Palette, parseEdl, TITLE_OVER_BOX } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { editTheme, PresetRegistry, themeOf } from "@cutkiller/style";
 import { createCanvas } from "canvas";
@@ -872,10 +872,10 @@ describe("the colours of an edit", () => {
     accent: palette.accent,
   };
   /** The drawing on a plain shot of this grey, and how many of its pixels are of a colour. */
-  const drawn = (grey: number, extra: object = {}) => {
+  const drawn = (grey: number, extra: object = {}, colours: Palette = palette) => {
     const edl = base([{ ...title, ...extra }]);
     edl.output.theme = "editorial@1";
-    edl.output.palette = palette;
+    edl.output.palette = colours;
     const [W, H] = [270, 480];
     const ctx = createCanvas(W, H).getContext("2d");
     const painter = new GraphicsPainter(edl, W, H, editTheme(registry, edl), undefined, "shot");
@@ -898,6 +898,14 @@ describe("the colours of an edit", () => {
     expect(bright.of(palette.onLight.accent)).toBeGreaterThan(200);
     expect(bright.of(palette.accent)).toBe(0);
     expect(bright.darker).toBe(0);
+  });
+
+  it("put the strong words of a title in the second one, their mark in the first", () => {
+    const second = "#FDC436";
+    const dark = drawn(60, {}, { ...palette, second });
+    expect(dark.of(second)).toBeGreaterThan(200);
+    expect(dark.of(palette.accent)).toBeGreaterThan(50);
+    expect(drawn(240, {}, { ...palette, second }).of(second)).toBe(0);
   });
 
   it("give way to those the user gave a title", () => {

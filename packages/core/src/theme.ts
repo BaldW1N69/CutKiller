@@ -38,12 +38,14 @@ export const ThemeParamsSchema = z.object({
 });
 export type ThemeParams = z.infer<typeof ThemeParamsSchema>;
 
-/** The colours of one edit, in place of its theme's: one hue, taken from its pictures or given by the user. */
+/** The colours of one edit, in place of its theme's: a hue or two, taken from its pictures or given by the user. */
 export const PaletteSchema = z.object({
   text: Hex,
   accent: Hex,
   ink: Hex,
   background: Hex,
+  /** The strong words of the titles alone, when the pictures have a second colour; else in `accent`. */
+  second: Hex.optional(),
   /** What `text` and `accent` become over a bright picture, without a shadow. */
   onLight: z.object({ text: Hex, accent: Hex }),
 });

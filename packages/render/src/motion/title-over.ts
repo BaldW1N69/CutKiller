@@ -66,6 +66,8 @@ export interface Stage {
   cache: BlockCache;
   /** Colours of the edit, when it has its own. */
   palette?: Palette | undefined;
+  /** Colour of the strong words of a title, when it is not that of its accent. */
+  strong?: string | undefined;
   /** On a bright picture in dark ink, or on one plain colour: it reads without a shadow. */
   flat?: boolean | undefined;
 }
@@ -249,7 +251,7 @@ export function drawTitleOver(
           if (elapsed < 0) continue;
           const dy = from * (1 - glide(elapsed, CLIMB_S));
           const at = { x: w.x, baseline: row.baseline + dy, width: w.width, px: row.px };
-          const fill = row.accent ? g.accent : g.color;
+          const fill = row.accent ? (stage.strong ?? g.accent) : g.color;
           const font = voiceOf(g, theme, row.accent);
           const o = { fill, alpha, shadow: !stage.flat, placed: true, ...(font && { font }) };
           drawWord(ctx, stage, g, w.word, elapsed, at, o);
@@ -273,7 +275,7 @@ export function drawTitleOver(
       drawMark(row, swept);
       clipHighlight(ctx, row.box, swept, seed);
     }
-    const fill = lit ? inkOn(g.accent) : row.accent ? g.accent : g.color;
+    const fill = lit ? inkOn(g.accent) : row.accent ? (stage.strong ?? g.accent) : g.color;
     for (const w of row.words) {
       const at = { x: w.x, baseline: row.baseline, width: w.width, px: row.px };
       const font = voiceOf(g, theme, row.accent);

@@ -230,11 +230,15 @@ export function applyLooks(
 ): StyleProfile {
   const images = listLooks(registry).map((l) => l.ref.replace(/@.*/, ""));
   let out = profile;
+  let colour: string | undefined;
   for (const ref of [names].flat().flatMap((n) => n.split(","))) {
     const name = ref.trim().replace(/@.*/, "");
     if (/^#[0-9a-f]{6}$/i.test(name)) {
       const { graphics } = out;
-      out = { ...out, graphics: { ...graphics, motion: { ...graphics.motion, palette: name } } };
+      // A second one is for the strong words of the titles.
+      const palette = colour ? `${colour},${name}` : name;
+      colour ??= name;
+      out = { ...out, graphics: { ...graphics, motion: { ...graphics.motion, palette } } };
       continue;
     }
     if (!isFontLook(name) && !images.includes(name))

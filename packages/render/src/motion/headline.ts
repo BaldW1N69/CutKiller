@@ -68,7 +68,7 @@ function layout(sc: SceneOf<"headline">): Layout {
     ({ voice }): Style =>
       voice === "display"
         ? { font: theme.display, tracking: theme.tracking, fill: theme.text, shade }
-        : { font: theme.accentFont, tracking: 0, fill: theme.accent, shade },
+        : { font: theme.accentFont, tracking: 0, fill: sc.strong, shade },
   );
   // Two fonts as large to the eye: by their small letters, or their capitals when one has only these.
   const [low, high] = [xHeight(ctx, sc), capHeight(ctx, theme.display, 100)];

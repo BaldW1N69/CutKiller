@@ -33,6 +33,8 @@ export interface MotionDraw {
   aside?: Box | undefined;
   /** On a bright picture in dark ink, or on one plain colour: its texts read without a shadow. */
   flat?: boolean | undefined;
+  /** Colour of the strong words of a title, when it is not the accent. */
+  strong?: string | undefined;
   /** It comes slowly nearer all along: nothing stands frozen on screen. */
   drift?: boolean | undefined;
   /** Layouts, texts and shadows kept while it is on screen; the caller forgets them afterwards. */
@@ -76,6 +78,7 @@ export function drawMotion(d: MotionDraw): void {
     base,
     area,
     over,
+    strong: d.strong ?? theme.accent,
     least: over ? 0 : CAPTION_PX[W < H ? "tall" : "wide"] * H,
     shade: d.flat ? 0 : over ? 2 : d.aside || d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
     s,

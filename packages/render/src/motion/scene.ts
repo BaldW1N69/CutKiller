@@ -48,6 +48,8 @@ export interface Scene {
   area: Box;
   /** Over the shot (texts need a shadow or a card), or on a backdrop of its own. */
   over: boolean;
+  /** Colour of the strong words of a title. */
+  strong: string;
   /**
    * Size of the captions (px): in place of the shot nothing is written smaller, as long as there
    * is room and the main text is not smaller itself. 0 over the shot.

@@ -164,7 +164,7 @@ const common = {
     .string()
     .optional()
     .describe(
-      "Look(s), comma separated (see list_styles). Fonts, one pair per video chosen from the subject and mood: editorial, modern, classic, clean. Colour of the titles and strong words, only when the user asks for one: #RRGGBB (otherwise taken from the pictures). Image: film-print, neon-80s…",
+      "Look(s), comma separated (see list_styles). Fonts, one pair per video chosen from the subject and mood: editorial, modern, classic, clean. Colour of the titles and strong words, only when the user asks for one: #RRGGBB, or two, the second for the strong words of the titles (otherwise taken from the pictures). Image: film-print, neon-80s…",
     ),
 };
 

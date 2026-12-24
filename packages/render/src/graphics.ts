@@ -211,6 +211,14 @@ export class GraphicsPainter {
     return { W, H, fps, language, hidden, cache, palette, theme: this.theme ?? PLAIN };
   }
 
+  /** What a title is drawn with: its strong words in the second colour of the edit, over a dark picture. */
+  private stageOf(g: Graphic, bright = false): Stage {
+    const { stage } = this;
+    // In colours the user gave it, it keeps them, on what they were made for.
+    if (g.type === "title" && !inOwnColours(g, this.theme)) return { ...stage, palette: undefined };
+    return { ...stage, strong: bright ? undefined : stage.palette?.second };
+  }
+
   /**
    * Loads the pictures of `image` graphics and the `lottie` animations (paths relative
    * to the EDL, confined to the workspace). A file that cannot be read is skipped with a
@@ -275,9 +283,7 @@ export class GraphicsPainter {
     if (!person || (g.type !== "title" && g.type !== "motion")) return false;
     this.behind ??= behindOf(this.W, this.H);
     const { behind } = this;
-    // A title in colours the user gave it keeps them, on what they were made for.
-    const stage =
-      g.type === "title" && !inOwnColours(g, this.theme) ? { ...this.stage, palette: undefined } : this.stage;
+    const stage = this.stageOf(g);
     const cut = this.films?.cut(g) ?? false;
     const raise = this.films?.raise(g) ?? 0;
     if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut, raise);
@@ -293,11 +299,12 @@ export class GraphicsPainter {
         (area, ground) => {
           const theme = inkFor(this.theme ?? MAGAZINE, stage.palette, ground === "bright");
           const flat = !!stage.palette && ground !== "picture";
-          if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area, flat });
+          const { strong } = this.stageOf(g, ground === "bright");
+          if (g.type === "motion") drawMotion({ ...stage, strong, ctx, g, t, theme, aside: area, flat });
           else {
             const at = (t - g.fromFrame) / this.fps;
             const set = this.beside(g, ground === "bright" ? theme : undefined);
-            drawTitleOver(ctx, set, at, ctx.globalAlpha, { ...stage, flat });
+            drawTitleOver(ctx, set, at, ctx.globalAlpha, { ...stage, strong, flat });
           }
         },
         raise,
@@ -424,7 +431,10 @@ export class GraphicsPainter {
                 const { x, y, w, h } = box;
                 hold(ctx, { x: x * this.W, y: y * this.H, w: w * this.W, h: h * this.H }, ph.s / ph.d);
               }
-              drawTitleOver(ctx, set, ph.s, 1 - ease("ease-in-cubic", ph.exit), { ...this.stage, flat });
+              drawTitleOver(ctx, set, ph.s, 1 - ease("ease-in-cubic", ph.exit), {
+                ...this.stageOf(g, flat),
+                flat,
+              });
             } else this.title(ctx, g, ph);
             break;
           case "motion": {
@@ -437,7 +447,7 @@ export class GraphicsPainter {
             const theme = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
             const { under } = this;
             drawMotion({
-              ...this.stage,
+              ...this.stageOf(g, flat),
               ctx,
               g,
               t,
@@ -1108,7 +1118,7 @@ export class GraphicsPainter {
         const s = ph.s - (w.fromFrame - g.fromFrame) / this.fps;
         lastS = Math.max(lastS, (w.fromFrame - g.fromFrame) / this.fps);
         if (this.theme) {
-          const fill = r.line.accent ? g.accent : g.color;
+          const fill = r.line.accent ? (this.stageOf(g).strong ?? g.accent) : g.color;
           const baseline = mid + capHeight(ctx, this.theme.display, r.px) / 2;
           drawWord(ctx, this.stage, g, w, s, { x, baseline, width, px: r.px }, { fill, alpha, shadow: side });
         } else if (s > 0) {

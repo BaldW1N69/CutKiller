@@ -171,7 +171,7 @@ Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée par le
 
 Autres champs de l'EDL 1.6, tous facultatifs :
 - `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;
-- `output.palette` : les couleurs de ce montage, à la place de celles du thème : `text`, `accent`, `ink` (sur l'accent), `background` (cartes, tour d'une image réduite) et `onLight` `{ text, accent }`, l'encre foncée que prennent, sans ombre, les titres écrits sur une image claire. `plan` la tire des images (la teinte la plus présente, peau exclue) ou de la couleur donnée (`--look "#RRGGBB"`, ou `graphics.motion.palette` du profil : `picture`, `theme` ou `#RRGGBB`). Un graphisme qui a sa propre `color` ou `accent` la garde ;
+- `output.palette` : les couleurs de ce montage, à la place de celles du thème : `text`, `accent`, `ink` (sur l'accent), `background` (cartes, tour d'une image réduite), `second?` (mot fort des titres seulement, quand les images ont une deuxième couleur, même un simple écusson) et `onLight` `{ text, accent }`, l'encre foncée que prennent, sans ombre, les titres écrits sur une image claire. `plan` la tire des images (la teinte la plus présente, peau exclue) ou des couleurs données (`--look "#RRGGBB"` ou `"#RRGGBB,#RRGGBB"`, ou `graphics.motion.palette` du profil : `picture`, `theme` ou `#RRGGBB`). Un graphisme qui a sa propre `color` ou `accent` la garde ;
 - `counter.label` (40) ;
 - `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
 

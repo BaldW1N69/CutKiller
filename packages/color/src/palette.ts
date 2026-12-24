@@ -54,14 +54,23 @@ export function contrast(a: string, b: string): number {
 /** Pictures without a colour of their own: sand, which goes with skin and with grey. */
 const NEUTRAL = { h: 80, c: 0.075 };
 
+/** Lightness at which an accent of this hue is vivid over the dark: a yellow is light, a red is not. */
+function lit(h: number): number {
+  const near = (at: number) => Math.cos(((h - at) * Math.PI) / 180);
+  return 0.8 + 0.05 * near(90) - 0.09 * Math.max(0, near(20)) ** 2;
+}
+
+/** The hue its deep shades take: a light blue going dark turns to green for the eye. */
+const deep = (h: number) => (h > 210 && h < 250 ? h + 12 : h);
+
 /** Every colour of an edit, from one hue. `c`: how vivid its accent is. */
 function paletteOf(h: number, c: number): Palette {
   return {
     text: hexOf([0.98, 0.01, h]),
-    accent: hexOf([0.85, c, h]),
+    accent: hexOf([lit(h), c, h]),
     ink: hexOf([0.2, 0.03, h]),
-    background: hexOf([0.31, 0.6 * c, h]),
-    onLight: { text: hexOf([0.23, 0.03, h]), accent: hexOf([0.44, 1.1 * c, h]) },
+    background: hexOf([0.35, 0.6 * c, deep(h)]),
+    onLight: { text: hexOf([0.23, 0.03, h]), accent: hexOf([0.44, c, deep(h)]) },
   };
 }
 
@@ -81,25 +90,34 @@ const SKIN = 22;
 /** Mean colour under which pictures have none of their own. */
 const COLOURLESS = 0.03;
 const SPREAD = 4;
+/** How vivid what stands out is. */
+const ACCENT = 0.14;
 
-/**
- * The palette of an edit: the hue its pictures show most, the skin apart, lighter or deeper as
- * each use asks. A colour in one picture alone weighs that picture alone.
- */
-export function picturePalette(pictures: readonly Swatch[]): Palette {
-  const bins = new Float64Array(BINS);
-  for (const { pixels, skin } of pictures) {
-    const flesh = skin && toLch(skin)[2];
-    const n = pixels.length / 3;
-    for (let i = 0; i < pixels.length; i += 3) {
-      const [l, c, h] = toLch([0, 1, 2].map((k) => (pixels[i + k] as number) / 255) as Rgb);
-      if (c < GREY || l < 0.12) continue;
-      if (flesh !== undefined && Math.abs(((h - flesh + 540) % 360) - 180) < SKIN) continue;
-      const bin = Math.floor((h / 360) * BINS) % BINS;
-      bins[bin] = (bins[bin] as number) + Math.min(1, c / VIVID) / n / pictures.length;
-    }
+/** A second colour is this vivid at least, neither in the shade nor grey, */
+const SECOND = { c: 0.08, l: 0.3 };
+/** this far from the first (degrees), */
+const APART = 75;
+/** and on this share of the pictures: a badge is enough, the noise of a sensor is not. */
+const SEEN = 0.0005;
+/** An orange, near the hues of skin, is written in gold: words in the colour of a face look dull. */
+const ORANGE = { from: 40, gold: 85 };
+
+const apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+/** The mean hue of some bins, `at` in the middle. */
+function meanHue(bins: Float64Array, at: number, spread: number): number {
+  let [x, y] = [0, 0];
+  for (let k = -spread; k <= spread; k++) {
+    const angle = ((at + k + 0.5) / BINS) * 2 * Math.PI;
+    const weight = bins[(at + k + BINS) % BINS] as number;
+    x += weight * Math.cos(angle);
+    y += weight * Math.sin(angle);
   }
-  // A hue and its neighbours: a sky is not one shade.
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** The hue most seen: with its neighbours, a sky is not one shade. */
+function peak(bins: Float64Array): number {
   const near = Array.from(bins, (_, i) => {
     let sum = 0;
     for (let k = -SPREAD; k <= SPREAD; k++)
@@ -107,15 +125,44 @@ export function picturePalette(pictures: readonly Swatch[]): Palette {
     return sum;
   });
   const most = near.reduce((best, v, i) => (v > (near[best] as number) ? i : best), 0);
-  if (bins.reduce((a, v) => a + v, 0) < COLOURLESS) return paletteOf(NEUTRAL.h, NEUTRAL.c);
-  let [x, y] = [0, 0];
-  for (let k = -SPREAD; k <= SPREAD; k++) {
-    const angle = ((most + k + 0.5) / BINS) * 2 * Math.PI;
-    const weight = bins[(most + k + BINS) % BINS] as number;
-    x += weight * Math.cos(angle);
-    y += weight * Math.sin(angle);
+  return meanHue(bins, most, SPREAD);
+}
+
+/** The second colour of the pictures, far from the first; undefined when they have none. */
+function secondHue(vivid: Float64Array, first: number): number | undefined {
+  const others = vivid.map((v, i) => (apart(((i + 0.5) / BINS) * 360, first) < APART ? 0 : v));
+  if (others.reduce((a, v) => a + v, 0) < SEEN) return undefined;
+  const h = peak(others);
+  return h >= ORANGE.from ? Math.max(h, ORANGE.gold) : h;
+}
+
+/**
+ * The palette of an edit: the hue its pictures show most, the skin apart, lighter or deeper as
+ * each use asks, and a second one, however small, when they have one. A colour in one picture
+ * alone weighs that picture alone.
+ */
+export function picturePalette(pictures: readonly Swatch[]): Palette {
+  const bins = new Float64Array(BINS);
+  const vivid = new Float64Array(BINS);
+  for (const { pixels, skin } of pictures) {
+    const flesh = skin && toLch(skin)[2];
+    const n = pixels.length / 3;
+    for (let i = 0; i < pixels.length; i += 3) {
+      const [l, c, h] = toLch([0, 1, 2].map((k) => (pixels[i + k] as number) / 255) as Rgb);
+      if (c < GREY || l < 0.12) continue;
+      if (flesh !== undefined && apart(h, flesh) < SKIN) continue;
+      const bin = Math.floor((h / 360) * BINS) % BINS;
+      bins[bin] = (bins[bin] as number) + Math.min(1, c / VIVID) / n / pictures.length;
+      if (c > SECOND.c && l > SECOND.l) vivid[bin] = (vivid[bin] as number) + 1 / n / pictures.length;
+    }
   }
-  return paletteOf(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, 0.085);
+  if (bins.reduce((a, v) => a + v, 0) < COLOURLESS) return paletteOf(NEUTRAL.h, NEUTRAL.c);
+  const first = peak(bins);
+  const second = secondHue(vivid, first);
+  return {
+    ...paletteOf(first, ACCENT),
+    ...(second !== undefined && { second: hexOf([lit(second), ACCENT + 0.02, second]) }),
+  };
 }
 
 /** What a small text needs over its ground (WCAG AA). */
@@ -124,12 +171,14 @@ export const READABLE = 4.5;
 /**
  * The palette of a colour the user gives. It is used as it is wherever it can be read: over dark
  * grounds when it is light, over bright ones when it is deep; elsewhere, its hue lighter or deeper.
+ * `strong`: a second one, for the strong words of the titles.
  */
-export function givenPalette(hex: string): Palette {
+export function givenPalette(hex: string, strong?: string): Palette {
   const [, c, h] = toLch(rgbOf(hex));
   const given = hex.toUpperCase();
-  const all = c < 0.02 ? paletteOf(h, 0) : paletteOf(h, Math.min(0.13, Math.max(0.06, c)));
+  const all = c < 0.02 ? paletteOf(h, 0) : paletteOf(h, Math.min(0.16, Math.max(0.06, c)));
   const accent = contrast(given, all.background) >= READABLE ? given : all.accent;
-  const deep = contrast(given, "#F0F0F0") >= READABLE ? given : all.onLight.accent;
-  return { ...all, accent, onLight: { ...all.onLight, accent: deep } };
+  const dark = contrast(given, "#F0F0F0") >= READABLE ? given : all.onLight.accent;
+  const second = strong && { second: givenPalette(strong).accent };
+  return { ...all, accent, ...second, onLight: { ...all.onLight, accent: dark } };
 }

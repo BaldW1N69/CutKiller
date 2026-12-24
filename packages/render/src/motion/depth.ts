@@ -911,7 +911,7 @@ export function drawDepth(
     const set = (line: DepthLine, box: Box, font: FontRef, fill: string) =>
       letters(ctx, line, box, font, fill, stage, g.fromFrame);
     return {
-      hero: set(lines.hero, depth.hero, theme.accentFont, over.accent),
+      hero: set(lines.hero, depth.hero, theme.accentFont, (!bright && stage.strong) || over.accent),
       lead: lines.lead && depth.lead && set(lines.lead, depth.lead, theme.display, over.text),
       tail: lines.tail && depth.tail && set(lines.tail, depth.tail, theme.display, theme.text),
     };

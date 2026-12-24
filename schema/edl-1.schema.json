@@ -63,6 +63,10 @@
               "type": "string",
               "pattern": "^#[0-9A-Fa-f]{6}$"
             },
+            "second": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
             "onLight": {
               "type": "object",
               "properties": {
