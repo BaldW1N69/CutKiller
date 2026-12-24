@@ -352,7 +352,7 @@ export function asidePlace(
 /** Heights of the picture in its window, of the frame: as large as can be. */
 const WINDOW = { most: 0.62 };
 /** What is at the very edge of a rush was not meant to be seen: a window frame, a stand. */
-const RUSH_EDGE = 0.015;
+const RUSH_EDGE = 0.025;
 /** Where the mouth ends in a face, from its top. */
 const MOUTH_END = 0.88;
 /** How far their head comes out of the window over its top edge, of the frame. */
