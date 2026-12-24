@@ -51,6 +51,11 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/** What a small text needs over its ground (WCAG AA). */
+export const READABLE = 4.5;
+/** The darkest of the bright pictures dark ink is written on. */
+export const BRIGHT = "#D6D6D6";
+
 /** Pictures without a colour of their own: sand, which goes with skin and with grey. */
 const NEUTRAL = { h: 80, c: 0.075 };
 
@@ -65,12 +70,19 @@ const deep = (h: number) => (h > 210 && h < 250 ? h + 12 : h);
 
 /** Every colour of an edit, from one hue. `c`: how vivid its accent is. */
 function paletteOf(h: number, c: number): Palette {
+  const accent = hexOf([lit(h), c, h]);
+  // As light as reading allows, for the colour to be seen.
+  const darkened = (from: number, vivid: number, against: string, least: number) => {
+    let l = from;
+    while (contrast(hexOf([l, vivid, deep(h)]), against) < least) l -= 0.01;
+    return hexOf([l, vivid, deep(h)]);
+  };
   return {
     text: hexOf([0.98, 0.01, h]),
-    accent: hexOf([lit(h), c, h]),
+    accent,
     ink: hexOf([0.2, 0.03, h]),
-    background: hexOf([0.35, 0.6 * c, deep(h)]),
-    onLight: { text: hexOf([0.23, 0.03, h]), accent: hexOf([0.44, c, deep(h)]) },
+    background: darkened(0.35, 0.6 * c, accent, READABLE + 0.5),
+    onLight: { text: hexOf([0.23, 0.03, h]), accent: darkened(0.44, c, BRIGHT, READABLE) },
   };
 }
 
@@ -165,9 +177,6 @@ export function picturePalette(pictures: readonly Swatch[]): Palette {
   };
 }
 
-/** What a small text needs over its ground (WCAG AA). */
-export const READABLE = 4.5;
-
 /**
  * The palette of a colour the user gives. It is used as it is wherever it can be read: over dark
  * grounds when it is light, over bright ones when it is deep; elsewhere, its hue lighter or deeper.
@@ -178,7 +187,7 @@ export function givenPalette(hex: string, strong?: string): Palette {
   const given = hex.toUpperCase();
   const all = c < 0.02 ? paletteOf(h, 0) : paletteOf(h, Math.min(0.16, Math.max(0.06, c)));
   const accent = contrast(given, all.background) >= READABLE ? given : all.accent;
-  const dark = contrast(given, "#F0F0F0") >= READABLE ? given : all.onLight.accent;
+  const dark = contrast(given, BRIGHT) >= READABLE ? given : all.onLight.accent;
   const second = strong && { second: givenPalette(strong).accent };
   return { ...all, accent, ...second, onLight: { ...all.onLight, accent: dark } };
 }

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { CaptionTimeline, captionStyle } from "@cutkiller/captions";
-import { contrast, READABLE } from "@cutkiller/color";
+import { BRIGHT, contrast, READABLE } from "@cutkiller/color";
 import {
   type Ease,
   type Edl,
@@ -214,8 +214,8 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
       ["accent", palette.accent, palette.background],
       ...(palette.second ? ([["second", palette.second, palette.background]] as const) : []),
       ["ink", palette.ink, palette.accent],
-      ["onLight.text", palette.onLight.text, "#D6D6D6"],
-      ["onLight.accent", palette.onLight.accent, "#D6D6D6"],
+      ["onLight.text", palette.onLight.text, BRIGHT],
+      ["onLight.accent", palette.onLight.accent, BRIGHT],
     ] as const;
     for (const [name, on, under] of pairs) {
       const ratio = contrast(on, under);

@@ -9,5 +9,5 @@ export {
   sceneLook,
   shoulder,
 } from "./look";
-export { contrast, givenPalette, picturePalette, READABLE, type Swatch } from "./palette";
+export { BRIGHT, contrast, givenPalette, picturePalette, READABLE, type Swatch } from "./palette";
 export { colorPass, skinTone, toLinear } from "./pass";

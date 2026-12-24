@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, givenPalette, picturePalette, READABLE } from "../src";
+import { BRIGHT, contrast, givenPalette, picturePalette, READABLE } from "../src";
 
 const flat = (...parts: [share: number, rgb: [number, number, number]][]) =>
   Uint8Array.from(parts.flatMap(([n, rgb]) => Array.from({ length: n }, () => rgb).flat()));
@@ -14,7 +14,7 @@ const hue = (hex: string) => {
 const readable = (p: ReturnType<typeof givenPalette>) => {
   for (const c of [p.text, p.accent]) expect(contrast(c, p.background)).toBeGreaterThanOrEqual(READABLE);
   for (const c of [p.onLight.text, p.onLight.accent])
-    expect(contrast(c, "#D6D6D6")).toBeGreaterThanOrEqual(READABLE);
+    expect(contrast(c, BRIGHT)).toBeGreaterThanOrEqual(READABLE);
   if (p.second) expect(contrast(p.second, p.background)).toBeGreaterThanOrEqual(READABLE);
   expect(contrast(p.ink, p.accent)).toBeGreaterThanOrEqual(READABLE);
 };
@@ -64,6 +64,14 @@ describe("palette of an edit", () => {
       const rgb: [number, number, number] = [at(0), at(120), at(240)].map(Math.round) as never;
       readable(picturePalette([{ pixels: flat([10, rgb]) }]));
     }
+  });
+
+  it("reads whatever the colour given", () => {
+    const steps = [0, 51, 102, 153, 204, 255];
+    for (const r of steps)
+      for (const g of steps)
+        for (const b of steps)
+          readable(givenPalette(`#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`));
   });
 
   it("keeps the colour given as it is where it reads, and the edit readable where it does not", () => {
