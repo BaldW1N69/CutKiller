@@ -58,7 +58,8 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
   | Profondeur, détourage | Personne devant le titre | Bon |
   | Couleurs et lisibilité | Jaune et blanc sur fond clair : se lit mal ; sous-titre sur un écusson brodé aussi | Faible |
 - [ ] **8 bis. Très gros plans** : image entière un peu plus petite (1080 × 1215 environ), titre au-dessus, comme les vidéos 4:3 des modèles. Maquette envoyée.
-  Le visage y est aussi bien mieux cadré. Au passage : juger la place avant de détourer (152 s perdues sur le deuxième Short français).
+  Le visage y est aussi bien mieux cadré. Au passage : juger la place avant de détourer (152 s perdues sur le deuxième Short français). Ce cadrage réglerait
+  aussi le sous-titre posé sur le front (un plan du deuxième Short français). Mot de liaison mis en valeur à tort : « Lors ».
 
 ### Ajoutés par l'utilisateur le 2026-12-24, après la tâche 4
 Ses mots : « un module pour des animations 3D et un module pour le choix des couleurs que tu utilises pour le thème de ton edit ».
