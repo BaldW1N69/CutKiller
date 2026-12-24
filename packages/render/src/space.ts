@@ -75,9 +75,51 @@ export function settle(p: number): number {
   return 1 + 2.4 * x ** 3 + 1.4 * x ** 2;
 }
 
+/** A screen of a scene: where it stands (px), and how large its picture is. */
+export interface Panel {
+  box: Area;
+  /** Behind what it is (px): less than 0, further away. */
+  z: number;
+  /** Side it comes from, and turns away from: -1, the left. */
+  side: -1 | 1;
+  /** When it comes in (s). */
+  at: number;
+}
+export interface Screens {
+  scene: Three.Scene;
+  root: Three.Group;
+  panels: (Panel & {
+    group: Three.Group;
+    map: Three.DataTexture;
+    /** The picture it was given last. */
+    shown?: Uint8Array;
+    /** Size its picture is to be given in (px). */
+    size: { w: number; h: number };
+    face: Three.ShaderMaterial;
+  })[];
+}
+
+/** A screen slides in over this long (s), each a little after the one before. */
+export const SLIDE_S = 0.9;
+export const SLIDE_STEP_S = 0.14;
+/** How much a screen faces the person rather than the camera (radians), and its thickness (of its height). */
+const FACING = 0.36;
+const SLAB = 0.045;
+/** Rounded corners and rim, of the shorter side of a screen. */
+const CORNER = 0.11;
+const RIM = 0.018;
+
+const PLAIN_VERTEX =
+  "varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+const ROUNDED =
+  "varying vec2 at; uniform vec2 size; uniform float corner; float edge() { vec2 d = abs(at) - size / 2.0 + corner; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - corner; }";
+
+/** How far a screen has come in (0 → 1) `s` seconds after its turn. */
+export const slideIn = (s: number): number => 1 - (1 - clamp01(s / SLIDE_S)) ** 4;
+
 export class Space {
   private readonly fonts = new Map<string, Outlines>();
-  private readonly finer: number;
+  readonly finer: number;
   private canvas: Canvas | undefined;
   private pixels = new Uint8Array(0);
 
@@ -252,13 +294,159 @@ export class Space {
     this.lay(ctx, word.scene, word.area, o.alpha);
   }
 
-  /** Draws a scene over a part of the frame. */
-  lay(ctx: CanvasRenderingContext2D, scene: Three.Scene, area: Area, alpha = 1): void {
-    const { T, W, H, finer, gl, renderer } = this;
-    const [w, h] = [Math.round(area.w * finer), Math.round(area.h * finer)];
+  /** Screens ready to be given their pictures; those behind the person and those in front are two scenes. */
+  screens(panels: readonly Panel[]): Screens {
+    const { T, W, H } = this;
+    const scene = this.lit("#C9D6E2");
+    const root = new T.Group();
+    scene.add(root);
+    const away = H / 2 / Math.tan((LENS * Math.PI) / 360);
+    const made = panels.map((p) => {
+      // Seen from here it has the size of its box, wherever it is.
+      const k = (away - p.z) / away;
+      const [w, h] = [p.box.w * k, p.box.h * k];
+      const small = Math.min(w, h);
+      const corner = CORNER * small;
+      const thick = SLAB * small;
+      const size = {
+        w: 2 * Math.round((p.box.w * this.finer) / 2),
+        h: 2 * Math.round((p.box.h * this.finer) / 2),
+      };
+      const map = new T.DataTexture(new Uint8Array(4 * size.w * size.h), size.w, size.h, T.RGBAFormat);
+      map.minFilter = T.LinearFilter;
+      map.magFilter = T.LinearFilter;
+      const shape = new T.Shape();
+      const [x, y] = [w / 2, h / 2];
+      shape.moveTo(-x + corner, -y);
+      shape.lineTo(x - corner, -y).quadraticCurveTo(x, -y, x, -y + corner);
+      shape.lineTo(x, y - corner).quadraticCurveTo(x, y, x - corner, y);
+      shape.lineTo(-x + corner, y).quadraticCurveTo(-x, y, -x, y - corner);
+      shape.lineTo(-x, -y + corner).quadraticCurveTo(-x, -y, -x + corner, -y);
+      const slab = new T.ExtrudeGeometry(shape, {
+        depth: thick,
+        curveSegments: 10,
+        bevelThickness: thick * 0.3,
+        bevelSize: thick * 0.3,
+        bevelSegments: 4,
+      });
+      slab.translate(0, 0, -thick * 1.3);
+      const body = new T.Mesh(slab, new T.MeshPhysicalMaterial({ color: "#EDF2F6", roughness: 0.45 }));
+      const uniforms = {
+        size: { value: new T.Vector2(w, h) },
+        corner: { value: corner },
+        rim: { value: RIM * small },
+        map: { value: map },
+        near: { value: 1 },
+      };
+      const face = new T.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        vertexShader: PLAIN_VERTEX,
+        // Rows come from the top.
+        fragmentShader: `${ROUNDED} uniform sampler2D map; uniform float rim; uniform float near; void main() { float e = edge() + rim; vec2 uv = at / size / near; gl_FragColor = vec4(texture2D(map, vec2(uv.x + 0.5, 0.5 - uv.y)).rgb, 1.0 - smoothstep(-0.75, 0.75, e)); }`,
+      });
+      const front = new T.Mesh(new T.PlaneGeometry(w, h), face);
+      front.position.z = 0.5;
+      // Its shadow on what is behind, soft and a little lower.
+      const spread = 0.28 * small;
+      const under = new T.Mesh(
+        new T.PlaneGeometry(w + 2 * spread, h + 2 * spread),
+        new T.ShaderMaterial({
+          uniforms: { ...uniforms, spread: { value: spread } },
+          transparent: true,
+          depthWrite: false,
+          vertexShader: PLAIN_VERTEX,
+          fragmentShader: `${ROUNDED} uniform float spread; void main() { float a = 1.0 - smoothstep(-0.6 * spread, spread, edge()); gl_FragColor = vec4(0.0, 0.01, 0.03, 0.42 * a * a); }`,
+        }),
+      );
+      under.position.set(0, -0.09 * small, -2 * thick);
+      const group = new T.Group();
+      group.add(under, body, front);
+      group.position.set((p.box.x + p.box.w / 2 - W / 2) * k, (H / 2 - p.box.y - p.box.h / 2) * k, p.z);
+      group.userData = { x: group.position.x, y: group.position.y };
+      root.add(group);
+      return { ...p, group, map, size, face };
+    });
+    return { scene, root, panels: made };
+  }
+
+  /** Draws screens `s` seconds after they started, `turn` (0 → 1) of the way through, `out` (0 → 1) on their way out. */
+  drawScreens(
+    ctx: CanvasRenderingContext2D,
+    screens: Screens,
+    s: number,
+    turn: number,
+    out: number,
+    pictures: readonly (Uint8Array | undefined)[],
+  ): void {
+    const { W, H } = this;
+    for (const [i, p] of screens.panels.entries()) {
+      const { x, y } = p.group.userData as { x: number; y: number };
+      const late = 1 - slideIn(s - p.at);
+      const gone = ease("ease-in-cubic", out);
+      const picture = pictures[i];
+      p.group.visible = s >= p.at && !!picture;
+      if (!picture) continue;
+      if (p.shown !== picture) {
+        p.shown = picture;
+        p.map.image = { data: picture as never, width: p.size.w, height: p.size.h };
+        p.map.needsUpdate = true;
+      }
+      (p.face.uniforms.near as { value: number }).value = 1 + 0.05 * turn;
+      // Each floats a little, in its own time.
+      const [a, b, c] = [1.5, 1.1, 0.8].map((v, k) => Math.sin(s * v + i * (2 - 0.4 * k)));
+      const off = late + gone;
+      p.group.position.set(x + p.side * W * 0.95 * off, y + 0.004 * H * (a as number), p.z);
+      p.group.rotation.set(
+        0.03 * (b as number),
+        -p.side * (FACING + 0.03 * (a as number)) + p.side * 1.1 * late,
+        0.018 * (c as number),
+      );
+    }
+    // The view goes from one side to the other.
+    screens.root.rotation.y = 0.07 - 0.14 * turn;
+    const area = this.taken(screens);
+    if (area) this.lay(ctx, screens.scene, area);
+  }
+
+  /** The part of the frame screens take, their shadows with them: reading the whole of it back is slow. */
+  private taken({ root, panels }: Screens): Area | undefined {
+    const { T, W, H } = this;
+    root.updateMatrixWorld(true);
+    const lens = this.lens();
+    lens.updateMatrixWorld(true);
+    const [xs, ys]: [number[], number[]] = [[], []];
+    for (const { group } of panels) {
+      if (!group.visible) continue;
+      const { min, max } = new T.Box3().setFromObject(group);
+      for (let k = 0; k < 8; k++) {
+        const at = new T.Vector3(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z);
+        at.project(lens);
+        xs.push(((at.x + 1) / 2) * W);
+        ys.push(((1 - at.y) / 2) * H);
+      }
+    }
+    const x = Math.max(0, Math.floor(Math.min(...xs)) - 2);
+    const y = Math.max(0, Math.floor(Math.min(...ys)) - 2);
+    const w = Math.min(W, Math.ceil(Math.max(...xs)) + 2) - x;
+    const h = Math.min(H, Math.ceil(Math.max(...ys)) + 2) - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : undefined;
+  }
+
+  /** What the scenes are seen through: at z = 0, a unit is a pixel. */
+  private lens(): Three.PerspectiveCamera {
+    const { T, W, H } = this;
     const away = H / 2 / Math.tan((LENS * Math.PI) / 360);
     const lens = new T.PerspectiveCamera(LENS, W / H, away / 20, away * 4);
     lens.position.z = away;
+    return lens;
+  }
+
+  /** Draws a scene over a part of the frame. */
+  lay(ctx: CanvasRenderingContext2D, scene: Three.Scene, area: Area, alpha = 1): void {
+    const { W, H, finer, gl, renderer } = this;
+    const [w, h] = [Math.round(area.w * finer), Math.round(area.h * finer)];
+    const lens = this.lens();
     lens.setViewOffset(W, H, area.x, area.y, area.w, area.h);
     renderer.setViewport(0, 0, w, h);
     renderer.setScissor(0, 0, w, h);

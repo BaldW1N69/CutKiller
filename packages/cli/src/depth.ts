@@ -43,6 +43,7 @@ import {
 } from "@cutkiller/motion";
 import { inkOfLine, PERSON_DRIFT } from "@cutkiller/render";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
+import { panelsAround, type SpaceGraphic, swaps } from "./around";
 
 /** What the worker `matte` measures. */
 export interface Matte {
@@ -83,23 +84,26 @@ const LINE_WIDTH = 0.7;
 /** The end of a title moves to a cut this near (frames at 30 a second). */
 const NEAR_CUT = 8;
 
-const said = (g: Drawn) =>
-  g.type === "title"
-    ? g.lines.flatMap((l) => l.words.map((w) => w.text)).join(" ")
-    : g.content.model === "headline"
-      ? g.content.lines.map((l) => l.text).join(" ")
-      : motionText(g.content).join(" ");
+const said = (g: Standing) =>
+  g.type === "space"
+    ? (g.why?.note ?? g.id)
+    : g.type === "title"
+      ? g.lines.flatMap((l) => l.words.map((w) => w.text)).join(" ")
+      : g.content.model === "headline"
+        ? g.content.lines.map((l) => l.text).join(" ")
+        : motionText(g.content).join(" ");
 
 /** What can be set in the shot with its person. */
 type Drawn = Extract<Graphic, { type: "title" | "motion" }>;
 type Span = Pick<Drawn, "fromFrame" | "toFrame">;
+type Standing = Drawn | SpaceGraphic;
 type Leave = NonNullable<Depth["leave"]>;
 
 /**
  * A drawing that a cut can take away ends on it, when one comes about there; or, when a transition
  * plays there, as that begins, leaving the way the pictures go.
  */
-export function toCut<G extends Drawn>(edl: Edl, g: G, presets: PresetRegistry): G & { leave?: Leave } {
+export function toCut<G extends Standing>(edl: Edl, g: G, presets: PresetRegistry): G & { leave?: Leave } {
   const { fps } = edl.output;
   const near = (NEAR_CUT * fps) / 30;
   const passages = resolveTransitions(edl, presets);
@@ -279,10 +283,13 @@ const BUTTONS = 0.42;
 const THIRD = 0.27;
 
 /** Shape and least size (in shorter sides) of what goes beside the person. */
-const needs = (g: Drawn) =>
-  g.type === "title"
-    ? { aspect: 1.9, w: 0.5, h: 0.14 + 0.07 * asideLines(g.lines).length }
-    : shape(g.content);
+const needs = (g: Standing) =>
+  g.type === "space"
+    ? // Screens go behind the head: they need less over it.
+      { aspect: 1.6, w: 0.7, h: 0.13 }
+    : g.type === "title"
+      ? { aspect: 1.9, w: 0.5, h: 0.14 + 0.07 * asideLines(g.lines).length }
+      : shape(g.content);
 
 /**
  * Where a drawing stands in the shot: over the head of a person who steps back and comes down in
@@ -291,7 +298,7 @@ const needs = (g: Drawn) =>
 export function asidePlace(
   edl: Edl,
   ctx: PassContext,
-  g: Drawn,
+  g: Standing,
   matte: Pick<Matte, "profiles">,
 ): Pick<Aside, "shift" | "scale" | "x" | "box"> | string {
   const { width: W, height: H } = edl.output;
@@ -301,7 +308,7 @@ export function asidePlace(
   if (!faces?.length || !seen) return tr("nobody is seen", "personne à l'image");
   const { outlines, furthest } = seen;
   const safe = profileSafeArea(ctx.profile);
-  const hides = g.type === "motion" ? g.hides : edl.captions.map((c) => c.id);
+  const hides = g.type === "motion" ? g.hides : g.type === "space" ? [] : edl.captions.map((c) => c.id);
   const shown = { ...edl, captions: edl.captions.filter((c) => !hides.includes(c.id)) };
   const captions = captionZone(shown, ctx, g.fromFrame, g.toFrame);
   const floor = captions ? captions.y - CAPTION_GAP : 1 - safe.bottom;
@@ -317,7 +324,8 @@ export function asidePlace(
     for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
       const last = scale * (1 + PERSON_DRIFT);
       const lowest = Math.min(DOWN, floor - 0.014 - down(chin, last, 0));
-      if (lowest < -UP) continue;
+      // Around someone, nothing is worth the emptiness under a raised picture.
+      if (lowest < (g.type === "space" ? 0 : -UP)) continue;
       // No lower than what it takes.
       const enough = top + EASE * wanted.h + ASIDE_AIR - down(head, last, 0);
       const shift = Math.min(lowest, Math.max(0, enough));
@@ -520,7 +528,8 @@ export async function setInDepth(
   cut: (request: unknown) => Promise<Matte> = (request) => runWorker<Matte>("matte", request),
 ): Promise<Edl> {
   if (!edl.output.theme || ctx.noMotion) return edl;
-  if (candidates(edl).length === 0 && slides(edl).length === 0) return edl;
+  const around = swaps(edl, ctx);
+  if (candidates(edl).length === 0 && slides(edl).length === 0 && around.length === 0) return edl;
   const presets = await PresetRegistry.load();
   const theme = themeOf(presets, edl.output.theme);
   const base = dirname(resolve(edlPath));
@@ -531,7 +540,7 @@ export async function setInDepth(
   let out = edl;
 
   /** Cuts out the person of a drawing, then sets it as `place` says; false when it stays as it was. */
-  const set = async <G extends Drawn>(
+  const set = async <G extends Standing>(
     { leave, ...rest }: G & { leave?: Leave },
     place: (g: G, matte: Matte) => string | ((film: { matte: string; leave?: Leave }) => G),
   ): Promise<boolean> => {
@@ -606,6 +615,24 @@ export async function setInDepth(
     if (last) return last === "volume" ? "camera" : "volume";
     return words.map((w) => w.text).join(" ").length <= THICK_LETTERS ? "volume" : "camera";
   };
+
+  // One of them at most in a short: an illustration that has several pictures becomes screens around them.
+  for (const { edl: swapped, graphic, pictures } of inSpace > 0 ? around : []) {
+    const before = out;
+    out = swapped;
+    const done = await set(toCut(out, graphic, presets), (ending, matte) => {
+      const at = asidePlace(out, ctx, ending, matte);
+      if (typeof at === "string") return at;
+      const { box, ...stand } = at;
+      const panels = panelsAround(out, ctx, ending, pictures, at);
+      return (film) => ({ ...ending, stand: { ...film, ...stand }, scene: { model: "screens", panels } });
+    });
+    if (done) {
+      solid++;
+      break;
+    }
+    out = before;
+  }
 
   for (const g of candidates(edl)) {
     const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));

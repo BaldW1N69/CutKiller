@@ -17,6 +17,7 @@ import {
   type Graphic,
   type PassContext,
   profileSafeArea,
+  type Stand,
   type StyleProfile,
   titleOverBox,
   tr,
@@ -39,6 +40,8 @@ import { spokenSentences } from "./editorial";
 
 type Drawn = Extract<Graphic, { type: "motion" | "title" }>;
 type Placed = Drawn | Extract<Graphic, { type: "lottie" }>;
+/** Things in space around a person. */
+type Around = Extract<Graphic, { type: "space" }>;
 
 /** Graphics with words: what truth and reading time are about. */
 const drawn = (edl: Edl): Drawn[] =>
@@ -80,7 +83,7 @@ const wordsIn = (texts: readonly string[]) =>
  * The captions still drawn during a graphic: not named in its `hides`, and, over a full frame,
  * not made only of words the graphic shows.
  */
-function visibleCaptions(edl: Edl, g: Placed): Edl["captions"] {
+function visibleCaptions(edl: Edl, g: Placed | Around): Edl["captions"] {
   if (g.type !== "motion") return edl.captions;
   const shown = new Set(g.zone === "full" ? wordsIn(writtenBy(g)) : []);
   return edl.captions.filter((c) => {
@@ -165,8 +168,8 @@ const meets = (a: Box, b: Box) =>
 function depthProblems(
   edl: Edl,
   ctx: PassContext,
-  g: Drawn,
-  set: Depth | Aside,
+  g: Drawn | Around,
+  set: Depth | Aside | Stand,
   analysis?: Analysis,
 ): string[] | undefined {
   const problems: string[] = [];
@@ -179,10 +182,11 @@ function depthProblems(
   const camera = "hero" in set && set.space === "camera" ? CAMERA : { near: 0, side: 0 };
   const scale = set.scale * (1 + camera.near);
   const { shift } = set;
-  const x = "box" in set ? set.x : 0;
+  const x = "x" in set ? set.x : 0;
+  const screens = g.type === "space" ? g.scene.panels.filter((p) => p.front).map((p) => p.box) : [];
   // What stands in front of them, or beside.
-  const front = "box" in set ? [set.box] : [set.tail];
-  const written = "box" in set ? [set.box] : [set.lead, set.tail];
+  const front = "box" in set ? [set.box] : "hero" in set ? [set.tail] : screens;
+  const written = "box" in set ? [set.box] : "hero" in set ? [set.lead, set.tail] : screens;
   // Where the person is once they have stepped back.
   const moved = faces.map((f) => ({
     x: 0.5 + (f.x - 0.5) * scale + x - camera.side,
@@ -191,7 +195,7 @@ function depthProblems(
     h: f.h * scale,
   }));
   if (front.some((b) => b && moved.some((f) => meets(b, f)))) problems.push(tr("on a face", "sur un visage"));
-  if (g.type === "motion") {
+  if (g.type !== "title") {
     const zone = captionZone({ ...edl, captions: visibleCaptions(edl, g) }, ctx, g.fromFrame, g.toFrame);
     if (zone && written.some((b) => b && meets(b, zone)))
       problems.push(tr("on a caption", "sur un sous-titre"));
@@ -214,20 +218,21 @@ export function checkMotionPlacement(
   registry?: PresetRegistry,
 ): CheckResult {
   const id = "motion.graphic-placement";
-  const items = placed(edl);
+  const items = [...placed(edl), ...edl.graphics.filter((g): g is Around => g.type === "space")];
   if (items.length === 0) return none(id);
   const safe = profileSafeArea(profile);
   const ctx = { profile, presets: registry } as PassContext;
   const violations: Violation[] = [];
   let unchecked = 0;
   for (const g of items) {
-    const set = g.type === "lottie" ? undefined : (g.depth ?? g.aside);
+    const set = g.type === "lottie" ? undefined : g.type === "space" ? g.stand : (g.depth ?? g.aside);
     if (set && g.type !== "lottie") {
       const problems = depthProblems(edl, ctx, g, set, analysis);
       if (!problems) unchecked++;
       else if (problems.length > 0) violations.push(violation(g, problems));
       continue;
     }
+    if (g.type === "space") continue;
     const box = g.type === "title" ? titleOverBox(g, edl.output.captions.safeArea) : g.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     const problems: string[] = [];

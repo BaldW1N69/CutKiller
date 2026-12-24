@@ -224,6 +224,20 @@ describe("graphics exported as transparent layers", () => {
     expect(problems.join("\n")).toMatch(/« trap ».*laissée de côté/);
   });
 
+  it("a scene around the person has no layer of its own: said, the rest is written", async () => {
+    const around = {
+      ...{ id: "around", type: "space", fromFrame: 0, toFrame: 20 },
+      stand: { matte: "mattes/0123456789abcdef.mkv", shift: 0, scale: 1, x: 0 },
+      scene: {
+        model: "screens",
+        panels: [{ src: "a.png", front: false, box: { x: 0.1, y: 0.1, w: 0.4, h: 0.2 } }],
+      },
+    };
+    const { layers, problems } = await layersOf(edlOf([around, LETTER], "editorial@1"));
+    expect([...layers.keys()]).toEqual(["letter"]);
+    expect(problems.join("\n")).toMatch(/« around ».*laissé de côté/);
+  });
+
   it("file names stay inside the folder, one per graphic", async () => {
     const short = { ...LETTER, fromFrame: 0, toFrame: 3 };
     const edl = edlOf([short, { ...short, id: "Letter" }, { ...short, id: "x" }]);

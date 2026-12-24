@@ -352,6 +352,17 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         tr(`graphic « ${g.id} »: box outside the frame`, `graphique « ${g.id} » : cadre hors de l'image`),
         `${path}.box`,
       );
+    if (g.type === "space")
+      for (const [i, { box: b }] of g.scene.panels.entries())
+        if (b.x + b.w > 1 + 1e-9 || b.y + b.h > 1 + 1e-9)
+          err(
+            "graphics.box",
+            tr(
+              `graphic « ${g.id} »: screen ${i + 1} outside the frame`,
+              `graphique « ${g.id} » : écran ${i + 1} hors de l'image`,
+            ),
+            `${path}.scene.panels.${i}.box`,
+          );
     if (g.type !== "motion") return;
     const c = g.content;
     const expected = cueCount(c);

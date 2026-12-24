@@ -79,6 +79,14 @@ export const AsideSchema = z.object({
 export type Window = NonNullable<z.infer<typeof AsideSchema>["window"]>;
 export type Aside = z.infer<typeof AsideSchema>;
 
+/** The person among things in space: how they stand, with nothing written beside them. */
+export const StandSchema = z.object({
+  ...DepthBase,
+  /** How far the person goes sideways, as a fraction of the frame's width; less than 0: to the left. */
+  x: z.number().min(-0.4).max(0.4).default(0),
+});
+export type Stand = z.infer<typeof StandSchema>;
+
 /** Why a clip exists: kept so a human can audit and override automatic decisions. */
 export const ReasonSchema = z.object({
   kind: z.string(),
@@ -299,6 +307,31 @@ export function titleOverBox(
     : TITLE_OVER_BOX;
 }
 
+/** What is in space around the person. */
+export const SceneSchema = z.discriminatedUnion("model", [
+  /** Screens that float around them, behind and in front, each with a picture or a film. */
+  z.object({
+    model: z.literal("screens"),
+    panels: z
+      .array(
+        z.object({
+          /** Picture or film: path relative to the EDL, or absolute. */
+          src: z.string().min(1).max(1024),
+          /** `src` is a film, shown from this time (s). */
+          in: Seconds.optional(),
+          /** Where it stands once in, in fractions of the frame; the picture fills it. */
+          box: BoxSchema,
+          /** In front of the person rather than behind. */
+          front: z.boolean().default(false),
+          /** Author and licence. */
+          credit: z.string().max(300).optional(),
+        }),
+      )
+      .min(1)
+      .max(4),
+  }),
+]);
+
 /**
  * Motion graphics drawn over the pictures (under the captions): a number that
  * counts up and pops, a word that pops or slides in, an arrow or a hand-drawn
@@ -437,6 +470,16 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     aside: AsideSchema.optional(),
   }),
   /** A ready-made Lottie animation over the shot, on a transparent background. */
+  /** Things in three dimensions around the person, in the place they were filmed in. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("space"),
+    stand: StandSchema,
+    scene: SceneSchema,
+  }),
   z.object({
     id: GraphicBase.id,
     fromFrame: GraphicBase.fromFrame,

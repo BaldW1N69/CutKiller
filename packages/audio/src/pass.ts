@@ -195,7 +195,7 @@ export const audioPass: Pass = {
       if (g.type === "motion") continue;
       // A picture, a title or a half of an « A vs B » screen sweeps in: its own sound (a whoosh),
       // else the graphics one; the second half of a versus has its own whoosh, on its word.
-      const sweep = g.type === "image" || g.type === "versus" || g.type === "title";
+      const sweep = g.type === "image" || g.type === "versus" || g.type === "title" || g.type === "space";
       const ref = sweep ? (sweeps[0] ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {

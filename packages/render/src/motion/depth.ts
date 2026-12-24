@@ -15,6 +15,7 @@ import {
   type FontRef,
   type Graphic,
   type Palette,
+  type Stand,
   sortedClips,
   type ThemeParams,
   tr,
@@ -93,8 +94,8 @@ export function inkOfLine(text: string, font: FontRef, tracking: number): { w: n
 export type Decode = (span: DepthSpan, size: { w: number; h: number }) => string[];
 
 /** How the person of a drawing set in the shot stands. */
-export const standOf = (g: Graphic): Depth | Aside | undefined =>
-  g.type === "title" || g.type === "motion" ? (g.depth ?? g.aside) : undefined;
+export const standOf = (g: Graphic): Depth | Aside | Stand | undefined =>
+  g.type === "space" ? g.stand : g.type === "title" || g.type === "motion" ? (g.depth ?? g.aside) : undefined;
 
 interface Film {
   g: Graphic;
@@ -141,7 +142,9 @@ export class DepthFilms {
   ) {
     for (const g of edl.graphics) {
       const set = standOf(g);
-      if (!set || (g.type !== "title" && g.type !== "motion")) continue;
+      if (!set) continue;
+      const flat =
+        g.type === "space" ? { en: "left out", fr: "laissé de côté" } : { en: "set flat", fr: "posé à plat" };
       const path = confinePath(resolve(baseDir, set.matte));
       const spans = depthSpans(edl, g.fromFrame, g.toFrame);
       const source = edl.sources[spans?.[0]?.clip.source ?? ""];
@@ -149,15 +152,15 @@ export class DepthFilms {
       if (!spans || !source?.width || !source.height || basename(path) !== name)
         warn(
           tr(
-            `title « ${g.id} »: the edit has changed since its person was cut out, set flat`,
-            `titre « ${g.id} » : le montage a changé depuis le détourage, posé à plat`,
+            `« ${g.id} »: the edit has changed since its person was cut out, ${flat.en}`,
+            `« ${g.id} » : le montage a changé depuis le détourage, ${flat.fr}`,
           ),
         );
       else if (!existsSync(path))
         warn(
           tr(
-            `title « ${g.id} »: ${set.matte} not found, set flat`,
-            `titre « ${g.id} » : ${set.matte} introuvable, posé à plat`,
+            `« ${g.id} »: ${set.matte} not found, ${flat.en}`,
+            `« ${g.id} » : ${set.matte} introuvable, ${flat.fr}`,
           ),
         );
       else {
@@ -695,7 +698,7 @@ export function setSpeed(
 }
 
 /** Lays the shot without its person, out of focus, darker around `light` than there. */
-function setting(
+export function setting(
   ctx: CanvasRenderingContext2D,
   g: Graphic,
   t: number,
@@ -703,7 +706,13 @@ function setting(
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
   cut: boolean,
-  o: Pick<Depth, "shift" | "scale" | "space"> & { x?: number; box?: Box; hero?: Box; raise?: number },
+  o: Pick<Depth, "shift" | "scale" | "space"> & {
+    x?: number;
+    box?: Box;
+    hero?: Box;
+    raise?: number;
+    calm?: boolean;
+  },
 ): Setting {
   const { W, H, fps, theme, cache } = stage;
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, !!o.box);
@@ -732,8 +741,8 @@ function setting(
   // Dark ink reads on a bright picture: it keeps its light.
   const dim = bright ? 0 : box ? cache.get(g, "dim", () => dimFor(made.far, box)) : 0.3;
   const fall = mix.createRadialGradient(cx, cy, 0.1 * base, cx, cy, 0.72 * base);
-  fall.addColorStop(0, withAlpha(night, dim * q));
-  fall.addColorStop(1, withAlpha(night, (bright ? 0 : Math.max(0.82, dim)) * q));
+  fall.addColorStop(0, withAlpha(night, (o.calm ? 0.12 : dim) * q));
+  fall.addColorStop(1, withAlpha(night, (bright ? 0 : o.calm ? 0.55 : Math.max(0.82, dim)) * q));
   mix.fillStyle = fall;
   mix.fillRect(0, 0, w, h);
   ctx.drawImage(mix.canvas, 0, 0, W, H);

@@ -170,6 +170,13 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
               `graphisme « ${g.id} » laissé de côté : son image est illisible (${g.src})`,
             ),
           );
+        if (g.type === "space")
+          warn(
+            tr(
+              `graphic « ${g.id} » left out: it is around the person, it has no layer of its own`,
+              `graphisme « ${g.id} » laissé de côté : il entoure la personne, il n'a pas de calque à lui`,
+            ),
+          );
         continue;
       }
       // The key, so that a repeated id is named after its rank whether the others are drawn or not.

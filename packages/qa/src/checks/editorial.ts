@@ -52,7 +52,7 @@ export function visualEvents(edl: Edl, profile?: StyleProfile): { frames: number
   for (const g of counted(edl, profile)) {
     frames.add(g.fromFrame);
     // A "full" animation takes the frame: the shot it gives back is a new picture too.
-    const covers = g.type === "image" || g.type === "versus" || g.type === "title";
+    const covers = g.type === "image" || g.type === "versus" || g.type === "title" || g.type === "space";
     if (covers || (g.type === "motion" && g.zone === "full")) frames.add(g.toFrame);
     if (g.type === "versus" && g.rightFrame !== undefined) frames.add(g.rightFrame);
     illustrations++;

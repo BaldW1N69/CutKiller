@@ -24,6 +24,7 @@ import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
+import { drawScene, ScreenPictures, screenSpeed } from "./motion/around";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
 import {
@@ -176,6 +177,8 @@ export class GraphicsPainter {
   private films: DepthFilms | undefined;
   private behind: Behind | undefined;
   private space: Space | undefined;
+  /** What the screens around a person show. */
+  private readonly screens = new Map<Graphic, ScreenPictures>();
   /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
@@ -235,17 +238,26 @@ export class GraphicsPainter {
     this.warn = warn;
     if (this.theme && pictures)
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
-    if (this.films && this.graphics.some((g) => "depth" in g && g.depth?.space)) {
+    if (this.films && this.graphics.some((g) => g.type === "space" || ("depth" in g && g.depth?.space))) {
       this.space = await Space.open(this.W, this.H);
       if (!this.space)
         warn(
           tr(
-            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): titles in 3D stay flat",
-            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les titres en 3D restent plats",
+            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): titles in 3D stay flat, other things in 3D are left out",
+            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les titres en 3D restent plats, le reste de la 3D est laissé de côté",
           ),
           "depth",
         );
     }
+    if (this.space)
+      for (const g of this.graphics)
+        if (g.type === "space")
+          this.screens.set(
+            g,
+            await ScreenPictures.open(g, baseDir, this.stage, (src, e) =>
+              warn(`image « ${src} » illisible : ${(e as Error).message}`, "image"),
+            ),
+          );
     for (const src of new Set(this.graphics.flatMap(sourcesOf))) {
       try {
         this.images.set(src, await loadImage(confinePath(resolve(baseDir, src))));
@@ -288,18 +300,24 @@ export class GraphicsPainter {
   /** Reads what the titles in depth of frame `f` need. Frames come in order. */
   async prepare(f: number): Promise<void> {
     await this.films?.prepare(f);
+    for (const s of this.screens.values()) await s.prepare(f, this.space?.finer ?? 1);
   }
 
   /** A title behind the person, when its matte can be read; false when it is to be drawn otherwise. */
   private depth(ctx: CanvasRenderingContext2D, g: Graphic, t: number): boolean {
     const person = this.films?.of(g);
-    if (!person || (g.type !== "title" && g.type !== "motion")) return false;
+    if (!person || (g.type !== "title" && g.type !== "motion" && g.type !== "space")) return false;
     this.behind ??= behindOf(this.W, this.H);
     const { behind } = this;
     const stage = this.stageOf(g);
     const cut = this.films?.cut(g) ?? false;
     const raise = this.films?.raise(g) ?? 0;
-    if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut, raise);
+    if (g.type === "space") {
+      const { space } = this;
+      const pictures = this.screens.get(g);
+      if (!space || !pictures) return false;
+      drawScene(ctx, g, t, stage, person, behind, cut, raise, space, pictures);
+    } else if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut, raise);
     else
       drawAside(
         ctx,
@@ -332,9 +350,11 @@ export class GraphicsPainter {
    */
   speedAt(f: number): number {
     if (!this.films) return 0;
-    const speeds = this.at(f).map((g) =>
-      this.films?.of(g) ? setSpeed(g, f, this.stage, this.films.cut(g)) : 0,
-    );
+    const speeds = this.at(f).map((g) => {
+      if (!this.films?.of(g) || (g.type === "space" && !this.space)) return 0;
+      const person = setSpeed(g, f, this.stage, this.films.cut(g));
+      return g.type === "space" ? Math.max(person, screenSpeed(g, f, this.W, this.fps)) : person;
+    });
     return Math.max(0, ...speeds);
   }
 
@@ -366,6 +386,7 @@ export class GraphicsPainter {
   /** Frees the animations: nothing is drawn after that. */
   close(): void {
     this.films?.close();
+    for (const s of this.screens.values()) s.close();
     this.space?.dispose();
     this.space = undefined;
     for (const layer of this.lotties.values()) layer.destroy();
@@ -387,6 +408,8 @@ export class GraphicsPainter {
   /** Whether what a graphic is made of could be read: without it, nothing of it is drawn. */
   canDraw(g: Graphic): boolean {
     if (g.type === "image") return this.images.has(g.src);
+    // Among people cut out of the shot only: on its own, a layer has none.
+    if (g.type === "space") return this.screens.has(g);
     return g.type !== "lottie" || this.lotties.has(g);
   }
 

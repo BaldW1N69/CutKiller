@@ -7,6 +7,7 @@ import { matteName } from "@cutkiller/motion";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setSpeed, withoutPerson } from "../src/motion/depth";
+import { Space } from "../src/space";
 import { renderVideo } from "../src/video";
 
 const [W, H] = [180, 320];
@@ -156,6 +157,53 @@ describe("a title in the depth of the shot", () => {
       expect(set.at(90, 170)[0], space).toBeGreaterThan(130);
       expect(set.at(90, 170)[1], space).toBeLessThan(60);
     }
+  });
+
+  it("floats screens around the person: behind them, and in front of a shoulder", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const made = edit(`mattes/${named}`);
+    await ffmpeg([
+      ...["-v", "error", "-y", "-f", "lavfi", "-i", "color=lime:s=160x90:r=30", "-t", "2"],
+      ...["-pix_fmt", "yuv420p", "-qp", "0", join(dir, "green.mp4")],
+    ]);
+    await ffmpeg([
+      ...["-v", "error", "-y", "-f", "lavfi", "-i", "color=yellow:s=160x90", "-frames:v", "1"],
+      join(dir, "yellow.png"),
+    ]);
+    const graphics = [
+      {
+        ...{ id: "auto-space-1", type: "space" as const, fromFrame: 0, toFrame: 40 },
+        stand: { matte: `mattes/${named}`, shift: 0, scale: 1, x: 0 },
+        scene: {
+          model: "screens" as const,
+          panels: [
+            // Across the person, behind them: they hide its middle.
+            { src: "green.mp4", in: 0, front: false, box: { x: 0.1, y: 0.42, w: 0.8, h: 0.2 } },
+            { src: "yellow.png", front: true, box: { x: 0.1, y: 0.75, w: 0.8, h: 0.15 } },
+          ],
+        },
+      },
+    ];
+    const { at } = await frame({ ...made, graphics }, 28);
+    const [red, green] = [at(90, 165), at(35, 165)];
+    expect(red[0]).toBeGreaterThan(130);
+    expect(red[1]).toBeLessThan(80);
+    expect(green[1]).toBeGreaterThan(150);
+    expect(green[0]).toBeLessThan(90);
+    const [r = 0, g = 0, b = 255] = at(90, 264);
+    expect(Math.min(r, g)).toBeGreaterThan(150);
+    expect(b).toBeLessThan(90);
+    // Not there yet at the first frame.
+    const first = await frame({ ...made, graphics }, 0);
+    expect(first.at(35, 165)[1]).toBeLessThan(80);
+    // Without an OpenGL, the shot alone, and a word about it.
+    const told = vi.spyOn(console, "error").mockImplementation(() => {});
+    const none = vi.spyOn(Space, "open").mockResolvedValue(undefined);
+    const plain = await frame({ ...made, graphics }, 28);
+    none.mockRestore();
+    expect(told.mock.calls.flat().join()).toContain("OpenGL");
+    told.mockRestore();
+    expect(apart(plain.data, (await frame({ ...made, graphics: [] }, 28)).data)).toBeLessThan(8);
   });
 
   it("goes fast when the person makes room, then hardly moves", () => {

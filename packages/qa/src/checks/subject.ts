@@ -65,6 +65,7 @@ function steadySamples(edl: Edl, subjects: Subjects): SteadySample[] {
       g.type === "image" ||
       g.type === "versus" ||
       g.type === "title" ||
+      g.type === "space" ||
       (g.type === "motion" && g.zone === "full")
     )
       busy.push([g.fromFrame - 1, g.toFrame + 1] as const);
