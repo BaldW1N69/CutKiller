@@ -93,6 +93,12 @@ def _translate(request: dict[str, Any]) -> Any:
     return translate(request)
 
 
+def _matte(request: dict[str, Any]) -> Any:
+    from .matte import matte
+
+    return matte(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -104,5 +110,6 @@ TASKS: dict[str, Task] = {
     "activity": _activity,
     "shots": _shots,
     "look": _look,
+    "matte": _matte,
     "translate": _translate,
 }
