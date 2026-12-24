@@ -47,7 +47,12 @@ async function astronaut(dir: string): Promise<string> {
       .update(await readFile(path))
       .digest("hex") === ASTRONAUT_SHA256;
   if (await ok()) return path;
-  const res = await fetch(ASTRONAUT_URL);
+  let res = await fetch(ASTRONAUT_URL);
+  // The host is sometimes down for a moment.
+  for (let wait = 2; res.status >= 500 && wait <= 16; wait *= 2) {
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    res = await fetch(ASTRONAUT_URL);
+  }
   if (!res.ok) throw new Error(`téléchargement du portrait de test impossible (${res.status})`);
   await writeFile(path, Buffer.from(await res.arrayBuffer()));
   if (!(await ok())) throw new Error("portrait de test corrompu (sha256)");
