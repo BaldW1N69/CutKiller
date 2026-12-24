@@ -188,7 +188,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > posés dans le plan au lieu d'une diapositive. Refus connu : contre-jour très serré.
 > **« Continuer le motion » (2026-12-24)** : tâches 5 à 7 FAITES : flou de vitesse et dérive lente (rien ne reste figé), titre qui sort d'un trait dessiné (`enter: "stroke"`),
 > un mot énorme et le reste petit à côté de la personne, contrôles (même entrée deux fois, ligne trop petite, plus de deux polices). **Écarté après essai : le mot rempli
-> par une image**, illisible avec nos polices fines (chez ses modèles, « ICELAND » est en lettres très épaisses). Tâche 8 : trois Shorts et planche, **son avis attendu**.
+> par une image**, illisible avec nos polices fines (chez ses modèles, « ICELAND » est en lettres très épaisses). Tâche 8 FAITE : trois Shorts, une version large, planche et notes (dans le plan) ;
+> **son avis attendu**. Bon : calage, polices, mouvement, profondeur. Moyen : taille, variété. Faible : couleurs (jaune sur fond clair). **Très gros plan : aucun titre n'y entre**,
+> un titre automatique y est retiré (sous-titres seuls) au lieu du fond flouté ; maquette « image plus petite, titre au-dessus » envoyée (tâche 8 bis).
 > Ensuite : questions groupées avec exemples pour les couleurs, puis la 3D.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
 > « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et

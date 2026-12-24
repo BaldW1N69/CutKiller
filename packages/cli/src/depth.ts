@@ -501,7 +501,10 @@ export async function setInDepth(
     });
     if (done && !drawn) n++;
     // A face this close is worth more than a title nobody asked for: the captions say it.
-    if (tight && g.type === "title" && g.id.startsWith("auto-")) out = without(out, g.id);
+    if (tight && g.type === "title" && g.id.startsWith("auto-")) {
+      out = without(out, g.id);
+      console.error(tr("  left out: the captions say it", "  retiré : les sous-titres le disent"));
+    }
   }
   return out;
 }

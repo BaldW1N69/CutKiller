@@ -45,7 +45,20 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
 - [x] **5. Mouvement** : flou de vitesse sur lettres et cadre, dérive lente pendant la tenue, courbes communes au texte et à la caméra.
 - [x] **6. Révélations** : trait dessiné à la main d'où sort le titre, titre qui tient par-dessus plusieurs plans. **Mot rempli par une image : écarté** après essai avec les vraies illustrations (lettres trop fines : l'image brute camoufle le mot, éclaircie elle ne donne que du gris) ; à reprendre avec une police épaisse.
 - [x] **7. Garde-fous** : contrôle qualité qui refuse visage couvert, mot illisible, trois polices, entrée répétée, animation figée plus de 1,5 s (rendu impossible par la dérive lente, vérifié par un test du rendu plutôt que par la note).
-- [ ] **8. Verdict** : trois Shorts (un anglais, deux français), planche côte à côte avec les modèles, note par critère du tableau. L'utilisateur juge.
+- [x] **8. Verdict** (2026-12-24) : trois Shorts et une version large, regardés image par image à côté des modèles. **Avis de l'utilisateur attendu.**
+
+  | Critère | Le 24/12 | Niveau |
+  |---|---|---|
+  | Texte calé sur la voix | Au mot | Bon |
+  | Titre dans l'image | Oui si la personne a de la place ; **aucun titre dans les deux Shorts français**, visage plein cadre | Bon / absent |
+  | Une seule famille visuelle | Titres et sous-titres accordés, contrôlé | Bon |
+  | Taille et hiérarchie | « Selected » énorme ; mots qui changent et listes encore petits ; lettres fines, celles des modèles sont très épaisses | Moyen |
+  | Mouvement | Flou de vitesse, dérive, sortie sur la coupe | Bon |
+  | Variété | Quatre entrées qui alternent, mais même jaune et même fond assombri | Moyen |
+  | Profondeur, détourage | Personne devant le titre | Bon |
+  | Couleurs et lisibilité | Jaune et blanc sur fond clair : se lit mal ; sous-titre sur un écusson brodé aussi | Faible |
+- [ ] **8 bis. Très gros plans** : image entière un peu plus petite (1080 × 1215 environ), titre au-dessus, comme les vidéos 4:3 des modèles. Maquette envoyée.
+  Le visage y est aussi bien mieux cadré. Au passage : juger la place avant de détourer (152 s perdues sur le deuxième Short français).
 
 ### Ajoutés par l'utilisateur le 2026-12-24, après la tâche 4
 Ses mots : « un module pour des animations 3D et un module pour le choix des couleurs que tu utilises pour le thème de ton edit ».
