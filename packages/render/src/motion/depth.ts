@@ -26,6 +26,7 @@ import {
   depthLines,
   depthSpans,
   matteName,
+  placeIn,
   placeOf,
 } from "@cutkiller/motion";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
@@ -99,6 +100,8 @@ interface Film {
   read: number;
   /** The person at the frame read last, on nothing. */
   person: Canvas;
+  /** The same picture whole, for a drawing whose shot shrinks to a window. */
+  whole?: Canvas;
   /** Something was read. */
   seen: boolean;
 }
@@ -160,6 +163,7 @@ export class DepthFilms {
           size,
           read: 0,
           person: createCanvas(size.w, size.h),
+          ...("window" in set && set.window && { whole: createCanvas(size.w, size.h) }),
           seen: false,
         });
       }
@@ -194,6 +198,7 @@ export class DepthFilms {
       const ctx = film.person.getContext("2d");
       const data = ctx.createImageData(size.w, size.h);
       data.data.set(picture);
+      film.whole?.getContext("2d").putImageData(data, 0, 0);
       // The faint part of the edge holds more of what was behind than of the person.
       for (let i = 0; i < grey.length; i++)
         data.data[4 * i + 3] = Math.min(255, Math.max(0, ((grey[i] as number) - 72) * 1.6));
@@ -223,6 +228,39 @@ export class DepthFilms {
     };
   }
 
+  /** How to draw the shot of a title on its way to its window, and the person who comes out of it. */
+  window(g: Graphic): Windowed | undefined {
+    const film = this.films.get(g);
+    const clip = film?.shot?.span.clip;
+    const set = standOf(g);
+    const window = set && "box" in set ? set.window : undefined;
+    if (!film?.seen || !film.whole || !clip || !window) return undefined;
+    const { whole, person, size } = film;
+    return (ctx, t, q, grown, only) => {
+      const { width: W, height: H } = this.edl.output;
+      const { box } = window;
+      const from = placeOf(this.edl, clip, g.fromFrame + film.read - 1, t);
+      const to = placeIn(window);
+      const between = (a: number, b: number) => a + (b - a) * q;
+      const at = (x: number, y: number) => {
+        const [[ax, ay], [bx, by]] = [from(x, y), to(x, y)];
+        // Slowly nearer, from the middle of the foot: the head comes up a little more.
+        const [nx, ny] = [0.5 + (bx - 0.5) * grown, box.y + box.h + (by - box.y - box.h) * grown];
+        return [between(ax, nx) * W, between(ay, ny) * H] as const;
+      };
+      const [[x0, y0], [x1, y1]] = [at(0, 0), at(1, 1)];
+      const edge = { y: between(0, box.y) * H, bottom: between(1, box.y + box.h) * H };
+      ctx.save();
+      ctx.beginPath();
+      if (only) ctx.rect(0, 0, W, edge.y);
+      else ctx.rect(0, edge.y, W, edge.bottom - edge.y);
+      ctx.clip();
+      ctx.drawImage(only ? person : whole, 0, 0, size.w, size.h, x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
+      return { top: edge.y, foot: Math.min(edge.bottom, y1) };
+    };
+  }
+
   /** Whether the title leaves with its shot: the cut takes it away, nothing else has to. */
   cut(g: Graphic): boolean {
     const clips = sortedClips(this.edl.video[0]?.clips ?? []);
@@ -238,6 +276,18 @@ export class DepthFilms {
     for (const film of this.films.values()) this.stop(film);
   }
 }
+
+/**
+ * Draws a shot `q` of the way to its window, `grown` times as large there: the picture, or `only`
+ * the person where they come out of it. Gives where its picture starts and ends (px).
+ */
+type Windowed = (
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  q: number,
+  grown: number,
+  only?: boolean,
+) => { top: number; foot: number };
 
 /** Letters of a line at their size, and where each starts. */
 interface Letters {
@@ -598,7 +648,9 @@ export function setSpeed(
   const [a, b] = [f - 0.5, f + 0.5].map((t) =>
     progress(g, Math.max(g.fromFrame, t), fps, theme, cut, !!aside),
   ) as [ReturnType<typeof progress>, ReturnType<typeof progress>];
-  const reach = Math.hypot((aside?.x ?? 0) * W, Math.abs(set.shift) * H + Math.abs(set.scale - 1) * H);
+  const reach = aside?.window
+    ? WINDOW_REACH * H
+    : Math.hypot((aside?.x ?? 0) * W, Math.abs(set.shift) * H + Math.abs(set.scale - 1) * H);
   const person = reach * Math.abs(b.q - a.q);
   if (!aside) return person;
   const still = theme.pace === "still";
@@ -692,6 +744,42 @@ function setting(
   return { s, q, drift, leaving, night, stand };
 }
 
+/** Height over which the bottom of a window goes dark, of the frame. */
+const SILL = 0.1;
+/** How far the points of a picture go on their way to a window, at most, of the frame's height. */
+const WINDOW_REACH = 0.35;
+
+/** What is around a window: as dark as the foot of a shot raised for its captions. */
+const NIGHT = "#0B0E12";
+
+/** The shot in its window, on the night; the person's head comes out of it last. */
+function shrunk(
+  ctx: CanvasRenderingContext2D,
+  g: Graphic,
+  t: number,
+  { W, H, fps, theme }: Stage,
+  cut: boolean,
+  windowed: Windowed,
+  raise: number,
+): Pick<Setting, "s" | "leaving" | "drift" | "stand"> & { top: number } {
+  const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, true);
+  const grown = 1 + PERSON_DRIFT * drift;
+  ctx.fillStyle = NIGHT;
+  ctx.fillRect(0, 0, W, H);
+  const { top, foot } = windowed(ctx, t, q, grown);
+  // Where the picture ends, it is lost in the dark, as in a shot raised for its captions.
+  const from = foot - (RAISED_FOOT + (SILL - RAISED_FOOT) * q) * H;
+  const dark = ctx.createLinearGradient(0, from, 0, foot);
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) dark.addColorStop(k, withAlpha(NIGHT, smooth(k)));
+  ctx.save();
+  // A shot that filled the frame had none: it comes with the window.
+  if (!raise) ctx.globalAlpha *= q;
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, from, W, H - from);
+  ctx.restore();
+  return { s, leaving, drift, top, stand: () => void windowed(ctx, t, q, grown, true) };
+}
+
 /** Light left behind small texts (0 → 255): white and the accents of the themes read on it. */
 const LIT = 78;
 
@@ -730,17 +818,26 @@ export function drawAside(
   cut: boolean,
   draw: (area: Box) => void,
   raise = 0,
+  windowed?: Windowed,
 ): void {
   const { aside } = g;
   if (!aside) return;
   const { W, H, theme } = stage;
-  const { s, leaving, drift, stand } = setting(ctx, g, t, stage, person, made, cut, { ...aside, raise });
+  const { s, leaving, drift, stand, top } = windowed
+    ? shrunk(ctx, g, t, stage, cut, windowed, raise)
+    : { ...setting(ctx, g, t, stage, person, made, cut, { ...aside, raise }), top: undefined };
   const { box } = aside;
   const area = { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H };
   const [cx, cy] = [area.x + area.w / 2, area.y + area.h / 2];
   const still = theme.pace === "still";
   const way = wayOf(aside, s, leaving, still);
   ctx.save();
+  if (top !== undefined) {
+    // Nothing is written over the face while the picture is on its way.
+    ctx.beginPath();
+    ctx.rect(0, 0, W, top);
+    ctx.clip();
+  }
   ctx.globalAlpha *=
     (1 - clamp01(leaving / 0.4)) *
     (aside.enter === "side" || aside.enter === "stroke" ? 1 : clamp01(s / 0.25));

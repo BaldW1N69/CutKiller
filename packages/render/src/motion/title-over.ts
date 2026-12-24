@@ -5,6 +5,7 @@
 import {
   type Box,
   type Edl,
+  type FontRef,
   type Graphic,
   type ThemeParams,
   TITLE_MARK,
@@ -78,15 +79,15 @@ export function drawWord(
   w: TitleWord,
   s: number,
   at: { x: number; baseline: number; width: number; px: number },
-  o: { fill: string; alpha: number; shadow: boolean; placed?: boolean },
+  o: { fill: string; alpha: number; shadow: boolean; placed?: boolean; font?: FontRef },
 ): void {
   const { theme, cache } = stage;
   const { x, baseline, width, px } = at;
   // Brought in by something else, it is there from its cue.
   const e = entrance(o.placed ? "still" : theme.pace, s);
   if (e.opacity * o.alpha <= 0) return;
-  const font = theme.display;
-  const { tracking } = theme;
+  const { font = theme.display } = o;
+  const tracking = o.font ? 0 : theme.tracking;
   const style = { font, px, tracking, fill: o.fill, ...(o.shadow && { shadow: { cache, owner } }) };
   const mid = baseline - 0.35 * px;
   ctx.save();
@@ -94,7 +95,9 @@ export function drawWord(
   ctx.translate(x + width / 2, mid + e.dy * px);
   ctx.scale(e.scale, e.scale);
   if (w.count === undefined) {
-    const block = cache.get(owner, `word|${px}|${w.text}`, () => blockAt(ctx, w.text, font, px, tracking));
+    const block = cache.get(owner, `word|${px}|${o.font ? "second" : ""}|${w.text}`, () =>
+      blockAt(ctx, w.text, font, px, tracking),
+    );
     drawBlock(ctx, block, -width / 2, baseline - mid - (block.lines[0]?.baseline ?? 0), style);
   } else {
     // Set to the right: the units stay put while the figure grows.
@@ -103,6 +106,10 @@ export function drawWord(
   }
   ctx.restore();
 }
+
+/** The voice of a line: beside its person, what matters is said in the second one, as behind them. */
+const voiceOf = (g: TitleGraphic, theme: ThemeParams, accent: boolean) =>
+  g.aside && accent ? theme.accentFont : undefined;
 
 interface Row {
   accent: boolean;
@@ -116,7 +123,10 @@ interface Row {
 /** Lines stacked and centred in the frame, as large as it allows, room for the mark included. */
 function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, mark?: MarkKind): Row[] {
   const { W, H, theme } = stage;
-  const { display: font, tracking } = theme;
+  const typeOf = (accent: boolean) => {
+    const second = voiceOf(g, theme, accent);
+    return { font: second ?? theme.display, tracking: second ? 0 : theme.tracking };
+  };
   const frame = titleOverBox(g, stage.hidden);
   const [w, h] = [frame.w * W, frame.h * H];
   const base = Math.min(W, H);
@@ -128,6 +138,7 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
     for (const accent of [true, false])
       g.lines.forEach((l, i) => {
         if (l.accent !== accent) return;
+        const { font, tracking } = typeOf(accent);
         const text = l.words.map((x) => x.text).join(" ");
         let px = Math.min(
           k * base * (accent ? (g.aside ? ASIDE_ACCENT_REL : ACCENT_REL) : PLAIN_REL),
@@ -166,6 +177,7 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
       y += gap(i);
       const box = { x: frame.x * W + (w - r.width) / 2, y: y + room.up * tall, w: r.width, h: tall };
       y += heights[i] as number;
+      const { font, tracking } = typeOf(l.accent);
       const space = textWidth(ctx, " ", font, px, 0) + 2 * tracking * px;
       let x = box.x;
       const words = l.words.map((word) => {
@@ -227,7 +239,9 @@ export function drawTitleOver(
           const dy = from * (1 - glide(elapsed, CLIMB_S));
           const at = { x: w.x, baseline: row.baseline + dy, width: w.width, px: row.px };
           const fill = row.accent ? g.accent : g.color;
-          drawWord(ctx, stage, g, w.word, elapsed, at, { fill, alpha, shadow: true, placed: true });
+          const font = voiceOf(g, theme, row.accent);
+          const o = { fill, alpha, shadow: true, placed: true, ...(font && { font }) };
+          drawWord(ctx, stage, g, w.word, elapsed, at, o);
         }
       }
       ctx.restore();
@@ -251,7 +265,13 @@ export function drawTitleOver(
     const fill = lit ? inkOn(g.accent) : row.accent ? g.accent : g.color;
     for (const w of row.words) {
       const at = { x: w.x, baseline: row.baseline, width: w.width, px: row.px };
-      drawWord(ctx, stage, g, w.word, since(w.word), at, { fill, alpha, shadow: !lit });
+      const font = voiceOf(g, theme, row.accent);
+      drawWord(ctx, stage, g, w.word, since(w.word), at, {
+        fill,
+        alpha,
+        shadow: !lit,
+        ...(font && { font }),
+      });
     }
     ctx.restore();
     // A stroke comes over them, once the whole line has been said.

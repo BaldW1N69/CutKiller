@@ -323,6 +323,19 @@ describe("mise en page et timeline", () => {
     const timeline = new CaptionTimeline({ ...edl, graphics: [title] }, registry);
     expect(timeline.at(c.fromFrame)).toBeUndefined();
     expect(timeline.at(c.fromFrame + 5)?.caption.id).toBe(c.id);
+    // What the title has just written is not written again: the caption goes on from there.
+    const said = c.words[0] as (typeof c.words)[number];
+    const next = { ...said, text: "neuf", fromFrame: said.fromFrame + 1 };
+    edl.captions = [{ ...c, words: [said, next] }];
+    const lines = [{ accent: true, words: [{ text: said.text.toUpperCase(), fromFrame: c.fromFrame }] }];
+    const after = (l: typeof lines) =>
+      new CaptionTimeline({ ...edl, graphics: [{ ...title, lines: l }] }, registry)
+        .at(c.toFrame - 1)
+        ?.caption.words.map((w) => w.text);
+    expect(after(lines)).toEqual(["neuf"]);
+    const all = [said, next].map((w) => ({ text: w.text, fromFrame: w.fromFrame }));
+    const long = { ...title, toFrame: c.toFrame - 2, lines: [{ accent: true, words: all }] };
+    expect(new CaptionTimeline({ ...edl, graphics: [long] }, registry).at(c.toFrame - 1)).toBeUndefined();
   });
 
   describe("sous une animation", () => {

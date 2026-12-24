@@ -103,6 +103,23 @@ function hiddenSpans(edl: Edl): [number, number][] {
   });
 }
 
+/** What a caption still has to say when a title leaves it: not again the words the title showed. */
+function afterTitles(edl: Edl, c: Caption): Caption[] {
+  const title = edl.graphics.find(
+    (g) =>
+      g.type === "title" && g.fromFrame <= c.fromFrame && g.toFrame > c.fromFrame && g.toFrame < c.toFrame,
+  );
+  if (title?.type !== "title") return [c];
+  const shown = new Set(wordsIn(title.lines.flatMap((l) => l.words.map((w) => w.text))));
+  const left = c.words.filter(
+    (w) => w.fromFrame >= title.toFrame || !wordsIn([w.text]).every((x) => shown.has(x)),
+  );
+  if (left.length === c.words.length) return [c];
+  const lines = [...new Set(left.map((w) => w.line))];
+  const words = left.map((w) => ({ ...w, line: lines.indexOf(w.line) }));
+  return words.length > 0 ? [{ ...c, words }] : [];
+}
+
 /**
  * Captions on screen over time: which one is visible, how far its entry
  * animation is, which word is being spoken. Shared by the renderer (draw,
@@ -138,7 +155,8 @@ export class CaptionTimeline {
       c.words.some((w) => w.strong) && drawn.some((g) => g.fromFrame < c.toFrame && g.toFrame > c.fromFrame)
         ? { ...c, words: c.words.map(({ strong: _, ...w }) => w) }
         : c;
-    this.placed = edl.captions.map(plain).map((caption) => {
+    const written = edl.captions.flatMap((c) => afterTitles(edl, plain(c)));
+    this.placed = written.map((caption) => {
       let style = styles.get(caption.style);
       if (!style) {
         style = captionStyle(presets, caption.style);

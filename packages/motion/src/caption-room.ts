@@ -51,6 +51,9 @@ interface Seen {
   faces: Box[];
 }
 
+/** Whether what is written in a zone is on the eyes or the mouth of a face. */
+export const onFeatures = (zone: Box, face: Box) => over(zone, face, MOUTH) || over(zone, face, EYES);
+
 /** The captions of a shot, from its first frame to its last, where nothing else covers it. */
 function seenIn(edl: Edl, ctx: PassContext, clip: VideoClip): Seen[] {
   const end = clipEnd(clip, edl.output.fps);
@@ -69,7 +72,7 @@ export function captionsOnFace(edl: Edl, ctx: PassContext): Caption[] {
   const out = new Set<Caption>();
   for (const clip of edl.video[0]?.clips ?? [])
     for (const { caption, zone, faces } of seenIn(edl, ctx, clip))
-      if (faces.some((f) => over(zone, f, MOUTH) || over(zone, f, EYES))) out.add(caption);
+      if (faces.some((f) => onFeatures(zone, f))) out.add(caption);
   return [...out];
 }
 
@@ -92,8 +95,15 @@ export const captionRoomPass: Pass = {
     const { safeArea } = edl.output.captions;
     const raises = new Map<string, number>();
     const moves = new Map<string, number>();
-    const shots = sortedClips(edl.video[0]?.clips ?? []).flatMap((clip) => {
-      const seen = seenIn(edl, ctx, clip);
+    const eased = new Map<string, number>();
+    const measure = (clip: VideoClip, scale = clip.transform.scale) => {
+      const zoomed = (c: VideoClip) =>
+        c.id === clip.id ? { ...c, transform: { ...c.transform, scale } } : c;
+      const as =
+        scale === clip.transform.scale
+          ? edl
+          : { ...edl, video: edl.video.map((t, i) => (i > 0 ? t : { ...t, clips: t.clips.map(zoomed) })) };
+      const seen = seenIn(as, ctx, zoomed(clip));
       const need = wanted(seen);
       if (need < LEAST) return [];
       const low = Math.max(...seen.map(({ zone }) => zone.y + zone.h));
@@ -102,6 +112,21 @@ export const captionRoomPass: Pass = {
       const fills = clip.fit === "cover" && !clip.box && clip.reframe?.axis !== "y";
       const most = fills ? Math.min(UNDER * safeArea.bottom, eyes - EYES_TOP) : 0;
       return [{ clip, seen, need, below: 1 - safeArea.bottom - low, most, eyes }];
+    };
+    const shots = sortedClips(edl.video[0]?.clips ?? []).flatMap((clip) => {
+      const tight = (m: ReturnType<typeof measure>) => m.some((o) => o.need > Math.max(o.below, o.most));
+      const found = measure(clip);
+      if (!tight(found)) return found;
+      // Punched in, the face takes the room of its captions: the shot comes in less, or not at all.
+      for (const share of [0.5, 0]) {
+        const scale = 1 + share * (clip.transform.scale - 1);
+        if (scale >= clip.transform.scale) break;
+        const less = measure(clip, scale);
+        if (tight(less)) continue;
+        eased.set(clip.id, scale);
+        return less;
+      }
+      return found;
     });
     for (const { clip, seen, need, below, most, eyes } of shots) {
       const move = (y: (zone: Box) => number) => {
@@ -131,7 +156,7 @@ export const captionRoomPass: Pass = {
         }
       }
     }
-    if (raises.size + moves.size === 0) return { edl, diagnostics };
+    if (raises.size + moves.size + eased.size === 0) return { edl, diagnostics };
     diagnostics.push({
       level: "info",
       code: "captions.room",
@@ -148,7 +173,12 @@ export const captionRoomPass: Pass = {
             ...track,
             clips: track.clips.map((c) => {
               const raise = raises.get(c.id);
-              return raise ? { ...c, raise: Math.ceil(raise * 1000) / 1000 } : c;
+              const scale = eased.get(c.id);
+              return {
+                ...c,
+                ...(scale && { transform: { ...c.transform, scale: round(scale) } }),
+                ...(raise && { raise: Math.ceil(raise * 1000) / 1000 }),
+              };
             }),
           },
     );

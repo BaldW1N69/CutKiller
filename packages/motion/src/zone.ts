@@ -14,6 +14,7 @@ import {
   profileSafeArea,
   sortedClips,
   type VideoClip,
+  type Window,
 } from "@cutkiller/core";
 import { MotionTimeline } from "./timeline";
 
@@ -86,6 +87,14 @@ function projection(
 export const placeOf = (edl: Edl, clip: VideoClip, f: number, t = f) =>
   projection(edl, timelineOf(edl), clip, { width: edl.output.width, height: edl.output.height }, f, t);
 
+/** Position on the frame of a point of the source, when the picture stands in a window. */
+export const placeIn =
+  ({ box, view }: Window) =>
+  (x: number, y: number): [number, number] => [
+    box.x + ((x - view.x) / view.w) * box.w,
+    box.y + ((y - view.y) / view.h) * box.h,
+  ];
+
 /** Whether a clip is alone on screen at frame `f`: no other picture over it, no transition. */
 export const aloneAt = (edl: Edl, clip: VideoClip, f: number): boolean => {
   const layers = timelineOf(edl).layersAt(f);
@@ -95,9 +104,16 @@ export const aloneAt = (edl: Edl, clip: VideoClip, f: number): boolean => {
 /**
  * The faces of the shots on screen from frame `from` to `to` (excluded), where they are on
  * the frame at every sample, framing and camera moves included; what is out of the frame is
- * left out. Undefined when the faces of one of these shots are not known.
+ * left out. Undefined when the faces of one of these shots are not known. `instead`: where a point
+ * of the source is instead, whatever the framing of the shots.
  */
-export function faceBoxes(edl: Edl, analysis: Analysis, from: number, to: number): Box[] | undefined {
+export function faceBoxes(
+  edl: Edl,
+  analysis: Analysis,
+  from: number,
+  to: number,
+  instead?: (x: number, y: number) => [number, number],
+): Box[] | undefined {
   const { fps } = edl.output;
   const timeline = timelineOf(edl);
   const out: Box[] = [];
@@ -127,7 +143,7 @@ export function faceBoxes(edl: Edl, analysis: Analysis, from: number, to: number
       for (const at of new Set(
         [f - step / 2, f, f + step / 2].map((x) => Math.min(last, Math.max(first, x))),
       )) {
-        const place = projection(edl, timeline, clip, seen, at);
+        const place = instead ?? projection(edl, timeline, clip, seen, at);
         for (const face of faces) {
           const box = onFrame(place, face, clip.box ? clipRect(edl, clip) : undefined, edl.output);
           if (box) out.push(box);

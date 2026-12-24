@@ -282,6 +282,7 @@ export class GraphicsPainter {
           else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, ctx.globalAlpha, stage);
         },
         raise,
+        this.films?.window(g),
       );
     return true;
   }

@@ -53,6 +53,14 @@ describe("phrases worth a title", () => {
     ).toContain("It's a little surreal");
   });
 
+  it("does not end on a word that waits for the next one, whatever the pause", () => {
+    const cut = "Alors ça, c'est un changement majeur chez nous d'avoir, euh, augmenté la largeur.";
+    expect(shown(cut, "fr")).toContain("c'est un changement majeur chez nous");
+    const [course] = shown("Il faut que le capitaine soit toujours au courant de ce qui se passe.", "fr");
+    expect(course ?? "").not.toMatch(/ (de|ce)$/);
+    expect(shown("Je suis fier d'avoir gagné.", "fr")).toEqual(["Je suis fier d'avoir gagné"]);
+  });
+
   it("never shows words that add nothing, a scrap of a sentence or a misheard word", () => {
     for (const t of [
       "You know, we've both talked about this before.",

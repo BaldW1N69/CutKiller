@@ -67,6 +67,15 @@ describe("room for the captions", () => {
     expect(after).toEqual([]);
   });
 
+  it("comes in less on a face whose captions would have no room", () => {
+    const clip = { id: "c1", source: "s", in: 0, out: 10, at: 0, transform: { scale: 1.12, x: 0, y: 0 } };
+    const { out, raise, after } = room(short, face(0.23, 0.7), { clips: [clip] });
+    expect(out.video[0]?.clips[0]?.transform.scale).toBeLessThan(1.12);
+    expect(raise[0]).toBeGreaterThan(0);
+    expect(after).toEqual([]);
+    expect(out.captions.every((c) => c.y === undefined)).toBe(true);
+  });
+
   it("writes above the eyes where the picture cannot go up", () => {
     const clip = { id: "c1", source: "s", in: 0, out: 10, at: 0, fit: "contain" as const };
     const { out, raise, after } = room(short, face(0.3, 0.6), { clips: [clip] });

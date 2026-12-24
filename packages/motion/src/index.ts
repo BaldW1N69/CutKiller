@@ -1,4 +1,4 @@
-export { captionRoomPass, captionsOnFace } from "./caption-room";
+export { captionRoomPass, captionsOnFace, onFeatures } from "./caption-room";
 export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
 export {
   asideLines,
@@ -43,4 +43,4 @@ export { busySpans, repeats } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
-export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeOf } from "./zone";
+export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeIn, placeOf } from "./zone";

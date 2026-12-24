@@ -33,6 +33,8 @@ import {
   faceBoxes,
   isDepthGraphic,
   matteName,
+  onFeatures,
+  placeIn,
   placeOf,
   repeated,
   resolveTransitions,
@@ -347,6 +349,97 @@ export function asidePlace(
   return found ?? tr("no room beside the person", "pas de place à côté de la personne");
 }
 
+/** Heights of the picture in its window, of the frame: as large as can be. */
+const WINDOW = { most: 0.62, least: 0.4 };
+/** What is at the very edge of a rush was not meant to be seen: a window frame, a stand. */
+const RUSH_EDGE = 0.015;
+/** Where the mouth ends in a face, from its top. */
+const MOUTH_END = 0.88;
+/** How far their head comes out of the window over its top edge, of the frame. */
+const POP_OUT = 0.022;
+
+/**
+ * A face that fills a tall frame: the picture shrinks to a window that shows more of the rush, the
+ * drawing stands over it; or why it cannot be.
+ */
+export function windowPlace(
+  edl: Edl,
+  ctx: PassContext,
+  g: Drawn,
+  matte: Pick<Matte, "profiles">,
+): Pick<Aside, "shift" | "scale" | "x" | "box" | "window"> | string {
+  const { width: W, height: H } = edl.output;
+  const spans = depthSpans(edl, g.fromFrame, g.toFrame);
+  const source = edl.sources[spans?.[0]?.clip.source ?? ""];
+  // The same all along, whatever the shots do: where the faces are in the rush.
+  const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame, (x, y) => [x, y]);
+  if (!source?.width || !source.height || !faces?.length) return tr("nobody is seen", "personne à l'image");
+  const least = needs(g);
+  const side = Math.min(W, H);
+  const wanted = (least.h * side) / H;
+  const safe = profileSafeArea(ctx.profile);
+  const top = safe.top + 0.012;
+  const hides = g.type === "motion" ? g.hides : edl.captions.map((c) => c.id);
+  const shown = { ...edl, captions: edl.captions.filter((c) => !hides.includes(c.id)) };
+  const captions = captionZone(shown, ctx, g.fromFrame, g.toFrame);
+  const head = Math.min(...matte.profiles.flatMap((p) => p.top));
+  const left = Math.min(...faces.map((f) => f.x));
+  const right = Math.max(...faces.map((f) => f.x + f.w));
+  for (let h = WINDOW.most; h >= WINDOW.least - 1e-9; h -= 0.02) {
+    // From a little under the top of their head to the bottom of the rush.
+    const out = Math.min(POP_OUT, (head * h) / Math.max(1e-6, 1 - head));
+    const from = (out + head * h) / (h + out);
+    const view = { x: 0, y: from, w: 0, h: 1 - from };
+    view.w = ((W / (h * H)) * view.h * source.height) / source.width;
+    if (view.w > 1 - 2 * RUSH_EDGE || right - left > 0.92 * view.w) continue;
+    view.x = Math.min(1 - RUSH_EDGE - view.w, Math.max(RUSH_EDGE, (left + right - view.w) / 2));
+    // Nothing said is hidden: the mouth stays over the interface.
+    const mouth = Math.max(...faces.map((f) => f.y + MOUTH_END * f.h));
+    const lowest = 1 - safe.bottom - ((mouth - from) / view.h) * h;
+    const y = Math.min(1 - h, lowest, top + EASE * wanted + ASIDE_AIR + out);
+    const window = { box: { x: 0, y, w: 1, h }, view };
+    const room = y - out - ASIDE_AIR - top;
+    if (room < wanted) continue;
+    const place = placeIn(window);
+    const seen = faces.map((f) => {
+      const [[x0, y0], [x1, y1]] = [place(f.x, f.y), place(f.x + f.w, f.y + f.h)];
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    });
+    if (captions && seen.some((f) => onFeatures(captions, f))) continue;
+    const box = { x: ASIDE_MARGIN, y: top, w: 1 - 2 * ASIDE_MARGIN, h: room };
+    if (box.y + box.h > BUTTONS) {
+      box.x = Math.max(safe.left, safe.right);
+      box.w = 1 - 2 * box.x;
+    }
+    return { shift: 0, scale: 1, x: 0, box, window };
+  }
+  return tr("no room over the face, even smaller", "pas de place au-dessus du visage, même plus petit");
+}
+
+/** A title set in the shot is written as it is said, in small letters: as the captions write it. */
+export function asSaid(edl: Edl, g: Extract<Graphic, { type: "title" }>): typeof g {
+  const letters = (t: string) => t.toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu, "");
+  const near = edl.output.fps / 2;
+  const heard = edl.captions.flatMap((c) => c.words);
+  let first = true;
+  let known = true;
+  const lines = g.lines.map((l) => ({
+    ...l,
+    words: l.words.map((w) => {
+      const said = heard.find(
+        (x) => Math.abs(x.fromFrame - w.fromFrame) <= near && letters(x.text) === letters(w.text),
+      );
+      if (!said) known = false;
+      const text = said ? said.text.replace(/[^\p{L}\p{N}%€$’']+$/u, "") : w.text;
+      const shown = first ? text.charAt(0).toLocaleUpperCase("fr") + text.slice(1) : text;
+      first = false;
+      return { ...w, text: shown || w.text };
+    }),
+  }));
+  // All of it, or nothing: a word in capitals among the others would shout.
+  return known ? { ...g, lines } : g;
+}
+
 /** The captions that say again what is written in depth: only those, the others go on. */
 function repeats(edl: Edl, g: DepthGraphic): string[] {
   const lines = depthLines(g, edl.output.fps);
@@ -421,7 +514,8 @@ export async function setInDepth(
     { leave, ...rest }: G & { leave?: Leave },
     place: (g: G, matte: Matte) => string | ((film: { matte: string; leave?: Leave }) => G),
   ): Promise<boolean> => {
-    const g = rest as unknown as G;
+    const drawing = rest as unknown as G;
+    const g = drawing.type === "title" ? (asSaid(out, drawing) as G) : drawing;
     const name = matteName(out, g.fromFrame, g.toFrame);
     const spans = depthSpans(out, g.fromFrame, g.toFrame);
     if (!name || !spans || !onePerson(out, ctx, g)) return false;
@@ -495,7 +589,9 @@ export async function setInDepth(
     const enter = drawn ? "stroke" : (ENTERS[n % ENTERS.length] as Aside["enter"]);
     let tight = false;
     const done = await set(toCut(out, g, presets), (ending, matte) => {
-      const at = asidePlace(out, ctx, ending, matte);
+      let at: ReturnType<typeof windowPlace> = asidePlace(out, ctx, ending, matte);
+      if (typeof at === "string" && out.output.width < out.output.height)
+        at = windowPlace(out, ctx, ending, matte);
       tight = typeof at === "string";
       return typeof at === "string" ? at : (film) => ({ ...ending, aside: { ...film, ...at, enter } });
     });

@@ -5,6 +5,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Very close faces get their titles** (`aside.window`): in a vertical frame, when a face leaves no room around it, the picture glides into a smaller window that shows more of the rush, the whole face in it, the top of the head coming out of its edge; the title stands above, on the dark. The mouth stays over the platforms' interface, and nothing is ever written over the face on the way.
+- Titles set in the shot are written as they are said, in small letters, the strong line in the second voice of the look (italic in the editorial one), like those behind the speaker. A title no longer ends on a word that waits for the next (« chez nous d'avoir », « au courant de ce »).
+- A caption that goes on after a title no longer says again the words the title showed; a punch-in that would push the captions onto the face comes in less, or not at all; « lors », « juste » and « aller » are no longer stressed in the captions.
 - **Motion worth a camera**: the speaker who makes room and the drawing that comes in share one curve and are blurred by their speed, like anything filmed; nothing stands frozen, a held title drifts slowly nearer (themes that keep still excepted).
 - **Titles out of a line drawn by hand** (`enter: "stroke"`): the line runs behind the speaker, the words come out of it, it stays under them. In the looks that draw, never twice in a row. A title beside the speaker has one huge line and small ones around it, over the whole width above the platforms' buttons.
 - **Quality**: two animations in a row that come in the same way, a line set in the shot too small to be read, and more than two fonts in a video, captions included, are now faults.

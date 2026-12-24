@@ -16,7 +16,8 @@ const LIGHT = new Set(
     "about also well there here just really very then when where what which that this these those with from into over " +
     "have been were will would could should because some such still even back going want know like yeah okay " +
     "alors aussi bien donc voilà dans avec pour mais comme quand même était être avoir fait faire plus très tout tous " +
-    "toute cette celui celle ceux leur leurs nous vous elle elles parce après avant encore déjà ainsi genre enfin sont"
+    "toute cette celui celle ceux leur leurs nous vous elle elles parce après avant encore déjà ainsi genre enfin sont " +
+    "lors lorsque juste puis chez vers sans sous entre selon ici aller"
   ).split(" "),
 );
 

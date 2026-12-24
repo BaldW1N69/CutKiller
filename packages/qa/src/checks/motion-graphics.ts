@@ -21,7 +21,17 @@ import {
   titleOverBox,
   tr,
 } from "@cutkiller/core";
-import { captionZone, faceBoxes, modelOf, readingS, repeats, unspoken, writtenBy } from "@cutkiller/motion";
+import {
+  captionZone,
+  faceBoxes,
+  modelOf,
+  onFeatures,
+  placeIn,
+  readingS,
+  repeats,
+  unspoken,
+  writtenBy,
+} from "@cutkiller/motion";
 import type { PresetRegistry } from "@cutkiller/style";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 import { spokenSentences } from "./editorial";
@@ -159,7 +169,10 @@ function depthProblems(
   analysis?: Analysis,
 ): string[] | undefined {
   const problems: string[] = [];
-  const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
+  const window = "box" in set ? set.window : undefined;
+  const faces = analysis
+    ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame, window && placeIn(window))
+    : undefined;
   if (!faces) return undefined;
   const { scale, shift } = set;
   const x = "box" in set ? set.x : 0;
@@ -178,6 +191,9 @@ function depthProblems(
     const zone = captionZone({ ...edl, captions: visibleCaptions(edl, g) }, ctx, g.fromFrame, g.toFrame);
     if (zone && written.some((b) => b && meets(b, zone)))
       problems.push(tr("on a caption", "sur un sous-titre"));
+    // The picture is no longer where room was made for the captions.
+    if (zone && window && moved.some((f) => onFeatures(zone, f)))
+      problems.push(tr("a caption on the eyes or the mouth", "un sous-titre sur les yeux ou la bouche"));
   }
   return problems;
 }

@@ -232,6 +232,46 @@ describe("drawings set in the shot", () => {
     expect((await run(chosen, full)).out).toEqual(chosen.edl);
   });
 
+  it("stands over a very close face, whose picture shrinks to a window on more of the rush", async () => {
+    const near = { x: 0.36, y: 0.18, w: 0.28, h: 0.66 };
+    const words = ["NOUS", "AVONS", "ÉTÉ", "CHOISIS"].map((text, i) => ({
+      text,
+      fromFrame: 30 + Math.round(7.5 * i),
+    }));
+    const lines = [
+      { words: words.slice(0, 3), accent: false },
+      { words: words.slice(3), accent: true },
+    ];
+    const g = { id: "auto-title-001", type: "title", style: "full", fromFrame: 24, toFrame: 94, lines };
+    const s = set([g] as never, { face: near });
+    // A wide rush, whose captions are written in small letters.
+    Object.assign(s.edl.sources.s as object, { width: 1920, height: 1080 });
+    Object.assign(s.ctx.analysis.subjects?.s as object, { width: 1920, height: 1080 });
+    for (const c of s.edl.captions) for (const w of c.words) w.text = w.text.toLowerCase();
+    // Hair near the top of the rush, a shoulder cut off by its edge.
+    const top = Array.from({ length: 96 }, (_, i) => (i > 30 && i < 66 ? 0.06 : i > 50 ? 0.7 : 1));
+    const { out } = await run(s, outline(0, { profiles: [{ frame: 0, top }] }));
+    const [made] = out.graphics;
+    if (made?.type !== "title" || !made.aside?.window) throw new Error("no window");
+    const { box, view } = made.aside.window;
+    // More of the rush than the frame shows, undistorted.
+    expect(view.w).toBeGreaterThan((9 / 16) * (9 / 16));
+    expect((view.w * 16) / (view.h * 9)).toBeCloseTo((box.w * 9) / (box.h * 16), 5);
+    // The title over the picture; the whole face, its mouth over the interface.
+    expect(made.aside.box.y + made.aside.box.h).toBeLessThan(box.y);
+    expect(near.y).toBeGreaterThan(view.y);
+    expect(box.y + ((near.y + 0.86 * near.h - view.y) / view.h) * box.h).toBeLessThan(0.75);
+    expect(checkMotionPlacement(out, short, s.ctx.analysis, presets).violations).toEqual([]);
+    expect(validateEdl(out).filter((d) => d.level === "error")).toEqual([]);
+    // Written as it is said, not shouted.
+    expect(made.lines.flatMap((l) => l.words.map((w) => w.text))).toEqual([
+      "Nous",
+      "avons",
+      "été",
+      "choisis",
+    ]);
+  });
+
   it("stands in a shot raised to clear its captions", async () => {
     const clips = [{ id: "a", source: "s", in: 0, out: 18, at: 0, raise: 0.1 }];
     const { out } = await run(set([title("claude-1", 60, 130)], { clips }), outline(0.25));

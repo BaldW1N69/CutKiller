@@ -188,6 +188,12 @@ const TIMES = /^(fois|times?)$/;
 /** What is said is still to come: « 10 minutes à dire | je m'ennuie » is not over. */
 const SAYING = /^(dire|dis|dit|disait|disais|say|says|said|saying)$/;
 
+/** What a noun has to follow. */
+const DETERMINER =
+  /^(the|a|an|my|your|our|their|le|la|les|un|une|l'|d'|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?)$/;
+/** An infinitive that a participle has to follow, whatever the pause. */
+const AUXILIARY = /^d'(avoir|être)$/;
+
 /** Longest phrase shown, in words and characters: more is a sentence to read, not a title. */
 const MAX_WORDS = 10;
 const MAX_CHARS = 54;
@@ -279,9 +285,11 @@ export function strongPhrases(
     let a = a0;
     let b = b0;
     while (a < b && g.lead.has((toks[a] as Token).b)) a++;
-    const dangling = (t: Token) => g.prepositions.has(t.b) || /^(the|a|an|le|la|les|un|une|l'|d')$/.test(t.b);
-    // « the way they can be, » is whole; « one of the » before a pause is not.
-    while (b > a && !ends((toks[b - 1] as Token).text) && dangling(toks[b - 1] as Token)) b--;
+    // « the way they can be, » is whole; « one of the » before a pause is not, nor « chez nous d'avoir, ».
+    const hung = ({ b: w, text }: Token) =>
+      (AUXILIARY.test(w) && !/[.!?]/.test(text)) ||
+      (!ends(text) && (g.prepositions.has(w) || DETERMINER.test(w)));
+    while (b > a && hung(toks[b - 1] as Token)) b--;
     if (b <= a) continue;
 
     // What the clause counts or dates, if anything.

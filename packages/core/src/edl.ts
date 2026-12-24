@@ -63,7 +63,14 @@ export const AsideSchema = z.object({
    * out of a line drawn by hand that stays under it.
    */
   enter: z.enum(["rise", "side", "depth", "stroke"]).default("rise"),
+  /**
+   * A face that fills the frame leaves no room: the picture shrinks to `box` (fractions of the
+   * frame) and shows more of the rush, its part `view` (fractions of the source). `shift`, `scale`
+   * and `x` are then those of someone who stays put.
+   */
+  window: z.object({ box: BoxSchema, view: BoxSchema }).optional(),
 });
+export type Window = NonNullable<z.infer<typeof AsideSchema>["window"]>;
 export type Aside = z.infer<typeof AsideSchema>;
 
 /** Why a clip exists: kept so a human can audit and override automatic decisions. */

@@ -168,6 +168,26 @@ describe("a title in the depth of the shot", () => {
     expect(lit(gone, 90, W)).toBeLessThan(lit(at, 90, W) / 2);
   });
 
+  it("shrinks a shot to its window, the head of the person out of it", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const window = { box: { x: 0, y: 0.5, w: 1, h: 0.4 }, view: { x: 0, y: 0.45, w: 1, h: 0.4 } };
+    const { at } = await frame(
+      edit(
+        `mattes/${named}`,
+        {},
+        { shift: 0, scale: 1, enter: "stroke", box: { x: 0.05, y: 0.05, w: 0.9, h: 0.3 }, window },
+      ),
+    );
+    const dark = (c: number[]) => Math.max(...c) < 60;
+    // The night above and below, the picture between.
+    expect(dark(at(8, 150))).toBe(true);
+    expect(dark(at(8, 312))).toBe(true);
+    expect(at(8, 175)[2]).toBeGreaterThan(130);
+    // They start 5 % of the height over its edge.
+    expect(at(90, 152)[0]).toBeGreaterThan(130);
+    expect(dark(at(90, 136))).toBe(true);
+  });
+
   it("lets a title go before its person comes back over its place", async () => {
     const named = matteName(edit("x.mkv"), 0, 40) as string;
     const box = { x: 0.05, y: 0.05, w: 0.9, h: 0.4 };
