@@ -823,7 +823,7 @@ function lightsIn(far: CanvasRenderingContext2D, box: Box): number[] | undefined
 export type Ground = "picture" | "bright" | "plain";
 
 /** Dark ink in the colour of the edit reads (4.5:1) on a picture this light. */
-const BRIGHT = 205;
+const BRIGHT = 214;
 
 /** Whether nearly all of a part of a picture is bright enough to be written on in dark ink. */
 export function isBright(far: CanvasRenderingContext2D, box: Box): boolean {
