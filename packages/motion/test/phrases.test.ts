@@ -56,8 +56,13 @@ describe("phrases worth a title", () => {
   it("does not end on a word that waits for the next one, whatever the pause", () => {
     const cut = "Alors ça, c'est un changement majeur chez nous d'avoir, euh, augmenté la largeur.";
     expect(shown(cut, "fr")).toContain("c'est un changement majeur chez nous");
-    const [course] = shown("Il faut que le capitaine soit toujours au courant de ce qui se passe.", "fr");
-    expect(course ?? "").not.toMatch(/ (de|ce)$/);
+    expect(shown("Le capitaine est toujours au courant de ce qui se passe.", "fr")).toEqual([
+      "Le capitaine est toujours au courant",
+    ]);
+    // Said for something else, it does not stand alone.
+    expect(
+      shown("On explique pour que le capitaine soit toujours au courant de ce qui se passe", "fr"),
+    ).toEqual([]);
     expect(shown("Je suis fier d'avoir gagné.", "fr")).toEqual(["Je suis fier d'avoir gagné"]);
   });
 

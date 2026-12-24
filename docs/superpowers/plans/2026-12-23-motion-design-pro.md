@@ -57,7 +57,7 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
   | Variété | Quatre entrées qui alternent, mais même jaune et même fond assombri | Moyen |
   | Profondeur, détourage | Personne devant le titre | Bon |
   | Couleurs et lisibilité | Jaune et blanc sur fond clair : se lit mal ; sous-titre sur un écusson brodé aussi | Faible |
-- [ ] **8 bis. Très gros plans** : image entière un peu plus petite (1080 × 1215 environ), titre au-dessus, comme les vidéos 4:3 des modèles. Maquette envoyée.
+- [x] **8 bis. Très gros plans** : image entière un peu plus petite (1080 × 1215 environ), titre au-dessus, comme les vidéos 4:3 des modèles. Maquette envoyée.
   Le visage y est aussi bien mieux cadré. Au passage : juger la place avant de détourer (152 s perdues sur le deuxième Short français). Ce cadrage réglerait
   aussi le sous-titre posé sur le front (un plan du deuxième Short français). Mot de liaison mis en valeur à tort : « Lors ».
 

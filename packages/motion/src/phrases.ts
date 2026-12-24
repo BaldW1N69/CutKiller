@@ -191,6 +191,8 @@ const SAYING = /^(dire|dis|dit|disait|disais|say|says|said|saying)$/;
 /** What a noun has to follow. */
 const DETERMINER =
   /^(the|a|an|my|your|our|their|le|la|les|un|une|l'|d'|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?)$/;
+/** « pour que le capitaine soit au courant »: what follows is said for something else, and in a mood of its own. */
+const PURPOSE = /^(pour|afin|avant|sans|bien|faut|fallait|faudrait|veux|veut|voulait|jusqu'à)$/;
 /** An infinitive that a participle has to follow, whatever the pause. */
 const AUXILIARY = /^d'(avoir|être)$/;
 
@@ -284,6 +286,7 @@ export function strongPhrases(
   for (const [a0, b0] of clauses) {
     let a = a0;
     let b = b0;
+    if (/^qu(e|'.*)$/.test(toks[a]?.b ?? "") && PURPOSE.test(toks[a - 1]?.b ?? "")) continue;
     while (a < b && g.lead.has((toks[a] as Token).b)) a++;
     // « the way they can be, » is whole; « one of the » before a pause is not, nor « chez nous d'avoir, ».
     const hung = ({ b: w, text }: Token) =>

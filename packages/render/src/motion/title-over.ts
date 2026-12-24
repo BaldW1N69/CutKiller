@@ -43,6 +43,8 @@ const PLAIN_REL = 0.1;
 const ASIDE_ACCENT_REL = 0.32;
 /** Beside its person, the strong line is that much larger than the others. */
 const ASIDE_PLAIN = 0.4;
+/** Over a window there is nothing else to look at: they are as large as captions, of the shorter side. */
+const WINDOW_PLAIN_REL = 0.062;
 /** A mark is drawn over this long (s), once its line has been said. */
 const MARK_S = 0.4;
 /** A line the words come out of is drawn from the start over this long (s), and they over that long. */
@@ -131,6 +133,10 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
   const [w, h] = [frame.w * W, frame.h * H];
   const base = Math.min(W, H);
   const roomOf = (accent: boolean) => (accent && mark ? MARK_ROOM[mark] : { side: 0, up: 0, down: 0 });
+  const plainest = (largest: number, unit: number) =>
+    g.aside?.window
+      ? Math.min(0.6 * largest, Math.max(ASIDE_PLAIN * largest, WINDOW_PLAIN_REL * unit))
+      : largest * (g.aside ? ASIDE_PLAIN : 0.8);
   for (let k = 1; ; ) {
     // The accent first: the other lines stay smaller than it, however long it is.
     let largest = Number.POSITIVE_INFINITY;
@@ -142,7 +148,7 @@ function layout(ctx: CanvasRenderingContext2D, g: TitleGraphic, stage: Stage, ma
         const text = l.words.map((x) => x.text).join(" ");
         let px = Math.min(
           k * base * (accent ? (g.aside ? ASIDE_ACCENT_REL : ACCENT_REL) : PLAIN_REL),
-          accent ? Infinity : largest * (g.aside ? ASIDE_PLAIN : 0.8),
+          accent ? Infinity : plainest(largest, k * base),
         );
         const measure = () => {
           const width = textWidth(ctx, text, font, px, tracking);

@@ -350,7 +350,7 @@ export function asidePlace(
 }
 
 /** Heights of the picture in its window, of the frame: as large as can be. */
-const WINDOW = { most: 0.62, least: 0.4 };
+const WINDOW = { most: 0.62 };
 /** What is at the very edge of a rush was not meant to be seen: a window frame, a stand. */
 const RUSH_EDGE = 0.015;
 /** Where the mouth ends in a face, from its top. */
@@ -385,7 +385,9 @@ export function windowPlace(
   const head = Math.min(...matte.profiles.flatMap((p) => p.top));
   const left = Math.min(...faces.map((f) => f.x));
   const right = Math.max(...faces.map((f) => f.x + f.w));
-  for (let h = WINDOW.most; h >= WINDOW.least - 1e-9; h -= 0.02) {
+  const heights = Array.from({ length: 12 }, (_, i) => WINDOW.most - 0.02 * i);
+  // Room for the words to stand large, if the picture stays large enough; else what they need.
+  for (const [h, share] of [1.25, 1].flatMap((share) => heights.map((h) => [h, share] as const))) {
     // From a little under the top of their head to the bottom of the rush.
     const out = Math.min(POP_OUT, (head * h) / Math.max(1e-6, 1 - head));
     const from = (out + head * h) / (h + out);
@@ -399,7 +401,7 @@ export function windowPlace(
     const y = Math.min(1 - h, lowest, top + EASE * wanted + ASIDE_AIR + out);
     const window = { box: { x: 0, y, w: 1, h }, view };
     const room = y - out - ASIDE_AIR - top;
-    if (room < wanted) continue;
+    if (room < share * wanted) continue;
     const place = placeIn(window);
     const seen = faces.map((f) => {
       const [[x0, y0], [x1, y1]] = [place(f.x, f.y), place(f.x + f.w, f.y + f.h)];
