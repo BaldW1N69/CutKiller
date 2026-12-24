@@ -185,7 +185,11 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > par un fond flou, comme une diapositive ; aucune profondeur). Plan en 8 tâches, maquette envoyée ; il a choisi « **Musique d'abord** », ce plan vient donc après :
 > `docs/superpowers/plans/2026-12-23-motion-design-pro.md`. MODNet (Apache-2.0, 25 Mo) essayé : 0,53 s par image, sans carte graphique.
 > **« Lancer le motion design » (2026-12-24)** : tâches 1 à 4 FAITES : détourage (MODNet), titre en profondeur, sous-titres à deux voix, listes et mots
-> posés dans le plan au lieu d'une diapositive. Avant/après envoyés ; **attendre son avis avant les tâches 5 à 8**. Refus connu : contre-jour très serré.
+> posés dans le plan au lieu d'une diapositive. Refus connu : contre-jour très serré.
+> **« Continuer le motion » (2026-12-24)** : tâches 5 à 7 FAITES : flou de vitesse et dérive lente (rien ne reste figé), titre qui sort d'un trait dessiné (`enter: "stroke"`),
+> un mot énorme et le reste petit à côté de la personne, contrôles (même entrée deux fois, ligne trop petite, plus de deux polices). **Écarté après essai : le mot rempli
+> par une image**, illisible avec nos polices fines (chez ses modèles, « ICELAND » est en lettres très épaisses). Tâche 8 : trois Shorts et planche, **son avis attendu**.
+> Ensuite : questions groupées avec exemples pour les couleurs, puis la 3D.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
 > « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et
 > aux contraintes des réseaux sociaux** » : FAIT (passe `caption-room`) : très gros plan → image du plan remontée (`raise`), bas fondu dans le noir sous
@@ -237,7 +241,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 4) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix. | PR #20 |
+| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 7) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; sous-titres qui s'adaptent au visage. | PR #20 |
 | 2026-12-23 | **Montage en musique livré** : commande `montage`, MCP `plan_montage`/`edit_montage`, 4 contrôles, export des cases, et rythme choisi selon la musique (« adapte-toi au type de musique ») : cordes 9 changements de plan (dont 3 fondus), guitare folk 20, batterie 40, sur les mêmes 19 plans NASA. QA 98,5 à 100. | PR #20 |
 | 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |
 | 2026-12-23 | Sous-titres des Shorts descendus sous la bouche (0,66 → 0,715), réglage choisi sur 10 images des Shorts n°11. | PR #24 |

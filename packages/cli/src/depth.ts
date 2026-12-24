@@ -127,8 +127,6 @@ function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
   const sources = new Set(spans.map((s) => s.clip.source));
   if (sources.size !== 1) return false;
   for (const s of spans) {
-    // Too close already: it was raised to make room for the captions.
-    if (s.clip.raise) return false;
     if (edl.sources[s.clip.source]?.still || edl.sources[s.clip.source]?.role === "broll") return false;
     for (let f = s.from; f < s.from + s.frames; f++) if (!aloneAt(edl, s.clip, f)) return false;
     const seen = ctx.analysis.subjects?.[s.clip.source]?.samples.filter(
@@ -391,6 +389,16 @@ async function kept(file: string, make: () => Promise<Matte>): Promise<Matte> {
   return made;
 }
 
+/** The edit without a drawing, nor the sounds that went with it. */
+const without = (edl: Edl, id: string): Edl => ({
+  ...edl,
+  graphics: edl.graphics.filter((g) => g.id !== id),
+  audio: edl.audio.map((track) => ({
+    ...track,
+    clips: track.clips.filter((c) => c.syncTo?.split("#")[0] !== `graphic:${id}`),
+  })),
+});
+
 export async function setInDepth(
   edl: Edl,
   ctx: PassContext,
@@ -485,11 +493,15 @@ export async function setInDepth(
   for (const g of slides(out)) {
     const drawn = g.type === "title" && strokes(g);
     const enter = drawn ? "stroke" : (ENTERS[n % ENTERS.length] as Aside["enter"]);
+    let tight = false;
     const done = await set(toCut(out, g, presets), (ending, matte) => {
       const at = asidePlace(out, ctx, ending, matte);
+      tight = typeof at === "string";
       return typeof at === "string" ? at : (film) => ({ ...ending, aside: { ...film, ...at, enter } });
     });
     if (done && !drawn) n++;
+    // A face this close is worth more than a title nobody asked for: the captions say it.
+    if (tight && g.type === "title" && g.id.startsWith("auto-")) out = without(out, g.id);
   }
   return out;
 }

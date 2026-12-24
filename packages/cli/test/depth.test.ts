@@ -208,6 +208,37 @@ describe("drawings set in the shot", () => {
     expect(check.violations[0]?.message).toContain("visage");
   });
 
+  it("leaves the shot to a face too close for a title nobody asked for, its sound with it", async () => {
+    const close = (id: string) => {
+      const said = { text: "PLUS HAUT", fromFrame: 62 };
+      const lines = [{ words: [said], accent: true }];
+      const s = set([{ id, type: "title", style: "full", fromFrame: 60, toFrame: 130, lines } as never], {
+        face: { x: 0.1, y: 0.05, w: 0.8, h: 0.75 },
+      });
+      const sound = { asset: "air-short@1.0.0", in: 0, out: 0.3, at: 58, gainDb: -8, duck: [] };
+      const clips = [
+        { ...sound, id: "fx1", syncTo: `graphic:${id}` },
+        { ...sound, id: "fx2", syncTo: "cut:c1" },
+      ];
+      s.edl.audio = [...s.edl.audio, { id: "sfx1", clips }] as never;
+      return s;
+    };
+    // They fill the frame, from one side to the other.
+    const full = outline(0, { profiles: [{ frame: 0, top: Array(96).fill(0) }] });
+    const { out } = await run(close("auto-title-001"), full);
+    expect(out.graphics).toEqual([]);
+    expect(out.audio.at(-1)?.clips.map((c) => c.id)).toEqual(["fx2"]);
+    const chosen = close("claude-1");
+    expect((await run(chosen, full)).out).toEqual(chosen.edl);
+  });
+
+  it("stands in a shot raised to clear its captions", async () => {
+    const clips = [{ id: "a", source: "s", in: 0, out: 18, at: 0, raise: 0.1 }];
+    const { out } = await run(set([title("claude-1", 60, 130)], { clips }), outline(0.25));
+    const g = out.graphics[0] as Extract<Graphic, { type: "motion" }>;
+    expect(g.depth ?? g.aside).toBeDefined();
+  });
+
   it("stands beside a person who steps aside in a wide frame", () => {
     const { edl, ctx } = set([list()]);
     Object.assign(edl.output, { width: 1920, height: 1080 });

@@ -265,13 +265,24 @@ export class GraphicsPainter {
     this.behind ??= behindOf(this.W, this.H);
     const { stage, behind } = this;
     const cut = this.films?.cut(g) ?? false;
-    if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut);
+    const raise = this.films?.raise(g) ?? 0;
+    if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut, raise);
     else
-      drawAside(ctx, g, t, stage, person, behind, cut, (area) => {
-        const theme = this.theme ?? MAGAZINE;
-        if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area });
-        else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, ctx.globalAlpha, stage);
-      });
+      drawAside(
+        ctx,
+        g,
+        t,
+        stage,
+        person,
+        behind,
+        cut,
+        (area) => {
+          const theme = this.theme ?? MAGAZINE;
+          if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area });
+          else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, ctx.globalAlpha, stage);
+        },
+        raise,
+      );
     return true;
   }
 

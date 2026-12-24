@@ -11,6 +11,7 @@ import {
   searchNasaVideos,
   shotAround,
   shows,
+  standsStill,
 } from "../src/footage";
 
 const look = (matches: number[], other: number, bars = false) => ({ matches, other, otherLabel: "x", bars });
@@ -54,6 +55,9 @@ describe("footage of what is said", () => {
     expect(times.some((t) => t >= 2.6 && t <= 3.3)).toBe(true);
     expect(times.some((t) => t >= 5.6 && t <= 5.9)).toBe(true);
     expect(times.filter((t) => t > 0.3 && t < 2.5)).toEqual([]);
+    // A slate is not a shot, wherever it is in the clip.
+    expect(await standsStill(path, { in: 0.2, out: 2.5 })).toBe(false);
+    expect(await standsStill(path, { in: 6, out: 8.6 })).toBe(true);
   });
 
   it("knows what a machine made from what was filmed", () => {
@@ -74,7 +78,13 @@ describe("footage of what is said", () => {
       if (String(url).startsWith("https://images-api.nasa.gov/"))
         return Response.json({
           collection: {
-            items: [item("Dragon News Conference"), item("Dragon Update"), item("Dragon seen by VOA")],
+            items: [
+              item("Dragon News Conference"),
+              item("Dragon Update"),
+              item("Dragon seen by VOA"),
+              item("Dragon Pilot Speaking"),
+              item("Captain Dragon (1945), colorized"),
+            ],
           },
         });
       return Response.json([]);

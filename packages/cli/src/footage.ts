@@ -69,7 +69,7 @@ export interface FootageOptions {
 const UA = { "User-Agent": USER_AGENT };
 /** People talking about the thing, not the thing. */
 const TALK =
-  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
+  /\b(interview|conference|briefing|speaking|speaks|talking|talks|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
 const GENERATED =
   /\b(ai[- ]generated|(generated|made|created) (by|with|using) (an )?ai|dall[-· ]?e|midjourney|stable diffusion|génér[ée]e? par (une )?ia)\b/i;
 const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffusion)\b/i;
@@ -79,6 +79,9 @@ const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffus
  */
 export const aiMade = (title: string, credit: string): boolean =>
   GENERATED.test(`${title} ${credit}`) || GENERATOR.test(credit.replace(title, ""));
+/** A film or a series: actors in costume, not the thing (« Captain Kidd (1945) […], colorized » for a pilot). */
+const FICTION =
+  /\b(colou?ri[sz]ed|(feature|full|silent|short) (film|movie)|movie|film noir|sitcom|tv series)\b/i;
 /** A news channel: its logo, its captions, and the news of the day instead of the thing. */
 const NEWS_CHANNEL =
   /\b(news|voa(news)?|isna|irna|tasnim|fars|mehr|press ?tv|anadolu|xinhua|cgtn|news agency|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
@@ -271,6 +274,25 @@ export function shotAround(
  * context), saved to `path`. `rank` judges a title (-1: out). Undefined when no
  * clip shows it: no footage is better than the wrong one.
  */
+/** Whether nothing moves for two seconds in a part of a clip: a slate with names and phone numbers, not a shot. */
+export async function standsStill(path: string, part: { in: number; out: number }): Promise<boolean> {
+  const { stderr } = await run(ffmpegBin(), [
+    "-hide_banner",
+    "-ss",
+    String(part.in),
+    "-t",
+    String(part.out - part.in),
+    ...mediaInput(path),
+    "-vf",
+    "scale=320:-2,freezedetect=n=0.002:d=2",
+    "-an",
+    "-f",
+    "null",
+    "-",
+  ]);
+  return stderr.includes("freeze_start");
+}
+
 export async function findFootage(
   query: string,
   terms: readonly string[],
@@ -293,6 +315,7 @@ export async function findFootage(
       .filter(
         (c) =>
           !TALK.test(c.title) &&
+          !FICTION.test(c.title) &&
           !NEWS_CHANNEL.test(c.credit) &&
           !aiMade(c.title, c.credit) &&
           c.durationS <= MAX_CLIP_S,
@@ -380,7 +403,7 @@ export async function findFootage(
         );
         const probe = await probeSource(path);
         const shot = shotAround(m.t - start, await changeTimes(path), probe.durationS, seconds);
-        if (!shot || !probe.width || !probe.height) continue;
+        if (!shot || !probe.width || !probe.height || (await standsStill(path, shot))) continue;
         // The whole window must show it, not only the frame that was looked at.
         const checks = await Promise.all(
           [0.1, 0.5, 0.9].map((p, k) =>

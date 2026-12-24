@@ -59,6 +59,8 @@ const HERO_DRIFT = 0.03;
 const TAIL_DRIFT = 0.045;
 /** Height over which the foot of someone who came up goes dark. */
 const FOOT = 0.2;
+/** The same, in a shot raised to clear its captions. */
+const RAISED_FOOT = 0.22;
 /** A letter rises over this long (s), each a little after the one before. */
 const LETTER_S = 0.45;
 const LETTER_STEP_S = 0.035;
@@ -198,6 +200,12 @@ export class DepthFilms {
       ctx.putImageData(data, 0, 0);
       film.seen = true;
     }
+  }
+
+  /** How far the shot on screen was raised to clear its captions, as a fraction of the height. */
+  raise(g: Graphic): number {
+    const clip = this.films.get(g)?.shot?.span.clip;
+    return clip?.fit === "cover" ? (clip.raise ?? 0) : 0;
   }
 
   /** How to draw the person of a title where they are in the shot, when they could be read. */
@@ -617,7 +625,7 @@ function setting(
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
   cut: boolean,
-  o: { shift: number; scale: number; x?: number; box?: Box },
+  o: { shift: number; scale: number; x?: number; box?: Box; raise?: number },
 ): Setting {
   const { W, H, fps, theme, cache } = stage;
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, !!o.box);
@@ -662,9 +670,17 @@ function setting(
     ctx.restore();
     person(ctx, t);
     ctx.restore();
-    if (o.shift < 0 && q > 0) {
+    if (o.raise) {
+      // As the shot they were taken from, dark towards where it ends.
+      const edge = H * (1 + o.shift * q - o.raise * scale);
+      const foot = ctx.createLinearGradient(0, edge - RAISED_FOOT * H, 0, edge);
+      for (const k of [0, 0.25, 0.5, 0.75, 1]) foot.addColorStop(k, `rgba(5,7,10,${0.93 * smooth(k)})`);
+      ctx.fillStyle = foot;
+      ctx.fillRect(0, edge - RAISED_FOOT * H, W, H);
+    }
+    if (o.shift < (o.raise ?? 0) * scale && q > 0) {
       // They came up: where the shot ends under them is lost in the dark.
-      const edge = H * (1 + o.shift * q);
+      const edge = H * (1 + o.shift * q - (o.raise ?? 0) * scale);
       const from = edge - FOOT * H * q;
       const foot = ctx.createLinearGradient(0, from, 0, edge);
       foot.addColorStop(0, withAlpha(night, 0));
@@ -713,11 +729,12 @@ export function drawAside(
   made: Behind,
   cut: boolean,
   draw: (area: Box) => void,
+  raise = 0,
 ): void {
   const { aside } = g;
   if (!aside) return;
   const { W, H, theme } = stage;
-  const { s, leaving, drift, stand } = setting(ctx, g, t, stage, person, made, cut, aside);
+  const { s, leaving, drift, stand } = setting(ctx, g, t, stage, person, made, cut, { ...aside, raise });
   const { box } = aside;
   const area = { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H };
   const [cx, cy] = [area.x + area.w / 2, area.y + area.h / 2];
@@ -745,12 +762,16 @@ export function drawDepth(
   made: Behind,
   /** The next cut takes it away. */
   cut: boolean,
+  raise = 0,
 ): void {
   const { H, W, fps, theme, cache } = stage;
   const { depth } = g;
   const lines = depthLines(g, fps);
   if (!depth || !lines) return;
-  const { s, q, drift, leaving, night, stand } = setting(ctx, g, t, stage, person, made, cut, depth);
+  const { s, q, drift, leaving, night, stand } = setting(ctx, g, t, stage, person, made, cut, {
+    ...depth,
+    raise,
+  });
   const text = cache.get(g, "depth", () => {
     const set = (line: DepthLine, box: Box, font: FontRef, fill: string) =>
       letters(ctx, line, box, font, fill, stage, g.fromFrame);

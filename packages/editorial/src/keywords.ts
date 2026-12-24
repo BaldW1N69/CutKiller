@@ -43,7 +43,7 @@ const ABSTRACT = new Set(
 
 /** French words that join, point or act: never a thing to show (« puis », « parce », « rappelle »). */
 const FRENCH_OTHER = new Set(
-  `puis parce quand lorsque puisque tandis pendant depuis avant après entre contre envers malgré selon hors
+  `puis parce quand lors lorsque juste puisque tandis pendant depuis avant après entre contre envers malgré selon hors
   jusque jusqu'à dès afin ainsi ensuite alors sinon sauf vers loin près dessus dessous dehors dedans ailleurs
   partout ici aussitôt bientôt tôt tard hier demain maintenant souvent parfois rarement quelquefois longtemps
   plus moins très trop assez peu tant tellement presque plutôt surtout seulement quasiment environ

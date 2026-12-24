@@ -67,6 +67,10 @@ describe("keywords", () => {
       [],
     );
     expect(topicWords(words, "fr").map((t) => t.word)).toEqual(["bateaux"]);
+    // Written with a capital in the middle of a sentence, as if they were names.
+    const said = "On va l'expliquer au capitaine Juste avant et ce qui se passe Lors de la manœuvre";
+    const names = keywordCandidates(ws(said), "fr", 30).map((c) => c.term);
+    expect(names.filter((t) => /lors|juste/.test(t))).toEqual([]);
     // A stranger's picture on « my father » shows no one.
     expect(keywordCandidates(ws("Mon père parle à ma femme et aux enfants."), "fr")).toEqual([]);
   });
