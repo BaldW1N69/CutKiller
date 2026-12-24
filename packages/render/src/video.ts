@@ -110,13 +110,14 @@ export function decoderChain(
   }
   // Raised: under the picture, its own last rows upside down, out of focus and in the dark.
   const r = clip.fit === "cover" && clip.raise ? Math.round((H * clip.raise) / 2) * 2 : 0;
-  const shade = Math.round((r + 0.15 * H) / 2) * 2;
+  // It darkens slowly at first: no line on a bright background.
+  const shade = Math.round((r + 0.22 * H) / 2) * 2;
   const raised = r
     ? [
         `format=rgb24,split[up][low];[up]crop=iw:ih-${r}:0:${r}[top]`,
         `[low]crop=iw:${r}:0:ih-${r},vflip,gblur=sigma=${Math.max(1, H / 70).toFixed(1)}[foot]`,
         "[top][foot]vstack[whole]",
-        `color=c=black:s=${W}x${shade}:r=1:d=1,format=rgba,geq=r=5:g=7:b=10:a='238*(1-pow(1-Y/H\\,2.5))'[shade]`,
+        `color=c=black:s=${W}x${shade}:r=1:d=1,format=rgba,geq=r=5:g=7:b=10:a='238*st(0\\,min(1\\,1.4*Y/H))*ld(0)*(3-2*ld(0))'[shade]`,
         `[whole][shade]overlay=0:H-h:format=rgb:eof_action=repeat`,
       ].join(";")
     : undefined;
