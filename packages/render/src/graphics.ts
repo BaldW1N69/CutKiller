@@ -12,6 +12,7 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  type Palette,
   type ThemeParams,
   ThemeParamsSchema,
   titleOverBox,
@@ -32,6 +33,7 @@ import {
   DepthFilms,
   drawAside,
   drawDepth,
+  isBright,
   setSpeed,
 } from "./motion/depth";
 import {
@@ -140,6 +142,14 @@ const TITLE_BLOCKS = 12;
 const TITLE_PUSH = [0.985, 0.045] as const;
 const TITLE_PANEL = ["#222A40", "#0B0D14"] as const;
 
+/** Whether a title is written in the colours of its theme, and not in some the user gave it. */
+const inOwnColours = (g: TitleGraphic, theme: ThemeParams | undefined): boolean =>
+  !!theme && g.color === theme.text && g.accent === theme.accent;
+
+/** A theme on the picture: on a bright one, in the dark ink of the edit, its cards light. */
+const inkFor = (theme: ThemeParams, palette: Palette | undefined, bright: boolean): ThemeParams =>
+  bright && palette ? { ...theme, ...palette.onLight, ink: palette.text, background: palette.text } : theme;
+
 /** Picture paths a graphic draws (image: one; versus: up to two; motion: behind it). */
 function sourcesOf(g: Graphic): string[] {
   if (g.type === "image") return [g.src];
@@ -197,7 +207,8 @@ export class GraphicsPainter {
 
   private get stage(): Stage {
     const { W, H, fps, language, hidden, cache } = this;
-    return { W, H, fps, language, hidden, cache, theme: this.theme ?? PLAIN };
+    const { palette } = this.edl.output;
+    return { W, H, fps, language, hidden, cache, palette, theme: this.theme ?? PLAIN };
   }
 
   /**
@@ -263,7 +274,10 @@ export class GraphicsPainter {
     const person = this.films?.of(g);
     if (!person || (g.type !== "title" && g.type !== "motion")) return false;
     this.behind ??= behindOf(this.W, this.H);
-    const { stage, behind } = this;
+    const { behind } = this;
+    // A title in colours the user gave it keeps them, on what they were made for.
+    const stage =
+      g.type === "title" && !inOwnColours(g, this.theme) ? { ...this.stage, palette: undefined } : this.stage;
     const cut = this.films?.cut(g) ?? false;
     const raise = this.films?.raise(g) ?? 0;
     if (isDepthGraphic(g) && g.depth) drawDepth(ctx, g, t, stage, person, behind, cut, raise);
@@ -276,10 +290,15 @@ export class GraphicsPainter {
         person,
         behind,
         cut,
-        (area) => {
-          const theme = this.theme ?? MAGAZINE;
-          if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area });
-          else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, ctx.globalAlpha, stage);
+        (area, ground) => {
+          const theme = inkFor(this.theme ?? MAGAZINE, stage.palette, ground === "bright");
+          const flat = !!stage.palette && ground !== "picture";
+          if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area, flat });
+          else {
+            const at = (t - g.fromFrame) / this.fps;
+            const set = this.beside(g, ground === "bright" ? theme : undefined);
+            drawTitleOver(ctx, set, at, ctx.globalAlpha, { ...stage, flat });
+          }
         },
         raise,
         this.films?.window(g),
@@ -299,11 +318,17 @@ export class GraphicsPainter {
     return Math.max(0, ...speeds);
   }
 
+  /** Whether what is written in a box is over a bright picture, as it was when it came in. */
+  private onBright(ctx: CanvasRenderingContext2D, g: Graphic, box: Box): boolean {
+    return !!this.stage.palette && this.cache.get(g, "bright", () => isBright(ctx, box));
+  }
+
   /** A title in the box it has beside its person, the same object at each frame: what is made for it is kept. */
-  private beside(g: TitleGraphic): TitleGraphic {
+  private beside(g: TitleGraphic, ink?: ThemeParams): TitleGraphic {
     let set = this.asides.get(g);
     if (!set) {
       set = { ...g, style: "over", lines: asideLines(g.lines), ...(g.aside && { box: g.aside.box }) };
+      if (ink) set = { ...set, color: ink.text, accent: ink.accent };
       this.asides.set(g, set);
     }
     return set;
@@ -383,11 +408,17 @@ export class GraphicsPainter {
             break;
           case "title":
             if (g.style === "over") {
+              const box = titleOverBox(g, this.hidden);
+              const flat = inOwnColours(g, this.theme) && this.onBright(ctx, g, box);
+              const ink = flat ? this.stage.palette?.onLight : undefined;
+              const set = ink
+                ? this.cache.get(g, "ink", () => ({ ...g, color: ink.text, accent: ink.accent }))
+                : g;
               if (this.theme && this.theme.pace !== "still") {
-                const { x, y, w, h } = titleOverBox(g, this.hidden);
+                const { x, y, w, h } = box;
                 hold(ctx, { x: x * this.W, y: y * this.H, w: w * this.W, h: h * this.H }, ph.s / ph.d);
               }
-              drawTitleOver(ctx, g, ph.s, 1 - ease("ease-in-cubic", ph.exit), this.stage);
+              drawTitleOver(ctx, set, ph.s, 1 - ease("ease-in-cubic", ph.exit), { ...this.stage, flat });
             } else this.title(ctx, g, ph);
             break;
           case "motion": {
@@ -396,7 +427,8 @@ export class GraphicsPainter {
               g.zone === "full"
                 ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
                 : undefined;
-            const theme = this.theme ?? MAGAZINE;
+            const flat = g.zone === "over" && this.onBright(ctx, g, g.box);
+            const theme = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
             const { under } = this;
             drawMotion({
               ...this.stage,
@@ -407,6 +439,7 @@ export class GraphicsPainter {
               keepOff,
               under,
               drift: true,
+              flat,
               ...(image && { image }),
             });
             break;
@@ -844,7 +877,7 @@ export class GraphicsPainter {
       ctx.rect(x0, y0, pw, ph2);
       ctx.clip();
       const img = h.src ? this.images.get(h.src) : undefined;
-      ctx.fillStyle = VS_PANEL;
+      ctx.fillStyle = this.stage.palette?.background ?? VS_PANEL;
       ctx.fillRect(x0, y0, pw, ph2);
       if (img) {
         this.cover(ctx, img, x0, y0, pw, ph2, 1.04 + 0.06 * clamp01(ph.s / ph.d));

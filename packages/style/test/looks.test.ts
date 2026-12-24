@@ -56,6 +56,8 @@ describe("looks: one pair of fonts per video", () => {
     const clean = applyLooks(short, registry, "clean");
     expect([clean.color.look, clean.graphics.motion.theme]).toEqual(["clean@1", "clean-type@1"]);
     expect(applyLooks(short, registry, "noir").graphics.motion).toEqual(short.graphics.motion);
+    const blue = applyLooks(short, registry, "modern,#0e5a7a").graphics.motion;
+    expect(blue).toMatchObject({ theme: "modern@1", palette: "#0e5a7a" });
     expect(() => applyLooks(short, registry, "vintage")).toThrow(/vintage.*editorial.*modern.*noir/s);
   });
 });

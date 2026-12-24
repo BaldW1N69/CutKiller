@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { type PresetResolver, tr } from "@cutkiller/core";
+import { type Edl, type PresetResolver, tr } from "@cutkiller/core";
 import { registerFont } from "canvas";
 import { z } from "zod";
 
@@ -52,6 +52,24 @@ export function captionStyle(presets: PresetResolver, ref: string): CaptionStyle
   const preset = presets.resolve(ref);
   if (preset.kind !== "captions") throw new Error(`${ref} n'est pas un style de sous-titres`);
   return CaptionStyleSchema.parse(preset.params);
+}
+
+/**
+ * The caption style of an edit. The one its theme brings takes the colours of the edit, when it
+ * has some: what is white and what stands out; a style the user chose keeps its own.
+ */
+export function editCaptionStyle(presets: PresetResolver, ref: string, output: Edl["output"]): CaptionStyle {
+  const style = captionStyle(presets, ref);
+  const { theme, palette } = output;
+  const own = theme && palette && (presets.resolve(theme).params as { captions?: string }).captions;
+  if (!own || presets.resolve(own).name !== presets.resolve(ref).name) return style;
+  const { text: fill, accent } = palette;
+  return {
+    ...style,
+    fill,
+    activeFill: style.activeFill === style.fill ? fill : accent,
+    ...(style.strong && { strong: { ...style.strong, fill: accent } }),
+  };
 }
 
 /** How the canvas knows a font file. */

@@ -14,6 +14,7 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  type Palette,
   sortedClips,
   type ThemeParams,
   tr,
@@ -607,6 +608,8 @@ interface Setting {
   /** How far it is on its way out. */
   leaving: number;
   night: string;
+  /** What is written there is over a bright picture, left as it is. */
+  bright: boolean;
   /** Draws the person, in front of what was drawn so far. */
   stand: () => void;
 }
@@ -677,7 +680,7 @@ function setting(
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
   cut: boolean,
-  o: { shift: number; scale: number; x?: number; box?: Box; raise?: number },
+  o: { shift: number; scale: number; x?: number; box?: Box; hero?: Box; raise?: number },
 ): Setting {
   const { W, H, fps, theme, cache } = stage;
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, !!o.box);
@@ -690,6 +693,8 @@ function setting(
   // Behind them as filled in; the shot around goes a little out of focus, and darker towards the
   // edges, so that the words hold whatever it is. Laid together small, then over the frame once.
   const night = cache.get(g, "night", () => nightOf(made.far));
+  const written = o.box ?? o.hero;
+  const bright = !!stage.palette && !!written && cache.get(g, "bright", () => isBright(made.far, written));
   const { mix } = made;
   const { width: w, height: h } = mix.canvas;
   mix.clearRect(0, 0, w, h);
@@ -701,10 +706,11 @@ function setting(
   const base = Math.max(w, h);
   const { box } = o;
   const [cx, cy] = box ? [(box.x + box.w / 2) * w, (box.y + box.h / 2) * h] : [w / 2, 0.43 * h];
-  const dim = box ? cache.get(g, "dim", () => dimFor(made.far, box)) : 0.3;
+  // Dark ink reads on a bright picture: it keeps its light.
+  const dim = bright ? 0 : box ? cache.get(g, "dim", () => dimFor(made.far, box)) : 0.3;
   const fall = mix.createRadialGradient(cx, cy, 0.1 * base, cx, cy, 0.72 * base);
   fall.addColorStop(0, withAlpha(night, dim * q));
-  fall.addColorStop(1, withAlpha(night, Math.max(0.82, dim) * q));
+  fall.addColorStop(1, withAlpha(night, (bright ? 0 : Math.max(0.82, dim)) * q));
   mix.fillStyle = fall;
   mix.fillRect(0, 0, w, h);
   ctx.drawImage(mix.canvas, 0, 0, W, H);
@@ -741,7 +747,7 @@ function setting(
       ctx.fillRect(0, from, W, H - from);
     }
   };
-  return { s, q, drift, leaving, night, stand };
+  return { s, q, drift, leaving, night, bright, stand };
 }
 
 /** Height over which the bottom of a window goes dark, of the frame. */
@@ -749,28 +755,37 @@ const SILL = 0.1;
 /** How far the points of a picture go on their way to a window, at most, of the frame's height. */
 const WINDOW_REACH = 0.35;
 
-/** What is around a window: as dark as the foot of a shot raised for its captions. */
+/** What is around a window, without colours of the edit: as dark as the foot of a shot raised for its captions. */
 const NIGHT = "#0B0E12";
+
+/** The night around a window on its way: it takes the colour of the edit as the picture gets smaller. */
+function nightAround(palette: Palette | undefined, q: number): string {
+  if (!palette) return NIGHT;
+  const part = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  const mixed = [1, 3, 5].map((i) => part(NIGHT, i) + (part(palette.background, i) - part(NIGHT, i)) * q);
+  return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+}
 
 /** The shot in its window, on the night; the person's head comes out of it last. */
 function shrunk(
   ctx: CanvasRenderingContext2D,
   g: Graphic,
   t: number,
-  { W, H, fps, theme }: Stage,
+  { W, H, fps, theme, palette }: Stage,
   cut: boolean,
   windowed: Windowed,
   raise: number,
 ): Pick<Setting, "s" | "leaving" | "drift" | "stand"> & { top: number } {
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, true);
   const grown = 1 + PERSON_DRIFT * drift;
-  ctx.fillStyle = NIGHT;
+  const night = nightAround(palette, clamp01(q));
+  ctx.fillStyle = night;
   ctx.fillRect(0, 0, W, H);
   const { top, foot } = windowed(ctx, t, q, grown);
   // Where the picture ends, it is lost in the dark, as in a shot raised for its captions.
   const from = foot - (RAISED_FOOT + (SILL - RAISED_FOOT) * q) * H;
   const dark = ctx.createLinearGradient(0, from, 0, foot);
-  for (const k of [0, 0.25, 0.5, 0.75, 1]) dark.addColorStop(k, withAlpha(NIGHT, smooth(k)));
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) dark.addColorStop(k, withAlpha(night, smooth(k)));
   ctx.save();
   // A shot that filled the frame had none: it comes with the window.
   if (!raise) ctx.globalAlpha *= q;
@@ -783,8 +798,8 @@ function shrunk(
 /** Light left behind small texts (0 → 255): white and the accents of the themes read on it. */
 const LIT = 78;
 
-/** How much of the night goes over what is behind a box, for its texts to read on it. */
-function dimFor(far: CanvasRenderingContext2D, box: Box): number {
+/** Light (0 → 255) of a part of a picture, from its darkest point to its brightest; undefined where nothing is drawn. */
+function lightsIn(far: CanvasRenderingContext2D, box: Box): number[] | undefined {
   const { width: w, height: h } = far.canvas;
   const at = [Math.floor(box.x * w), Math.floor(box.y * h)] as const;
   const { data } = far.getImageData(
@@ -793,11 +808,33 @@ function dimFor(far: CanvasRenderingContext2D, box: Box): number {
     Math.max(1, Math.ceil(box.h * h)),
   );
   const light: number[] = [];
-  for (let i = 0; i < data.length; i += 4)
+  // A few thousand points say as much as all of them.
+  const step = 4 * Math.max(1, Math.floor(data.length / 4 / 20_000));
+  for (let i = 0; i < data.length; i += step) {
+    if ((data[i + 3] as number) < 255) return undefined;
     light.push(
       0.2126 * (data[i] as number) + 0.7152 * (data[i + 1] as number) + 0.0722 * (data[i + 2] as number),
     );
-  const bright = light.sort((a, b) => a - b)[Math.floor(0.9 * light.length)] ?? 255;
+  }
+  return light.sort((a, b) => a - b);
+}
+
+/** What a drawing stands on: a picture, one bright enough for dark ink, or a plain colour. */
+export type Ground = "picture" | "bright" | "plain";
+
+/** Dark ink in the colour of the edit reads (4.5:1) on a picture this light. */
+const BRIGHT = 205;
+
+/** Whether nearly all of a part of a picture is bright enough to be written on in dark ink. */
+export function isBright(far: CanvasRenderingContext2D, box: Box): boolean {
+  const light = lightsIn(far, box);
+  return !!light && (light[Math.floor(0.08 * light.length)] ?? 0) >= BRIGHT;
+}
+
+/** How much of the night goes over what is behind a box, for its texts to read on it. */
+function dimFor(far: CanvasRenderingContext2D, box: Box): number {
+  const light = lightsIn(far, box) ?? [];
+  const bright = light[Math.floor(0.9 * light.length)] ?? 255;
   return Math.min(0.85, Math.max(0.3, 1 - LIT / Math.max(1, bright)));
 }
 
@@ -816,15 +853,15 @@ export function drawAside(
   person: NonNullable<ReturnType<DepthFilms["of"]>>,
   made: Behind,
   cut: boolean,
-  draw: (area: Box) => void,
+  draw: (area: Box, ground: Ground) => void,
   raise = 0,
   windowed?: Windowed,
 ): void {
   const { aside } = g;
   if (!aside) return;
   const { W, H, theme } = stage;
-  const { s, leaving, drift, stand, top } = windowed
-    ? shrunk(ctx, g, t, stage, cut, windowed, raise)
+  const { s, leaving, drift, stand, top, bright } = windowed
+    ? { ...shrunk(ctx, g, t, stage, cut, windowed, raise), bright: false }
     : { ...setting(ctx, g, t, stage, person, made, cut, { ...aside, raise }), top: undefined };
   const { box } = aside;
   const area = { x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H };
@@ -845,7 +882,7 @@ export function drawAside(
   ctx.scale(way.scale, way.scale);
   ctx.translate(-cx, -cy);
   if (!still) hold(ctx, area, drift);
-  draw(area);
+  draw(area, windowed ? "plain" : bright ? "bright" : "picture");
   ctx.restore();
   stand();
 }
@@ -865,16 +902,17 @@ export function drawDepth(
   const { depth } = g;
   const lines = depthLines(g, fps);
   if (!depth || !lines) return;
-  const { s, q, drift, leaving, night, stand } = setting(ctx, g, t, stage, person, made, cut, {
+  const { s, q, drift, leaving, night, bright, stand } = setting(ctx, g, t, stage, person, made, cut, {
     ...depth,
     raise,
   });
+  const over = bright && stage.palette ? stage.palette.onLight : theme;
   const text = cache.get(g, "depth", () => {
     const set = (line: DepthLine, box: Box, font: FontRef, fill: string) =>
       letters(ctx, line, box, font, fill, stage, g.fromFrame);
     return {
-      hero: set(lines.hero, depth.hero, theme.accentFont, theme.accent),
-      lead: lines.lead && depth.lead && set(lines.lead, depth.lead, theme.display, theme.text),
+      hero: set(lines.hero, depth.hero, theme.accentFont, over.accent),
+      lead: lines.lead && depth.lead && set(lines.lead, depth.lead, theme.display, over.text),
       tail: lines.tail && depth.tail && set(lines.tail, depth.tail, theme.display, theme.text),
     };
   });
@@ -886,7 +924,7 @@ export function drawDepth(
     aside: gx * W,
     away: depth.leave ? gy * H : -0.12 * H * out,
   };
-  if (text.lead) drawLetters(ctx, text.lead, s, stage, { ...behind, shade: 0.8 });
+  if (text.lead) drawLetters(ctx, text.lead, s, stage, { ...behind, shade: bright ? 0 : 0.8 });
   if (depth.enter === "stroke") {
     // A line is drawn by hand just before they are said; they come out of it, and it stays under them.
     const said = Math.min(...text.hero.words.map((w) => w.at));
@@ -898,12 +936,12 @@ export function drawDepth(
     ctx.beginPath();
     ctx.rect(-W, -H, 3 * W, H + at.y + STROKE_AT * at.h);
     ctx.clip();
-    drawLetters(ctx, text.hero, s, stage, { ...behind, aside: 0, away: 0, shade: 0.45 });
+    drawLetters(ctx, text.hero, s, stage, { ...behind, aside: 0, away: 0, shade: bright ? 0 : 0.45 });
     ctx.restore();
     const p = ease("ease-out-cubic", (s - Math.max(0, said - 0.7 * STROKE_S)) / STROKE_S);
-    marker(ctx, "underline", at, p, hashString(g.id), theme.accent);
+    marker(ctx, "underline", at, p, hashString(g.id), over.accent);
     ctx.restore();
-  } else drawLetters(ctx, text.hero, s, stage, { ...behind, shade: 0.45 });
+  } else drawLetters(ctx, text.hero, s, stage, { ...behind, shade: bright ? 0 : 0.45 });
 
   stand();
 

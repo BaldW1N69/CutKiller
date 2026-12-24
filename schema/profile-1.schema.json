@@ -1396,6 +1396,21 @@
             "themeChosen": {
               "type": "boolean"
             },
+            "palette": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "picture",
+                    "theme"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              ]
+            },
             "maxPerMin": {
               "default": 4,
               "type": "number",

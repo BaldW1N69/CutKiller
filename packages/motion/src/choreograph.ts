@@ -381,7 +381,7 @@ const formatCount = (value: number, decimals: number) =>
 
 /** The ways a draft can be drawn, the best first. */
 function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undefined): Graphic[] | No {
-  const g = themed(ctx);
+  const g = themed(edl, ctx);
   const base = {
     id: d.origin === "rules" ? "auto" : d.origin,
     fromFrame: d.fromFrame,

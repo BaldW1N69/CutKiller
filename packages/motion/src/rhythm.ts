@@ -42,12 +42,12 @@ export const overlap = (a: Span, b: Span) => a.fromFrame < b.toFrame && b.fromFr
 /** Whether the profile and the context want designed animations. */
 export const motionOn = (ctx: PassContext): boolean => !!ctx.profile.graphics.motion.theme && !ctx.noMotion;
 
-/** `graphics` of the profile, in the colours of its theme. */
-export function themed(ctx: PassContext): StyleProfile["graphics"] {
+/** `graphics` of the profile, in the colours of the edit, else of its theme. */
+export function themed(edl: Edl, ctx: PassContext): StyleProfile["graphics"] {
   const g = ctx.profile.graphics;
   const preset = g.motion.theme ? ctx.presets?.resolve(g.motion.theme) : undefined;
   if (!preset) return g;
-  const { text, accent } = ThemeParamsSchema.parse(preset.params);
+  const { text, accent } = edl.output.palette ?? ThemeParamsSchema.parse(preset.params);
   return { ...g, color: text, accent };
 }
 

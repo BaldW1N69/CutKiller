@@ -457,6 +457,8 @@ export const StyleProfileSchema = z.object({
           theme: z.string().optional(),
           /** The user asked for this look (`--look`): its captions win over the profile's style. */
           themeChosen: z.boolean().optional(),
+          /** Colours of the edit: `picture` (the default), those of its images; `theme`, the theme's; or one, `#RRGGBB`. */
+          palette: z.union([z.enum(["picture", "theme"]), z.string().regex(/^#[0-9A-Fa-f]{6}$/)]).optional(),
           /** Most graphics per minute of edit, counters, titles and « A vs B » included. */
           maxPerMin: z.number().positive().default(4),
           /** No two of them closer than this. */

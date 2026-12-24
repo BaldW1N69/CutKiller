@@ -4,8 +4,10 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  type Edl,
   FONT_LOOKS,
   fontLookTheme,
+  inPalette,
   isFontLook,
   type StyleProfile,
   StyleProfileSchema,
@@ -230,11 +232,16 @@ export function applyLooks(
   let out = profile;
   for (const ref of [names].flat().flatMap((n) => n.split(","))) {
     const name = ref.trim().replace(/@.*/, "");
+    if (/^#[0-9a-f]{6}$/i.test(name)) {
+      const { graphics } = out;
+      out = { ...out, graphics: { ...graphics, motion: { ...graphics.motion, palette: name } } };
+      continue;
+    }
     if (!isFontLook(name) && !images.includes(name))
       throw new Error(
         tr(
-          `unknown look « ${name} ». Fonts: ${FONT_LOOKS.map((l) => l.name).join(", ")}. Image: ${images.join(", ")}`,
-          `look inconnu « ${name} ». Polices : ${FONT_LOOKS.map((l) => l.name).join(", ")}. Image : ${images.join(", ")}`,
+          `unknown look « ${name} ». Fonts: ${FONT_LOOKS.map((l) => l.name).join(", ")}. Colour: #RRGGBB. Image: ${images.join(", ")}`,
+          `look inconnu « ${name} ». Polices : ${FONT_LOOKS.map((l) => l.name).join(", ")}. Couleur : #RRGGBB. Image : ${images.join(", ")}`,
         ),
       );
     if (images.includes(name)) out = withLook(out, registry, ref.trim());
@@ -251,6 +258,10 @@ export function withFontLook(profile: StyleProfile, name: string): StyleProfile 
     graphics: { ...g, motion: { ...g.motion, theme: fontLookTheme(name) as string, themeChosen: true } },
   };
 }
+
+/** The theme of an edit, in its own colours when it has some. */
+export const editTheme = (registry: PresetRegistry, edl: Edl): ThemeParams | undefined =>
+  edl.output.theme ? inPalette(themeOf(registry, edl.output.theme), edl.output.palette) : undefined;
 
 /** The theme a reference (`output.theme`, `graphics.motion.theme`) names. */
 export function themeOf(registry: PresetRegistry, ref: string): ThemeParams {

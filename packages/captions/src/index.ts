@@ -16,6 +16,7 @@ export {
   CaptionStyleSchema,
   captionStyle,
   displayText,
+  editCaptionStyle,
   type FontFace,
   fontCss,
   fontFace,

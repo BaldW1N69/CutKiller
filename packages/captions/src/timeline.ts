@@ -11,7 +11,7 @@ import {
 import { type MotionParams, MotionParamsSchema, writtenBy } from "@cutkiller/motion";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { type CaptionLayout, layoutCaption, type PlacedWord } from "./layout";
-import { type CaptionStyle, captionStyle, fontCss } from "./style";
+import { type CaptionStyle, editCaptionStyle, fontCss } from "./style";
 
 export interface CaptionState {
   scale: number;
@@ -159,7 +159,7 @@ export class CaptionTimeline {
     this.placed = written.map((caption) => {
       let style = styles.get(caption.style);
       if (!style) {
-        style = captionStyle(presets, caption.style);
+        style = editCaptionStyle(presets, caption.style, edl.output);
         styles.set(caption.style, style);
       }
       let entry: Entry | undefined;

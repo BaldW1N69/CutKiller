@@ -10,7 +10,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { CaptionTimeline } from "@cutkiller/captions";
 import { type Edl, type Graphic, graphicKeys, tr } from "@cutkiller/core";
 import { confinePath, ffmpegBin, waitFor } from "@cutkiller/media";
-import { PresetRegistry, themeOf } from "@cutkiller/style";
+import { editTheme, PresetRegistry } from "@cutkiller/style";
 import { type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { GraphicsPainter } from "./graphics";
 
@@ -143,7 +143,7 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
   // As the final render makes them, in its order: the painter registers its fonts before any canvas.
   const registry = o.registry ?? (await PresetRegistry.load());
   const captions = new CaptionTimeline(edl, registry);
-  const theme = edl.output.theme ? themeOf(registry, edl.output.theme) : undefined;
+  const theme = editTheme(registry, edl);
   const painter = new GraphicsPainter(edl, W, H, theme, captions, "veil");
   let work: string | undefined;
   const written: [key: string, name: string][] = [];

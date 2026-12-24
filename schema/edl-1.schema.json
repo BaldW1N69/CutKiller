@@ -44,6 +44,51 @@
           "type": "string",
           "pattern": "^[a-z0-9-]+@\\d+(\\.\\d+){0,2}$"
         },
+        "palette": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "onLight": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              },
+              "required": [
+                "text",
+                "accent"
+              ]
+            }
+          },
+          "required": [
+            "text",
+            "accent",
+            "ink",
+            "background",
+            "onLight"
+          ]
+        },
         "language": {
           "type": "string",
           "pattern": "^[a-z]{2,3}$"

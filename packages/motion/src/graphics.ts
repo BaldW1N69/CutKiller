@@ -244,7 +244,7 @@ function countersInRhythm(
   numbers: readonly SpokenNumber[],
   taken: readonly Graphic[],
 ): Graphic[] {
-  const g = themed(ctx);
+  const g = themed(edl, ctx);
   const busy = [...busySpans(edl, ctx), ...taken];
   const out: Graphic[] = [];
   for (const num of [...numbers].sort((a, b) => Number(isMoney(b)) - Number(isMoney(a)))) {
@@ -351,7 +351,7 @@ function finish(edl: Edl, graphics: Graphic[], placed: PlacedImages, diagnostics
  * rhythm of `graphics.motion`. With `auto` off, only what is asked for is new.
  */
 function planWithMotion(edl: Edl, ctx: PassContext): PassResult {
-  const g = themed(ctx);
+  const g = themed(edl, ctx);
   const theme = edl.output.theme ?? g.motion.theme;
   if (!g.enabled && !ctx.motionChoices?.length)
     return { edl: { ...edl, output: { ...edl.output, theme } }, diagnostics: [] };

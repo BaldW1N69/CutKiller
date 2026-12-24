@@ -31,6 +31,8 @@ export interface MotionDraw {
   keepOff?: Box | undefined;
   /** Set in the shot, in this box (px): nothing is laid under it, and it comes and goes with its place. */
   aside?: Box | undefined;
+  /** On a bright picture in dark ink, or on one plain colour: its texts read without a shadow. */
+  flat?: boolean | undefined;
   /** It comes slowly nearer all along: nothing stands frozen on screen. */
   drift?: boolean | undefined;
   /** Layouts, texts and shadows kept while it is on screen; the caller forgets them afterwards. */
@@ -75,7 +77,7 @@ export function drawMotion(d: MotionDraw): void {
     area,
     over,
     least: over ? 0 : CAPTION_PX[W < H ? "tall" : "wide"] * H,
-    shade: over ? 2 : d.aside || d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
+    shade: d.flat ? 0 : over ? 2 : d.aside || d.image || (d.under ?? "panel") !== "panel" ? 1 : 0,
     s,
     d: length,
     since: (i, needs = 0) => hurried(s - cueS(i), needs),

@@ -22,7 +22,7 @@ import {
   MotionTimeline,
   resolveTransitions,
 } from "@cutkiller/motion";
-import { loadGlCatalog, type PresetRegistry, themeOf } from "@cutkiller/style";
+import { editTheme, loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
@@ -333,7 +333,7 @@ export async function renderVideo(
   const warnings: string[] = [];
   const timeline = new MotionTimeline(edl, resolveTransitions(edl, registry));
   const captions = new CaptionTimeline(edl, registry);
-  const theme = edl.output.theme ? themeOf(registry, edl.output.theme) : undefined;
+  const theme = editTheme(registry, edl);
 
   const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath), {
     stdio: ["pipe", "ignore", "pipe"],

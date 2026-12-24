@@ -38,6 +38,27 @@ export const ThemeParamsSchema = z.object({
 });
 export type ThemeParams = z.infer<typeof ThemeParamsSchema>;
 
+/** The colours of one edit, in place of its theme's: one hue, taken from its pictures or given by the user. */
+export const PaletteSchema = z.object({
+  text: Hex,
+  accent: Hex,
+  ink: Hex,
+  background: Hex,
+  /** What `text` and `accent` become over a bright picture, without a shadow. */
+  onLight: z.object({ text: Hex, accent: Hex }),
+});
+export type Palette = z.infer<typeof PaletteSchema>;
+
+/** A theme in the colours of an edit, when it has its own. */
+export function inPalette<T extends Pick<ThemeParams, "text" | "accent" | "ink" | "background">>(
+  theme: T,
+  palette: Palette | undefined,
+): T {
+  if (!palette) return theme;
+  const { text, accent, ink, background } = palette;
+  return { ...theme, text, accent, ink, background };
+}
+
 /**
  * The looks: themes that bring their captions, one pair of fonts per video. A preset name is
  * unique across kinds, and « clean » is already an image style: its theme is `clean-type`.

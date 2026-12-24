@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { CaptionTimeline, captionStyle } from "@cutkiller/captions";
+import { contrast, READABLE } from "@cutkiller/color";
 import {
   type Ease,
   type Edl,
@@ -202,6 +203,28 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
       }
     } catch (e) {
       violations.push({ message: `${ref} : ${(e as Error).message}` });
+    }
+  }
+  // The colours of the edit, written by hand maybe, read on each other.
+  const { palette } = edl.output;
+  if (palette) {
+    items++;
+    const pairs = [
+      ["text", palette.text, palette.background],
+      ["accent", palette.accent, palette.background],
+      ["ink", palette.ink, palette.accent],
+      ["onLight.text", palette.onLight.text, "#D6D6D6"],
+      ["onLight.accent", palette.onLight.accent, "#D6D6D6"],
+    ] as const;
+    for (const [name, on, under] of pairs) {
+      const ratio = contrast(on, under);
+      if (ratio < READABLE)
+        violations.push({
+          message: tr(
+            `output.palette.${name} ${on} on ${under}: contrast ${ratio.toFixed(1)}, ${READABLE} at least`,
+            `output.palette.${name} ${on} sur ${under} : contraste ${ratio.toFixed(1)}, ${READABLE} au moins`,
+          ),
+        });
     }
   }
   // What is written on screen, captions included, speaks with two voices at most.

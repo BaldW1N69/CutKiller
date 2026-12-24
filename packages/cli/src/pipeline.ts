@@ -59,6 +59,7 @@ import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkil
 import { setInDepth } from "./depth";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
+import { editPalette } from "./palette";
 import { userSounds, withUserSounds } from "./sounds";
 
 export const PASSES = [
@@ -192,6 +193,9 @@ export async function plan(
   const illustrations = await keywordPictures(analysis, profile, edlDir, selection, spoken);
   const tPlan = performance.now();
   const assembled = selection && selection.length > 0 ? applySelection(full, selection) : full;
+  const palette = noMotion
+    ? undefined
+    : await editPalette(assembled, { analysis }, profile.graphics.motion, edlPath);
   const ctx: PassContext = {
     analysis,
     profile: withUserSounds(profile, await userSounds(), basename(edlPath)),
@@ -199,7 +203,11 @@ export async function plan(
     illustrations,
     noMotion,
   };
-  const { edl, diagnostics } = runPasses(assembled, PASSES, ctx);
+  const { edl, diagnostics } = runPasses(
+    palette ? { ...assembled, output: { ...assembled.output, palette } } : assembled,
+    PASSES,
+    ctx,
+  );
   printDiagnostics(diagnostics);
   timing("planning", tPlan);
   await writeEdl(edlPath, edl);

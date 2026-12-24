@@ -36,6 +36,7 @@ import {
   visibleBand,
 } from "@cutkiller/montage";
 import { PresetRegistry, withFontLook } from "@cutkiller/style";
+import { editPalette } from "./palette";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
 
 /** Highest variant: each is searched among those before it. */
@@ -214,6 +215,8 @@ async function assemble(
   };
   const built = buildMontage({ board, sheet, ctx, edlDir: dirname(resolve(edlPath)), keepSound });
   const { edl, diagnostics } = runPasses(built.edl, [colorPass, audioPass], ctx);
+  const palette = board.title ? await editPalette(edl, ctx, ctx.profile.graphics.motion, edlPath) : undefined;
+  if (palette) edl.output.palette = palette;
   printDiagnostics([...problems, ...built.diagnostics, ...diagnostics]);
   return { edl, board, sheet, analysis };
 }

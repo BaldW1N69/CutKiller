@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
 import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import { PaletteSchema } from "./theme";
 
 export const EDL_VERSION = "1.7.0";
 
@@ -470,6 +471,8 @@ export const OutputSchema = z.object({
   format: z.enum(["short", "long"]),
   /** Theme of the graphics (preset `theme/`). */
   theme: PresetRefSchema.optional(),
+  /** Colours of this edit, in place of the theme's. */
+  palette: PaletteSchema.optional(),
   /** Spoken language of the edit, ISO 639-1 (a few languages only have a 639-3 code). */
   language: z
     .string()

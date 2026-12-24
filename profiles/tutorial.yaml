@@ -74,4 +74,4 @@ screenZoom:
 
 # Thème des graphismes posés à la main ; aucune animation n'est posée d'office.
 graphics:
-  motion: { auto: false, theme: minimal@1 }
+  motion: { auto: false, theme: minimal@1, palette: theme }

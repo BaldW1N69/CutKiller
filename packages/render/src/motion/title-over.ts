@@ -7,6 +7,7 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  type Palette,
   type ThemeParams,
   TITLE_MARK,
   titleOverBox,
@@ -63,6 +64,10 @@ export interface Stage {
   /** What the platforms hide on each side, as fractions of the frame. */
   hidden: Edl["output"]["captions"]["safeArea"];
   cache: BlockCache;
+  /** Colours of the edit, when it has its own. */
+  palette?: Palette | undefined;
+  /** On a bright picture in dark ink, or on one plain colour: it reads without a shadow. */
+  flat?: boolean | undefined;
 }
 
 /** What a word shows `s` seconds after its cue: its figure on the way up, then its text. */
@@ -218,7 +223,7 @@ export function drawTitleOver(
     ctx.save();
     ctx.globalAlpha = alpha;
     // Its own shade, so that a bright stroke holds on a bright picture.
-    if (mark !== "highlight") {
+    if (mark !== "highlight" && !stage.flat) {
       const shade = { ...row.box, y: row.box.y + 0.035 * row.box.h };
       marker(ctx, mark, shade, p, seed, "rgba(0,0,0,0.4)");
     }
@@ -246,7 +251,7 @@ export function drawTitleOver(
           const at = { x: w.x, baseline: row.baseline + dy, width: w.width, px: row.px };
           const fill = row.accent ? g.accent : g.color;
           const font = voiceOf(g, theme, row.accent);
-          const o = { fill, alpha, shadow: true, placed: true, ...(font && { font }) };
+          const o = { fill, alpha, shadow: !stage.flat, placed: true, ...(font && { font }) };
           drawWord(ctx, stage, g, w.word, elapsed, at, o);
         }
       }
@@ -275,7 +280,7 @@ export function drawTitleOver(
       drawWord(ctx, stage, g, w.word, since(w.word), at, {
         fill,
         alpha,
-        shadow: !lit,
+        shadow: !lit && !stage.flat,
         ...(font && { font }),
       });
     }

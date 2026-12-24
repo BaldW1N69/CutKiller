@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEdl, TITLE_OVER_BOX } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
-import { PresetRegistry, themeOf } from "@cutkiller/style";
+import { editTheme, PresetRegistry, themeOf } from "@cutkiller/style";
 import { createCanvas } from "canvas";
 import { describe, expect, it, vi } from "vitest";
 import { counterValue, formatCount, GraphicsPainter, graphicPhase } from "../src";
@@ -850,5 +850,59 @@ describe("renderVideo", () => {
     // First frame: « still » is already there in full, the unthemed pop has barely started.
     expect(await frame("cinema@1")).toBeGreaterThan((await frame()) + 50);
     await expect(frame("absent@1")).rejects.toThrow(/absent@1/);
+  });
+});
+
+describe("the colours of an edit", () => {
+  const palette = {
+    text: "#F2FAFE",
+    accent: "#91D9FA",
+    ink: "#061921",
+    background: "#0E3545",
+    onLight: { text: "#0C2028", accent: "#015B77" },
+  };
+  const title = {
+    id: "t",
+    fromFrame: 0,
+    toFrame: 90,
+    type: "title",
+    style: "over",
+    lines: [{ accent: true, words: [{ text: "MAJEUR", fromFrame: 0 }] }],
+    color: palette.text,
+    accent: palette.accent,
+  };
+  /** The drawing on a plain shot of this grey, and how many of its pixels are of a colour. */
+  const drawn = (grey: number, extra: object = {}) => {
+    const edl = base([{ ...title, ...extra }]);
+    edl.output.theme = "editorial@1";
+    edl.output.palette = palette;
+    const [W, H] = [270, 480];
+    const ctx = createCanvas(W, H).getContext("2d");
+    const painter = new GraphicsPainter(edl, W, H, editTheme(registry, edl), undefined, "shot");
+    ctx.fillStyle = `rgb(${grey},${grey},${grey})`;
+    ctx.fillRect(0, 0, W, H);
+    painter.draw(ctx, 60);
+    const { data } = ctx.getImageData(0, 0, W, H);
+    const of = (hex: string) => {
+      const c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+      return painted(data, (...rgb) => rgb.every((v, k) => Math.abs(v - (c[k] as number)) < 6));
+    };
+    return { of, darker: painted(data, (r, g, b) => r === g && g === b && r < grey - 8) };
+  };
+
+  it("are light on a dark shot, deep and without a shadow on a bright one", () => {
+    const dark = drawn(60);
+    expect(dark.of(palette.accent)).toBeGreaterThan(200);
+    expect(dark.of(palette.onLight.accent)).toBe(0);
+    const bright = drawn(240);
+    expect(bright.of(palette.onLight.accent)).toBeGreaterThan(200);
+    expect(bright.of(palette.accent)).toBe(0);
+    expect(bright.darker).toBe(0);
+  });
+
+  it("give way to those the user gave a title", () => {
+    const own = drawn(240, { accent: "#D7263D" });
+    expect(own.of("#D7263D")).toBeGreaterThan(200);
+    expect(own.of(palette.onLight.accent)).toBe(0);
   });
 });
