@@ -5,6 +5,7 @@ import { ffmpeg } from "@cutkiller/media";
 import { describe, expect, it } from "vitest";
 import {
   aiMade,
+  appeal,
   changeTimes,
   findFootage,
   margin,
@@ -26,6 +27,18 @@ describe("footage of what is said", () => {
     expect(shows(look([0.3], 0.2, true))).toBe(false); // black bars
     expect(shows(null)).toBe(false);
     expect(margin(look([0.3, 0.33], 0.2))).toBeCloseTo(0.1);
+  });
+
+  it("leaves out what was laid out, not filmed, what is grey, dark, or of another thing", () => {
+    const fine = { ...look([0.3], 0.2), flat: -0.03, archive: false, beauty: 0.05, context: 0.25 };
+    expect(shows(fine)).toBe(true);
+    expect(shows({ ...fine, flat: 0.05 })).toBe(false); // a slate, a split screen
+    expect(shows({ ...fine, archive: true })).toBe(false);
+    expect(shows({ ...fine, beauty: -0.1 })).toBe(false);
+    expect(shows({ ...fine, fits: false })).toBe(false);
+    // Among those that show it: the closest to what is said, then the finest.
+    expect(appeal({ ...fine, context: 0.3 })).toBeGreaterThan(appeal(fine));
+    expect(appeal({ ...fine, beauty: 0.12 })).toBeGreaterThan(appeal(fine));
   });
 
   it("stays within one shot", () => {

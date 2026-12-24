@@ -7,7 +7,9 @@ CUTKILLER_DEVICE=cpu|cuda forces the choice. On CUDA, Whisper runs in float16
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from functools import cache
+from typing import Any
 
 
 @cache
@@ -22,6 +24,16 @@ def device() -> str:
     except Exception:  # noqa: BLE001 - no CUDA runtime is the common case
         count = 0
     return "cuda" if count > 0 else "cpu"
+
+
+def from_disk(load: Callable[..., Any]) -> Any:
+    """Loads a pinned Hugging Face model without asking anything of the network when it is here.
+
+    Asked all the same, a busy server (HTTP 429) made every run wait 30 to 60 s."""
+    try:
+        return load(local_files_only=True)
+    except (OSError, ValueError):
+        return load()
 
 
 def whisper_compute_type(requested: str | None) -> str:

@@ -10,6 +10,8 @@ import warnings
 from functools import cache
 from typing import Any
 
+from .device import from_disk
+
 # Language spoken -> pinned model.
 MODELS = {"fr": ("Helsinki-NLP/opus-mt-fr-en", "c4aed37b318c763fd177aa449b44e3b783cc6c02")}
 
@@ -23,11 +25,15 @@ def _model(language: str):
     from transformers import MarianMTModel, MarianTokenizer
 
     name, revision = MODELS[language]
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # « Recommended: pip install sacremoses »: not needed here
-        tokenizer = MarianTokenizer.from_pretrained(name, revision=revision)
-    model = MarianMTModel.from_pretrained(name, revision=revision, use_safetensors=True).eval()
-    return model, tokenizer
+
+    def load(**where):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # « Recommended: pip install sacremoses »: not needed here
+            tokenizer = MarianTokenizer.from_pretrained(name, revision=revision, **where)
+        model = MarianMTModel.from_pretrained(name, revision=revision, use_safetensors=True, **where).eval()
+        return model, tokenizer
+
+    return from_disk(load)
 
 
 def clean(text: str) -> str:

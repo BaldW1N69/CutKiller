@@ -22,8 +22,25 @@ export interface Look {
   otherLabel: string;
   /** Black bars on a side: an old 4:3 tape, a scan. */
   bars?: boolean;
+  /** How much more it looks like a slate, a chart, a poster or a split screen than like a shot. */
+  flat?: number;
+  /** In black and white. */
+  archive?: boolean;
+  /** How much more it shows a place than a thing. */
+  place?: number;
+  /** Fine and sharp (above 0) or dark and blurred (below). */
+  beauty?: number;
+  /** How much it looks like the sentences the term is said in. */
+  context?: number;
+  /** Judged from `context`: false for the wrong « Tesla », the inventor in an edit about a car. */
+  fits?: boolean;
 }
-export type LookFn = (images: readonly string[], terms: readonly string[]) => Promise<(Look | null)[]>;
+/** `context`: the sentences the term is said in, in English. */
+export type LookFn = (
+  images: readonly string[],
+  terms: readonly string[],
+  context?: readonly string[],
+) => Promise<(Look | null)[]>;
 
 /** Under this, the picture does not show the term at all. */
 export const MIN_MATCH = 0.22;
@@ -35,13 +52,19 @@ export const MIN_MATCH = 0.22;
  * draws in whatever was filmed on the site.
  */
 const CONTEXT_MARGIN = 0.05;
+/** Beyond this it is laid out, not filmed; under this it is too dark or blurred to be shown (215 pictures sorted by eye). */
+const FLAT = 0.025;
+const UGLY = -0.055;
 export const margin = (l: Look | null | undefined): number =>
-  l && !l.bars
+  l && !l.bars && !l.archive && l.fits !== false && (l.flat ?? 0) < FLAT && (l.beauty ?? 0) > UGLY
     ? Math.max(
         ...l.matches.map((m, k) => (m < MIN_MATCH ? -1 : m - l.other - (k === 0 ? 0 : CONTEXT_MARGIN))),
       )
     : -1;
 export const shows = (l: Look | null | undefined): l is Look => margin(l) >= 0;
+/** Which of the pictures that show it comes first: the clearest, the closest to what is said, the finest. */
+export const appeal = (l: Look | null | undefined): number =>
+  margin(l) + (l?.context ?? 0) + (l?.beauty ?? 0);
 
 export type FootageProvider = StockClip["provider"] | "nasa";
 export const VIDEO_PROVIDERS = ["pexels", "pixabay", "commons", "nasa"] as const;
@@ -371,7 +394,7 @@ export async function findFootage(
     const best = taken
       .map((m, i) => ({ ...m, look: looks[i] }))
       .filter((m) => shows(m.look))
-      .sort((a, b) => margin(b.look) - margin(a.look))
+      .sort((a, b) => appeal(b.look) - appeal(a.look))
       .slice(0, 3);
     const seconds = opts.seconds ?? 4;
     for (const m of best) {

@@ -17,11 +17,11 @@ import { type Illustration, tr } from "@cutkiller/core";
 import { keywordCandidates, topicWords } from "@cutkiller/editorial";
 import {
   aiMade,
+  appeal,
   type Footage,
   type FootageProvider,
   findFootage,
   type LookFn,
-  margin,
   shows,
   VIDEO_PROVIDERS,
 } from "./footage";
@@ -386,6 +386,55 @@ const stem = (s: string) =>
     .replace(/'s$/, "")
     .replace(/s$/, "");
 
+/** Words kept on each side of a term, and times it is read: what is said of it. */
+const AROUND = 9;
+const READ = 3;
+/** The words around each mention of a term, within its sentence: « I drove a Tesla across the country ». */
+export function sayings(spoken: readonly { text: string }[], term: string): string[] {
+  const need = term.split(" ").map(stem);
+  const end = (k: number) => /[.!?…]$/.test(spoken[k]?.text ?? ".");
+  const out: string[] = [];
+  spoken.forEach((_, i) => {
+    if (out.length >= READ || !need.every((w, k) => stem(spoken[i + k]?.text ?? "") === w)) return;
+    let from = i;
+    while (from > 0 && i - from < AROUND && !end(from - 1)) from--;
+    let to = i + need.length - 1;
+    while (to < spoken.length - 1 && to - i < AROUND && !end(to)) to++;
+    out.push(
+      spoken
+        .slice(from, to + 1)
+        .map((w) => w.text)
+        .join(" "),
+    );
+  });
+  return out;
+}
+
+/** A picture less like what is said than this shows another thing of the same name (215 pictures sorted by eye). */
+const FITS = 0.19;
+/**
+ * A name alone means many things: it is judged on the rest of the sentence. « I drove a … across
+ * the country » is a car, not the inventor; « my phone is made by … » is no fruit.
+ */
+const FITS_NAME = 0.17;
+/** A place has one meaning: an edit about astronauts may show Houston. */
+const PLACE = 0.015;
+
+/** The edit speaks of another time: its pictures may be in black and white. */
+const PAST =
+  /^(1[89]\d\d|19[0-7]0s|war|wars|wartime|century|centuries|ancestors?|guerres?|siècles?|ancêtres?|autrefois|jadis)$/;
+const ofThePast = (spoken: readonly { text: string }[]) =>
+  spoken.some((w, k) => {
+    const t = words(w.text)[0] ?? "";
+    return (
+      (PAST.test(t) && !(/^1[89]\d\d$/.test(t) && Number(t) >= 1980)) ||
+      (/^(années|the)$/.test(t) &&
+        /^([1-7]0s?|twenties|thirties|forties|fifties|sixties)$/.test(
+          words(spoken[k + 1]?.text ?? "")[0] ?? "",
+        ))
+    );
+  });
+
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -468,6 +517,12 @@ export async function illustrate(
       );
     }
   };
+  /** Whole sentences in English; as they are when they cannot be translated. */
+  const translated = async (said: readonly string[]): Promise<readonly string[]> => {
+    if (!opts.translate || said.length === 0 || /^en/i.test(opts.language ?? "")) return said;
+    const done = await opts.translate(said).catch(() => []);
+    return said.map((s, k) => done[k]?.[0] ?? s);
+  };
   const allEnglish = (display: string) => english.get(display) ?? [display];
   const inEnglish = (display: string) => allEnglish(display)[0] ?? display;
   await translateAll([...candidates.map((c) => c.display), ...topicList, ...(context ? [context] : [])]);
@@ -491,10 +546,10 @@ export async function illustrate(
   const credit = (line: string) => (opts.credits ? appendFile(opts.credits, `${line}\n`) : Promise.resolve());
   let look = opts.look;
   // The model may be missing (offline first run): titles decide alone, once said.
-  const safeLook: LookFn = async (images, terms) => {
+  const safeLook: LookFn = async (images, terms, context) => {
     if (!look) return images.map(() => null);
     try {
-      return await look(images, terms);
+      return await look(images, terms, context);
     } catch (e) {
       look = undefined;
       log(
@@ -506,6 +561,42 @@ export async function illustrate(
       return images.map(() => null);
     }
   };
+  const past = ofThePast(spoken);
+  const contexts = new Map<string, Promise<readonly string[]>>();
+  /** A name of one word: « Boeing », « Apple », not « Crew Dragon ». */
+  const bareName = (c: Term) => /^\p{Lu}/u.test(c.display) && !c.term.includes(" ");
+  /** What is said of a term, in English, then the subjects of the edit: without the term when it is a bare name. */
+  const contextOf = (c: Term) => {
+    const known = contexts.get(c.term);
+    if (known) return known;
+    const read = async () => {
+      const bare = bareName(c);
+      const said = sayings(spoken, c.term).map((s) =>
+        bare
+          ? s
+              .split(" ")
+              .filter((w) => stem(w) !== stem(c.term))
+              .join(" ")
+          : s,
+      );
+      const subjects = topicNames.filter((t) => stem(t) !== stem(c.term)).slice(0, 4);
+      const about = [...(bare ? [] : [inEnglish(c.display)]), ...subjects].join(", ");
+      return [...(await translated(said)), ...(subjects.length > 0 ? [about] : [])];
+    };
+    const job = read();
+    contexts.set(c.term, job);
+    return job;
+  };
+  /** Looks at pictures of a term, and judges whether they are of what the edit means by it. */
+  const lookFor =
+    (c: Term, named: boolean): LookFn =>
+    async (images, terms) =>
+      (await safeLook(images, terms, await contextOf(c))).map((l) => {
+        if (!l) return l;
+        const place = named && (l.place ?? 0) > PLACE;
+        const fits = l.context === undefined || place || l.context >= (bareName(c) ? FITS_NAME : FITS);
+        return { ...l, fits, archive: l.archive === true && !past };
+      });
   let videos = opts.videos ?? 0;
   let n = 0;
   const name = (term: string, ext: string) =>
@@ -558,7 +649,7 @@ export async function illustrate(
     const file = join(dir, `.footage-${footage.size}.mp4`);
     const search = async () => {
       for (const q of queries) {
-        const found = await findFootage(q, shown, file, titled(c, named), safeLook, {
+        const found = await findFootage(q, shown, file, titled(c, named), lookFor(c, named), {
           ...opts,
           videoProviders,
           seconds: opts.videoS ?? 3.5,
@@ -573,6 +664,14 @@ export async function illustrate(
     });
     footage.set(c.term, job);
     return job;
+  };
+  const showFootage = async (c: Term, found: Footage & { file: string }) => {
+    const file = name(c.term, "mp4");
+    await rename(found.file, file);
+    videos--;
+    out.push({ term: c.term, file, credit: found.clip.credit, ...topicOf(c.term), video: found.video });
+    await credit(`Video « ${c.term} »: ${found.clip.credit}`);
+    log(`▶ « ${c.display} » → ${found.clip.title} (${found.clip.provider})`);
   };
   const tried = new Set<string>();
   while (queue.length > 0 && out.length < max) {
@@ -590,19 +689,14 @@ export async function illustrate(
       for (const next of queue.slice(0, AHEAD)) footageOf(next);
       const found = await mine;
       if (found) {
-        const file = name(c.term, "mp4");
-        await rename(found.file, file);
-        videos--;
-        out.push({ term: c.term, file, credit: found.clip.credit, ...topicOf(c.term), video: found.video });
-        await credit(`Video « ${c.term} »: ${found.clip.credit}`);
-        log(`▶ « ${c.display} » → ${found.clip.title} (${found.clip.provider})`);
+        await showFootage(c, found);
         // The subject of the edit is worth a second shot, from another clip.
         if (isSubject(c.term) && videos > 0) {
           const again = join(dir, ".footage-again.mp4");
           const rank = titled(c, named);
           const other = (title: string) => (title === found.clip.title ? -1 : rank(title));
           for (const q of [...queries].reverse()) {
-            const more = await findFootage(q, shown, again, other, safeLook, {
+            const more = await findFootage(q, shown, again, other, lookFor(c, named), {
               ...opts,
               videoProviders,
               seconds: opts.videoS ?? 3.5,
@@ -656,7 +750,7 @@ export async function illustrate(
       const got = files.filter((f) => f !== undefined);
       const looks =
         got.length > 0
-          ? await safeLook(
+          ? await lookFor(c, named)(
               got.map((f) => f.tmp),
               shown,
             )
@@ -665,7 +759,7 @@ export async function illustrate(
         ? got
             .map((f, k) => ({ ...f, look: looks[k] }))
             .filter((f) => shows(f.look))
-            .sort((a, b) => margin(b.look) - margin(a.look))
+            .sort((a, b) => appeal(b.look) - appeal(a.look))
         : got;
       if (look && got.length > 0 && good.length === 0)
         log(
@@ -693,6 +787,9 @@ export async function illustrate(
       }
       await Promise.all(got.map((f) => rm(f.tmp, { force: true })));
     }
+    // No picture fits, but footage was found ahead: one more than wanted rather than none.
+    const ahead = out.length === before ? await footage.get(c.term) : undefined;
+    if (ahead) await showFootage(c, ahead);
     if (out.length > before) continue;
     log(tr(`no free picture for « ${c.display} »`, `aucune image libre pour « ${c.display} »`));
     // « SpaceX flies » found nothing: the name alone may (« flies » alone would be

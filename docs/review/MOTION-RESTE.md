@@ -3,8 +3,6 @@
 Rien ici ne bloque un montage. À reprendre quand on touche au fichier concerné, pas en chantier à part.
 
 ## Se voit à l'image
-- **Illustrations** : un collage à bandes noires a été pris comme vidéo (Short Hurley). Le carton de texte figé, lui, est maintenant refusé.
-  Piste mesurée : CLIP donne 0,25 à « a split screen of two pictures » sur ce collage, 0,18 au plus sur 11 autres images ; à confirmer sur une centaine.
 - Six étiquettes de 16 caractères se chevauchent dans `chart`.
 - Un texte très long peut passer sous la taille des sous-titres.
 - Sans thème, un titre peut chevaucher un compteur.

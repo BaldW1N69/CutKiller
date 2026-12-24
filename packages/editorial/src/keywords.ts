@@ -20,7 +20,9 @@ export interface KeywordCandidate {
 
 /** Common words that name no picture (English and French). */
 const ABSTRACT = new Set(
-  `thing things something anything everything nothing people person time times way ways lot lots kind sort
+  `across through throughout toward towards around along behind beyond inside outside onto among against
+  within without beside above below under during until since
+  thing things something anything everything nothing people person time times way ways lot lots kind sort
   part point fact reason idea question answer moment year years day days today week month minute minutes
   second seconds hour hours first last next back again still also always never maybe really actually
   think thought know knew feel felt want wanted said says saying tell told talk talking look looking

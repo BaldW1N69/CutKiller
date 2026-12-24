@@ -362,7 +362,7 @@ async function keywordPictures(
     max,
     credits: join(edlDir, "credits.txt"),
     log: (m) => console.error(m),
-    look: (images, terms) => runWorker("look", { images, terms }),
+    look: (images, terms, context) => runWorker("look", { images, terms, ...(context ? { context } : {}) }),
     translate: (texts) => runWorker<string[][]>("translate", { texts, language }),
     videos: g.images.videos ? Math.ceil(max / 2) : 0,
     videoS: g.images.videoS,
@@ -386,6 +386,8 @@ export const pictureKey = (spoken: readonly { text: string }[], settings: unknow
   createHash("sha256")
     .update(
       JSON.stringify([
+        // Raised when pictures are chosen otherwise: those of an earlier run are searched anew.
+        2,
         spoken.map((w) => w.text),
         settings,
         ["PEXELS_API_KEY", "PIXABAY_API_KEY"].map((k) => Boolean(process.env[k])),

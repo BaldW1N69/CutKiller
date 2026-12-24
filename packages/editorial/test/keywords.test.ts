@@ -56,6 +56,17 @@ describe("keywords", () => {
     expect(terms).not.toContain("angeles");
   });
 
+  it("does not take a joining word for a thing", () => {
+    const said = "I drove a Tesla across the country and the signals travel through that region.";
+    const terms = keywordCandidates(
+      said.split(" ").map((text) => ({ text })),
+      "en",
+      20,
+    ).map((c) => c.term);
+    expect(terms.join(" ")).not.toMatch(/across|through/);
+    expect(terms).toContain("tesla");
+  });
+
   it("keeps French things, not the words that join or act", () => {
     const words = ws(
       "On était à l'ancre au large de Beyrouth, au Liban, puis je voyais passer les bateaux. Alors j'ai quitté avant de travailler sur les bateaux, parce que certains bateaux ont un téléphone satellite. Les bateaux et le marché.",
