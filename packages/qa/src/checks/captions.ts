@@ -10,6 +10,7 @@ import {
 } from "@cutkiller/captions";
 import { type Analysis, dominantLanguage, type Edl, type StyleProfile, tr } from "@cutkiller/core";
 import { confinePath, mediaInput } from "@cutkiller/media";
+import { captionsOnFace } from "@cutkiller/motion";
 import type { PresetRegistry } from "@cutkiller/style";
 import { type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { streamFrames } from "../decode";
@@ -197,9 +198,15 @@ export function checkCaptionDensity(edl: Edl, profile: StyleProfile): CheckResul
 /**
  * Safe zones: each caption block (outline included, at the largest scale its
  * entry animation reaches) stays inside the intersection of the profile's
- * platform safe areas — measured against the profile, not the EDL's own setting.
+ * platform safe areas — measured against the profile, not the EDL's own setting —
+ * and off the eyes and the mouth of who speaks, when the faces were looked for.
  */
-export function checkSafeZones(edl: Edl, profile: StyleProfile, registry: PresetRegistry): CheckResult {
+export function checkSafeZones(
+  edl: Edl,
+  profile: StyleProfile,
+  registry: PresetRegistry,
+  analysis?: Analysis,
+): CheckResult {
   if (edl.captions.length === 0)
     return notEvaluated("captions.safe-zones", tr("no captions", "aucun sous-titre"));
   const { width: W, height: H } = edl.output;
@@ -235,6 +242,14 @@ export function checkSafeZones(edl: Edl, profile: StyleProfile, registry: Preset
         frame: p.caption.fromFrame,
       });
   }
+  if (analysis?.subjects)
+    for (const c of captionsOnFace(edl, { analysis, profile, presets: registry })) {
+      if (timeline.hiddenAt(Math.floor((c.fromFrame + c.toFrame) / 2))) continue;
+      violations.push({
+        message: tr(`${c.id} is on the speaker's eyes or mouth`, `${c.id} est sur les yeux ou la bouche`),
+        frame: c.fromFrame,
+      });
+    }
   return graded("captions.safe-zones", timeline.placed.length, violations, {
     captions: timeline.placed.length,
     safeArea: profileSafeArea(profile),

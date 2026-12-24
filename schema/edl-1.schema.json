@@ -501,6 +501,11 @@
                     "h"
                   ]
                 },
+                "raise": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.25
+                },
                 "freeze": {
                   "type": "boolean"
                 },
@@ -1179,6 +1184,11 @@
                 "toFrame"
               ]
             }
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           },
           "why": {
             "type": "object",

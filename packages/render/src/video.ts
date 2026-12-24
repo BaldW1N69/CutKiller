@@ -108,13 +108,30 @@ export function decoderChain(
         : W * H;
     fit = `crop=w='${cw}/${scale}':h='${ch}/${scale}':x='clip(iw/2+${x}*${cw}-ow/2,0,iw-ow)':y='clip(ih/2+${y}*${ch}-oh/2,0,ih-oh)'${grade(cropArea)},scale=${W}:${H}:flags=lanczos${sharpen}`;
   }
+  // Raised: under the picture, its own last rows upside down, out of focus and in the dark.
+  const r = clip.fit === "cover" && clip.raise ? Math.round((H * clip.raise) / 2) * 2 : 0;
+  const shade = Math.round((r + 0.15 * H) / 2) * 2;
+  const raised = r
+    ? [
+        `format=rgb24,split[up][low];[up]crop=iw:ih-${r}:0:${r}[top]`,
+        `[low]crop=iw:${r}:0:ih-${r},vflip,gblur=sigma=${Math.max(1, H / 70).toFixed(1)}[foot]`,
+        "[top][foot]vstack[whole]",
+        `color=c=black:s=${W}x${shade}:r=1:d=1,format=rgba,geq=r=5:g=7:b=10:a='238*(1-pow(1-Y/H\\,2.5))'[shade]`,
+        `[whole][shade]overlay=0:H-h:format=rgb:eof_action=repeat`,
+      ].join(";")
+    : undefined;
   return {
     input: source.still
       ? ["-loop", "1", ...mediaInput(path)]
       : ["-ss", start.toFixed(6), ...mediaInput(path)],
     // start_time=0: output time 0 is the seek point; if the video stream starts
     // later than that (offset streams), its first frame is held, never shifted.
-    vf: [`fps=${fps}:start_time=0:round=near`, fit, ...(graded ? [] : filters)].join(","),
+    vf: [
+      `fps=${fps}:start_time=0:round=near`,
+      fit,
+      ...(graded ? [] : filters),
+      ...(raised ? [raised] : []),
+    ].join(","),
     duration: framesToSeconds(frames, fps) + 0.5 / fps,
     width: W,
     height: H,

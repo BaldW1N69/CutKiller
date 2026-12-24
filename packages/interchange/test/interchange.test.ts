@@ -270,6 +270,18 @@ describe("montage en musique", () => {
     if (!lint.error) expect(lint.status, lint.stderr?.toString()).toBe(0);
   });
 
+  it("XML : un plan remonté pour ses sous-titres l'est aussi dans le logiciel, et c'est dit", () => {
+    const up = structuredClone(edl);
+    const clip = up.video[0]?.clips[0];
+    if (!clip) throw new Error("no clip");
+    clip.raise = 0.1;
+    const source = up.sources[clip.source] as { width?: number; height?: number };
+    [source.width, source.height] = [up.output.width, up.output.height];
+    const xml = toFcp7Xml(up, { baseDir: "/proj" });
+    expect(value(xml, clip.id, "center")[1]).toBeCloseTo(-0.1, 3);
+    expect(leftOut(up, "xml").join()).toMatch(/remontés|raised/);
+  });
+
   it("un plan figé est une image fixe de la bonne durée", () => {
     const stills = new Map([["held", "/proj/edit-calques/held.png"]]);
     const xml = toFcp7Xml(montage, { baseDir: "/proj", stills });

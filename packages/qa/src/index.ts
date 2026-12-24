@@ -203,7 +203,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     await run(() => checkSharpness(edl, profile));
     await run(() => checkCaptionDensity(edl, profile));
     await run(() => checkCaptionReadingTime(edl, profile));
-    await run(() => checkSafeZones(edl, profile, registry));
+    await run(() => checkSafeZones(edl, profile, registry, analysis));
     await run(() => checkCaptionContrast(video, edl, profile, registry));
     const truth = input.truth;
     if (truth) await run(() => checkCaptionSyncTruth(edl, profile, truth));

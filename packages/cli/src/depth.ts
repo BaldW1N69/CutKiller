@@ -126,6 +126,8 @@ function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
   const sources = new Set(spans.map((s) => s.clip.source));
   if (sources.size !== 1) return false;
   for (const s of spans) {
+    // Too close already: it was raised to make room for the captions.
+    if (s.clip.raise) return false;
     if (edl.sources[s.clip.source]?.still || edl.sources[s.clip.source]?.role === "broll") return false;
     for (let f = s.from; f < s.from + s.frames; f++) if (!aloneAt(edl, s.clip, f)) return false;
     const seen = ctx.analysis.subjects?.[s.clip.source]?.samples.filter(

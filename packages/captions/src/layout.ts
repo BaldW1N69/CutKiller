@@ -111,7 +111,7 @@ export function layoutCaption(
   const blockH = (lineCount - 1) * lineStep + m.ascent + m.descent + strokePx;
 
   const { anchor, y } = output.captions.placement;
-  let cy = anchor === "center" ? y * H : y * H - blockH / 2;
+  let cy = caption.y !== undefined ? caption.y * H : anchor === "center" ? y * H : y * H - blockH / 2;
   const halfW = (blockW * maxScale) / 2;
   const halfH = (blockH * maxScale) / 2;
   cy = Math.min(Math.max(cy, safe.y + halfH), safe.y + safe.h - halfH);

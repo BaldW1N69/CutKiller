@@ -187,8 +187,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **« Lancer le motion design » (2026-12-24)** : tâches 1 à 4 FAITES : détourage (MODNet), titre en profondeur, sous-titres à deux voix, listes et mots
 > posés dans le plan au lieu d'une diapositive. Avant/après envoyés ; **attendre son avis avant les tâches 5 à 8**. Refus connu : contre-jour très serré.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
-> « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. Reste à trancher avec lui : très
-> gros plan (visage ≥ 65 % de la hauteur, rush français), le sous-titre tombe sur la bouche, aucune place dans la zone sûre ; (b) « un module pour le choix
+> « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et
+> aux contraintes des réseaux sociaux** » : FAIT (passe `caption-room`) : très gros plan → image du plan remontée (`raise`), bas fondu dans le noir sous
+> l'interface ; sinon le sous-titre bouge (`y`), sous la bouche puis au-dessus des yeux ; contrôlé par `captions.safe-zones`. Rush français : 38 sous-titres
+> sur la bouche → 0 ; les trois autres rushs inchangés ; (b) « un module pour le choix
 > des **couleurs** […] pour le thème de ton edit » ; (c) « un module pour des **animations 3D** » : lui poser d'abord des questions groupées avec exemples.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.

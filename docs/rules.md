@@ -200,7 +200,7 @@ Weight **3** · measured on EDL
 | `cinematic-short` | ≥ 500 ms on screen (±1 frame) |
 | `tutorial` | ≥ 800 ms on screen (±1 frame) |
 
-### `captions.safe-zones` — Platform safe zones respected
+### `captions.safe-zones` — Captions clear of the platforms' interface, the eyes and the mouth
 
 Weight **4** · measured on EDL
 

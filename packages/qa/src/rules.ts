@@ -259,8 +259,8 @@ export const RULES: readonly Rule[] = [
   {
     id: "captions.safe-zones",
     category: "captions",
-    titleFr: "Safe zones des plateformes respectées",
-    titleEn: "Platform safe zones respected",
+    titleFr: "Sous-titres hors de l'interface des plateformes, des yeux et de la bouche",
+    titleEn: "Captions clear of the platforms' interface, the eyes and the mouth",
     weight: 4,
     phase: 4,
     measuredOn: "EDL",

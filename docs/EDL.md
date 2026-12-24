@@ -174,6 +174,13 @@ Autres champs de l'EDL 1.6, tous facultatifs :
 - `counter.label` (40) ;
 - `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
 
+### Place des sous-titres (EDL 1.7)
+
+Écrits par `plan` quand un sous-titre tomberait sur les yeux ou la bouche ; tous facultatifs.
+
+- `raise` (sur un plan, 0 à 0,25 de la hauteur) : l'image est montrée plus haut, pour que le sous-titre tienne sous la bouche d'un très gros plan. Le bas laissé vide, là où se trouve l'interface de la plateforme, reçoit le reflet de l'image, flou et sombre.
+- `y` (sur un sous-titre, 0 à 1) : milieu du bloc, à la place de `output.captions.placement`. Il reste dans la zone sûre.
+
 ### Dans la profondeur du plan (EDL 1.7)
 
 Posés par `plan` quand le montage a un look de polices et que la personne se détoure bien ; tous facultatifs. Un détourage illisible au rendu donne la mise en page ordinaire.

@@ -68,13 +68,17 @@ function projection(
       Math.min(Math.max(middle - size / 2, 0), full - size);
     kept = { x: at(iw / 2 + x * cw, w, iw), y: at(ih / 2 + y * ch, h, ih), w, h };
   }
+  // Raised as it is decoded: before the animations, in shares of the picture.
+  const raise = clip.fit === "cover" ? (clip.raise ?? 0) : 0;
   const state = timeline
     .layersAt(f)
     .find((l) => l.clip.id === clip.id)
     ?.state(t) ?? { x: 0, y: 0, scale: 1 };
   return (x, y) => [
     (rect.x + rect.w / 2) / W + state.x + (state.scale * drawn[0] * ((x * iw - kept.x) / kept.w - 0.5)) / W,
-    (rect.y + rect.h / 2) / H + state.y + (state.scale * drawn[1] * ((y * ih - kept.y) / kept.h - 0.5)) / H,
+    (rect.y + rect.h / 2) / H +
+      state.y +
+      (state.scale * drawn[1] * ((y * ih - kept.y) / kept.h - 0.5 - raise)) / H,
   ];
 }
 
@@ -169,7 +173,7 @@ export function captionZone(edl: Edl, ctx: PassContext, from: number, to: number
     const ems = (lines - 1) * (style.lineHeight ?? 1.25) + 1.25 + (style.stroke?.widthRel ?? 0.2);
     const h = (style.sizeRel ?? 0.05) * ems;
     const half = (h * 1.08) / 2;
-    const y = placement.anchor === "center" ? placement.y : placement.y - h / 2;
+    const y = c.y ?? (placement.anchor === "center" ? placement.y : placement.y - h / 2);
     const middle = Math.min(Math.max(y, safeArea.top + half), 1 - safeArea.bottom - half);
     top = Math.min(top, middle - half);
     bottom = Math.max(bottom, middle + half);

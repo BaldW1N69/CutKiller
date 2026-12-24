@@ -71,7 +71,7 @@ interface Placed {
   silent?: boolean;
 }
 
-const placedOnScreen = (edl: Edl, c: VideoClip) => !!c.box || edl.meta.kind === "music-montage";
+const placedOnScreen = (edl: Edl, c: VideoClip) => !!c.box || !!c.raise || edl.meta.kind === "music-montage";
 
 /** The framing of a clip at its first frame, slides and pushes at rest. */
 function placementOf(edl: Edl, c: VideoClip): Placement | undefined {
@@ -101,7 +101,7 @@ function placementOf(edl: Edl, c: VideoClip): Placement | undefined {
     height: sh,
     scale,
     x: (rect.x + rect.w / 2 + (sw / 2 - cx) * scale - edl.output.width / 2) / sw,
-    y: (rect.y + rect.h / 2 + (sh / 2 - cy) * scale - edl.output.height / 2) / sh,
+    y: (rect.y + rect.h * (0.5 - (c.raise ?? 0)) + (sh / 2 - cy) * scale - edl.output.height / 2) / sh,
     crop: {
       left: (cx - shown.w / 2) / sw,
       right: 1 - (cx + shown.w / 2) / sw,
@@ -120,6 +120,13 @@ export function leftOut(edl: Edl, kind: "xml" | "otio"): string[] {
       tr(
         "the shots of the mosaics are full frame: .otio has no position nor crop; export to .xml to keep them",
         "les plans des mosaïques sont en plein écran : .otio ne connaît ni position ni recadrage ; exportez en .xml pour les garder",
+      ),
+    );
+  if (clips.some((c) => c.raise))
+    out.push(
+      tr(
+        "very close shots are raised to clear the captions: the strip this leaves at the bottom is black in your editor",
+        "les très gros plans sont remontés pour dégager les sous-titres : la bande laissée en bas est noire dans votre logiciel",
       ),
     );
   if (edl.meta.kind !== "music-montage") return out;

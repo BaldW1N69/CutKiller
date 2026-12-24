@@ -41,6 +41,40 @@ describe("decoder of a cell", () => {
   });
 });
 
+describe("a raised shot (FFmpeg)", () => {
+  it("shows the picture higher, over its own reflection in the dark", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-raise-"));
+    // White, with a red band from 50 % to 75 % of the height.
+    const band = `color=white:s=${W}x${H}:r=30,drawbox=x=0:y=${H / 2}:w=${W}:h=${H / 4}:color=red:t=fill`;
+    const to = ["-t", "0.5", "-pix_fmt", "yuv420p", "-qp", "0", join(dir, "s.mp4")];
+    await ffmpeg(["-v", "error", "-f", "lavfi", "-i", band, ...to]);
+    const edl: Edl = EdlSchema.parse({
+      version: "1.7.0",
+      output,
+      sources: { s: { path: "s.mp4", width: W, height: H } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 0, out: 0.4, at: 0, raise: 0.125 }] }],
+    });
+    const { input, vf } = decoderChain(edl, edl.video[0]?.clips[0] as VideoClip, dir);
+    const raw = join(dir, "f.rgb");
+    const last = ["-vf", `${vf},format=rgb24`, "-frames:v", "8", "-f", "rawvideo", raw];
+    await ffmpeg(["-v", "error", "-y", ...input, ...last]);
+    const data = await readFile(raw);
+    expect(data.length).toBe(8 * W * H * 3);
+    // The last picture as well as the first.
+    for (const f of [0, 7]) {
+      const at = (y: number) => {
+        const i = ((f * H + Math.round(y * H)) * W + W / 2) * 3;
+        return [...data.subarray(i, i + 3)] as [number, number, number];
+      };
+      expect(at(0.3)[1], "white above").toBeGreaterThan(240);
+      expect(at(0.4)[1], "the band an eighth higher").toBeLessThan(40);
+      expect(at(0.4)[0]).toBeGreaterThan(200);
+      expect(at(0.66)[1], "white under the band").toBeGreaterThan(200);
+      expect(Math.max(...at(0.98)), "dark at the bottom").toBeLessThan(60);
+    }
+  });
+});
+
 describe("cells and frozen clips (FFmpeg)", () => {
   let dir: string;
   let log: RenderLog;

@@ -104,6 +104,11 @@ export const VideoClipSchema = z.object({
     .default({ scale: 1, x: 0, y: 0 }),
   /** Rectangle of the frame the picture fills (fractions); absent: the whole frame. */
   box: BoxSchema.optional(),
+  /**
+   * The picture stands this much higher (fraction of the frame), so that captions fit under
+   * the mouth in a very close shot. What it leaves at the bottom is its own reflection, in the dark.
+   */
+  raise: z.number().min(0).max(0.25).optional(),
   /** Shows the picture of `in` for the whole duration of the clip (its sound plays on). */
   freeze: z.boolean().optional(),
   gainDb: z.number().default(0),
@@ -233,6 +238,8 @@ export const CaptionSchema = z.object({
   /** Frame after the caption disappears. */
   toFrame: Frame,
   words: z.array(CaptionWordSchema).min(1),
+  /** Middle of the block, as a fraction of the height, instead of `output.captions.placement`. */
+  y: z.number().min(0).max(1).optional(),
   why: ReasonSchema.optional(),
 });
 

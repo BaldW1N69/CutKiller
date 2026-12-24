@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Captions make room for the face**: in a very close shot, where they would be written on the mouth, the picture goes up (`raise` on the clip) and what it leaves at the bottom, under the platforms' interface, fades into the dark; elsewhere the caption moves (`y`), under the mouth or above the eyes. `captions.safe-zones` now also fails a caption on the speaker's eyes or mouth. Other edits are unchanged.
 - **Titles in the depth of the shot**: with a font look, the strongest titles stand behind the speaker, who is cut out of the pictures (worker `matte`, MODNet, Apache-2.0, 25 MB downloaded once), steps back and comes down to make room; the rest of the title goes in front, under the face. One drawing in three at most. In doubt, the ordinary layout.
 - **Lists, changing words, charts, quotes and titles set in the shot** instead of a blurred slide: over the head in a tall frame, beside a speaker who steps aside in a wide one. Three entrances take turns, and the exit follows the next transition. Cut-outs are kept in `mattes/` beside the edit (some 0.5 to 1 s a picture to make).
 - **Captions in two voices** (looks `@2.0.0`): each word comes when it is said, the one the sentence leans on is in the font of the titles, over a soft shade as dark as the picture asks for instead of a thick outline. Lighter letters: Instrument Sans Medium in the editorial look, a finer weight in the others. Edits already planned keep their looks.

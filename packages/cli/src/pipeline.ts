@@ -43,6 +43,7 @@ import { leftOut, toFcp7Xml, toOtio } from "@cutkiller/interchange";
 import { confinePath, ffmpeg, mediaInput } from "@cutkiller/media";
 import {
   busySpans,
+  captionRoomPass,
   choreograph,
   findMoments,
   graphicsPass,
@@ -68,6 +69,7 @@ export const PASSES = [
   colorPass,
   motionPass,
   captionsPass,
+  captionRoomPass,
   graphicsPass,
   audioPass,
 ];
