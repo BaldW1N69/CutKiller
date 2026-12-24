@@ -68,7 +68,7 @@ describe("an edit with --ai", () => {
     const t = await setup([], SPOKEN, 26, "modern");
     const edl = await t.run();
     expect(edl.output.theme).toBe("modern@1");
-    expect(edl.captions[0]?.style).toBe("look-modern@1.0.0");
+    expect(edl.captions[0]?.style).toBe("look-modern@2.0.0");
     expect(t.create.mock.calls[0]?.[0].messages[0]?.content).toContain("editorial: story, interview");
   });
 
@@ -77,7 +77,7 @@ describe("an edit with --ai", () => {
     const forced = applyLooks(t.profile, await PresetRegistry.load(), "classic");
     const edl = await t.run(forced);
     expect(edl.output.theme).not.toBe("modern@1");
-    expect(edl.captions[0]?.style).not.toBe("look-modern@1.0.0");
+    expect(edl.captions[0]?.style).not.toBe("look-modern@2.0.0");
   });
 
   it("no call with --no-motion, without a theme, or without speech", async () => {

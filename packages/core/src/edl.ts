@@ -30,8 +30,8 @@ export const SourceSchema = z.object({
 export const DepthSchema = z.object({
   /** Film of the person (white) over these frames: path relative to the EDL. Its name says of which pictures. */
   matte: z.string().min(1).max(1024),
-  /** How far the person comes down, as a fraction of the frame's height. */
-  shift: z.number().min(0).max(0.5),
+  /** How far the person comes down, as a fraction of the frame's height; less than 0, up, their foot in the dark. */
+  shift: z.number().min(-0.2).max(0.5),
   /** Size of the person, from the bottom of the frame: less than 1, they step back. */
   scale: z.number().min(0.5).max(1.2),
   hero: BoxSchema,
@@ -196,6 +196,8 @@ export const CaptionWordSchema = z.object({
   toFrame: Frame,
   /** Line of the caption the word sits on (0 = top line). */
   line: z.number().int().min(0).max(3).default(0),
+  /** The word the sentence leans on: written in the second voice of the style, when it has one. */
+  strong: z.boolean().optional(),
   /** Transcript word it comes from, for traceability and QA. */
   source: Id.optional(),
   wordId: z.number().int().nonnegative().optional(),

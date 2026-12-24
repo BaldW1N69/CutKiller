@@ -556,8 +556,8 @@ describe("the caption style of a look", () => {
   const own = (style: string) => ({ ...short, captions: { ...short.captions, style } });
 
   it("the theme of the edit decides it; without one, the profile as before", () => {
-    expect(run("editorial@1")).toEqual(["look-editorial@1.0.0", "Bonjour"]);
-    expect(run("modern@1")[0]).toBe("look-modern@1.0.0");
+    expect(run("editorial@1")).toEqual(["look-editorial@2.0.0", "Bonjour"]);
+    expect(run("modern@1")[0]).toBe("look-modern@2.0.0");
     expect(run(undefined)).toEqual(["karaoke-pop@1.0.0", "BONJOUR"]);
     expect(run("magazine@1")[0]).toBe("karaoke-pop@1.0.0");
   });
@@ -569,6 +569,6 @@ describe("the caption style of a look", () => {
       ...mine,
       graphics: { ...mine.graphics, motion: { ...mine.graphics.motion, themeChosen: true } },
     };
-    expect(run("classic@1", chosen)[0]).toBe("look-classic@1.0.0");
+    expect(run("classic@1", chosen)[0]).toBe("look-classic@2.0.0");
   });
 });

@@ -619,7 +619,7 @@ export async function applyMotion(
   if (look && !ctx.noMotion && ctx.presets) {
     const theme = fontLookTheme(look) as string;
     before = { ...before, output: { ...before.output, theme } };
-    before = restyleCaptions(before, ctx.presets, ctx.analysis.transcripts, theme);
+    before = restyleCaptions(before, { ...ctx, presets: ctx.presets }, theme);
   }
   const theme = ctx.profile.graphics.motion.theme;
   if (!theme || ctx.noMotion) {

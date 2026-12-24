@@ -10,6 +10,7 @@ export {
 } from "./layout";
 export { captionsPass, restyleCaptions } from "./pass";
 export { toSrt } from "./srt";
+export { markStrong } from "./strong";
 export {
   type CaptionStyle,
   CaptionStyleSchema,

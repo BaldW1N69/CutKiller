@@ -10,6 +10,7 @@ import {
 } from "@cutkiller/core";
 import { buildCaptions } from "./chunk";
 import { profileSafeArea } from "./layout";
+import { markStrong } from "./strong";
 import { captionStyle, displayText } from "./style";
 import { timelineWords } from "./words";
 
@@ -41,7 +42,7 @@ export const captionsPass: Pass = {
     const ref = styleOf(edl, { ...ctx, presets: ctx.presets });
     const style = captionStyle(ctx.presets, ref);
     const preset = ctx.presets.resolve(ref);
-    const captions = buildCaptions(
+    const built = buildCaptions(
       words,
       style,
       `${preset.name}@${preset.version}`,
@@ -49,6 +50,7 @@ export const captionsPass: Pass = {
       edl.output.fps,
       edlDurationFrames(edl),
     );
+    const captions = style.strong ? markStrong(built, ctx.analysis, ctx.profile, edl.output.fps) : built;
     diagnostics.push({
       level: "info",
       code: "captions.summary",
@@ -71,10 +73,10 @@ export const captionsPass: Pass = {
  */
 export function restyleCaptions(
   edl: Edl,
-  presets: NonNullable<PassContext["presets"]>,
-  transcripts: PassContext["analysis"]["transcripts"],
+  { presets, analysis, profile }: PassContext & { presets: NonNullable<PassContext["presets"]> },
   theme: string,
 ): Edl {
+  const { transcripts } = analysis;
   const ref = ThemeParamsSchema.parse(presets.resolve(theme).params).captions;
   if (!ref) return edl;
   const preset = presets.resolve(ref);
@@ -92,5 +94,6 @@ export function restyleCaptions(
     });
     return { ...c, style: `${preset.name}@${preset.version}`, words };
   });
-  return { ...edl, captions };
+  const plain = captions.map((c) => ({ ...c, words: c.words.map(({ strong: _, ...w }) => w) }));
+  return { ...edl, captions: style.strong ? markStrong(plain, analysis, profile, edl.output.fps) : plain };
 }

@@ -9,13 +9,22 @@ export const ASSETS_ROOT = resolve(import.meta.dirname, "../../..");
 
 const Color = z.string().min(1);
 
+const CaptionFont = z.object({
+  /** OFL font file, relative to the repository root. */
+  file: z.string(),
+  family: z.string(),
+  weight: z.string().default("400"),
+  italic: z.boolean().default(false),
+});
+
 export const CaptionStyleSchema = z.object({
-  font: z.object({
-    /** OFL font file, relative to the repository root. */
-    file: z.string(),
-    family: z.string(),
-    weight: z.string().default("400"),
-  }),
+  font: CaptionFont,
+  /** Second voice, that of the titles, for the word the sentence leans on. */
+  strong: z.object({ font: CaptionFont, scale: z.number().positive().max(2), fill: Color }).optional(),
+  /** `word`: each word comes when it is said, and stays; else the whole screen at once. */
+  reveal: z.enum(["screen", "word"]).default("screen"),
+  /** Soft shade under the letters in place of an outline, as dark as the picture behind asks for. */
+  halo: z.object({ color: Color }).optional(),
   /** Font size as a fraction of the output height. */
   sizeRel: z.number().positive().max(0.2),
   lineHeight: z.number().positive().default(1.2),
@@ -68,10 +77,15 @@ export function fontFace(file: string, wanted: FontFace): FontFace {
   return wanted;
 }
 
-/** CSS font shorthand for a size in pixels. */
-export function fontCss(style: CaptionStyle, px: number): string {
-  const { file, family, weight } = style.font;
-  const face = fontFace(file, { family: `CK ${family} ${weight}`, weight: String(weight), style: "normal" });
+/** CSS font shorthand for a size in pixels, in the first voice of the style or its second. */
+export function fontCss(style: CaptionStyle, px: number, font = style.font): string {
+  const { file, family, weight, italic } = font;
+  const name = `CK ${family} ${weight}${italic ? " italic" : ""}`;
+  const face = fontFace(file, {
+    family: name,
+    weight: String(weight),
+    style: italic ? "italic" : "normal",
+  });
   return `${face.style} ${face.weight} ${px.toFixed(2)}px "${face.family}"`;
 }
 

@@ -43,6 +43,8 @@ export const PERSON_DRIFT = 0.03;
 /** The words come nearer too, those in front faster than those behind. */
 const HERO_DRIFT = 0.03;
 const TAIL_DRIFT = 0.045;
+/** Height over which the foot of someone who came up goes dark. */
+const FOOT = 0.2;
 /** A letter rises over this long (s), each a little after the one before. */
 const LETTER_S = 0.45;
 const LETTER_STEP_S = 0.035;
@@ -581,6 +583,16 @@ export function drawDepth(
   ctx.restore();
   person(ctx, t);
   ctx.restore();
+  if (depth.shift < 0 && q > 0) {
+    // They came up: where the shot ends under them is lost in the dark.
+    const edge = H * (1 + depth.shift * q);
+    const from = edge - FOOT * H * q;
+    const foot = ctx.createLinearGradient(0, from, 0, edge);
+    foot.addColorStop(0, withAlpha(night, 0));
+    foot.addColorStop(1, night);
+    ctx.fillStyle = foot;
+    ctx.fillRect(0, from, W, H - from);
+  }
 
   if (!text.tail) return;
   const top = (depth.tail?.y ?? 1) - 0.08;

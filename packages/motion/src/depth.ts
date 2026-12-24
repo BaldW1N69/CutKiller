@@ -61,9 +61,13 @@ export function depthLines(
       strong = 1;
     }
   }
-  const hero = line(rows[strong] ?? []);
+  // Too long to stand large: its first words do, the others go on in front.
+  const said = rows[strong] ?? [];
+  let n = said.length;
+  while (n > 1 && (line(said.slice(0, n))?.text.length ?? 0) > HERO_MAX) n--;
+  const hero = line(said.slice(0, n));
   const lead = line(rows.slice(0, Math.max(0, strong)).flat());
-  const tail = line(rows.slice(strong + 1).flat());
+  const tail = line([...said.slice(n), ...rows.slice(strong + 1).flat()]);
   if (!hero || hero.text.length > HERO_MAX) return undefined;
   if ((lead?.text.length ?? 0) > LINE_MAX || (tail?.text.length ?? 0) > LINE_MAX) return undefined;
   return { hero, ...(lead && { lead }), ...(tail && { tail }) };

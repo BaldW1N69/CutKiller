@@ -344,12 +344,14 @@ export async function checkCaptionContrast(
     const stroke = parseColor(style.stroke.color);
     for (const [label, color] of [
       ["texte", style.fill],
-      ["mot actif", style.activeFill],
+      ["mot actif", style.strong?.fill ?? style.activeFill],
     ] as const) {
       items++;
       const ratio = contrastRatio(parseColor(color), stroke);
       if (ratio < min) violations.push({ message: `${ref} : ${label}/contour ${ratio.toFixed(2)}:1` });
     }
+    // A shade has no edge of its own: the pixels alone tell, below.
+    if (style.halo) continue;
     items++;
     // Visible outline outside the letters: half the stroke; at least 5 % of the font size and 1.5 px.
     const ring = p.layout.strokePx / 2;

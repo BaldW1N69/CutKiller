@@ -159,7 +159,7 @@ describe("titles set in depth", () => {
     expect((await run(bare)).asked).toEqual([]);
     const { edl, ctx } = set([title("claude-1", 60, 130)]);
     expect((await run({ edl, ctx: { ...ctx, noMotion: true } })).out).toEqual(edl);
-    expect((await run(set([title("claude-1", 60, 130, "Selectionnes tous")]))).asked).toEqual([]);
+    expect((await run(set([title("claude-1", 60, 130, "Internationalement")]))).asked).toEqual([]);
   });
 
   it("says why there is no room", () => {

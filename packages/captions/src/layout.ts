@@ -29,6 +29,8 @@ export interface PlacedWord {
   x: number;
   baseline: number;
   width: number;
+  /** In the second voice of the style, at this size. */
+  strong?: { px: number };
 }
 
 export interface CaptionLayout {
@@ -70,18 +72,29 @@ export function layoutCaption(
   );
 
   let fontPx = style.sizeRel * H;
+  const second = style.strong;
   const metrics = (px: number) => {
-    ctx.font = fontCss(style, px);
+    const probed = (css: string) => {
+      ctx.font = css;
+      const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText("ÉÀÇgjpq");
+      return { up, down };
+    };
+    // With a second voice, room for it on every screen: the lines of all of them stay level.
+    const large = second ? probed(fontCss(style, px * second.scale, second.font)) : undefined;
+    const probe = probed(fontCss(style, px));
     const space = ctx.measureText(" ").width;
-    const widths = lines.map((line) => line.map(({ w }) => ctx.measureText(w.text).width));
+    const widthOf = (w: Caption["words"][number]) => {
+      ctx.font = w.strong && second ? fontCss(style, px * second.scale, second.font) : fontCss(style, px);
+      return ctx.measureText(w.text).width;
+    };
+    const widths = lines.map((line) => line.map(({ w }) => widthOf(w)));
     const lineWidths = widths.map((ws) => ws.reduce((a, b) => a + b, 0) + space * Math.max(0, ws.length - 1));
-    const probe = ctx.measureText("ÉÀÇgjpq");
     return {
       space,
       widths,
       lineWidths,
-      ascent: probe.actualBoundingBoxAscent,
-      descent: probe.actualBoundingBoxDescent,
+      ascent: Math.max(probe.up, large?.up ?? 0),
+      descent: Math.max(probe.down, large?.down ?? 0),
     };
   };
   let m = metrics(fontPx);
@@ -111,7 +124,8 @@ export function layoutCaption(
     let x = -(m.lineWidths[l] as number) / 2;
     line.forEach(({ w, index }, i) => {
       const width = (m.widths[l] as number[])[i] as number;
-      words.push({ index, text: w.text, x, baseline: firstBaseline + l * lineStep, width });
+      const voice = w.strong && second ? { strong: { px: fontPx * second.scale } } : {};
+      words.push({ index, text: w.text, x, baseline: firstBaseline + l * lineStep, width, ...voice });
       x += width + m.space;
     });
   });

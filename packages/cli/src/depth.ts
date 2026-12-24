@@ -58,8 +58,11 @@ const FLICKER = 0.02;
 const HIDDEN = { least: 0.07, wanted: 0.15, most: 0.24 };
 /** Most the person comes down, as a fraction of the frame's height. */
 const DOWN = 0.26;
-/** Furthest they step back: smaller, they look cut out. */
+/** Most they come up, a face that fills the frame leaving no room for the captions under it. */
+const UP = 0.13;
+/** How far they step back for larger words; and, a face that fills the frame, for any room at all. */
 const BACK = 0.72;
+const FURTHEST = 0.54;
 /** Sizes of the lines, as fractions of the frame's height: tall frame, wide frame. */
 const SIZES = {
   tall: { hero: 0.17, lead: 0.042, tail: 0.1, least: 0.036 },
@@ -143,7 +146,7 @@ export function depthPlace(
     ...outlines.flatMap((o) => [0.5 - (o[0]?.at[0] ?? 0), (o.at(-1)?.at[0] ?? 1) - 0.5]),
   );
   const cutOff = outlines.some((o) => o[0]?.body || o.at(-1)?.body);
-  const furthest = cutOff ? Math.max(BACK, 0.5 / reach) : BACK;
+  const furthest = cutOff ? Math.max(FURTHEST, 0.5 / reach) : FURTHEST;
 
   const ink = inkOfLine(lines.hero.text, theme.accentFont, theme.tracking);
   const small = (text: string, most: number) => {
@@ -178,17 +181,19 @@ export function depthPlace(
     );
   let best: { room: number; scale: number; shift: number; y: number; px: number } | undefined;
   for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
+    if (best && scale < BACK - 1e-9) break;
     // As large as at its end.
     const last = scale * (1 + PERSON_DRIFT);
     let shift = 0;
     while (hidden(top, last, shift) > HIDDEN.wanted && shift < DOWN) shift += 0.005;
-    if (hidden(top, last, shift) > HIDDEN.most) continue;
+    // The face stays above the captions: no lower than that, higher if need be.
+    shift = Math.min(shift, Math.max(-UP, floor - air - down(chin, last, 0)));
+    const room = floor - air - down(chin, last, shift);
+    if (room < -1e-9 || hidden(top, last, shift) > HIDDEN.most) continue;
     // A head low in the frame: the words come down to it.
     let y = top;
-    while (shift === 0 && y < 0.45 && hidden(y + 0.005, last, 0) < HIDDEN.wanted) y += 0.005;
+    while (shift <= 0 && y < 0.45 && hidden(y + 0.005, last, shift) < HIDDEN.wanted) y += 0.005;
     if (hidden(y, last, shift) < HIDDEN.least) continue;
-    const room = floor - down(chin, last, shift) - air;
-    if (room < 0) continue;
     const tail = lines.tail ? small(lines.tail.text, Math.min(size.tail, room)) : undefined;
     const found = { room, scale, shift, y, px: tail?.px ?? 0 };
     if (!best || found.px > best.px) best = found;

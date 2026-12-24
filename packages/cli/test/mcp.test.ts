@@ -222,7 +222,7 @@ describe("Claude chooses the animations", () => {
     await call("place_motion", { edlPath, choices: [RING], look: "classic" });
     const edl = await read();
     expect(edl.output.theme).toBe("classic@1");
-    expect(new Set(edl.captions.map((c) => c.style))).toEqual(new Set(["look-classic@1.0.0"]));
+    expect(new Set(edl.captions.map((c) => c.style))).toEqual(new Set(["look-classic@2.0.0"]));
     expect(edl.captions[0]?.words[0]?.text).toBe("On");
     expect(ids(edl)).toEqual(["claude-001"]);
     // Without `look`, the edit keeps its own.

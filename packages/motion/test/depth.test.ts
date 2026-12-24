@@ -58,12 +58,17 @@ describe("lines of a title in depth", () => {
   });
 
   it("leaves lines too long for it to the ordinary layout", () => {
-    expect(depthLines(headline([{ text: "Quinze lettres !", voice: "accent" }]), 30)).toBeUndefined();
+    expect(depthLines(headline([{ text: "Internationalement", voice: "accent" }]), 30)).toBeUndefined();
     const long = headline([
       { text: "Oui", voice: "accent" },
       { text: "mais pas avant la semaine prochaine", voice: "display" },
     ]);
     expect(depthLines(long, 30)).toBeUndefined();
+  });
+
+  it("goes on in front when its strong line is too long to stand large", () => {
+    const lines = depthLines(headline([{ text: "Aller toujours plus haut", voice: "accent" }]), 30);
+    expect([lines?.hero.text, lines?.tail?.text]).toEqual(["Aller toujours", "plus haut"]);
   });
 
   it("keeps the frame and the count of the words of a title", () => {
