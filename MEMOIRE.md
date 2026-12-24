@@ -34,6 +34,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Ménage d'un montage complet | auto (profil `long`, `montage.cleanup`) : pannes de son coupées en entier, politesses d'ouverture sautées, faux départ de la 1re phrase coupé (« After all of this time, I mean, »), fin sur la conclusion ; `ℹ [editorial.cleanup]` liste chaque coupe |
 | Titres animés (typo cinétique) | auto (profils `long` et `short`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. En vertical : plein cadre, ou avec un thème par-dessus le plan (`over`) s'il y a la place hors du visage ; hors des boutons des plateformes ; ouvre le Short si un chiffre est dit dans les 4 premières secondes, et la chute a son titre. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
 | Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
+| Couleurs de l'edit | auto (`output.palette`) : la teinte la plus présente dans les images, peau exclue ; claire pour les mots forts et les traits, profonde pour les fonds, encre foncée **sans ombre** pour un titre sur image claire ; contraste 4,5:1 garanti. Imposable : `--look "#RRGGBB"` (`packages/color/src/palette.ts`, `packages/cli/src/palette.ts`) |
 | Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
 | Montage en musique, sans parole | `pnpm cutkiller montage plans… --music morceau.mp3 [--title "A \| B"] [--duration 20] [--variant 1] [--pace soft\|moderate\|driving] -p cinematic -o film.mp4` : mosaïques, rafales, plans posés sur les temps ; **rythme choisi selon la batterie, les basses, les notes et le tempo** (`driveOf`, `packages/montage/src/music.ts`) ; déroulé lisible dans `film.storyboard.json` ; en conversation : MCP `plan_montage` → `edit_montage` ; `export` garde les cases (`.xml`) |
 | Diagnostic | `pnpm cutkiller doctor` |
@@ -193,13 +194,17 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **« Corriger les gros plans » (2026-12-24)**, tâche 8 bis FAITE d'après sa maquette : en vertical, l'image glisse dans une fenêtre plus petite qui montre plus
 > du rush (`aside.window`), visage entier, titre au-dessus sur fond sombre ; titres en minuscules, ligne forte en italique ; fins de titre pendantes coupées ;
 > un sous-titre ne redit pas les mots du titre qui vient de partir ; zoom réduit quand il pousse un sous-titre sur le front. Ne sert pas à un rush déjà vertical (rien de plus large à montrer).
-> Ensuite : questions groupées avec exemples pour les couleurs, puis la 3D.
+> **« Passer aux couleurs » (2026-12-24)**, tâche 9 FAITE. **Ses réponses** : teinte **prise dans l'image** ; sur fond clair **texte foncé**, image inchangée ;
+> même teinte sur **les mots et les fonds**, jamais sur l'image filmée ; pas de couleurs de marque, **l'outil choisit** (une palette par vidéo). Essais : bleu clair pour les rushs
+> français et anglais, lilas pour le plan au fond violet, or, olive ou rose sur ses modèles. Son avis attendu. Restes : sous-titres blancs avec ombre
+> même sur une fenêtre claire (à cheval sur la veste) ; les calques exportés pour DaVinci gardent le texte clair quand le titre n'est pas détouré.
+> Ensuite : la **3D** (tâche 10), questions groupées avec exemples avant de coder.
 > **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
 > « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et
 > aux contraintes des réseaux sociaux** » : FAIT (passe `caption-room`) : très gros plan → image du plan remontée (`raise`), bas fondu dans le noir sous
 > l'interface ; sinon le sous-titre bouge (`y`), sous la bouche puis au-dessus des yeux ; contrôlé par `captions.safe-zones`. Rush français : 38 sous-titres
 > sur la bouche → 0 ; les trois autres rushs inchangés ; (b) « un module pour le choix
-> des **couleurs** […] pour le thème de ton edit » ; (c) « un module pour des **animations 3D** » : lui poser d'abord des questions groupées avec exemples.
+> des **couleurs** […] pour le thème de ton edit » : FAIT ; (c) « un module pour des **animations 3D** » : lui poser d'abord des questions groupées avec exemples.
 > **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
 > décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
 > C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
@@ -245,7 +250,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. | PR #20 |
+| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. Couleurs de l'edit tirées des images. | PR #20 |
 | 2026-12-23 | **Montage en musique livré** : commande `montage`, MCP `plan_montage`/`edit_montage`, 4 contrôles, export des cases, et rythme choisi selon la musique (« adapte-toi au type de musique ») : cordes 9 changements de plan (dont 3 fondus), guitare folk 20, batterie 40, sur les mêmes 19 plans NASA. QA 98,5 à 100. | PR #20 |
 | 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |
 | 2026-12-23 | Sous-titres des Shorts descendus sous la bouche (0,66 → 0,715), réglage choisi sur 10 images des Shorts n°11. | PR #24 |

@@ -174,7 +174,7 @@ export class GraphicsPainter {
   /** The people cut out of the shots titles stand behind of, and what these are drawn with. */
   private films: DepthFilms | undefined;
   private behind: Behind | undefined;
-  /** The titles set beside their person, as they are drawn there. */
+  /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
   private current: object = {};
@@ -323,6 +323,15 @@ export class GraphicsPainter {
     return !!this.stage.palette && this.cache.get(g, "bright", () => isBright(ctx, box));
   }
 
+  /** A title in the dark ink of the edit when it is on a bright picture, the same object at each frame. */
+  private inked(g: TitleGraphic, bright: boolean): TitleGraphic {
+    const ink = bright && this.stage.palette?.onLight;
+    if (!ink) return g;
+    const set = this.asides.get(g) ?? { ...g, color: ink.text, accent: ink.accent };
+    this.asides.set(g, set);
+    return set;
+  }
+
   /** A title in the box it has beside its person, the same object at each frame: what is made for it is kept. */
   private beside(g: TitleGraphic, ink?: ThemeParams): TitleGraphic {
     let set = this.asides.get(g);
@@ -410,10 +419,7 @@ export class GraphicsPainter {
             if (g.style === "over") {
               const box = titleOverBox(g, this.hidden);
               const flat = inOwnColours(g, this.theme) && this.onBright(ctx, g, box);
-              const ink = flat ? this.stage.palette?.onLight : undefined;
-              const set = ink
-                ? this.cache.get(g, "ink", () => ({ ...g, color: ink.text, accent: ink.accent }))
-                : g;
+              const set = this.inked(g, flat);
               if (this.theme && this.theme.pace !== "still") {
                 const { x, y, w, h } = box;
                 hold(ctx, { x: x * this.W, y: y * this.H, w: w * this.W, h: h * this.H }, ph.s / ph.d);

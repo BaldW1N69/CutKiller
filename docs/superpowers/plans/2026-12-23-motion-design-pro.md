@@ -65,7 +65,7 @@ plan : le travail est de la rendre automatique et sûre. Contour parfois liseré
 Ses mots : « un module pour des animations 3D et un module pour le choix des couleurs que tu utilises pour le thème de ton edit ».
 Questions groupées, avec exemples à regarder, **avant** de coder.
 - [x] **0 bis. Police des sous-titres** (le 24/12 : « c'est crispant » sur le Geist gras) : planche de 5 polices envoyée, il a choisi A, Instrument Sans.
-- [ ] **9. Couleurs de l'edit** : une palette par vidéo, tirée des images (couleurs dominantes, peau exclue) et du ton, au lieu du jaune unique d'aujourd'hui ;
+- [x] **9. Couleurs de l'edit** : une palette par vidéo, tirée des images (couleurs dominantes, peau exclue) et du ton, au lieu du jaune unique d'aujourd'hui ;
   imposable par lui, comme les polices ; textes toujours lisibles (4,5:1). Proposition à lui montrer : trois palettes sur le même Short.
 - [ ] **10. Animations 3D** : à cadrer (titres en volume, objets, mouvements de caméra). Moteur open source sans carte graphique à comparer, sous licence libre.
 
