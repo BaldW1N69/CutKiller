@@ -564,7 +564,9 @@ function setting(
   const d = (g.toFrame - g.fromFrame) / fps;
   const still = theme.pace === "still";
   const leaving = cut || still ? 0 : clamp01((s - (d - OUT_S)) / OUT_S);
-  const q = still ? 1 : smooth(s / Math.min(IN_S, d / 3)) * (1 - smooth(leaving));
+  // What stands beside them is gone before they come back over its place.
+  const back = o.box ? clamp01((leaving - 0.25) / 0.75) : leaving;
+  const q = still ? 1 : smooth(s / Math.min(IN_S, d / 3)) * (1 - smooth(back));
   const drift = still ? 0 : clamp01(s / d);
 
   const f = Math.round(t);
@@ -673,7 +675,7 @@ export function drawAside(
   const out = ease("ease-in-cubic", leaving);
   const [gx, gy] = goneBy(aside.leave, out);
   ctx.save();
-  ctx.globalAlpha *= (1 - out) * (aside.enter === "side" ? 1 : clamp01(s / 0.25));
+  ctx.globalAlpha *= (1 - clamp01(leaving / 0.4)) * (aside.enter === "side" ? 1 : clamp01(s / 0.25));
   ctx.translate(gx * W, gy * H);
   if (aside.enter === "rise") ctx.translate(0, 0.8 * area.h * late);
   if (aside.enter === "side") ctx.translate((aside.x < 0 ? 1 : -1) * 0.9 * W * late, 0);

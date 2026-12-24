@@ -134,6 +134,31 @@ describe("a title in the depth of the shot", () => {
     expect(lit(gone, 90, W)).toBeLessThan(lit(at, 90, W) / 2);
   });
 
+  it("lets a title go before its person comes back over its place", async () => {
+    const named = matteName(edit("x.mkv"), 0, 40) as string;
+    const box = { x: 0.05, y: 0.05, w: 0.9, h: 0.4 };
+    const beside = { matte: `mattes/${named}`, shift: 0.2, scale: 0.8, box, enter: "rise" };
+    const parsed = parseEdl({
+      ...edit(undefined),
+      graphics: [
+        {
+          ...{ id: "t", type: "title", fromFrame: 0, toFrame: 40, aside: beside },
+          lines: [{ accent: true, words: [{ text: "MOT", fromFrame: 0 }] }],
+        },
+      ],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const made = parsed.edl;
+    const lit = async (n: number) => {
+      const { at } = await frame(made, n);
+      let count = 0;
+      for (let y = 16; y < 120; y++) for (let x = 0; x < W; x++) if ((at(x, y)[1] ?? 0) > 110) count++;
+      return count;
+    };
+    expect(await lit(25)).toBeGreaterThan(100);
+    expect(await lit(37)).toBe(0);
+  });
+
   it("falls back on the ordinary layout, and says so, without its matte or once the edit has changed", async () => {
     const flat = await frame(edit(undefined));
     const told = vi.spyOn(console, "error").mockImplementation(() => {});

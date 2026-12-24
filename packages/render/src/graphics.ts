@@ -260,7 +260,7 @@ export class GraphicsPainter {
       drawAside(ctx, g, t, stage, person, behind, cut, (area) => {
         const theme = this.theme ?? MAGAZINE;
         if (g.type === "motion") drawMotion({ ...stage, ctx, g, t, theme, aside: area });
-        else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, 1, stage);
+        else drawTitleOver(ctx, this.beside(g), (t - g.fromFrame) / this.fps, ctx.globalAlpha, stage);
       });
     return true;
   }
