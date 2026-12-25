@@ -120,3 +120,19 @@ def test_lead_in_goes_back_to_where_the_song_is_heard():
     assert lead_in(y, every, every[18:], RATE) == every[8:18]
     assert lead_in(y, every, every, RATE) == []
     assert lead_in(y, every, [], RATE) == []
+
+
+def _tune(notes: list[float], bars: int) -> np.ndarray:
+    return np.tile(np.concatenate([0.3 * _tone(f, 3) for f in notes]), bars)
+
+
+def test_a_chorus_that_comes_back_is_known():
+    from cutkiller_workers.music import mark_repeats
+
+    chorus, verse = [262, 330, 392, 523], [294, 370, 440, 587]
+    bridge = [277, 311, 415, 466]
+    y = np.concatenate([_tune(chorus, 4), _tune(verse, 4), _tune(chorus, 4), _tune(bridge, 4)])
+    beats = [i * BEAT for i in range(64)]
+    parts = [{"start": 8.0 * i, "end": 8.0 * (i + 1), "level": "medium"} for i in range(4)]
+    mark_repeats(y.astype(np.float32), beats, parts, RATE)
+    assert [p.get("like") for p in parts] == [None, None, 0, None]

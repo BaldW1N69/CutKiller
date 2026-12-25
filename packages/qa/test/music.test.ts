@@ -103,6 +103,18 @@ describe("règles du montage musical", () => {
     expect([r.status, r.violations[0]?.message]).toEqual(["fail", expect.stringContaining(cell(edl).id)]);
   });
 
+  it("une coupe sur un coup de batterie est calée, même entre deux temps", () => {
+    const { edl, analysis } = example();
+    const c = cell(edl);
+    c.at += 3;
+    c.in += 3 / edl.output.fps;
+    const song = edl.audio.flatMap((t) => t.clips).find((x) => x.source === "song");
+    expect(checkMusicCues(edl, analysis).status).toBe("fail");
+    const t = (song?.in ?? 0) + (c.at - (song?.at ?? 0)) / edl.output.fps;
+    const heard = { song: { hits: [{ t, kind: "snare", force: 1 }] } } as unknown as Analysis["heard"];
+    expect(checkMusicCues(edl, { ...analysis, ...(heard ? { heard } : {}) }).status).toBe("pass");
+  });
+
   it("un visage coupé par sa case est vu ; hors de la case, il ne compte pas", () => {
     const { edl, analysis } = example();
     const c = edl.video

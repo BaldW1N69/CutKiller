@@ -6,6 +6,8 @@ import {
   type Activity,
   type Analysis,
   type BeatGrid,
+  type Feel,
+  type Heard,
   type Prosody,
   type ShotQuality,
   type Subjects,
@@ -39,10 +41,12 @@ const ANALYZER_VERSION = {
   activity: "1",
   transcribe: "14",
   vad: "5",
-  beats: "7",
+  beats: "8",
   prosody: "1",
   subjects: "3",
   shots: "2",
+  listen: "1",
+  feel: "1",
 } as const;
 
 /**
@@ -113,6 +117,31 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
     }
   }
   return analysis;
+}
+
+/** The song between two of its instants, instrument by instrument. */
+export async function listenTo(
+  path: string,
+  range: { in: number; out: number },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<Heard> {
+  const at = `${Math.round(range.in * 1000)}-${Math.round(range.out * 1000)}`;
+  return cached<Heard>(cacheDir, `${await contentKey(path)}.listen-${ANALYZER_VERSION.listen}-${at}`, () =>
+    runWorker("listen", { path, start: range.in, end: range.out }),
+  );
+}
+
+/** What the shots feel like at the instants given, and how much they look like `words`. */
+export async function feelOf(
+  shots: readonly { path: string; at: readonly number[] }[],
+  words: readonly string[] = [],
+  cacheDir = resolve(".cache/analysis"),
+): Promise<Feel[][]> {
+  const keys = await Promise.all(shots.map((s) => contentKey(s.path)));
+  const all = createHash("sha256").update(JSON.stringify([keys, shots.map((s) => s.at), words]));
+  return cached<Feel[][]>(cacheDir, `${all.digest("hex").slice(0, 32)}.feel-${ANALYZER_VERSION.feel}`, () =>
+    runWorker("feel", { shots, words }),
+  );
 }
 
 async function cached<T>(dir: string, key: string, compute: () => Promise<T>): Promise<T> {

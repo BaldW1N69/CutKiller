@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from .audio import load_mono
-from .music import add_traits, downbeats, lead_in, sections
+from .music import add_traits, downbeats, lead_in, mark_repeats, sections
 
 RATE = 22_050
 HOP = 256  # 11.6 ms
@@ -41,6 +41,7 @@ def beats(request: dict[str, Any]) -> dict[str, Any]:
     every = on_hits(untrimmed)
     parts = sections(y, every, RATE)
     add_traits(y, parts, RATE)
+    mark_repeats(y, every, parts, RATE)
     return {
         "tempoBpm": round(float(np.atleast_1d(tempo)[0]), 2),
         "beats": grid,

@@ -1,4 +1,5 @@
-import type { BeatGrid, MusicSection } from "@cutkiller/core";
+import type { BeatGrid, Heard, MusicSection } from "@cutkiller/core";
+import { type Struck, struckOn } from "./heard";
 
 /** The song as an edit reads it: beats as output frames, parts as beat indexes. */
 export interface CueSheet {
@@ -11,11 +12,15 @@ export interface CueSheet {
     toBeat: number;
     level: MusicSection["level"];
     trend: MusicSection["trend"];
+    /** Index of an earlier part that sounds the same: a chorus coming back. */
+    like?: number;
   }[];
   steady: boolean;
   fps: number;
   /** How much the song drives, 0 (strings, a slow piano) to 1 (drums and bass). Unknown: a pop song. */
   drive?: number;
+  /** What the drums strike and where the song stops, when it was listened to. */
+  struck?: Struck;
 }
 
 /** Under it a song is soft: no burst, long shots melting into each other. Over it, it is driving. */
@@ -120,7 +125,12 @@ export function excerpt(
 }
 
 /** The beats and the parts of `range`, in output frames counted from its start. */
-export function cueSheet(tracked: BeatGrid, range: { in: number; out: number }, fps: number): CueSheet {
+export function cueSheet(
+  tracked: BeatGrid,
+  range: { in: number; out: number },
+  fps: number,
+  heard?: Heard,
+): CueSheet {
   const grid = withLead(tracked);
   const half = 30 / grid.tempoBpm;
   // A beat less than half a beat away from an edge is that edge.
@@ -133,7 +143,9 @@ export function cueSheet(tracked: BeatGrid, range: { in: number; out: number }, 
     );
   const last = times.length - 1;
   const sections: CueSheet["sections"] = [];
-  for (const { start, end, level, trend } of grid.sections ?? []) {
+  /** Where each part of the song went. */
+  const kept = new Map<number, CueSheet["sections"][number]>();
+  for (const [i, { start, end, level, trend }] of (grid.sections ?? []).entries()) {
     const [fromBeat, toBeat] = [nearest(start), nearest(end)];
     if (toBeat <= fromBeat) continue;
     const before = sections.at(-1);
@@ -142,10 +154,14 @@ export function cueSheet(tracked: BeatGrid, range: { in: number; out: number }, 
       before.toBeat = toBeat;
     else if (before && before.toBeat - before.fromBeat < 4) Object.assign(before, { toBeat, level, trend });
     else sections.push({ fromBeat, toBeat, level, trend });
+    kept.set(i, sections.at(-1) as CueSheet["sections"][number]);
+    const like = kept.get(grid.sections?.[i]?.like ?? -1);
+    const part = sections.at(-1);
+    if (like && part && like !== part) part.like = sections.indexOf(like);
   }
   if (sections.length === 0) sections.push({ fromBeat: 0, toBeat: last, level: "medium", trend: "flat" });
   const drive = driveOf(grid, range);
-  return {
+  const sheet: CueSheet = {
     // Each beat is rounded from its own time: the error never adds up.
     beats: times.map((t) => Math.round((t - range.in) * fps)),
     downbeats: (grid.downbeats ?? [])
@@ -157,6 +173,10 @@ export function cueSheet(tracked: BeatGrid, range: { in: number; out: number }, 
     fps,
     ...(drive !== undefined ? { drive } : {}),
   };
+  // Listened to elsewhere in the song: it says nothing here.
+  if (heard && heard.in <= range.in + 0.05 && heard.out >= range.out - 0.05)
+    sheet.struck = struckOn(sheet, heard, range.in);
+  return sheet;
 }
 
 /** Without a song: a beat every half second, one calm part. */
@@ -170,6 +190,15 @@ export function silentSheet(durationS: number, fps: number): CueSheet {
     steady: true,
     fps,
   };
+}
+
+/** Output frame of any instant between two beats. */
+export function frameAt(sheet: Pick<CueSheet, "beats">, beat: number): number {
+  const from = sheet.beats[Math.floor(beat)];
+  const to = sheet.beats[Math.ceil(beat)];
+  if (from === undefined || to === undefined)
+    throw new Error(`temps ${beat} hors de la grille (0 à ${sheet.beats.length - 1})`);
+  return Math.round(from + (to - from) * (beat - Math.floor(beat)));
 }
 
 /** Output frame of a beat, or of a half beat (k.5: midway between two beats). */

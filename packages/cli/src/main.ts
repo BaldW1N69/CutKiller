@@ -294,7 +294,7 @@ async function main(argv: string[]): Promise<void> {
         throw new Error(
           tr("montage: -o names the video (.mp4)", "montage : -o est le nom de la vidéo (.mp4)"),
         );
-      const { checkOptions, musicMontage, paceLine, storyboardLines } = await import("./montage");
+      const { checkOptions, heardLine, musicMontage, paceLine, storyboardLines } = await import("./montage");
       const options = {
         ...(values.title ? { title: values.title } : {}),
         ...(values.duration ? { durationS: Number(values.duration) } : {}),
@@ -313,8 +313,13 @@ async function main(argv: string[]): Promise<void> {
         : await withMusic(positionals, values.music, dirOf(resolvePath(video)));
       const edlPath = video.replace(/\.[^.]+$/, ".edl.json");
       const profile = await profileOf();
-      const { edl, board, sheet } = await musicMontage(inputs, profile, edlPath, options);
-      console.log([paceLine(board, sheet) ?? [], storyboardLines(board, sheet)].flat().join("\n"));
+      const made = await musicMontage(inputs, profile, edlPath, options);
+      const { edl, board, sheet } = made;
+      console.log(
+        [paceLine(board, sheet) ?? [], heardLine(made) ?? [], storyboardLines(board, sheet)]
+          .flat()
+          .join("\n"),
+      );
       await doRender(edl, edlPath, video, values.draft, true);
       const side = video.replace(/\.[^.]+$/, "");
       const report = await check(video, profile, edlPath, {

@@ -87,6 +87,18 @@ def _look(request: dict[str, Any]) -> Any:
     return look(request)
 
 
+def _feel(request: dict[str, Any]) -> Any:
+    from .look import feel
+
+    return feel(request)
+
+
+def _listen(request: dict[str, Any]) -> Any:
+    from .listen import listen
+
+    return listen(request)
+
+
 def _translate(request: dict[str, Any]) -> Any:
     from .translate import translate
 
@@ -110,6 +122,8 @@ TASKS: dict[str, Task] = {
     "activity": _activity,
     "shots": _shots,
     "look": _look,
+    "feel": _feel,
+    "listen": _listen,
     "matte": _matte,
     "translate": _translate,
 }

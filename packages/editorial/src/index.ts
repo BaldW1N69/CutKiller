@@ -620,5 +620,12 @@ export function applySelection(edl: Edl, ranges: readonly Range[]): Edl {
 }
 
 export { type ClaudeLike, claudeShorts, hasAnthropicCredentials, MODEL } from "./claude";
-export { type KeywordCandidate, keywordCandidates, type TopicWord, topicWords, vocatives } from "./keywords";
+export {
+  type KeywordCandidate,
+  keywordCandidates,
+  type TopicWord,
+  topicWords,
+  usableWord,
+  vocatives,
+} from "./keywords";
 export { claudeMotion } from "./motion-director";

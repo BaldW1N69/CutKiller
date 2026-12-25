@@ -16,6 +16,10 @@ export interface Moment {
   close: boolean;
   /** A photo: it lasts as long as wanted. */
   still: boolean;
+  /** How much better it goes with the mood of the song than the others, already in `score`. */
+  suits?: number;
+  /** How strong a picture it is, for the moment the song hits. */
+  power?: number;
   /** Rank of its file: by shooting date when every file has one, else as given. */
   order: number;
 }

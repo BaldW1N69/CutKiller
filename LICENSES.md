@@ -79,6 +79,8 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 | Modèle YuNet `face_detection_yunet_2023mar.onnx` (opencv_zoo) | détecteur de visages et 5 points (yeux, nez, bouche) | **MIT**, © 2020 Shiqi Yu (`models/face_detection_yunet/LICENSE`) | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ (fichier LICENSE, phase 6) |
 | Modèle MODNet (`Xenova/modnet`, ONNX, 25 Mo) | détourage de la personne, pour les titres et animations dans le plan (tâche `matte`) | **Apache-2.0** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
 | `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` | vérifie que chaque image montre ce qui est dit (tâche `look`) | **MIT** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
+| `laion/clap-htsat-unfused` | dit l'ambiance d'un morceau (tâche `listen`) | **Apache-2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
+| Hybrid Demucs (`HDEMUCS_HIGH_MUSDB_PLUS` de torchaudio, Meta) | sépare batterie, basses, voix et reste d'un morceau (tâche `listen`) | code et modèles publiés sous **MIT** ; entraîné sur MUSDB18-HQ, jeu de données réservé à la recherche | téléchargé à l'exécution, non commité | 🔎 (dépôt `facebookresearch/demucs` ; portée du jeu d'entraînement à faire confirmer avant un usage commercial sensible) |
 | `Helsinki-NLP/opus-mt-fr-en` | traduit les mots-clés français pour chercher et vérifier les images (tâche `translate`) | **Apache-2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
 | espeak-ng | génération de fixtures de test uniquement | GPL-3.0 | outil de dev, non redistribué | 🔎 |
 | OpenTimelineIO (optionnel) | export vers Resolve / Premiere | Apache-2.0 | pip | 🔎 |

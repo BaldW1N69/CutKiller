@@ -69,6 +69,8 @@ export interface MusicSection {
   drums?: number;
   bass?: number;
   attacks?: number;
+  /** Index of an earlier part that sounds the same: a chorus coming back. */
+  like?: number;
 }
 
 export interface BeatGrid {
@@ -83,6 +85,42 @@ export interface BeatGrid {
   sections?: MusicSection[];
   /** The whole song sits at one level. */
   steady?: boolean;
+}
+
+/** What a song can feel like, and a picture too. */
+export const MOODS = ["dark", "sad", "dreamy", "calm", "happy", "epic", "intense"] as const;
+export type Moods = Record<(typeof MOODS)[number], number>;
+
+export interface SungWord {
+  text: string;
+  start: number;
+  end: number;
+  sure: number;
+  /** The thing it names, in English, when a picture could show it. */
+  shows?: string;
+}
+
+/** What was heard in a stretch of a song, its instruments taken apart. Seconds of the file. */
+export interface Heard {
+  in: number;
+  out: number;
+  /** Every kick and snare, on its attack; `force`: 1 for the hardest. */
+  hits: { t: number; kind: "kick" | "snare"; force: number }[];
+  /** Where the song stops for an instant. */
+  hushes: [number, number][];
+  /** Where someone sings or raps. */
+  sung: [number, number][];
+  /** Shares that add up to 1. */
+  mood: Moods;
+  /** The words sung, with how sure each is (0–1). */
+  words?: { language: string; words: SungWord[] };
+}
+
+/** What a picture feels like at an instant: 0 as any picture, 1 clearly; how much it looks like words. */
+export interface Feel {
+  t: number;
+  mood: Moods;
+  words?: Record<string, number>;
 }
 
 /** Per-word prosody, aligned with the transcript's words (same indices). */
@@ -152,4 +190,6 @@ export interface AnalyzerResults {
   prosody?: Record<string, Prosody>;
   vad?: Record<string, VoiceActivity>;
   beats?: Record<string, BeatGrid>;
+  heard?: Record<string, Heard>;
+  feel?: Record<string, Feel[]>;
 }

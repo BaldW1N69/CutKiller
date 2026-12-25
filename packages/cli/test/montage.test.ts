@@ -19,6 +19,8 @@ let dir: string;
 let shots: string[];
 let song: string;
 beforeAll(async () => {
+  // The beats of a synthetic song: what a real one makes listened to closely is in listen.test.ts.
+  vi.stubEnv("CUTKILLER_NO_LISTEN", "1");
   dir = await mkdtemp(join(tmpdir(), "ck-montage-"));
   song = join(dir, "song.wav");
   // Quiet, then loud: 120 bpm.

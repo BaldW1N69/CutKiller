@@ -12,6 +12,8 @@ BASS_HZ = 150
 LEAD_DB = 22
 FRAME = 2048
 FLOOR_DB = -60.0
+#: Mean likeness of the notes of two parts, beat for beat, from which one is the other coming back.
+SAME_NOTES = 0.6
 ATTACK = 1.5  # onset strength of a note one hears struck
 # Smallest spread of each series (dB, bass share, Hz, onsets/s) worth calling a
 # change: below it, the z-score would only magnify the measuring noise.
@@ -135,6 +137,30 @@ def add_traits(y: np.ndarray, parts: list[dict[str, Any]], rate: int) -> None:
         part["drums"] = _share(drums[a:b], treble[a:b])
         part["bass"] = _share(bass[a:b], total[a:b])
         part["attacks"] = round(count / max(0.1, part["end"] - part["start"]), 2)
+
+
+def mark_repeats(y: np.ndarray, beats: list[float], parts: list[dict[str, Any]], rate: int) -> None:
+    """`like` on a part: the index of the first one before it that plays the same notes, beat for
+    beat, at the same level. A chorus that comes back."""
+    import librosa
+
+    if len(beats) < 2 or len(parts) < 3 or not np.any(y):
+        return
+    chroma = librosa.feature.chroma_cqt(y=y, sr=rate, hop_length=FRAME // 2)
+    edges = _edges(y, beats, rate) // (FRAME // 2)
+    notes = np.array([chroma[:, a : max(a + 1, b)].mean(1) for a, b in pairwise(edges)])
+    notes = notes - notes.mean(0)
+    notes /= np.maximum(1e-9, np.linalg.norm(notes, axis=1, keepdims=True))
+    at = [int(np.argmin(np.abs(np.array(beats) - p["start"]))) for p in parts]
+    spans = [notes[a:b] for a, b in pairwise([*at, len(notes)])]
+    for j, later in enumerate(spans):
+        for i in range(j - 1):  # the part just before is not a return
+            n = min(len(spans[i]), len(later), 32)
+            if n < 8 or parts[i]["level"] != parts[j]["level"] or "like" in parts[i]:
+                continue
+            if float((spans[i][:n] * later[:n]).sum(1).mean()) >= SAME_NOTES:
+                parts[j]["like"] = i
+                break
 
 
 def _share(some: np.ndarray, whole: np.ndarray) -> float:

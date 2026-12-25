@@ -134,7 +134,7 @@ const RECIPES = [
   "A step is { id, recipe, fromBeat, toBeat, shots: [{ source, in }], every, enter, layout, under, title }. Steps follow each other without a gap, from beat 0 to the last beat; halves of a beat are allowed.",
   "- opening, long, ending: one shot, full frame. 2 to 5 s reads best; a shot that does not move gets a slow push.",
   "- mosaic: layout { kind: columns | rows, count: 3 to 6 } or { kind: grid, count: 4 }, one shot per cell, a cell every beat (every: 1) or half beat (every: 0.5), then a beat or two to look at it. Two in a row at most, never the same shape. Columns in 16:9, rows in 9:16. As the first step it needs `under`, the shot behind it.",
-  "- burst: shots.length × every = its length in beats; 0.2 s a shot at least, 2 s in all at most. For the strong part, on shots that move.",
+  "- burst: shots.length × every = its length in beats; 0.2 s a shot at least, 2 s in all at most. For the strong part, on shots that move. To follow the drums, `on` lists the beat each shot arrives on instead (fractions allowed, the first is fromBeat).",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
   "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares. One visible passage per change of part at most. A mosaic and the first step take cut.",
   "- `in` is the second of the file that shows on the beat the shot arrives on; stay inside a moment of the list, and never show the same instant twice.",

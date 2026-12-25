@@ -1,5 +1,6 @@
 import { type Diagnostic, tr } from "@cutkiller/core";
 import { rng } from "@cutkiller/motion";
+import { onHits } from "./heard";
 import { cells, type Layout, layoutsFor } from "./layouts";
 import { type CueSheet, DRIVING, PACES, SOFT } from "./music";
 import type { Framed, Moment } from "./shots";
@@ -19,6 +20,8 @@ const places = (moments: Moment[]) => new Set(moments.map((m) => m.source)).size
 /** On a driving song, beats from one burst to the next. */
 const BURST_AGAIN = 16;
 const BURST_S = { max: 2, shot: 0.2 };
+/** Longest burst when it follows a roll of the drums, its first shot waiting for it. */
+const ROLL_S = 2.6;
 const MOSAIC_S = 5.5;
 /** A face wider than this share of its cell reads badly: another shot goes first. */
 const FULL_CELL = 0.6;
@@ -32,6 +35,8 @@ export interface PlanOptions {
   title?: string;
   variant: number;
   music?: Storyboard["music"];
+  /** The words sung that some file shows, and the beat each is sung on. */
+  sung?: readonly { beat: number; sources: readonly string[] }[];
   /** Crop of a moment in a cell of that shape, or undefined when a face does not fit. */
   frame: (m: Moment, aspect: number, durationS: number) => Framed | undefined;
 }
@@ -45,6 +50,7 @@ interface Draft {
   to: number;
   every: 0.5 | 1;
   enter: Step["enter"];
+  on?: number[];
 }
 
 /** The song cut to its first `last` beats. */
@@ -56,7 +62,32 @@ function shorten(sheet: CueSheet, last: number): CueSheet {
     sections: sheet.sections
       .filter((s) => s.fromBeat < last)
       .map((s) => ({ ...s, toBeat: Math.min(s.toBeat, last) })),
+    ...(sheet.struck
+      ? {
+          struck: {
+            ...sheet.struck,
+            hits: sheet.struck.hits.filter((h) => h.beat < last),
+            fills: sheet.struck.fills.filter(([, to]) => to < last),
+            hushes: sheet.struck.hushes.filter(([, to]) => to < last),
+          },
+        }
+      : {}),
   };
+}
+
+/**
+ * Beat of the moment the song hits: where it gets strong, else where its drums come back
+ * after a silence. Undefined when nothing of the sort happens.
+ */
+export function dropOf(sheet: CueSheet): number | undefined {
+  const { sections, struck } = sheet;
+  const strong = sections.find(
+    (s, i) => i > 0 && s.level === "strong" && sections[i - 1]?.level !== "strong",
+  );
+  const { back } = struck ?? {};
+  // The drums come back a beat or two from where the part was heard to change: they are the hit.
+  if (strong && back !== undefined && Math.abs(back - strong.fromBeat) <= 2) return back;
+  return strong?.fromBeat ?? back;
 }
 
 /** What happens on which beats, from the shape of the song alone. */
@@ -143,7 +174,19 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     // Two quick shots are a stumble, not a burst.
     if (length / every < 3) return from;
     push("burst", from, from + length, every);
+    follow(latest() as Draft);
     return from + length;
+  };
+  /** The shots of a burst arrive on what the drums strike, when they strike enough. */
+  const follow = (d: Draft) => {
+    const on = sheet.struck && onHits(sheet, d.from, d.to, d.every, sheet.struck);
+    if (on) d.on = on;
+  };
+  /** The roll that leads to `at`, from the beat it starts in. */
+  const rollInto = (at: number): number | undefined => {
+    const roll = sheet.struck?.fills.find(([a, b]) => b > at - 1.25 && b <= at + 0.25 && a < at);
+    const start = roll && Math.floor(roll[0] + 0.25);
+    return start !== undefined && start < at && (at - start) * beat <= ROLL_S ? start : undefined;
   };
   /** Held shots and mosaics in turn, up to `to`. */
   const turns = (
@@ -209,6 +252,22 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
         const before = latest();
         const hush = beat >= 0.45 ? 1 : 2;
         const still = before?.recipe === "long" || before?.recipe === "opening";
+        const roll = soft || richness < 2 ? undefined : rollInto(from);
+        if (!dropped && before && still && roll !== undefined) {
+          // The drums roll into it: quick shots on each stroke, and the best one lands on the hit.
+          const whole = before.recipe === "long" && roll - before.from < 2;
+          const start = whole ? before.from : roll;
+          const rolling: Draft = { recipe: "burst", from: start, to: from, every: 1, enter: "cut" };
+          follow(rolling);
+          if (rolling.on && start - before.from >= (whole ? 0 : 2) && (from - start) * beat <= ROLL_S) {
+            if (whole) drafts.pop();
+            else before.to = start;
+            drafts.push(rolling);
+            dropped = true;
+            turns(from, to, { every: driving && halves ? 0.5 : pace, hold: true, chain: driving });
+            return;
+          }
+        }
         if (!dropped && !soft && richness > 0 && before && still && before.to - before.from - hush >= 2) {
           before.to -= hush;
           push("freeze", from - hush, from);
@@ -226,6 +285,11 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     });
   }
   push("ending", end, last);
+  if (sheet.struck && richness > 0) {
+    const { fills, hushes } = sheet.struck;
+    if (!soft && richness >= 2) for (const [a, b] of fills) rolled(drafts, a, b, { least, beat, follow });
+    for (const [a, b] of hushes) hushed(drafts, a, b, least);
+  }
 
   const borders = new Set(sheet.sections.map((s) => s.fromBeat));
   drafts.forEach((d, i) => {
@@ -239,6 +303,66 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     }
   });
   return drafts;
+}
+
+/** A roll inside a held shot becomes a burst on its strokes, unless another burst is near. */
+function rolled(
+  drafts: Draft[],
+  a: number,
+  b: number,
+  o: { least: number; beat: number; follow: (d: Draft) => void },
+): void {
+  const from = Math.floor(a + 0.25);
+  const i = drafts.findIndex((d) => d.recipe === "long" && d.from <= from && b <= d.to);
+  const d = drafts[i];
+  if (!d) return;
+  const near = drafts.some((x) => x.recipe === "burst" && x.from < b + 8 && x.to > a - 8);
+  const to = Math.ceil(b - 0.25);
+  // What is left after it is too short to be a shot: the last stroke holds.
+  const until = d.to - to >= o.least ? to : d.to;
+  if (near || (from - d.from < o.least && from !== d.from) || (until - from) * o.beat > ROLL_S) return;
+  const burst: Draft = { recipe: "burst", from, to: until, every: 1, enter: "cut" };
+  o.follow(burst);
+  if (!burst.on) return;
+  drafts.splice(
+    i,
+    1,
+    ...(from > d.from ? [{ ...d, to: from }] : []),
+    burst,
+    ...(until < d.to ? [{ ...d, from: until }] : []),
+  );
+}
+
+/** Where the song stops the picture stops too, and moves again with it. */
+function hushed(drafts: Draft[], a: number, b: number, least: number): void {
+  const [from, to] = [Math.round(2 * a) / 2, Math.round(2 * b) / 2];
+  if (to - from < 0.5) return;
+  const held = (d: Draft | undefined) => d?.recipe === "long" || d?.recipe === "opening";
+  const i = drafts.findIndex((d) => d.from < from && from < d.to);
+  const d = drafts[i];
+  const [before, next] = [drafts[i - 1], drafts[i + 1]];
+  if (!d || !held(d) || next?.recipe === "freeze") return;
+  const freeze: Draft = { recipe: "freeze", from, to, every: 1, enter: "cut" };
+  if (from - d.from < Math.min(2, least)) {
+    // Too short a shot before it: the one before that waits for the silence instead.
+    if (!before || !held(before) || d.to - to < 2) return;
+    before.to = from;
+    d.from = to;
+    drafts.splice(i, 0, freeze);
+    return;
+  }
+  if (to >= d.to) {
+    // It ends in the shot after, which waits for the song.
+    if (next && to > d.to) {
+      if (!(held(next) || next.recipe === "ending") || next.to - to < 2) return;
+      next.from = to;
+    }
+    d.to = from;
+    drafts.splice(i + 1, 0, freeze);
+  } else if (d.to - to >= least) {
+    drafts.splice(i + 1, 0, freeze, { ...d, recipe: "long", from: to, enter: "cut" });
+    d.to = from;
+  }
 }
 
 /** Splits the longest moments until there are `wanted`, each long enough to be worth a shot. */
@@ -293,8 +417,9 @@ function cast(
       shots: [],
       every: d.every,
       enter: d.enter,
+      ...(d.on ? { on: d.on } : {}),
     };
-    let count = d.recipe === "burst" ? (d.to - d.from) / d.every : 1;
+    let count = d.recipe === "burst" ? (d.on?.length ?? (d.to - d.from) / d.every) : 1;
     if (d.recipe === "mosaic") {
       const room = Math.floor((d.to - d.from - 1) / d.every) + 1;
       const free = layoutsFor({ wide: o.wide, beats: Math.min(room, 6), moments: o.moments.length }).filter(
@@ -335,6 +460,16 @@ function cast(
 
   const wanted = steps.reduce((n, s) => n + (s.recipe === "freeze" ? 0 : s.shots.length), 0);
   let pool = split(o.moments, wanted + spare);
+  // More than enough: those that go least with the song stay out, unless it names them.
+  if (pool.some((m) => m.suits !== undefined)) {
+    const keep = Math.max(wanted + 4, Math.ceil(1.25 * wanted));
+    const named = new Set((o.sung ?? []).flatMap((w) => w.sources));
+    const out = pool
+      .filter((m) => !named.has(m.source))
+      .sort((a, b) => (a.suits ?? 0) - (b.suits ?? 0))
+      .slice(0, Math.max(0, pool.length - keep));
+    pool = pool.filter((m) => !out.includes(m));
+  }
   const fits = (m: Moment, s: Slot, run = s.run): Framed | undefined =>
     m.out - m.in + 1e-6 >= s.lead + run ? o.frame(m, s.aspect, s.lead + run) : undefined;
   /** The best of `from` for a slot; ties go to the first. */
@@ -354,8 +489,11 @@ function cast(
     const start = m.in + s.lead + (step.recipe === "burst" ? Math.max(0, slack) / 2 : 0);
     step.shots[k] = { source: m.source, in: Math.ceil(start * 1000 - 1e-6) / 1000 };
   };
+  /** Shots already chosen, « step:shot ». */
+  const given = new Set<string>();
   const give = (i: number, k: number, m: Moment | undefined): boolean => {
     if (!m) return false;
+    given.add(`${i}:${k}`);
     take(steps[i] as Step, k, m, slots[i]?.[k] as Slot);
     pool = pool.filter((x) => x !== m);
     return true;
@@ -378,31 +516,74 @@ function cast(
   };
 
   // The best shots go where they count: first, on the hit, last.
-  const drop = steps.findIndex((s) => s.recipe === "burst");
-  const heroes = new Set([0, steps.length - 1]);
+  const hit = dropOf(sheet);
+  const landing =
+    hit === undefined
+      ? -1
+      : steps.findIndex((s) => s.fromBeat <= hit && hit < s.toBeat && s.recipe !== "freeze");
+  // On a roll each shot is a blink: the strongest is the one that holds after it.
+  const held = steps[landing]?.on && steps[landing + 1]?.recipe === "long" ? landing + 1 : landing;
+  const drop = held > 0 && held < steps.length - 1 ? held : steps.findIndex((s) => s.recipe === "burst");
   // A trip opens and closes on places rather than faces, near its start and its end.
   const latestOrder = Math.max(1, ...o.moments.map((m) => m.order));
   const place = (m: Moment) => m.score - (m.face ? 0.5 : 0);
   const opens = (m: Moment, f: Framed) =>
     place(m) - (0.3 * m.order) / latestOrder - (o.title ? 2 * f.fill : 0);
   const closes = (m: Moment) => place(m) + (0.3 * m.order) / latestOrder - Math.min(0.3, m.motion);
-  const hits = (m: Moment) => m.score + Math.min(0.1, m.motion / 2);
+  const hits = (m: Moment) => m.score + Math.min(0.1, m.motion / 2) + (m.power ?? 0);
   const end = steps.length - 1;
   if (!give(0, 0, reserve(0, pool, opens))) return undefined;
   if (end > 0 && !give(end, 0, reserve(end, [...pool].reverse(), closes))) return undefined;
   if (drop > 0 && !give(drop, 0, best(pool, slots[drop]?.[0] as Slot, hits))) return undefined;
 
+  // A word is sung and a shot shows it: they meet.
+  for (const { beat, sources } of o.sung ?? []) {
+    const i = steps.findIndex((s) => s.fromBeat <= beat && beat < s.toBeat && s.recipe !== "freeze");
+    const step = steps[i];
+    if (!step) continue;
+    const arrives = (k: number) => step.on?.[k] ?? step.fromBeat + k * step.every;
+    const k = step.shots.findLastIndex((_, n) => n === 0 || arrives(n) <= beat + 0.25);
+    if (given.has(`${i}:${k}`)) continue;
+    const showing = pool.filter((m) => sources.includes(m.source));
+    give(
+      i,
+      k,
+      best(showing, slots[i]?.[k] as Slot, (m) => m.score - sources.indexOf(m.source) / 4),
+    );
+  }
+
+  // What goes best with the song is held, from about there in the trip; the rest only passes.
+  if (pool.some((m) => m.suits !== undefined))
+    for (const [i, step] of steps.entries()) {
+      if (step.recipe !== "long" || given.has(`${i}:0`)) continue;
+      const at = (i / steps.length) * pool.length;
+      const reach = Math.max(3, 0.3 * pool.length);
+      const near = pool.filter((_, n) => Math.abs(n + 0.5 - at) <= reach);
+      const shown = (m: Moment) => steps.some((s) => s.shots.some((x) => x.source === m.source));
+      const value = (m: Moment) => m.score + (m.suits ?? 0) - Math.min(0.4, m.motion) - (shown(m) ? 0.5 : 0);
+      give(i, 0, reserve(i, near, value));
+    }
+
   // The rest tells the trip in order: each step draws from its own stretch of the shots.
-  let left = steps.reduce(
-    (n, s, i) => n + (s.recipe === "freeze" || heroes.has(i) ? 0 : s.shots.length - (i === drop ? 1 : 0)),
-    0,
-  );
+  const open = (i: number) =>
+    steps[i]?.recipe === "freeze"
+      ? []
+      : (steps[i] as Step).shots.map((_, k) => k).filter((k) => !given.has(`${i}:${k}`));
+  let left = steps.reduce((n, _, i) => n + open(i).length, 0);
+  /** Files shown in the part of the song this one brings back. */
+  const recalls = (step: Step): Set<string> => {
+    const part = sheet.sections.find((s) => s.fromBeat <= step.fromBeat && step.fromBeat < s.toBeat);
+    const earlier = part?.like === undefined ? undefined : sheet.sections[part.like];
+    if (!earlier) return new Set();
+    const there = steps.filter((s) => s.fromBeat >= earlier.fromBeat && s.fromBeat < earlier.toBeat);
+    return new Set(there.flatMap((s) => s.shots.map((x) => x.source)).filter(Boolean));
+  };
   let from = pool;
   for (const [i, step] of steps.entries()) {
-    if (step.recipe === "freeze" || heroes.has(i)) continue;
-    const start = i === drop ? 1 : 0;
-    const count = step.shots.length - start;
+    const free = open(i);
+    const count = free.length;
     if (count === 0) continue;
+    const again = recalls(step);
     if (from.length < left) return undefined;
     let chosen: Moment[] = [];
     let kept: Moment[] | undefined;
@@ -415,24 +596,26 @@ function cast(
       if (size > most || (kept && size > share + LOOK_AHEAD)) break;
       const window = from.slice(0, Math.max(size, count));
       chosen = [];
-      for (let k = start; k < step.shots.length; k++) {
+      for (const k of free) {
         const before = chosen.at(-1);
         const value = (m: Moment) => {
           const seen =
             chosen.filter((c) => c.source === m.source).length +
-            (start > 0 && step.shots[0]?.source === m.source ? 1 : 0) +
+            (step.shots.some((x, n) => given.has(`${i}:${n}`) && x.source === m.source) ? 1 : 0) +
             (k === 0 && steps[i - 1]?.shots.at(-1)?.source === m.source ? 1 : 0);
           const contrast = before
             ? (before.close !== m.close ? 0.15 : 0) + Math.abs(before.luma - m.luma) / 2
             : 0;
           const pace = step.recipe === "burst" ? Math.min(0.4, m.motion) : -Math.min(0.4, m.motion);
-          return m.score - 2 * seen + contrast + (step.recipe === "mosaic" ? 0 : pace);
+          // A chorus that comes back brings its places back.
+          const recall = again.has(m.source) ? 0.6 : 0;
+          return m.score - 2 * seen + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
         };
-        const free = window.filter((m) => !chosen.includes(m));
+        const others = window.filter((m) => !chosen.includes(m));
         const m =
           k === step.shots.length - 1 && step.recipe !== "mosaic"
-            ? reserve(i, free, value)
-            : best(free, slots[i]?.[k] as Slot, value);
+            ? reserve(i, others, value)
+            : best(others, slots[i]?.[k] as Slot, value);
         if (!m) break;
         chosen.push(m);
       }
@@ -444,7 +627,7 @@ function cast(
     if (!kept) return undefined;
     chosen = kept;
     chosen.forEach((m, n) => {
-      take(step, start + n, m, slots[i]?.[start + n] as Slot);
+      take(step, free[n] as number, m, slots[i]?.[free[n] as number] as Slot);
     });
     pool = pool.filter((m) => !chosen.includes(m));
     // What it left is offered to the next steps first: the order holds by large.
@@ -508,6 +691,7 @@ function seedOf(o: PlanOptions, draw: number): number {
     o.sheet.beats,
     o.sheet.sections,
     o.sheet.drive,
+    ...(o.sheet.struck ? [o.sheet.struck] : []),
     o.wide,
     draw,
   ]);

@@ -176,7 +176,8 @@ export function topicWords(words: readonly { text: string }[], language?: string
     .slice(0, max);
 }
 
-function usableWord(language?: string): (w: string) => boolean {
+/** Whether a word may name a thing to show: not a tool word, a verb form, a feeling or a number. */
+export function usableWord(language?: string): (w: string) => boolean {
   const lex = lexicon(language);
   const blocked = new Set(
     [...lex.stopWords, ...lex.fillerWords, ...lex.emphasisWords, ...lex.contextualFillers].map((w) =>

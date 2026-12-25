@@ -64,6 +64,20 @@ Image    1 plan     6 colonnes, une     7 plans en     1 plan long,
   rafale. Entraînant (≥ 0,65) : cases au demi-temps, mosaïques qui se suivent, rafales.
 - L'outil ne reconnaît pas le genre (« house », « jazz ») : il juge ce qu'il entend. `--pace soft|moderate|driving` corrige.
 
+### 1 ter. Juger la musique (demandé par l'utilisateur le 2026-12-25)
+« Apprends aussi à mieux juger la musique pour que les edits à musique soient encore plus pertinents. » Ses choix : entendre l'ambiance, les coups précis, la
+structure et les paroles ; en cas de désaccord, prendre les plans qui vont le mieux, monter quand même et prévenir en une ligne ; garder le rythme actuel, seuls les
+moments forts suivent les coups exacts, un silence tient le plan.
+- L'extrait choisi est écouté instrument par instrument (tâche `listen` : Demucs hybride) : coups de batterie avec leur force, silences, voix ; ambiance (CLAP), corrigée
+  de la réponse moyenne du modèle sur 37 musiques, sinon tout paraît « joyeux » ou « sombre » ; paroles transcrites sur la voix seule.
+- **Coups** : une rafale coupe sur chaque coup fort ; un roulement (4 coups au moins, plus vite que le morceau) devient une rafale, et s'il mène à l'explosion, le plan le
+  plus fort y tombe et tient. **Silence** : image figée, puis on repart avec le son. Plus de 2 trous en 20 s : c'est le morceau qui respire, on n'y touche pas.
+- **Structure** : explosion = passage fort, ou retour de la batterie après 3,5 temps ; une partie qui rejoue les mêmes notes ramène les lieux de la première.
+- **Ambiance** : chaque plan est comparé à 7 ambiances (tâche `feel`, CLIP). Ceux qui vont avec le morceau sont tenus, les autres ne font que passer ou restent dehors.
+  Moins d'un tiers des plans dans l'ambiance : avertissement.
+- **Paroles** : un mot sûr (70 %), qui nomme une chose et qu'un plan montre nettement, amène ce plan au moment où il est chanté. Le plus incertain des quatre.
+- `CUTKILLER_NO_LISTEN=1` s'en passe (modèles : environ 1 Go téléchargé une fois).
+
 ### 2. Choisir les plans
 - Écarter les moments flous, trop sombres, qui tremblent fort, et le début et la fin de chaque prise. Jamais deux fois le même instant.
 - Garder l'ordre de tournage par grandes parties (un voyage se raconte) ; à l'intérieur, alterner large et serré, clair et sombre.

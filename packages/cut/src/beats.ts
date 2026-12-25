@@ -15,3 +15,15 @@ export function timelineBeats(edl: Edl, analysis: Pick<Analysis, "beats">): numb
     }
   return out.sort((a, b) => a - b);
 }
+
+/** What the drums strike, projected onto the output timeline (frames), for an edit cut on music. */
+export function timelineHits(edl: Edl, analysis: Pick<Analysis, "heard">): number[] {
+  if (edl.meta.kind !== "music-montage") return [];
+  return edl.audio.flatMap((track) =>
+    track.clips.flatMap((clip) =>
+      (clip.source === undefined ? [] : (analysis.heard?.[clip.source]?.hits ?? []))
+        .filter((h) => h.t >= clip.in && h.t <= clip.out)
+        .map((h) => clip.at + (h.t - clip.in) * edl.output.fps),
+    ),
+  );
+}

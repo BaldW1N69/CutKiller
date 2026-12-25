@@ -9,7 +9,7 @@ import {
   tr,
   type VideoClip,
 } from "@cutkiller/core";
-import { timelineBeats } from "@cutkiller/cut";
+import { timelineBeats, timelineHits } from "@cutkiller/cut";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 
 /** The rules about someone talking: they say nothing of an edit cut on a song, and do not count in it. */
@@ -54,7 +54,7 @@ const CUT = { from: 0.05, to: 0.95 };
 
 const allClips = (edl: Edl) => edl.video.flatMap((t) => t.clips.map((clip) => ({ track: t.id, clip })));
 
-/** Every cut, cell and landing within a frame of a beat or half beat of the song. */
+/** Every cut, cell and landing within a frame of a beat, a half beat or a stroke of the drums. */
 export function checkMusicCues(edl: Edl, analysis: Analysis | undefined): CheckResult {
   const id = "montage.music-cues";
   const { fps } = edl.output;
@@ -62,6 +62,7 @@ export function checkMusicCues(edl: Edl, analysis: Analysis | undefined): CheckR
   if (beats.length < 2) return notEvaluated(id, tr("no beat to cut on", "aucun temps sur lequel couper"));
   const total = edlDurationFrames(edl);
   const cues = [0, ...beats, ...beats.slice(1).map((b, i) => (b + (beats[i] as number)) / 2), total];
+  cues.push(...timelineHits(edl, analysis ?? {}));
   const events = new Map<number, string>();
   for (const { track, clip } of allClips(edl)) {
     // What slides over the picture counts when it lands.

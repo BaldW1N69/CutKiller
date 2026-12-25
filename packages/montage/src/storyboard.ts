@@ -1,6 +1,6 @@
 import { type Analysis, type Diagnostic, tr } from "@cutkiller/core";
 import { z } from "zod";
-import { type CueSheet, frameOf } from "./music";
+import { type CueSheet, frameAt, frameOf } from "./music";
 
 export const LayoutSchema = z.union([
   z.object({
@@ -23,6 +23,8 @@ export const StepSchema = z.object({
   shots: z.array(ShotSchema).min(1).max(12),
   /** Mosaic and burst: one shot every beat, or every half beat. */
   every: z.union([z.literal(0.5), z.literal(1)]).default(1),
+  /** Burst that follows the drums: the beat each shot arrives on (any fraction), the first on `fromBeat`. */
+  on: z.array(z.number().nonnegative()).min(2).max(12).optional(),
   /** How the step arrives. `cover`: its first shot slides over the picture and lands on the beat. `fade`: melts in. */
   enter: z.enum(["cut", "cover", "center", "squares", "fade"]).default("cut"),
   layout: LayoutSchema.optional(),
@@ -158,9 +160,10 @@ export function placements(board: Storyboard, sheet: CueSheet): Placement[] {
     }
     layer = 0;
     step.shots.forEach((shot, k) => {
-      const start = step.recipe === "burst" ? at(step.fromBeat + k * step.every) : from;
-      const stop =
-        step.recipe === "burst" && k + 1 < step.shots.length ? at(step.fromBeat + (k + 1) * step.every) : to;
+      const arrives = (n: number) =>
+        step.on?.[n] !== undefined ? frameAt(sheet, step.on[n]) : at(step.fromBeat + n * step.every);
+      const start = step.recipe === "burst" && k > 0 ? arrives(k) : from;
+      const stop = step.recipe === "burst" && k + 1 < step.shots.length ? arrives(k + 1) : to;
       const frozen = step.recipe === "freeze";
       if (k === 0 && step.enter === "cover")
         out.push({
@@ -250,6 +253,16 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
         err("montage.layout", step, "same shape as the mosaic before", "même forme que la mosaïque d'avant");
       if (isMosaic(before) && isMosaic(b.steps[i - 2]))
         err("montage.layout", step, "two mosaics in a row at most", "deux mosaïques de suite au plus");
+    } else if (step.recipe === "burst" && step.on) {
+      const { on } = step;
+      const grows = on.every((b, k) => k === 0 || b > (on[k - 1] as number));
+      if (on.length !== n || on[0] !== step.fromBeat || !grows || (on.at(-1) as number) >= step.toBeat)
+        err(
+          "montage.beat",
+          step,
+          "« on » needs one beat per shot, rising from fromBeat and under toBeat",
+          "« on » veut un temps par plan, croissants, de fromBeat jusqu'avant toBeat",
+        );
     } else if (step.recipe === "burst") {
       if (n * step.every !== length)
         err(
@@ -259,6 +272,8 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           `${n} plans ne remplissent pas ${length} temps`,
         );
     } else if (n !== 1) err("montage.shots", step, "takes one shot", "prend un seul plan");
+    if (step.on && step.recipe !== "burst")
+      err("montage.beat", step, "« on » is for a burst", "« on » ne sert qu'à une rafale");
     if (i === 0 && step.enter !== "cut") err("montage.enter", step, "nothing before it", "rien avant elle");
     for (const { source, in: at } of [...step.shots, ...(step.under ? [step.under] : [])]) {
       const probe = a.sources[source];

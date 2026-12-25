@@ -234,3 +234,64 @@ def look(request: dict[str, Any]) -> list[dict[str, Any] | None]:
         for k, (row, o, p) in enumerate(zip(images @ terms.T, away, ok, strict=True))
     )
     return [None if p is None else next(results) for p in pictures]
+
+
+#: Words for a picture of each mood of `listen.MOODS`, then the usual likeness of a picture to them and its
+#: spread, over 160 pictures of every kind.
+FEEL = {
+    "dark": (("a dark menacing picture", "a gloomy picture at night"), 0.130, 0.040),
+    "sad": (("a sad melancholic picture", "a lonely grey picture in the rain"), 0.127, 0.040),
+    "dreamy": (("a dreamy romantic picture", "a soft picture at sunset"), 0.122, 0.038),
+    "calm": (("a calm peaceful picture", "a quiet still landscape"), 0.140, 0.040),
+    "happy": (("a happy joyful picture", "a bright colourful picture in the sun"), 0.139, 0.030),
+    "epic": (("an epic grandiose picture", "a huge spectacular view"), 0.184, 0.035),
+    "intense": (("an intense violent picture", "an explosion with fire and smoke"), 0.122, 0.027),
+}
+
+
+def _frame(path: str, t: float) -> np.ndarray | None:
+    import os
+    import subprocess
+
+    import cv2
+
+    from .audio import media_input
+
+    ffmpeg = os.environ.get("CUTKILLER_FFMPEG", "ffmpeg")
+    cmd = [ffmpeg, "-v", "error", "-nostdin", "-ss", f"{t:.3f}", *media_input(path)]
+    cmd += ["-frames:v", "1", "-vf", f"scale=-2:{SIZE}", "-f", "image2pipe", "-c:v", "png", "-"]
+    out = subprocess.run(cmd, capture_output=True, check=False).stdout
+    return cv2.imdecode(np.frombuffer(out, np.uint8), cv2.IMREAD_COLOR) if out else None
+
+
+def feel(request: dict[str, Any]) -> list[list[dict[str, Any]]]:
+    """`{shots: [{path, at: [seconds]}], words?}` -> for each shot, for each of its instants that can
+    be read, `{t, mood: {dark, sad…}, words?}`: how far each mood is from what pictures usually show
+    (0: as any, 1: clearly), and how much it looks like each word."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import torch
+
+    wanted = [(i, shot["path"], float(t)) for i, shot in enumerate(request["shots"]) for t in shot["at"]]
+    with ThreadPoolExecutor(4) as pool:
+        frames = list(pool.map(lambda w: _frame(w[1], w[2]), wanted))
+    seen = [(i, t, f) for (i, _, t), f in zip(wanted, frames, strict=True) if f is not None]
+    out: list[list[dict[str, Any]]] = [[] for _ in request["shots"]]
+    if not seen:
+        return out
+    model, _ = _model()
+    with torch.inference_mode():
+        batch = torch.from_numpy(np.stack([pixels(f) for _, _, f in seen]))
+        images = _unit(model.visual_projection(model.vision_model(pixel_values=batch).pooler_output))
+    moods = {}
+    for name, (texts, usual, spread) in FEEL.items():
+        middle = _known(texts).mean(axis=0)
+        moods[name] = (images @ (middle / np.linalg.norm(middle)) - usual) / spread
+    words = request.get("words") or []
+    likes = images @ _texts([f"a photo of {w}" for w in words]).T if words else None
+    for k, (i, t, _) in enumerate(seen):
+        one = {"t": round(t, 3), "mood": {n: round(float(v[k]), 2) for n, v in moods.items()}}
+        if likes is not None:
+            one["words"] = {w: round(float(v), 3) for w, v in zip(words, likes[k], strict=True)}
+        out[i].append(one)
+    return out
