@@ -3,11 +3,13 @@
  * under the captions. Every animation is a pure function of the timeline time,
  * so motion blur samples and re-renders give the same picture.
  */
+
 import { resolve } from "node:path";
 import type { CaptionTimeline } from "@cutkiller/captions";
 import {
   type Box,
   COUNTER_START_S,
+  clipEnd,
   counterLandS,
   type Edl,
   type FontRef,
@@ -27,6 +29,7 @@ import { drawMotion } from "./motion";
 import { drawScene, SceneParts, sceneSpeed } from "./motion/around";
 import { ground, type Under } from "./motion/backdrop";
 import { counterAsked, counterInFrame, drawCounterLabel } from "./motion/counter-label";
+import { DecorParts, decorSpeed, drawDecor } from "./motion/decor";
 import {
   type Behind,
   behindOf,
@@ -179,6 +182,8 @@ export class GraphicsPainter {
   private space: Space | undefined;
   /** What the screens around a person show. */
   private readonly screens = new Map<Graphic, SceneParts>();
+  /** The other places people are set in. */
+  private readonly decors = new Map<Graphic, DecorParts>();
   /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
@@ -198,7 +203,8 @@ export class GraphicsPainter {
     /** What it is drawn over: « shot » the running shot, « veil » nothing, for a layer; else a plain panel. */
     private readonly under?: Under,
   ) {
-    this.graphics = edl.graphics;
+    // Another place stands in for the shot: all the rest goes over it.
+    this.graphics = [...edl.graphics].sort((a, b) => Number(b.type === "decor") - Number(a.type === "decor"));
     this.language = edl.output.language;
     this.springy = !theme || theme.pace === "lively";
     this.fps = edl.output.fps;
@@ -236,9 +242,13 @@ export class GraphicsPainter {
     pictures?: Decode,
   ): Promise<void> {
     this.warn = warn;
-    if (this.theme && pictures)
+    if (pictures && (this.theme || this.graphics.some((g) => g.type === "decor")))
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
-    if (this.films && this.graphics.some((g) => g.type === "space" || ("depth" in g && g.depth?.space))) {
+    const solid = (g: Graphic) =>
+      g.type === "space" ||
+      ("depth" in g && g.depth?.space) ||
+      (g.type === "decor" && g.gags.some((x) => x.as !== "photo"));
+    if (this.films && this.graphics.some(solid)) {
       this.space = await Space.open(this.W, this.H);
       if (!this.space)
         warn(
@@ -255,6 +265,15 @@ export class GraphicsPainter {
           this.screens.set(
             g,
             await SceneParts.open(g, baseDir, this.stage, (src, e) =>
+              warn(`image « ${src} » illisible : ${(e as Error).message}`, "image"),
+            ),
+          );
+    if (this.films)
+      for (const g of this.graphics)
+        if (g.type === "decor")
+          this.decors.set(
+            g,
+            await DecorParts.open(g, baseDir, this.stage, (src, e) =>
               warn(`image « ${src} » illisible : ${(e as Error).message}`, "image"),
             ),
           );
@@ -299,20 +318,27 @@ export class GraphicsPainter {
 
   /** Reads what the titles in depth of frame `f` need. Frames come in order. */
   async prepare(f: number): Promise<void> {
-    await this.films?.prepare(f);
+    // The place first: whoever stands in it takes its colour.
+    for (const d of this.decors.values()) await d.prepare(f);
+    await this.films?.prepare(f, (g) => this.decors.get(g)?.tint(f));
     for (const s of this.screens.values()) await s.prepare(f, this.space?.finer ?? 1);
   }
 
   /** A title behind the person, when its matte can be read; false when it is to be drawn otherwise. */
   private depth(ctx: CanvasRenderingContext2D, g: Graphic, t: number): boolean {
     const person = this.films?.of(g);
-    if (!person || (g.type !== "title" && g.type !== "motion" && g.type !== "space")) return false;
+    if (!person || (g.type !== "title" && g.type !== "motion" && g.type !== "space" && g.type !== "decor"))
+      return false;
     this.behind ??= behindOf(this.W, this.H);
     const { behind } = this;
     const stage = this.stageOf(g);
     const cut = this.films?.cut(g) ?? false;
     const raise = this.films?.raise(g) ?? 0;
-    if (g.type === "space") {
+    if (g.type === "decor") {
+      const parts = this.decors.get(g);
+      if (!parts?.seen) return false;
+      if (!this.away(g, t)) drawDecor(ctx, g, t, stage, person, behind, parts, raise);
+    } else if (g.type === "space") {
       const { space } = this;
       const pictures = this.screens.get(g);
       if (!space || !pictures) return false;
@@ -344,6 +370,14 @@ export class GraphicsPainter {
     return true;
   }
 
+  /** Whether a cutaway is in place of the shot: the place around the person is not seen then. */
+  private away(g: Graphic, t: number): boolean {
+    const f = Math.min(g.toFrame - 1, Math.max(g.fromFrame, Math.floor(t)));
+    return this.edl.video
+      .slice(1)
+      .some((track) => track.clips.some((c) => !c.box && f >= c.at && f < clipEnd(c, this.fps)));
+  }
+
   /**
    * How fast the quickest drawing set in the shot goes at frame `f` (px a frame), the person who
    * makes room for it included: they are blurred like anything a camera sees move.
@@ -352,6 +386,7 @@ export class GraphicsPainter {
     if (!this.films) return 0;
     const speeds = this.at(f).map((g) => {
       if (!this.films?.of(g) || (g.type === "space" && !this.space)) return 0;
+      if (g.type === "decor") return this.away(g, f) ? 0 : decorSpeed(g, f, this.stage);
       const person = setSpeed(g, f, this.stage, this.films.cut(g));
       return g.type === "space" ? Math.max(person, sceneSpeed(g, f, this.W, this.fps)) : person;
     });
@@ -387,6 +422,7 @@ export class GraphicsPainter {
   close(): void {
     this.films?.close();
     for (const s of this.screens.values()) s.close();
+    for (const d of this.decors.values()) d.close();
     this.space?.dispose();
     this.space = undefined;
     for (const layer of this.lotties.values()) layer.destroy();
@@ -410,6 +446,7 @@ export class GraphicsPainter {
     if (g.type === "image") return this.images.has(g.src);
     // Among people cut out of the shot only: on its own, a layer has none.
     if (g.type === "space") return this.screens.has(g);
+    if (g.type === "decor") return this.decors.has(g);
     return g.type !== "lottie" || this.lotties.has(g);
   }
 

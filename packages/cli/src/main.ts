@@ -19,10 +19,11 @@ import {
 } from "@cutkiller/qa";
 import { applyLooks, listLooks, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { calibrate, calibrationMarkdown } from "./calibrate";
+import { decorText, readAsks } from "./decor";
 import { doctor, doctorReport } from "./doctor";
 import { loadUserEnv } from "./env";
 import { fetchMusic } from "./music";
-import { check, doRender, exportTimeline, plan, readEdl } from "./pipeline";
+import { check, doRender, exportTimeline, placeDecor, plan, readEdl } from "./pipeline";
 
 const USAGE_FR = `cutkiller <commande> [options]
 
@@ -34,6 +35,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
                                             graphismes en calques transparents (--no-layers : sans eux)
+  object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
+  decor <edl.json> <decors.json>            place la personne dans un décor filmé, avec des gags sur les mots choisis (docs/decors.md)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
@@ -75,6 +78,8 @@ const USAGE_EN = `cutkiller <command> [options]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
+  object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
+  decor <edl.json> <decors.json>            sets the person in a filmed place, with gags on the words you choose (docs/decors.md)
   check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
                                             ${RULES.length}-rule quality check
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
@@ -256,6 +261,24 @@ async function main(argv: string[]): Promise<void> {
     case "render": {
       const edlPath = need(positionals[0], "edl");
       await doRender(await readEdl(edlPath), edlPath, need(values.out, "out"), values.draft, true);
+      return;
+    }
+    case "decor": {
+      const edlPath = need(positionals[0], "edl");
+      const asks = await readAsks(need(positionals[1], "decors.json"));
+      const profile = values.profile ? await profileOf() : undefined;
+      console.log(decorText(await placeDecor(edlPath, profile, asks), asks.length, edlPath));
+      return;
+    }
+    case "object": {
+      const asked = positionals.join(" ");
+      const dir = values.out ?? "objects";
+      const { fetchObject, offerObjects } = await import("./objects3d");
+      console.log(
+        /^[0-9a-f]{32}$/.test(asked)
+          ? await fetchObject(asked, dir)
+          : await offerObjects(need(asked || undefined, "name"), dir),
+      );
       return;
     }
     case "check": {

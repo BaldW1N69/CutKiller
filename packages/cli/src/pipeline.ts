@@ -58,6 +58,7 @@ import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { cleanEdgesPass, reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render, renderGraphicLayers } from "@cutkiller/render";
 import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkiller/style";
+import { type DecorAsk, type DecorResult, setDecors } from "./decor";
 import { setInDepth } from "./depth";
 import { illustrate } from "./illustrate";
 import { catalogue, limits } from "./motion-catalogue";
@@ -234,6 +235,19 @@ export async function placeMotion(...asked: Parameters<typeof applyMotion>): Ret
   const [edlPath, profile] = asked;
   const result = await applyMotion(...asked);
   return { ...result, edl: await inDepth(result.edl, (await forMotion(edlPath, profile)).ctx, edlPath) };
+}
+
+/** Sets other places around the person, and gags, as asked for: never on the tool's own idea. */
+export async function placeDecor(
+  edlPath: string,
+  profile: StyleProfile | undefined,
+  asks: readonly DecorAsk[],
+): Promise<DecorResult> {
+  const { edl, ctx } = await forMotion(edlPath, profile);
+  const result = await setDecors(edl, ctx, edlPath, asks);
+  // None of what was asked for can be done: what was there stays.
+  if (asks.length === 0 || result.placed.length > 0) await writeEdl(edlPath, result.edl);
+  return result;
 }
 
 export async function writeEdl(edlPath: string, edl: Edl): Promise<void> {

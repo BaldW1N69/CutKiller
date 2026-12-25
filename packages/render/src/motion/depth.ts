@@ -95,7 +95,11 @@ export type Decode = (span: DepthSpan, size: { w: number; h: number }) => string
 
 /** How the person of a drawing set in the shot stands. */
 export const standOf = (g: Graphic): Depth | Aside | Stand | undefined =>
-  g.type === "space" ? g.stand : g.type === "title" || g.type === "motion" ? (g.depth ?? g.aside) : undefined;
+  g.type === "space" || g.type === "decor"
+    ? g.stand
+    : g.type === "title" || g.type === "motion"
+      ? (g.depth ?? g.aside)
+      : undefined;
 
 interface Film {
   g: Graphic;
@@ -144,7 +148,9 @@ export class DepthFilms {
       const set = standOf(g);
       if (!set) continue;
       const flat =
-        g.type === "space" ? { en: "left out", fr: "laissé de côté" } : { en: "set flat", fr: "posé à plat" };
+        g.type === "space" || g.type === "decor"
+          ? { en: "left out", fr: "laissé de côté" }
+          : { en: "set flat", fr: "posé à plat" };
       const path = confinePath(resolve(baseDir, set.matte));
       const spans = depthSpans(edl, g.fromFrame, g.toFrame);
       const source = edl.sources[spans?.[0]?.clip.source ?? ""];
@@ -182,7 +188,11 @@ export class DepthFilms {
   }
 
   /** Reads what the titles on screen at frame `f` need, in time order. */
-  async prepare(f: number): Promise<void> {
+  async prepare(
+    f: number,
+    /** Gains of the colours (red, green, blue) of a person who stands in another light. */
+    lit: (g: Graphic) => readonly number[] | undefined = () => undefined,
+  ): Promise<void> {
     for (const film of this.films.values()) {
       const { g, size, spans } = film;
       if (f >= g.toFrame) this.stop(film);
@@ -211,6 +221,11 @@ export class DepthFilms {
       data.data.set(picture);
       film.whole?.getContext("2d").putImageData(data, 0, 0);
       // The faint part of the edge holds more of what was behind than of the person.
+      const gains = lit(g);
+      if (gains)
+        for (let i = 0; i < data.data.length; i += 4)
+          for (const k of [0, 1, 2])
+            data.data[i + k] = Math.min(255, (data.data[i + k] as number) * (gains[k] as number));
       for (let i = 0; i < grey.length; i++)
         data.data[4 * i + 3] = Math.min(255, Math.max(0, ((grey[i] as number) - 72) * 1.6));
       ctx.putImageData(data, 0, 0);
@@ -531,7 +546,7 @@ function blurLines(
   return to;
 }
 /** A plane blurred `r` cells around, `times` over. */
-function blurred(p: Float32Array, w: number, h: number, r: number, times = 1): Float32Array {
+export function blurred(p: Float32Array, w: number, h: number, r: number, times = 1): Float32Array {
   let out = p;
   for (let i = 0; i < times; i++) out = blurLines(blurLines(out, w, h, 1, w, r), h, w, w, 1, r);
   return out;
@@ -556,7 +571,7 @@ export function behindOf(W: number, H: number): Behind {
   return { near: of(), far: of(), shadow: of(), mix: of() };
 }
 
-function fillBehind(
+export function fillBehind(
   ctx: CanvasRenderingContext2D,
   person: (ctx: CanvasRenderingContext2D) => void,
   b: Behind,

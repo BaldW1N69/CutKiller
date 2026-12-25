@@ -117,6 +117,12 @@ def _matte(request: dict[str, Any]) -> Any:
     return matte(request)
 
 
+def _cutout(request: dict[str, Any]) -> Any:
+    from .cutout import cutout
+
+    return cutout(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -132,5 +138,6 @@ TASKS: dict[str, Task] = {
     "listen": _listen,
     "follow": _follow,
     "matte": _matte,
+    "cutout": _cutout,
     "translate": _translate,
 }

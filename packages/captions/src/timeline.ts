@@ -96,6 +96,18 @@ function replacedBy(g: MotionGraphic, captions: readonly Caption[]): Caption[] {
 function hiddenSpans(edl: Edl): [number, number][] {
   return edl.graphics.flatMap((g): [number, number][] => {
     if (g.type === "title") return [[g.fromFrame, g.toFrame]];
+    // Written large around the person, a word is not written again below.
+    if (g.type === "decor")
+      return g.gags.flatMap((gag) => {
+        const large = gag.as === "words" ? wordsIn([gag.text ?? ""]) : [];
+        return edl.captions
+          .filter((c) => c.fromFrame < gag.toFrame && c.toFrame > gag.fromFrame)
+          .filter((c) => {
+            const said = new Set(wordsIn(c.words.map((w) => w.text)));
+            return large.length > 0 && large.every((w) => said.has(w));
+          })
+          .map((c): [number, number] => [c.fromFrame, c.toFrame]);
+      });
     if (g.type !== "motion") return [];
     return replacedBy(g, edl.captions)
       .filter((c) => c.words.some((w) => w.fromFrame < g.toFrame && w.toFrame > g.fromFrame))

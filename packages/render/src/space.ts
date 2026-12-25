@@ -21,7 +21,7 @@ const FINER = 2;
 const LONGEST = 4096;
 
 /** A part of the frame (px). */
-interface Area {
+export interface Area {
   x: number;
   y: number;
   w: number;
@@ -134,7 +134,7 @@ export class Space {
   private pixels = new Uint8Array(0);
 
   private constructor(
-    private readonly T: Lib,
+    readonly T: Lib,
     private readonly parse: (font: ArrayBuffer) => Outlines,
     private readonly gl: Gl,
     private readonly renderer: Three.WebGLRenderer,
@@ -194,7 +194,7 @@ export class Space {
   }
 
   /** The shapes of a letter 1 px high in its font, or undefined when it does not have it. */
-  private shapes(font: FontRef, text: string): Three.Shape[] | undefined {
+  shapes(font: FontRef, text: string): Three.Shape[] | undefined {
     const { T } = this;
     const file = this.outlines(font);
     const path = new T.ShapePath();
@@ -448,7 +448,7 @@ export class Space {
   }
 
   /** The part of the frame things take, their shadows with them: reading the whole of it back is slow. */
-  private taken(root: Three.Group, groups: readonly Three.Group[]): Area | undefined {
+  taken(root: Three.Group, groups: readonly Three.Group[]): Area | undefined {
     const { T, W, H } = this;
     root.updateMatrixWorld(true);
     const lens = this.lens();
@@ -482,7 +482,17 @@ export class Space {
 
   /** Draws a scene over a part of the frame. */
   lay(ctx: CanvasRenderingContext2D, scene: Three.Scene, area: Area, alpha = 1): void {
+    const picture = this.picture(scene, area);
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(picture, area.x, area.y, area.w, area.h);
+    ctx.restore();
+  }
+
+  /** A scene as it is seen in a part of the frame, until the next one is asked for. */
+  picture(scene: Three.Scene, area: Area, tone: Three.ToneMapping = this.T.NoToneMapping): Canvas {
     const { W, H, finer, gl, renderer } = this;
+    renderer.toneMapping = tone;
     const [w, h] = [Math.round(area.w * finer), Math.round(area.h * finer)];
     const lens = this.lens();
     lens.setViewOffset(W, H, area.x, area.y, area.w, area.h);
@@ -506,10 +516,7 @@ export class Space {
         for (let k = i - 3; k < i; k++) image.data[k] = ((image.data[k] as number) * 255) / a;
     }
     to.putImageData(image, 0, 0);
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(this.canvas, area.x, area.y, area.w, area.h);
-    ctx.restore();
+    return this.canvas;
   }
 
   dispose(): void {

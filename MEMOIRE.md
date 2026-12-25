@@ -21,6 +21,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 |---|---|
 | Tout d'un coup | `pnpm cutkiller auto rush.mp4 [musique.mp3] -p short -o out [--draft] [--look neon-80s] [--broll-search "…"] [--music "…"]` |
 | Vidéo longue → N Shorts classés | `pnpm cutkiller shorts long.mp4 -p short -o out --count 5 [--ai]` |
+| Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
@@ -239,7 +240,12 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > qui changent (garage de Noël, cockpit, plage), un gag dessiné par phrase, costumes, fausses fenêtres, séquence du sponsor en motion design (36 à 53 s), secousses et très gros plans.
 > Réponse donnée : motion design, détourage, titres, zooms, sons = oui ; décor remplacé, objets ajoutés derrière et devant la personne = à construire ; idées de gags = proposées, à valider par lui.
 > **Commencé le 2026-12-25, utilisé dans une vidéo seulement s'il le demande.** Essai de 10 s envoyé, sans fond vert (détourage MODNet, bord net sur 12 s) : A décor filmé (garage flouté, teinte et
-> lumière rapprochées, changement calé sur un geste), B collage (contour blanc, trame, voitures découpées, 8 images/s), C fenêtres vidéo derrière et devant. **Style à choisir par lui** avant d'écrire le module.
+> lumière rapprochées, changement calé sur un geste), B collage (contour blanc, trame, voitures découpées, 8 images/s), C fenêtres vidéo derrière et devant. « A décor filmé » dit-il.
+> Module écrit (`docs/decors.md` : `place_decor`, `find_object`, objets 3D libres), puis **refusé sur le premier rendu : « ce n'est pas du tout ce que j'attends. Je veux des animations de haut niveau »**, et
+> « je ne parlerai pas du même thème mais je veux avoir les mêmes animations et rendus 3D ». Le défaut : des objets posés autour d'une personne fixe, alors que chez son modèle toute la scène est animée.
+> **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
+> (`docs/research/scenes/cadeau.py`, 4,4 s, environ 15 s de calcul par image en 720p). **Son avis d'abord** ; ensuite seulement, en faire des scènes réutilisables (cadeau, objet qui vole, calendrier, imprimante).
+> Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
 > le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),
 > vraie raison d'une image refusée, plage de volume non jugée dans un montage en musique.
@@ -282,6 +288,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passage du cadeau refait en scène 3D entière avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
 | 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion attendue, phrases de guitare, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |
 | 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. Couleurs de l'edit tirées des images. **Animations 3D** : titre en volume, caméra, écrans flottants, objets. | PR #20 |

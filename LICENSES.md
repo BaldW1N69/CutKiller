@@ -78,6 +78,9 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 | opencv-python-headless 5.0 | détection de visages (`FaceDetectorYN`) | Apache-2.0 ; la wheel embarque FFmpeg (LGPL-2.1+) et d'autres bibliothèques sous licences permissives | pip | ✅ (PyPI, phase 6) |
 | Modèle YuNet `face_detection_yunet_2023mar.onnx` (opencv_zoo) | détecteur de visages et 5 points (yeux, nez, bouche) | **MIT**, © 2020 Shiqi Yu (`models/face_detection_yunet/LICENSE`) | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ (fichier LICENSE, phase 6) |
 | Modèle MODNet (`Xenova/modnet`, ONNX, 25 Mo) | détourage de la personne, pour les titres et animations dans le plan (tâche `matte`) | **Apache-2.0** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
+| Modèle BiRefNet lite (ONNX) | détourage d'un objet sur sa photo (tâche `cutout`) | **MIT** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
+| Objaverse 1.0 (Allen AI), sous-ensemble LVIS | objets 3D des gags (`find_object`) | jeu ODC-By 1.0 ; **chaque modèle a la sienne**, lue sur Sketchfab : seuls CC BY 4.0 et CC0 sont proposés, crédit écrit dans `credits.txt` | téléchargé à la demande, non commité | ✅ |
+| Blender (`bpy`) | prototype de scènes 3D (`docs/research/scenes/`) | **GPL-3.0** | outil externe lancé à part, ni dépendance ni livré | ✅ |
 | Modèle RT-DETR (`PekingU/rtdetr_r18vd`, 80 Mo) | suivi de ce qui bouge dans un montage d'action (tâche `follow`) | **Apache-2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
 | `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` | vérifie que chaque image montre ce qui est dit (tâche `look`) | **MIT** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |
 | `laion/clap-htsat-unfused` | dit l'ambiance d'un morceau (tâche `listen`) | **Apache-2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ (carte du modèle) |

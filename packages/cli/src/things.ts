@@ -151,7 +151,7 @@ export function heard(edl: Edl, g: Graphic): Edl {
   const from = (to: string | undefined) => {
     const id = to?.replace(/^(graphic|cut):/, "");
     const drawn = edl.graphics.find(
-      (x) => x.id === id && ["image", "title", "space", "versus"].includes(x.type),
+      (x) => x.id === id && ["image", "title", "space", "versus", "decor"].includes(x.type),
     );
     return (
       drawn?.fromFrame ??

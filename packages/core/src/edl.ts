@@ -358,6 +358,78 @@ export const SceneSchema = z.discriminatedUnion("model", [
  * counts up and pops, a word that pops or slides in, an arrow or a hand-drawn
  * circle pointing at something, a call-to-action button.
  */
+/** Something set around the person for a gag. */
+export const GagSchema = z.object({
+  /**
+   * "photo": a thing cut out of its picture; "model": a real object in 3D; "panel": a picture on a
+   * slab that stands in the place; "words": a word or two in thick letters.
+   */
+  as: z.enum(["photo", "model", "panel", "words"]).default("photo"),
+  /** Transparent picture, model (.glb) or picture of the panel: path relative to the EDL, or absolute. */
+  src: z.string().min(1).max(1024).optional(),
+  /** What the thick letters say. */
+  text: z.string().min(1).max(16).optional(),
+  /** Colour of the thick letters; else that of the edit. */
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  /** What a panel is: a card, a printed photo with its white edge, or a phone. */
+  frame: z.enum(["card", "photo", "phone"]).default("card"),
+  /** How far a model is turned to show its good side (degrees). */
+  turn: z.number().min(-360).max(360).default(0),
+  /** The words it goes with. */
+  says: z.string().max(300).optional(),
+  /** Where it stands once in, in fractions of the frame; it may go a little past its edges. */
+  box: z.object({
+    x: z.number().min(-0.6).max(1),
+    y: z.number().min(-0.6).max(1),
+    w: z.number().min(0.03).max(1.6),
+    h: z.number().min(0.03).max(1.6),
+  }),
+  /** In front of the person rather than behind. */
+  front: z.boolean().default(false),
+  /**
+   * From below, from the nearest side, growing in place, thrown from beside the camera, or falling
+   * from above to bounce where it stands. The last two shake the picture a little.
+   */
+  enter: z.enum(["rise", "side", "pop", "fly", "drop"]).default("rise"),
+  /** What flies off as it arrives. */
+  burst: z.enum(["none", "confetti", "sparks", "dust"]).default("none"),
+  fromFrame: Frame,
+  toFrame: Frame,
+  /** Author and licence. */
+  credit: z.string().max(300).optional(),
+});
+export type Gag = z.infer<typeof GagSchema>;
+
+/**
+ * Another place around the person, cut out of their shot, and the gags set in it. It stands in for
+ * the shot: whatever else is drawn goes over it. Only ever made on request.
+ */
+const DecorSchema = z.object({
+  id: GraphicBase.id,
+  fromFrame: GraphicBase.fromFrame,
+  toFrame: GraphicBase.toFrame,
+  why: GraphicBase.why,
+  type: z.literal("decor"),
+  stand: StandSchema,
+  /** Film or picture of the place: path relative to the EDL, or absolute. */
+  src: z.string().min(1).max(1024),
+  /** `src` is a film, shown from this time (s); it starts again when it ends. */
+  in: Seconds.optional(),
+  /**
+   * "lift": the place they were filmed in goes up, like a stage set; "whip": the camera swings to
+   * it; "cut": at once.
+   */
+  enter: z.enum(["cut", "lift", "whip"]).default("cut"),
+  /** The camera swings away at the end, to what comes next. */
+  leave: z.enum(["cut", "whip"]).default("cut"),
+  gags: z.array(GagSchema).max(8).default([]),
+  /** Author and licence. */
+  credit: z.string().max(300).optional(),
+});
+
 export const GraphicSchema = z.discriminatedUnion("type", [
   z.object({
     ...GraphicBase,
@@ -501,6 +573,7 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     stand: StandSchema,
     scene: SceneSchema,
   }),
+  DecorSchema,
   z.object({
     id: GraphicBase.id,
     fromFrame: GraphicBase.fromFrame,

@@ -366,6 +366,37 @@ export function validateEdl(edl: Edl): Diagnostic[] {
             ),
             g.scene.model === "screens" ? `${path}.scene.panels.${i}.box` : `${path}.scene.box`,
           );
+    if (g.type === "decor")
+      for (const [i, gag] of g.gags.entries()) {
+        if (gag.fromFrame < g.fromFrame || gag.toFrame > g.toFrame || gag.toFrame <= gag.fromFrame)
+          err(
+            "graphics.range",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} is not inside its decor`,
+              `graphique « ${g.id} » : le gag ${i + 1} n'est pas pendant son décor`,
+            ),
+            `${path}.gags.${i}`,
+          );
+        if (gag.as === "words" ? !gag.text : !gag.src)
+          err(
+            "graphics.gag",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} has nothing to show`,
+              `graphique « ${g.id} » : le gag ${i + 1} n'a rien à montrer`,
+            ),
+            `${path}.gags.${i}`,
+          );
+        const { x, y, w, h } = gag.box;
+        if (x + w <= 0 || y + h <= 0)
+          err(
+            "graphics.box",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} is outside the frame`,
+              `graphique « ${g.id} » : le gag ${i + 1} est hors de l'image`,
+            ),
+            `${path}.gags.${i}.box`,
+          );
+      }
     if (g.type !== "motion") return;
     const c = g.content;
     const expected = cueCount(c);

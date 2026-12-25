@@ -170,7 +170,7 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
               `graphisme « ${g.id} » laissé de côté : son image est illisible (${g.src})`,
             ),
           );
-        if (g.type === "space")
+        if (g.type === "space" || g.type === "decor")
           warn(
             tr(
               `graphic « ${g.id} » left out: it is around the person, it has no layer of its own`,

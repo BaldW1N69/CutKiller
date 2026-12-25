@@ -29,6 +29,7 @@ import { applyLooks, listLooks, loadProfile, PresetRegistry } from "@cutkiller/s
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { DecorAskSchema, decorText } from "./decor";
 import { doctor, doctorReport } from "./doctor";
 import {
   checkOptions,
@@ -46,6 +47,7 @@ import {
   doRender,
   exportTimeline,
   motionBrief,
+  placeDecor,
   placeMotion,
   plan,
   readEdl,
@@ -472,6 +474,53 @@ export function createServer(): McpServer {
           await motionBrief(confineEdl(edlPath), profile ? await profileOf(profile) : undefined, fromWord),
         ),
       ),
+  );
+
+  server.registerTool(
+    "find_object",
+    {
+      title: "Find a real 3D object",
+      description:
+        "Free 3D models for the gags of place_decor (46 000 objects of 1 156 kinds; CC BY and CC0). First with a query, one common noun in English (car, piggy bank, telephone, crown…): gives a sheet of pictures to look at, with an id for each. Then with the id of the one you choose: gives the .glb, its credit (give it to the gag) and a sheet of it from eight sides, to choose its turn.",
+      inputSchema: {
+        query: z.string().min(1).max(60).optional(),
+        id: z
+          .string()
+          .regex(/^[0-9a-f]{32}$/)
+          .optional(),
+        outDir: z.string(),
+      },
+    },
+    async ({ query, id, outDir }) => {
+      outDir = confinePath(outDir);
+      const { fetchObject, offerObjects } = await import("./objects3d");
+      if (id) return text(await fetchObject(id, outDir));
+      if (query) return text(await offerObjects(query, outDir));
+      throw new Error("Give a query or an id.");
+    },
+  );
+
+  server.registerTool(
+    "place_decor",
+    {
+      title: "Set the person in another place, with gags",
+      description: [
+        "Cuts the person out of their shot and sets them in a filmed place, with things (gags) that come in behind or in front of them on the words they go with. Then render_edl.",
+        "ONLY when the user asked for a decor in this video, never on your own idea. Before calling it, propose the place and ONE gag idea per sentence, sentence by sentence, in plain words; place only those the user said yes to.",
+        "Read motion_brief first: words are numbered as there. Files must be on disk already, free to use, with their credit: a film of the place without anybody in front, taken at eye level; for a gag, an object in 3D from find_object, a picture or screenshot to put on a panel or a phone, a word, or failing that a photo of the thing whole (its background is removed). No real place or event passed off as one the person was at.",
+        "Give ALL the decors of the edit: each call replaces those of the call before, an empty list removes them. Automatic titles that had their own cut-out there are taken out for good. A face is never covered, nor a caption: a gag without room is refused, with the reason. It takes some 0.5 s per picture the first time.",
+      ].join("\n"),
+      inputSchema: {
+        edlPath: z.string(),
+        decors: z.array(DecorAskSchema).max(20),
+        profile: edlProfile,
+      },
+    },
+    async ({ edlPath, decors, profile }) => {
+      edlPath = confineEdl(edlPath);
+      const result = await placeDecor(edlPath, profile ? await profileOf(profile) : undefined, decors);
+      return text(decorText(result, decors.length, edlPath));
+    },
   );
 
   server.registerTool(

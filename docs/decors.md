@@ -1,0 +1,49 @@
+# Décors et gags autour d'une personne
+
+Une personne filmée est détourée puis replacée dans un autre lieu, avec des gags posés sur les mots choisis.
+**Jamais fait par l'outil de lui-même** : seulement ce qui est demandé, gag par gag.
+
+> **État (2026-12-25) : le détourage, les lieux filmés et la recherche d'objets servent ; le rendu des gags en 3D est provisoire.**
+> Posés autour d'une personne fixe, ils ont été jugés trop loin des vidéos modèles. La suite est une scène entière,
+> caméra comprise, calculée par Blender : voir « Scènes » plus bas.
+
+## Commandes
+
+| Besoin | Commande | En conversation |
+|---|---|---|
+| Chercher un objet 3D libre | `cutkiller object "piggy bank"` : planche de 8 objets, puis `cutkiller object <id>` | `find_object` |
+| Poser les décors | `cutkiller decor edit.edl.json decors.json`, puis `render` | `place_decor` |
+
+`decors.json` est une liste ; chaque appel remplace les décors du précédent, une liste vide les retire.
+
+```json
+[
+  {
+    "fromWord": 0,
+    "toWord": 14,
+    "src": "garage.mp4",
+    "enter": "lift",
+    "credit": "Pexels, vidéo 1234",
+    "gags": [
+      { "fromWord": 4, "as": "model", "src": "voiture.glb", "side": "right", "size": "large", "enter": "drop", "burst": "dust" },
+      { "fromWord": 9, "as": "words", "text": "PLAGE", "side": "top" }
+    ]
+  }
+]
+```
+
+- `fromWord`, `toWord` : numéros des mots du montage, à partir de 0.
+- `as` : `model` (objet 3D), `panel` (image sur une plaque), `words` (lettres épaisses), `photo` (objet détouré de sa photo).
+- `enter` d'un gag : `rise`, `side`, `pop`, `fly`, `drop`. `burst` : `confetti`, `sparks`, `dust`.
+
+## Ce qui est garanti
+
+- Un gag ne couvre jamais le visage ni les sous-titres ; sans place, il est refusé avec la raison.
+- Un mot écrit en grand n'est pas répété par le sous-titre.
+- Les objets viennent d'Objaverse, CC BY ou CC0 seulement ; leur crédit est écrit dans `credits.txt` et doit accompagner la vidéo.
+
+## Scènes (prototype)
+
+`docs/research/scenes/cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
+installé à part et jamais livré avec CutKiller.

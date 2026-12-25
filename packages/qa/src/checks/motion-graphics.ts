@@ -43,7 +43,7 @@ import { spokenSentences } from "./editorial";
 type Drawn = Extract<Graphic, { type: "motion" | "title" }>;
 type Placed = Drawn | Extract<Graphic, { type: "lottie" }>;
 /** Things in space around a person. */
-type Around = Extract<Graphic, { type: "space" }>;
+type Around = Extract<Graphic, { type: "space" | "decor" }>;
 
 /** Graphics with words: what truth and reading time are about. */
 const drawn = (edl: Edl): Drawn[] =>
@@ -191,7 +191,9 @@ function depthProblems(
   const screens =
     g.type === "space" && g.scene.model === "screens"
       ? g.scene.panels.filter((p) => p.front).map((p) => p.box)
-      : [];
+      : g.type === "decor"
+        ? g.gags.filter((x) => x.front).map((x) => x.box)
+        : [];
   // What stands in front of them, or beside.
   const front = "box" in set ? [set.box] : "hero" in set ? [set.tail] : screens;
   const written = "box" in set ? [set.box] : "hero" in set ? [set.lead, set.tail] : screens;
@@ -226,21 +228,29 @@ export function checkMotionPlacement(
   registry?: PresetRegistry,
 ): CheckResult {
   const id = "motion.graphic-placement";
-  const items = [...placed(edl), ...edl.graphics.filter((g): g is Around => g.type === "space")];
+  const items = [
+    ...placed(edl),
+    ...edl.graphics.filter((g): g is Around => g.type === "space" || g.type === "decor"),
+  ];
   if (items.length === 0) return none(id);
   const safe = profileSafeArea(profile);
   const ctx = { profile, presets: registry } as PassContext;
   const violations: Violation[] = [];
   let unchecked = 0;
   for (const g of items) {
-    const set = g.type === "lottie" ? undefined : g.type === "space" ? g.stand : (g.depth ?? g.aside);
+    const set =
+      g.type === "lottie"
+        ? undefined
+        : g.type === "space" || g.type === "decor"
+          ? g.stand
+          : (g.depth ?? g.aside);
     if (set && g.type !== "lottie") {
       const problems = depthProblems(edl, ctx, g, set, analysis);
       if (!problems) unchecked++;
       else if (problems.length > 0) violations.push(violation(g, problems));
       continue;
     }
-    if (g.type === "space") continue;
+    if (g.type === "space" || g.type === "decor") continue;
     const box = g.type === "title" ? titleOverBox(g, edl.output.captions.safeArea) : g.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     const problems: string[] = [];

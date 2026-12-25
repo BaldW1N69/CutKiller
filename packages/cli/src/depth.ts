@@ -152,7 +152,7 @@ export function steady(edl: Edl, g: Span): Edl {
 }
 
 /** One person, alone on screen in the main track, all along. */
-function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
+export function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
   const spans = depthSpans(edl, g.fromFrame, g.toFrame);
   if (!spans) return false;
   const sources = new Set(spans.map((s) => s.clip.source));
@@ -541,8 +541,33 @@ async function kept(file: string, make: () => Promise<Matte>): Promise<Matte> {
   return made;
 }
 
+/** Cuts the person of these frames out into `file`; why not, when the outline is not to be trusted. */
+export async function cutPerson(
+  edl: Edl,
+  span: Span,
+  file: string,
+  base: string,
+  cut: (request: unknown) => Promise<Matte>,
+): Promise<Matte | string> {
+  const spans = depthSpans(edl, span.fromFrame, span.toFrame) ?? [];
+  const request = {
+    spans: spans.map((s) => ({
+      path: confinePath(resolve(base, edl.sources[s.clip.source]?.path ?? "")),
+      start: s.start,
+      frames: s.frames,
+      ...(s.clip.freeze ? { freeze: true } : {}),
+    })),
+    fps: edl.output.fps,
+    out: file,
+  };
+  const matte = await kept(file, () => cut(request));
+  return matte.doubt > DOUBT || matte.flicker > FLICKER || matte.coverMin < 0.5 * matte.cover
+    ? tr("the outline is not sure enough", "contour trop incertain")
+    : matte;
+}
+
 /** The edit without a drawing, nor the sounds that went with it. */
-const without = (edl: Edl, id: string): Edl => ({
+export const without = (edl: Edl, id: string): Edl => ({
   ...edl,
   graphics: edl.graphics.filter((g) => g.id !== id),
   audio: edl.audio.map((track) => ({
@@ -588,8 +613,10 @@ export async function setInDepth(
     const drawing = rest as unknown as G;
     const g = drawing.type === "title" ? (asSaid(out, drawing) as G) : drawing;
     const name = matteName(out, g.fromFrame, g.toFrame);
-    const spans = depthSpans(out, g.fromFrame, g.toFrame);
-    if (!name || !spans || !onePerson(out, ctx, g)) return false;
+    if (!name || !onePerson(out, ctx, g)) return false;
+    // In another place, they are cut out already, in its light.
+    if (out.graphics.some((x) => x.type === "decor" && x.fromFrame < g.toFrame && g.fromFrame < x.toFrame))
+      return false;
     const file = join(base, "mattes", name);
     const flat = (why: string) => {
       console.error(
@@ -602,19 +629,8 @@ export async function setInDepth(
     };
     try {
       console.error(tr(`… cutting the person out for « ${said(g)} »`, `… détourage pour « ${said(g)} »`));
-      const request = {
-        spans: spans.map((s) => ({
-          path: confinePath(resolve(base, out.sources[s.clip.source]?.path ?? "")),
-          start: s.start,
-          frames: s.frames,
-          ...(s.clip.freeze ? { freeze: true } : {}),
-        })),
-        fps,
-        out: file,
-      };
-      const matte = await kept(file, () => cut(request));
-      if (matte.doubt > DOUBT || matte.flicker > FLICKER || matte.coverMin < 0.5 * matte.cover)
-        return flat(tr("the outline is not sure enough", "contour trop incertain"));
+      const matte = await cutPerson(out, g, file, base, cut);
+      if (typeof matte === "string") return flat(matte);
       const placed = place(g, matte);
       if (typeof placed === "string") return flat(placed);
       if (!existsSync(file)) return false;
