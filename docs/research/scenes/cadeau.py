@@ -4,6 +4,7 @@ Blender is an outside tool: `uv venv -p 3.13 v && uv pip install -p v bpy numpy`
 `v/bin/python cadeau.py in=inputs out=frames w=1280 spp=8 word=SURPRISE [f=30,60]`.
 In `in=`: `place.hdr` (a panorama of the place, for instance small_hangar_01 of Poly Haven, CC0) and
 `person/0001.png` to `0090.png` (the person cut out, 1080 x 1920, straight alpha, 30 pictures a second).
+Then, in FFmpeg: `eq=contrast=1.13:saturation=1.16:gamma=.97,vignette=a=PI/7`.
 """
 # ruff: noqa
 import bpy, math, random, sys, os, json
@@ -38,16 +39,16 @@ L=lambda nt,a,b: nt.links.new(a,b)
 def rgb(h): 
     f=lambda v:(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4); return tuple(f(int(h[i:i+2],16)/255) for i in(1,3,5))+(1,)
 
-def paper(nt,out,color='#A80F1C',rough=.3,crease=.3):
+def paper(nt,out,color='#9A0815',rough=.34,crease=.9):
     p=N(nt,'ShaderNodeBsdfPrincipled'); p.inputs['Base Color'].default_value=rgb(color); p.inputs['Roughness'].default_value=rough
-    p.inputs['Coat Weight'].default_value=.6; p.inputs['Coat Roughness'].default_value=.07
+    p.inputs['Coat Weight'].default_value=1; p.inputs['Coat IOR'].default_value=1.9; p.inputs['Coat Roughness'].default_value=.16
     tc=N(nt,'ShaderNodeTexCoord'); a=N(nt,'ShaderNodeTexNoise'); a.inputs['Scale'].default_value=2.2; a.inputs['Detail'].default_value=3
     v=N(nt,'ShaderNodeTexVoronoi'); v.feature='DISTANCE_TO_EDGE'; v.inputs['Scale'].default_value=1.1; v.inputs['Randomness'].default_value=1
     mix=N(nt,'ShaderNodeMath',operation='MULTIPLY_ADD'); mix.inputs[1].default_value=.35
     L(nt,tc.outputs['Object'],a.inputs['Vector']); L(nt,tc.outputs['Object'],v.inputs['Vector'])
     sm=N(nt,'ShaderNodeMapRange'); sm.inputs['From Max'].default_value=.35; L(nt,v.outputs['Distance'],sm.inputs['Value'])
     L(nt,sm.outputs['Result'],mix.inputs[0]); L(nt,a.outputs['Fac'] if 'Fac' in a.outputs else a.outputs[0],mix.inputs[2])
-    b=N(nt,'ShaderNodeBump'); b.inputs['Strength'].default_value=crease; b.inputs['Distance'].default_value=.02
+    b=N(nt,'ShaderNodeBump'); b.inputs['Strength'].default_value=crease; b.inputs['Distance'].default_value=.045
     L(nt,mix.outputs[0],b.inputs['Height']); L(nt,b.outputs['Normal'],p.inputs['Normal']); L(nt,b.outputs['Normal'],p.inputs['Coat Normal'])
     L(nt,p.outputs[0],out.inputs[0])
 BLUE=mat('blue',lambda n,o:paper(n,o))
@@ -66,7 +67,7 @@ def plain(color,rough,metal=0,coat=0,emit=0):
         L(nt,p.outputs[0],out.inputs[0])
     return f
 
-def box(name,size,at,material,parent,bevel=.012):
+def box(name,size,at,material,parent,bevel=.018):
     x,y,z=[s/2 for s in size]
     me=bpy.data.meshes.new(name); me.from_pydata([(a*x,b*y,c*z) for a in(-1,1) for b in(-1,1) for c in(-1,1)],[],[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
     o=bpy.data.objects.new(name,me); o.location=at; me.materials.append(material); link(o,parent)
@@ -83,7 +84,7 @@ def env(nt,vec=None):
     e=N(nt,'ShaderNodeTexEnvironment'); e.image=hdr
     if vec is None: vec=N(nt,'ShaderNodeTexCoord').outputs['Generated']
     r=N(nt,'ShaderNodeVectorRotate',rotation_type='Z_AXIS'); r.inputs['Angle'].default_value=math.radians(TURN); L(nt,vec,r.inputs['Vector']); L(nt,r.outputs[0],e.inputs[0]); return e
-e=env(nt); bg=N(nt,'ShaderNodeBackground'); bg.inputs['Strength'].default_value=float(A.get('world',.5)); L(nt,e.outputs[0],bg.inputs[0]); wo=N(nt,'ShaderNodeOutputWorld'); L(nt,bg.outputs[0],wo.inputs[0])
+e=env(nt); bg=N(nt,'ShaderNodeBackground'); bg.inputs['Strength'].default_value=float(A.get('world',.36)); L(nt,e.outputs[0],bg.inputs[0]); wo=N(nt,'ShaderNodeOutputWorld'); L(nt,bg.outputs[0],wo.inputs[0])
 EYE=1.7   # height the panorama was taken at
 def floor(nt,out):
     g=N(nt,'ShaderNodeNewGeometry'); s=N(nt,'ShaderNodeVectorMath',operation='SUBTRACT'); s.inputs[1].default_value=(0,0,EYE); L(nt,g.outputs['Position'],s.inputs[0])
@@ -95,7 +96,10 @@ def floor(nt,out):
 me=bpy.data.meshes.new('floor'); r=9; me.from_pydata([(r*cos(a),r*sin(a),0) for a in np.linspace(0,2*pi,96,endpoint=False)],[],[tuple(range(96))]); me.materials.append(mat('floor',floor)); link(bpy.data.objects.new('floor',me))
 def lamp(name,at,to,power,size,color):
     l=bpy.data.lights.new(name,'AREA'); l.energy=power; l.size=size; l.color=color; o=link(bpy.data.objects.new(name,l)); o.location=at; o.rotation_euler=(Vector(to)-Vector(at)).to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; return o
-lamp('key',(-3.2,-3.4,4.2),(0,0,.8),120,1.2,(1,.93,.82)); lamp('rim',(2.6,2.6,3),(0,0,.9),330,1.2,(1,.78,.5)); lamp('fill',(3.2,-3.6,1.6),(0,0,.8),45,2.5,(.7,.82,1))
+lamp('key',(-3.9,-2.1,3.0),(0,-.5,.5),170,.7,(1,.93,.82)); lamp('rim',(2.3,2.0,5.0),(0,0,.9),520,.8,(1,.78,.5)); lamp('fill',(3.2,-3.6,1.6),(0,0,.8),26,2.5,(.6,.75,1))
+
+lamp('back',(-2.5,2.0,5.0),(0,0,.9),380,.8,(.75,.85,1))
+lamp('soft',(-2.2,-5.2,1.1),(0,0,.5),75,1.5,(1,.95,.88)); lamp('soft2',(2.9,-4.6,2.6),(0,0,.5),60,1.1,(.85,.92,1))
 
 # ---------------------------------------------------------------- the gift
 BX,BY,BZ,T=1.62,1.16,.92,.035
@@ -125,22 +129,20 @@ def strip(name,centre,widths,ups,parent,thick=.008):
     me=bpy.data.meshes.new(name); me.from_pydata(v,[],f); me.materials.append(GOLD)
     for p in me.polygons: p.use_smooth=True
     o=link(bpy.data.objects.new(name,me),parent); s=o.modifiers.new('s','SOLIDIFY'); s.thickness=thick; s.offset=0; d=o.modifiers.new('d','SUBSURF'); d.levels=1; d.render_levels=2; return o
-bow=empty('bow',lid); bow.location=(0,-.12,LZ+.05); bow.rotation_euler=(math.radians(12),0,0)
+bow=empty('bow',lid); bow.location=(0,-.10,LZ+.03); bow.rotation_euler=(math.radians(38),0,0)
 for s in(-1,1):
     c=[];w=[];u=[]
-    for i in range(41):
-        t=i/40; a=2*pi*t
-        # a drop: out along the front, round, and back to the knot
-        x=.56*sin(pi*t)**.85; y=-.17*sin(a)*(sin(pi*t)**.35); z=.10*sin(pi*t)+.17*sin(pi*t)**2
-        c.append((s*x,y,z)); w.append(.045+.115*sin(pi*t)**.8); u.append((s*-.34*sin(pi*t),.10*cos(a),1))
+    for i in range(49):
+        t=i/48; a=2*pi*t; b=sin(pi*t)
+        c.append((s*(.03+.50*b**.75),-.02*sin(a),.10+.155*sin(a)*b**.35+.06*b)); w.append(.055+.085*b**.7); u.append((s*.10*cos(a),1,.12*cos(a)))
     strip('loop',c,w,u,bow)
     c=[];w=[];u=[]
     for i in range(25):
-        t=i/24; c.append((s*(.05+.50*t),-.10-.30*t,.05+.05*sin(pi*t*1.6)-.10*t)); w.append(.05+.075*t**.7); u.append((s*.55,.75-.25*t,.35-.3*t))
+        t=i/24; c.append((s*(.03+.50*t),-.10-.12*t+.02*sin(pi*t),.06-.20*t+.035*sin(2*pi*t))); w.append(.05+.06*t**.7); u.append((s*.42,.80,.30))
     o=strip('tail',c,w,u,bow); me=o.data; n=len(me.vertices)
-    for k,d in((n-3,-.09),(n-2,-.09)): me.vertices[k].co+=Vector((s*d*.9,-d*.5,0))
-kn=box('knot',(.17,.15,.17),(0,-.03,.06),GOLD,bow,.05); 
-bow.scale=(1.12,1.12,1.12)
+    for k in(n-3,n-2): me.vertices[k].co+=Vector((-s*.09,.02,.03))
+kn=box('knot',(.17,.20,.17),(0,-.02,.10),GOLD,bow,.05); 
+bow.scale=(1.25,1.25,1.25)
 
 # ---------------------------------------------------------------- the person
 PH=2.05; PW=PH*1080/1920
@@ -157,14 +159,14 @@ me.materials.append(mat('person',skin)); person=link(bpy.data.objects.new('perso
 def beam(nt,out):
     u=N(nt,'ShaderNodeTexCoord'); s=N(nt,'ShaderNodeSeparateXYZ'); L(nt,u.outputs['UV'],s.inputs[0])
     m=N(nt,'ShaderNodeMath',operation='SUBTRACT'); m.inputs[1].default_value=.5; L(nt,s.outputs[0],m.inputs[0]); ab=N(nt,'ShaderNodeMath',operation='ABSOLUTE'); L(nt,m.outputs[0],ab.inputs[0])
-    r=N(nt,'ShaderNodeValToRGB'); c=r.color_ramp; c.elements[0].position=0; c.elements[0].color=rgb('#FFA515'); c.elements[1].position=.5; c.elements[1].color=rgb('#FFF6CF'); e=c.elements.new(.36); e.color=rgb('#FFBE2E'); e=c.elements.new(.45); e.color=rgb('#FFF1B0'); L(nt,ab.outputs[0],r.inputs[0])
-    em=N(nt,'ShaderNodeEmission'); em.inputs[1].default_value=1.7; L(nt,r.outputs[0],em.inputs[0])
+    r=N(nt,'ShaderNodeValToRGB'); c=r.color_ramp; c.elements[0].position=0; c.elements[0].color=rgb('#FF9500'); c.elements[1].position=.5; c.elements[1].color=rgb('#FFF6CF'); e=c.elements.new(.36); e.color=rgb('#FFA91A'); e=c.elements.new(.45); e.color=rgb('#FFDF70'); L(nt,ab.outputs[0],r.inputs[0])
+    em=N(nt,'ShaderNodeEmission'); em.inputs[1].default_value=1.25; L(nt,r.outputs[0],em.inputs[0])
     a=N(nt,'ShaderNodeMapRange'); a.inputs['From Min'].default_value=.02; a.inputs['From Max'].default_value=.95; a.inputs['To Min'].default_value=.96; a.inputs['To Max'].default_value=.55; L(nt,s.outputs[1],a.inputs[0])
     tr=N(nt,'ShaderNodeBsdfTransparent'); mx=N(nt,'ShaderNodeMixShader'); L(nt,a.outputs[0],mx.inputs[0]); L(nt,tr.outputs[0],mx.inputs[1]); L(nt,em.outputs[0],mx.inputs[2]); L(nt,mx.outputs[0],out.inputs[0])
 BEAM=mat('beam',beam); fan=empty('fan'); fan.location=(0,.42,.62); beams=[]
 nb=15
 for i in range(nb):
-    a=math.radians(-12+204*i/(nb-1)+random.uniform(-2.5,2.5)); l=random.uniform(3.7,5.2); w=random.uniform(.14,.23)
+    a=math.radians(-12+204*i/(nb-1)+random.uniform(-2.5,2.5)); l=random.uniform(3.7,5.2); w=random.uniform(.19,.30)
     me=bpy.data.meshes.new('beam'); b=.018; me.from_pydata([(-b,0,.25),(b,0,.25),(w,0,l),(-w,0,l)],[],[(0,1,2,3)]); uv=me.uv_layers.new()
     for k,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[k].uv=c
     me.materials.append(BEAM); o=link(bpy.data.objects.new('beam',me),fan); o.rotation_euler=(random.uniform(-.10,.02),pi/2-a,0); beams.append((o,random.uniform(0,3),random.uniform(-1,1)))
@@ -172,7 +174,7 @@ glow=bpy.data.lights.new('glow','POINT'); glow.color=(1,.72,.28); glow.shadow_so
 
 # ---------------------------------------------------------------- word on its spring
 FONT=A.get('font',H+'/../../../assets/fonts/poppins/Poppins-SemiBold.ttf')
-cu=bpy.data.curves.new('word','FONT'); cu.body=A.get('word','SURPRISE'); cu.font=bpy.data.fonts.load(FONT); cu.size=.375; cu.extrude=.075; cu.bevel_depth=.012; cu.bevel_resolution=3; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.space_character=1.02
+cu=bpy.data.curves.new('word','FONT'); cu.body=A.get('word','SURPRISE'); cu.font=bpy.data.fonts.load(FONT); cu.size=.34; cu.extrude=.075; cu.bevel_depth=.012; cu.bevel_resolution=3; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.space_character=1.02
 
 def twoface(nt,out):
     p=N(nt,'ShaderNodeBsdfPrincipled'); p.inputs['Roughness'].default_value=.28; p.inputs['Coat Weight'].default_value=.6
@@ -227,10 +229,10 @@ for f in range(1,S.frame_end+1):
     for o,ph,d in beams:
         v=1+.16*sin(f*.19+ph); key(o,'scale',f,(v,1,1+.05*sin(f*.23+2*ph)))
         o.hide_render=f<OPEN; o.keyframe_insert('hide_render',frame=f)
-    glow.energy=0 if f<OPEN-3 else 130*smooth((f-OPEN+3)/3)*(1+.5*exp(-(f-OPEN)/4) if f>=OPEN else 1); glow.keyframe_insert('energy',frame=f)
+    glow.energy=0 if f<OPEN-3 else 70*smooth((f-OPEN+3)/3)*(1+.5*exp(-(f-OPEN)/4) if f>=OPEN else 1); glow.keyframe_insert('energy',frame=f)
     # -- the word jumps out on its spring
     w=(f-WHIP-1)/30; h=(1.34*(1-exp(-7.5*w)*cos(2*pi*2.5*w)) if w>0 else 0); lean=.30*wob(w,1.9,2.6)-.05
-    bx=(-.56,-.12,.30); hh=max(.02,.95*h)
+    bx=(-.50,-.10,.30); hh=max(.02,.95*h)
     key(spring,'location',f,bx); key(spring,'scale',f,(1,1,hh)); key(spring,'rotation_euler',f,(0,lean*.8,0))
     tip=Vector(bx)+Euler((0,lean*.8,0)).to_matrix()@Vector((0,0,hh)); key(top,'location',f,tip); key(top,'rotation_euler',f,(.10*wob(w,2.3,2.2),lean*1.25,-.22+.45*wob(w,1.3,1.9)))
     for o in(spring,word): o.hide_render=w<=0; o.keyframe_insert('hide_render',frame=f)
@@ -241,15 +243,15 @@ def shot(f):
     """Where it is, what it looks at, its roll (degrees), its lens (mm), where it is sharp."""
     hit=exp(-(f-HIT)/3.2) if f>=HIT else 0; sh=.07*hit
     if f<LOW:
-        p=smooth((f-HIT)/(OPEN-HIT)); y=-3.95+.5*p; at=Vector((.10-.10*p,y,1.42-.10*p)); to=Vector((0,0,.72+.03*p)); lens=35; roll=0
-        if f>=OPEN: k=out3((f-OPEN)/5); at.y-=.75*k; to.z+=.50*k; at.z-=.05*k; sh=.06*exp(-(f-OPEN)/3)
+        p=smooth((f-HIT)/(OPEN-HIT)); y=-3.95+.5*p; at=Vector((.12-.12*p,y+.72,1.60-.12*p)); to=Vector((0,0,.70+.02*p)); lens=28; roll=0
+        if f>=OPEN: k=out3((f-OPEN)/5); at.y-=.45*k; to.z+=.62*k; at.z-=.30*k; sh=.06*exp(-(f-OPEN)/3)
         focus=(at-Vector((0,-.6,.6))).length
     elif f<WHIP-3:
         p=(f-LOW)/(WHIP-3-LOW); k=out3((f-LOW)/9)
-        at=Vector((-.50+.10*p,-2.45+.35*(1-k)-.12*p,1.12)); to=Vector((.03,.05,1.46)); roll=-5.5+1.2*p; lens=34+7*p; focus=(at-Vector((0,.05,1.5))).length; sh=.02*exp(-(f-LOW)/3)
+        at=Vector((-.50+.10*p,-2.30+.35*(1-k)-.12*p,1.16)); to=Vector((.03,.05,1.46)); roll=-5.5+1.2*p; lens=34+7*p; focus=(at-Vector((0,.05,1.5))).length; sh=.02*exp(-(f-LOW)/3)
     else:
         p=(f-WHIP+3)/(END-WHIP+3); k=smooth((f-WHIP+3)/7)
-        A1=(Vector((-.40,-2.57,1.12)),Vector((.03,.05,1.46)),-4.3,41); B1=(Vector((-.95+.16*p,-3.72+.16*p,1.42)),Vector((-.04,.0,1.44)),4.2-1.2*p,36)
+        A1=(Vector((-.40,-2.42,1.16)),Vector((.03,.05,1.46)),-4.3,41); B1=(Vector((-.72+.12*p,-3.02+.12*p,1.62)),Vector((-.02,.0,1.37)),5-1.2*p,33)
         at=A1[0].lerp(B1[0],k); to=A1[1].lerp(B1[1],k); roll=A1[2]+(B1[2]-A1[2])*k; lens=A1[3]+(B1[3]-A1[3])*k
         # the swing of the head between the two
         to.x+=1.1*sin(pi*k)*(1-k)
@@ -260,14 +262,14 @@ def shot(f):
 def hides(path):
     """Whether a piece of paper goes before the face once it can be read."""
     for f,p in path:
-        if f<LOW+2 or p[1]>0: continue
+        if f<LOW or p[1]>0: continue
         at=shot(f)[0]; d=.05-at.y; near=p[1]-at.y
         if near<=.05: continue
         k=d/near; side=smooth((f-WHIP+3)/6); x=at.x+(p[0]-at.x)*k-.43*side; z=at.z+(p[2]-at.z)*k-(BZ-.37*PH+.62*PH)
         wide=.05*k+.10*max(0,k-1.6)
         if (x/(.20+wide))**2+(z/(.30+wide))**2<1: return True
         if f>WHIP+4 and p[1]<-.05:
-            k=(-.15-at.y)/near; x=at.x+(p[0]-at.x)*k+.56; z=at.z+(p[2]-at.z)*k-1.68
+            k=(-.15-at.y)/near; x=at.x+(p[0]-at.x)*k+.50; z=at.z+(p[2]-at.z)*k-1.68
             if abs(x)<1.0 and abs(z)<.28: return True
     return False
 # ---------------------------------------------------------------- paper in the air
@@ -277,11 +279,11 @@ def sheet(pts,m):
     me=bpy.data.meshes.new('p'); me.from_pydata(pts,[],[tuple(range(len(pts)))]); me.materials.append(m); return me
 for m in cm:
     shapes.append(sheet([(-.022,-.03,0),(.022,-.03,0),(.022,.03,0),(-.022,.03,0)],m)); shapes.append(sheet([(.024*cos(a),.024*sin(a),0) for a in np.linspace(0,2*pi,18,endpoint=False)],m)); shapes.append(sheet([(-.009,-.045,0),(.009,-.045,0),(.009,.045,.006),(-.009,.045,0)],m))
-for i in range(int(A.get('confetti',560))):
+for i in range(int(A.get('confetti',430))):
     o=link(bpy.data.objects.new('c',shapes[i%len(shapes)])); 
     th=rnd.uniform(0,2*pi); sp_=rnd.uniform(.3,3.6); v=np.array([cos(th)*sp_,sin(th)*sp_*.95-(1.5 if i%4==0 else 0),rnd.uniform(3.4,8.6)]); p=np.array([rnd.uniform(-.5,.5),rnd.uniform(-.3,.3),.8])
     if i%9==0: v=np.array([rnd.uniform(-2.4,1.6),rnd.uniform(-8.5,-5),rnd.uniform(2.5,5)])
-    spin=rnd.uniform(-14,14,3); rot=rnd.uniform(0,6,3); born=OPEN+(0 if i%5 else rnd.integers(0,8)); drag=rnd.uniform(1.9,3.1); k=rnd.uniform(.8,1.45); o.scale=(k,k,k)
+    spin=rnd.uniform(-14,14,3); rot=rnd.uniform(0,6,3); born=OPEN+(0 if i%5 else rnd.integers(0,8)); drag=rnd.uniform(1.9,3.1); k=rnd.uniform(1.25,2.1); o.scale=(k,k,k)
     dt=1/30; path=[]
     for f in range(int(born),S.frame_end+1):
         path.append((f,p.copy(),rot.copy()))
@@ -317,8 +319,8 @@ for i in range(170):
 cam=bpy.data.cameras.new('cam'); co=link(bpy.data.objects.new('cam',cam)); S.camera=co; cam.dof.use_dof=True; cam.sensor_width=36
 for f in range(1,S.frame_end+1):
     at,to,roll,lens,focus=shot(f); q=(to-at).to_track_quat('-Z','Y'); q=q@Euler((0,0,math.radians(roll))).to_quaternion()
-    co.rotation_mode='QUATERNION'; key(co,'location',f,at); key(co,'rotation_quaternion',f,q); key(cam,'lens',f,lens); cam.dof.focus_distance=focus; cam.dof.keyframe_insert('focus_distance',frame=f)
-cam.dof.aperture_fstop=float(A.get('fstop',.55)); linear(co); linear(cam)
+    co.rotation_mode='QUATERNION'; key(co,'location',f,at); key(co,'rotation_quaternion',f,q); key(cam,'lens',f,lens); cam.dof.focus_distance=focus; cam.dof.keyframe_insert('focus_distance',frame=f); cam.dof.aperture_fstop=1.5 if f<LOW else .62; cam.dof.keyframe_insert('aperture_fstop',frame=f)
+linear(co); linear(cam)
 # A cut, not a move: nothing in between.
 for o in(co,cam):
     act=o.animation_data.action
