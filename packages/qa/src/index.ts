@@ -65,7 +65,14 @@ import {
   checkMotionRhythm,
   checkMotionTruth,
 } from "./checks/motion-graphics";
-import { checkCellFaces, checkMusicCues, checkNoRepeat, checkVariety, SPEECH_RULES } from "./checks/music";
+import {
+  checkCellFaces,
+  checkDrop,
+  checkMusicCues,
+  checkNoRepeat,
+  checkVariety,
+  SPEECH_RULES,
+} from "./checks/music";
 import { checkColor, checkReframe } from "./checks/subject";
 import { buildReport, type CheckResult, type Report } from "./report";
 import { checkCaptionSyncTruth, checkFillersTruth, type Label } from "./truth";
@@ -91,6 +98,7 @@ export {
 } from "./checks/motion-graphics";
 export {
   checkCellFaces,
+  checkDrop,
   checkMusicCues,
   checkNoRepeat,
   checkVariety,
@@ -171,6 +179,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
       await run(() => checkCellFaces(edl, analysis));
       await run(() => checkNoRepeat(edl));
       await run(() => checkVariety(edl));
+      await run(() => checkDrop(edl, analysis));
     }
     await run(() => checkNoLinear(edl));
     await run(() => checkJlCuts(edl, profile));
@@ -187,7 +196,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     if (hasSpeech) await run(() => checkDialogueBalance(video, edl, profile));
     await run(() => checkStaticShots(edl, profile));
     await run(() => checkVisualRhythm(edl, profile));
-    await run(() => checkIllustrations(edl, profile));
+    if (!montage) await run(() => checkIllustrations(edl, profile));
     await run(() => checkPunchIns(edl, profile));
     await run(() => checkPresets(edl, registry, profile));
     await run(() => checkDurations(edl, profile, registry));

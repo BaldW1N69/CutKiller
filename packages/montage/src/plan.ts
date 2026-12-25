@@ -1,6 +1,6 @@
 import { type Diagnostic, tr } from "@cutkiller/core";
 import { rng } from "@cutkiller/motion";
-import { onHits } from "./heard";
+import { onHits, onNotes } from "./heard";
 import { cells, type Layout, layoutsFor } from "./layouts";
 import { type CueSheet, DRIVING, PACES, SOFT } from "./music";
 import type { Framed, Moment } from "./shots";
@@ -22,6 +22,13 @@ const BURST_AGAIN = 16;
 const BURST_S = { max: 2, shot: 0.2 };
 /** Longest burst when it follows a roll of the drums, its first shot waiting for it. */
 const ROLL_S = 2.6;
+/** Before a drop, how long each picture is looked at. */
+const WAIT_SHOT_S = 2.2;
+/** Longest held shot once a heavy song has exploded. */
+const POUND_S = 1.7;
+/** Power of a picture worth showing again after a drop, and the length of its pieces. */
+const STRONG = 0.4;
+const PIECE_S = 1.3;
 const MOSAIC_S = 5.5;
 /** A face wider than this share of its cell reads badly: another shot goes first. */
 const FULL_CELL = 0.6;
@@ -51,6 +58,10 @@ interface Draft {
   every: 0.5 | 1;
   enter: Step["enter"];
   on?: number[];
+  /** A mosaic of three or four cells. */
+  small?: boolean;
+  /** After the drop of a heavy song. */
+  pound?: boolean;
 }
 
 /** The song cut to its first `last` beats. */
@@ -59,6 +70,7 @@ function shorten(sheet: CueSheet, last: number): CueSheet {
     ...sheet,
     beats: sheet.beats.slice(0, last + 1),
     downbeats: sheet.downbeats.filter((b) => b < last),
+    ...(sheet.drop !== undefined && sheet.drop >= last ? { drop: undefined } : {}),
     sections: sheet.sections
       .filter((s) => s.fromBeat < last)
       .map((s) => ({ ...s, toBeat: Math.min(s.toBeat, last) })),
@@ -68,6 +80,13 @@ function shorten(sheet: CueSheet, last: number): CueSheet {
             ...sheet.struck,
             hits: sheet.struck.hits.filter((h) => h.beat < last),
             fills: sheet.struck.fills.filter(([, to]) => to < last),
+            ...(sheet.struck.licks
+              ? {
+                  licks: sheet.struck.licks
+                    .map((notes) => notes.filter((b) => b < last))
+                    .filter((notes) => notes.length >= 4),
+                }
+              : {}),
             hushes: sheet.struck.hushes.filter(([, to]) => to < last),
           },
         }
@@ -76,11 +95,12 @@ function shorten(sheet: CueSheet, last: number): CueSheet {
 }
 
 /**
- * Beat of the moment the song hits: where it gets strong, else where its drums come back
+ * Beat of the moment the song hits: where it explodes, else where it gets strong, else where its drums come back
  * after a silence. Undefined when nothing of the sort happens.
  */
 export function dropOf(sheet: CueSheet): number | undefined {
   const { sections, struck } = sheet;
+  if (sheet.drop !== undefined) return sheet.drop;
   const strong = sections.find(
     (s, i) => i > 0 && s.level === "strong" && sections[i - 1]?.level !== "strong",
   );
@@ -236,7 +256,10 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
   // Slow songs fill their mosaics on the half beat: six cells would take too long.
   const pace = beat > 0.65 && !soft ? 0.5 : 1;
 
-  if (sheet.steady) {
+  if (sheet.heavy && sheet.drop !== undefined && richness > 0 && end - sheet.drop >= 4) {
+    drafts.pop();
+    pounded(drafts, { drop: sheet.drop, end, beat, richness });
+  } else if (sheet.steady) {
     const lively = first?.level === "strong" || (driving && sheet.drive !== undefined);
     const every = lively && halves ? 0.5 : pace;
     if (first?.level === "calm") longs(open, end);
@@ -285,9 +308,15 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     });
   }
   push("ending", end, last);
-  if (sheet.struck && richness > 0) {
+  if (sheet.struck && richness > 0 && !drafts.some((d) => d.pound)) {
     const { fills, hushes } = sheet.struck;
     if (!soft && richness >= 2) for (const [a, b] of fills) rolled(drafts, a, b, { least, beat, follow });
+    // Quiet before the song hits: its phrases quicken the edit from there on.
+    const hit = dropOf(sheet) ?? open;
+    const dies = fades?.trend === "down" || fades?.level === "calm";
+    if (!soft && richness >= 2)
+      for (const notes of sheet.struck.licks ?? [])
+        if ((notes[0] as number) >= hit) quickened(drafts, notes, { beat, last, fades: dies });
     for (const [a, b] of hushes) hushed(drafts, a, b, least);
   }
 
@@ -303,6 +332,44 @@ function outline(sheet: CueSheet, richness: Richness, rand: () => number): Draft
     }
   });
   return drafts;
+}
+
+/**
+ * A heavy song: long quiet pictures while it waits, the last one stopped, then its drop. From
+ * there every beat brings a whole picture, eight at a time: the first of them holds for two, the
+ * last ones come twice as fast.
+ */
+function pounded(drafts: Draft[], o: { drop: number; end: number; beat: number; richness: Richness }): void {
+  const { drop, end, beat, richness } = o;
+  const hush = drop < 3 ? 0 : beat >= 0.45 ? 1 : 2;
+  const wait = drop - hush;
+  const shots = Math.max(1, Math.min(wait >> 1, Math.round((wait * beat) / WAIT_SHOT_S)));
+  const edge = (i: number) => Math.round((wait * i) / shots);
+  for (let i = 0; i < shots; i++)
+    drafts.push({ recipe: i ? "long" : "opening", from: edge(i), to: edge(i + 1), every: 1, enter: "cut" });
+  if (hush > 0) drafts.push({ recipe: "freeze", from: wait, to: drop, every: 1, enter: "cut" });
+  // A cut on each beat, or on every other one when they rush.
+  const unit = (beat < 0.42 ? 2 : 1) * (richness === 1 ? 2 : 1);
+  for (let at = drop; at < end; ) {
+    const left = end - at;
+    const to = left < 12 * unit && left > 8 * unit ? at + 4 * unit : Math.min(end, at + 8 * unit);
+    const hold = Math.min(to - at, 2 * unit * beat <= POUND_S ? 2 * unit : unit);
+    const from = at + hold;
+    const base = { every: 1, enter: "cut", pound: true } as const;
+    const on: number[] = [];
+    for (let b = from; b < to; b += unit) {
+      on.push(b);
+      if (richness === 3 && to - at === 8 * unit && b >= to - 2 * unit && (unit * beat) / 2 >= BURST_S.shot)
+        on.push(b + unit / 2);
+    }
+    if (on.length >= 2) {
+      drafts.push(
+        { ...base, recipe: "long", from: at, to: from },
+        { ...base, recipe: "burst", from, to, on },
+      );
+    } else drafts.push({ ...base, recipe: "long", from: at, to });
+    at = to;
+  }
 }
 
 /** A roll inside a held shot becomes a burst on its strokes, unless another burst is near. */
@@ -331,6 +398,42 @@ function rolled(
     burst,
     ...(until < d.to ? [{ ...d, from: until }] : []),
   );
+}
+
+/** A held shot is looked at this long before a quick phrase cuts it. */
+const BEFORE_LICK_S = 0.9;
+
+/**
+ * The melody quickens over a held shot: more pictures, on its notes. A burst, its last shot held
+ * with the last note; at the end of the edit, a small mosaic that fills over the last shot.
+ */
+function quickened(
+  drafts: Draft[],
+  notes: readonly number[],
+  o: { beat: number; last: number; fades: boolean },
+): void {
+  const [first, end] = [notes[0] as number, notes.at(-1) as number];
+  const from = Math.round(2 * first) / 2;
+  const i = drafts.findIndex((d) => d.from < from && from < d.to);
+  const d = drafts[i];
+  if (!d || (d.recipe !== "long" && d.recipe !== "ending")) return;
+  if ((from - d.from) * o.beat < BEFORE_LICK_S) return;
+  if (d.recipe === "ending") {
+    if (o.fades) return;
+    // Cells on the half beat or the beat, whichever is nearer to the notes, then a beat to look at it.
+    const every = ((end - first) / (notes.length - 1)) * 1.5 < 1 && o.beat / 2 >= 0.15 ? 0.5 : 1;
+    const start = every === 1 ? Math.round(first) : from;
+    if (o.last - start < 3 * every + 1 || (start - d.from) * o.beat < BEFORE_LICK_S) return;
+    d.to = start;
+    drafts.push({ recipe: "mosaic", from: start, to: o.last, every, enter: "cut", small: true });
+    return;
+  }
+  const next = drafts[i + 1];
+  if (next?.recipe === "burst") return;
+  const on = onNotes(notes, from, d.to, o.beat);
+  if (!on) return;
+  drafts.splice(i + 1, 0, { recipe: "burst", from, to: d.to, every: 1, enter: "cut", on });
+  d.to = from;
 }
 
 /** Where the song stops the picture stops too, and moves again with it. */
@@ -363,6 +466,24 @@ function hushed(drafts: Draft[], a: number, b: number, least: number): void {
     drafts.splice(i + 1, 0, freeze, { ...d, recipe: "long", from: to, enter: "cut" });
     d.to = from;
   }
+}
+
+/** A strong moment in pieces of a shot each: once the song has exploded, it comes back. */
+function inPieces(m: Moment, _: number, all: readonly Moment[]): Moment[] {
+  // The two strongest long ones stay whole: the hit takes one of them, the end another.
+  const filmed = all
+    .filter((x) => !x.still && x.out - x.in >= 2 * PIECE_S)
+    .sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
+  if (filmed.indexOf(m) < 2) return [m];
+  const count = m.still || (m.power ?? 0) < STRONG ? 1 : Math.floor((m.out - m.in) / PIECE_S);
+  if (count < 2) return [m];
+  const edge = (i: number) => m.in + ((m.out - m.in) * i) / count;
+  return Array.from({ length: count }, (_, i) => ({
+    ...m,
+    ...(i ? { id: `${m.source}@${edge(i).toFixed(2)}` } : {}),
+    in: edge(i),
+    out: edge(i + 1),
+  }));
 }
 
 /** Splits the longest moments until there are `wanted`, each long enough to be worth a shot. */
@@ -428,7 +549,7 @@ function cast(
       // Rather a full mosaic than a small one held for long.
       const largest = Math.max(...free.map((l) => l.count));
       const large = Math.max(largest - 2, Math.min(largest, room - 4));
-      const choice = free.filter((l) => l.count >= large);
+      const choice = free.filter((l) => (d.small ? l.count <= 4 : l.count >= large));
       shape = choice[Math.floor(rand() * choice.length)];
       if (!shape) return undefined;
       step.layout = shape;
@@ -459,9 +580,14 @@ function cast(
   });
 
   const wanted = steps.reduce((n, s) => n + (s.recipe === "freeze" ? 0 : s.shots.length), 0);
-  let pool = split(o.moments, wanted + spare);
-  // More than enough: those that go least with the song stay out, unless it names them.
-  if (pool.some((m) => m.suits !== undefined)) {
+  const pounding = sheet.heavy === true && sheet.drop !== undefined;
+  const pounds = (s: Step) => pounding && s.fromBeat >= (sheet.drop as number);
+  // On a heavy song that has exploded, what is strong and moves; the quiet pictures were for the wait.
+  const strength = (m: Moment) => 2 * (m.power ?? 0) + Math.min(0.6, m.motion) - Math.max(0, m.suits ?? 0);
+  let pool = split(pounding ? o.moments.flatMap(inPieces) : o.moments, wanted + spare);
+  // More than enough: those that go least with the song stay out, unless it names them. A heavy
+  // song needs them all: the quiet ones for its wait, the strong ones, which may be bright, after.
+  if (!pounding && pool.some((m) => m.suits !== undefined)) {
     const keep = Math.max(wanted + 4, Math.ceil(1.25 * wanted));
     const named = new Set((o.sung ?? []).flatMap((w) => w.sources));
     const out = pool
@@ -486,7 +612,9 @@ function cast(
   const take = (step: Step, k: number, m: Moment, s: Slot) => {
     // In a burst, the heart of the moment; elsewhere its start, so that it can run.
     const slack = m.still ? 0 : m.out - m.in - s.lead - s.run;
-    const start = m.in + s.lead + (step.recipe === "burst" ? Math.max(0, slack) / 2 : 0);
+    // Once a heavy song has exploded, the heart too, and the edit ends on the end of its shot.
+    const into = pounding && step.recipe === "ending" ? 1 : step.recipe === "burst" || pounds(step) ? 0.5 : 0;
+    const start = m.in + s.lead + Math.max(0, slack) * into;
     step.shots[k] = { source: m.source, in: Math.ceil(start * 1000 - 1e-6) / 1000 };
   };
   /** Shots already chosen, « step:shot ». */
@@ -515,6 +643,13 @@ function cast(
     return best(from, slot, value);
   };
 
+  /** How many times a file was shown so far. */
+  const times = (source: string) =>
+    steps.reduce((n, s) => n + s.shots.filter((x) => x?.source === source).length, 0);
+  /** What is strong is kept for the drop: shown before it, it spoils it. */
+  const waits = (s: Step) => pounding && s.fromBeat < (sheet.drop as number);
+  const early = (s: Step, m: Moment) => (waits(s) ? 2 * (m.power ?? 0) : 0);
+
   // The best shots go where they count: first, on the hit, last.
   const hit = dropOf(sheet);
   const landing =
@@ -528,13 +663,22 @@ function cast(
   const latestOrder = Math.max(1, ...o.moments.map((m) => m.order));
   const place = (m: Moment) => m.score - (m.face ? 0.5 : 0);
   const opens = (m: Moment, f: Framed) =>
-    place(m) - (0.3 * m.order) / latestOrder - (o.title ? 2 * f.fill : 0);
-  const closes = (m: Moment) => place(m) + (0.3 * m.order) / latestOrder - Math.min(0.3, m.motion);
-  const hits = (m: Moment) => m.score + Math.min(0.1, m.motion / 2) + (m.power ?? 0);
-  const end = steps.length - 1;
+    place(m) - (0.3 * m.order) / latestOrder - (o.title ? 2 * f.fill : 0) - early(steps[0] as Step, m);
+  // It ends as loud as it hit: on something strong too.
+  const closes = (m: Moment) =>
+    place(m) + (0.3 * m.order) / latestOrder - Math.min(0.3, m.motion) + (pounding ? strength(m) : 0);
+  const hits = (m: Moment) =>
+    pounding
+      ? // After pictures in the dark, the one that lights up.
+        strength(m) + Math.min(1, 3 * m.luma)
+      : m.score + Math.min(0.1, m.motion / 2) + (m.power ?? 0);
+  // A mosaic that fills over the last shot leaves it the last word.
+  const end = steps.length - (steps.at(-1)?.recipe === "mosaic" && steps.length > 1 ? 2 : 1);
   if (!give(0, 0, reserve(0, pool, opens))) return undefined;
-  if (end > 0 && !give(end, 0, reserve(end, [...pool].reverse(), closes))) return undefined;
-  if (drop > 0 && !give(drop, 0, best(pool, slots[drop]?.[0] as Slot, hits))) return undefined;
+  const last = () => end === 0 || give(end, 0, reserve(end, [...pool].reverse(), closes));
+  const struck = () => drop <= 0 || give(drop, 0, best(pool, slots[drop]?.[0] as Slot, hits));
+  // The hit of a heavy song chooses before its end.
+  if (!(pounding ? struck() && last() : last() && struck())) return undefined;
 
   // A word is sung and a shot shows it: they meet.
   for (const { beat, sources } of o.sung ?? []) {
@@ -555,12 +699,13 @@ function cast(
   // What goes best with the song is held, from about there in the trip; the rest only passes.
   if (pool.some((m) => m.suits !== undefined))
     for (const [i, step] of steps.entries()) {
-      if (step.recipe !== "long" || given.has(`${i}:0`)) continue;
+      if (step.recipe !== "long" || given.has(`${i}:0`) || pounds(step)) continue;
       const at = (i / steps.length) * pool.length;
       const reach = Math.max(3, 0.3 * pool.length);
-      const near = pool.filter((_, n) => Math.abs(n + 0.5 - at) <= reach);
+      const near = waits(step) ? pool : pool.filter((_, n) => Math.abs(n + 0.5 - at) <= reach);
       const shown = (m: Moment) => steps.some((s) => s.shots.some((x) => x.source === m.source));
-      const value = (m: Moment) => m.score + (m.suits ?? 0) - Math.min(0.4, m.motion) - (shown(m) ? 0.5 : 0);
+      const value = (m: Moment) =>
+        m.score + (m.suits ?? 0) - Math.min(0.4, m.motion) - (shown(m) ? 0.5 : 0) - early(step, m);
       give(i, 0, reserve(i, near, value));
     }
 
@@ -588,7 +733,7 @@ function cast(
     let chosen: Moment[] = [];
     let kept: Moment[] | undefined;
     // A burst flashes the whole trip; the rest follows its order.
-    const anywhere = step.recipe === "burst";
+    const anywhere = step.recipe === "burst" || pounds(step);
     const most = anywhere ? from.length : from.length - (left - count);
     // Two more than its share, to choose: the next pieces of the same shot are not a choice.
     const share = Math.max(Math.floor((count * from.length) / left), Math.min(count + 2, most));
@@ -609,6 +754,11 @@ function cast(
           const pace = step.recipe === "burst" ? Math.min(0.4, m.motion) : -Math.min(0.4, m.motion);
           // A chorus that comes back brings its places back.
           const recall = again.has(m.source) ? 0.6 : 0;
+          if (pounds(step)) {
+            // Better a strong place again than a weak new one, but never twice in a row.
+            const next = (before ?? (k === 0 ? steps[i - 1]?.shots.at(-1) : undefined))?.source === m.source;
+            return m.score - (next ? 3 : 0.5 * seen) + contrast + strength(m) - 0.4 * times(m.source);
+          }
           return m.score - 2 * seen + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
         };
         const others = window.filter((m) => !chosen.includes(m));
@@ -734,11 +884,21 @@ function planOnce(o: PlanOptions, draw: number): Planned | undefined {
     // Before giving up its mosaics, a driving song is cut like a moderate one.
     const calmer =
       (sheet.drive ?? USUAL_DRIVE) >= DRIVING ? [sheet, { ...sheet, drive: PACES.moderate }] : [sheet];
-    const tries = (few ? [1] : [3, 2, 1]).flatMap((richness) => calmer.map((song) => ({ richness, song })));
-    for (const { richness, song } of [...tries, { richness: 0, song: sheet }])
+    const levels = few ? [1] : [3, 2, 1];
+    const tries = levels.flatMap((richness) => calmer.map((song) => ({ richness, song })));
+    // Too few shots to pound with: the edit of any other song, rather than a shorter one.
+    const plain = { ...sheet, heavy: undefined };
+    if (sheet.heavy) tries.push(...levels.map((richness) => ({ richness, song: plain })));
+    for (const { richness, song } of [...tries, { richness: 0, song: plain }])
       for (let attempt = 0; attempt < (richness === 0 ? 1 : 12); attempt++) {
         const spare = SPARES[attempt % SPARES.length] as number;
-        const steps = cast(outline(song, richness as Richness, rand), o, sheet, rand, spare);
+        const steps = cast(
+          outline(song, richness as Richness, rand),
+          o,
+          { ...sheet, heavy: song.heavy },
+          rand,
+          spare,
+        );
         if (!steps) continue;
         const seconds = (sheet.beats[last] as number) / sheet.fps;
         if (o.title && steps[0]) steps[0].title = true;

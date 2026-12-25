@@ -212,3 +212,73 @@ def lead_in(y: np.ndarray, every: list[float], grid: list[float], rate: int) -> 
             break
         lead.insert(0, t)
     return lead
+
+
+# A drop: the song reaches its full level at once and stays there, out of something quieter.
+DROP = {"after_s": 2.0, "before_s": 3.0, "full_db": 2.5, "rise_db": 6.0, "near_db": 3.0, "off_s": 0.12}
+# The wait before a drop is given beats this far back, even when nothing strikes them.
+WAIT_BEATS = 8
+
+
+def drops(y: np.ndarray, rate: int) -> list[dict[str, float]]:
+    """Where the song explodes: `t` to a twentieth of a second, `db` how much louder it gets."""
+    hop = rate // 20
+    if len(y) < 4 * rate:
+        return []
+    power = np.array([float(np.mean(y[i : i + hop] ** 2)) for i in range(0, len(y) - hop, hop)])
+    full = 10 * np.log10(np.percentile(power, 85) + 1e-9)
+
+    def level(a: int, b: int) -> float:
+        return float(10 * np.log10(power[max(0, a) : max(1, b)].mean() + 1e-9))
+
+    after, before = round(DROP["after_s"] * 20), round(DROP["before_s"] * 20)
+    found: list[dict[str, float]] = []
+    last = -100
+    for i in range(30, len(power) - after):
+        if level(i, i + after) < full - DROP["full_db"] or level(i, i + 6) < full - DROP["near_db"]:
+            continue
+        rise = level(i, i + after) - level(i - before, i)
+        if level(i - before, i) > full - DROP["rise_db"] or level(i - 10, i) > full - DROP["near_db"]:
+            continue
+        if i - last > 30:
+            # Averages let it in early: the drop is where the level jumps.
+            jump = max(range(i, i + 9), key=lambda k: level(k, k + 2) - level(k - 2, k))
+            found.append({"t": jump / 20, "db": round(rise, 1)})
+        last = i
+    return found
+
+
+def on_beats(
+    found: list[dict[str, float]], lead: list[float], grid: list[float]
+) -> tuple[list[dict[str, float]], list[float]]:
+    """The drops that fall on a beat, and the lead with beats for the wait before the first.
+
+    Before the tracked beats, the drop is one: nothing else there is as sure.
+    """
+    if len(grid) < 2 or not found:
+        return [], lead
+    gap = float(np.median(np.diff(grid)))
+    lead = list(lead)
+    first = float(found[0]["t"])
+    if first < grid[0] - gap / 2 and min(abs(t - first) for t in [*lead, *grid]) > 0.02:
+        count = max(1, round((grid[0] - first) / gap))
+        lead = [round(first + (grid[0] - first) * k / count, 3) for k in range(count)]
+    while (lead or grid)[0] - gap >= 0 and (lead or grid)[0] > first - (WAIT_BEATS + 0.5) * gap:
+        lead.insert(0, round((lead or grid)[0] - gap, 3))
+    beats = np.array([*lead, *grid])
+    placed = []
+    for d in found:
+        t = float(beats[np.argmin(np.abs(beats - d["t"]))])
+        if abs(t - d["t"]) <= DROP["off_s"]:
+            placed.append({"t": t, "db": d["db"]})
+    return placed, lead
+
+
+def border_on_drops(parts: list[dict[str, Any]], found: list[dict[str, float]]) -> None:
+    """A strong part starts with its drop, not with the strokes that announce it."""
+    for d in found:
+        for before, part in pairwise(parts):
+            if part["level"] != "strong" or before["level"] == "strong":
+                continue
+            if abs(part["start"] - d["t"]) <= 3 and d["t"] - before["start"] >= 1 < part["end"] - d["t"]:
+                before["end"] = part["start"] = d["t"]

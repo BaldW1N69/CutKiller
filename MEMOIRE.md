@@ -225,6 +225,11 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Mieux juger la musique : FAIT le 2026-12-25** (§ 1 ter du design). Ses choix : ambiance, coups, structure et paroles ; plans qui vont le mieux + une ligne
 > d'avertissement ; coups exacts aux moments forts seulement. Limites : ambiance et paroles pas vérifiées à l'oreille ; aucune parole n'a encore amené un plan
 > sur ses deux essais ; retour du refrain utile surtout sur les montages longs ; environ 1 Go de modèles téléchargés une fois.
+> **Son avis (2026-12-25)** : « Loser » « **c'est top** », le morceau sombre « **je ne ressens rien** » (l'extrait sautait le calme et partait sur l'explosion) : refait, avis attendu.
+> **« Quand la guitare fait son petit accord, ça accélère : mets plein d'images »**, à la fin aussi, « une petite mosaïque » : FAIT (phrases rapides, § 1 ter). S'inspirer de ses modèles
+> (clonage et autres effets sur ces accords) sans cloner là où ça n'a pas d'intérêt. À vérifier ensuite : sur une dizaine de ses 37 morceaux, l'explosion tombe à un demi-temps de la
+> grille (temps détectés à contretemps ?) ; elle n'est alors pas utilisée.
+> **Relances demandées par lui** : toutes les 5 h jusqu'au samedi 26/12, 11 h (Paris).
 > **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
 > avant la plus grosse explosion, et garde les temps de la montée.
@@ -263,7 +268,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |
+| 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion attendue, phrases de guitare, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |
 | 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. Couleurs de l'edit tirées des images. **Animations 3D** : titre en volume, caméra, écrans flottants, objets. | PR #20 |
 | 2026-12-23 | **Montage en musique livré** : commande `montage`, MCP `plan_montage`/`edit_montage`, 4 contrôles, export des cases, et rythme choisi selon la musique (« adapte-toi au type de musique ») : cordes 9 changements de plan (dont 3 fondus), guitare folk 20, batterie 40, sur les mêmes 19 plans NASA. QA 98,5 à 100. | PR #20 |
 | 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |

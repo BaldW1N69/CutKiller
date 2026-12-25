@@ -136,3 +136,22 @@ def test_a_chorus_that_comes_back_is_known():
     parts = [{"start": 8.0 * i, "end": 8.0 * (i + 1), "level": "medium"} for i in range(4)]
     mark_repeats(y.astype(np.float32), beats, parts, RATE)
     assert [p.get("like") for p in parts] == [None, None, 0, None]
+
+
+def test_a_drop_is_found_on_its_beat_with_the_wait_before_it(tmp_path):
+    # Six seconds of near silence no tracker finds a beat in, three strokes, then everything at once.
+    quiet = 0.004 * np.random.default_rng(2).standard_normal(12 * int(BEAT * RATE))
+    announce = _calm(3, 0.05)
+    result = _analyze(tmp_path, np.concatenate([quiet, announce, _strong(32), _calm(8, 0.1)]))
+    (drop,) = result["drops"]
+    assert abs(drop["t"] - 7.5) <= 0.1 and drop["db"] >= 6
+    beats = [*result["lead"], *result["beats"]]
+    assert drop["t"] in beats and drop["t"] - beats[0] >= 3
+    assert next(p["start"] for p in result["sections"] if p["level"] == "strong") == drop["t"]
+
+
+def test_an_even_song_and_a_slow_rise_have_no_drop(tmp_path):
+    from cutkiller_workers.music import drops
+
+    assert drops(_strong(40), RATE) == []
+    assert drops(np.concatenate([_strong(1) * g for g in np.geomspace(0.1, 1, 40)]), RATE) == []

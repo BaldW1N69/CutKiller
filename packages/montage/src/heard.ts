@@ -7,6 +7,8 @@ export interface Struck {
   hits: { beat: number; kind: "kick" | "snare"; force: number }[];
   /** Drum rolls and fills: hits coming faster than the song usually strikes. */
   fills: [number, number][];
+  /** The notes of each quick phrase of the melody (a guitar, a keyboard): the edit quickens with them. */
+  licks?: number[][];
   /** Where the song stops for an instant. */
   hushes: [number, number][];
   /** Beat the drums come back on after a silence of theirs, the longest silence first. */
@@ -58,10 +60,14 @@ export function struckOn(sheet: CueSheet, heard: Heard, from: number): Struck {
     const out = at - (heardDrums[i - 1] ?? 0);
     if (out >= DRUMS_OUT && out > (back?.out ?? 0)) back = { at: Math.round(at), out };
   });
+  const licks = (heard.licks ?? [])
+    .map((notes) => notes.filter((t) => t >= from && t < from + total - 0.1).map(beat))
+    .filter((notes) => notes.length >= 4);
   const stops = heard.hushes.filter(([a, b]) => a > from + beatS && b < from + total);
   return {
     hits: inside.map((h) => ({ beat: beat(h.t), kind: h.kind, force: h.force })),
     fills,
+    ...(licks.length > 0 ? { licks } : {}),
     hushes: (stops.length > Math.max(1, (STOPS * total) / 20) ? [] : stops).map(([a, b]) => [
       beat(a),
       beat(b),
@@ -87,13 +93,23 @@ export function onHits(
   const beatS = (b - a) / sheet.fps / (Math.ceil(to) - Math.floor(from));
   const roll = struck.fills.some(([f, t]) => t > from && f < to);
   const least = roll ? QUICK_S / beatS : 0.7 * every;
+  const firm = struck.hits.filter((h) => h.force >= FIRM).map((h) => h.beat);
+  return apart(firm, from, to, least);
+}
+
+/** The first on `from`, then those that leave the shot before time to be seen. */
+function apart(beats: readonly number[], from: number, to: number, least: number): number[] | undefined {
   const at = [from];
-  for (const h of struck.hits) {
-    if (h.force < FIRM || h.beat <= from || to - h.beat < least) continue;
-    if (h.beat - (at.at(-1) as number) >= least && at.length < 12) at.push(h.beat);
+  for (const b of beats) {
+    if (b <= from || to - b < least) continue;
+    if (b - (at.at(-1) as number) >= least && at.length < 12) at.push(b);
   }
   return at.length >= 3 ? at : undefined;
 }
+
+/** The beats the shots of a burst arrive on when it follows the notes of a quick phrase. */
+export const onNotes = (notes: readonly number[], from: number, to: number, beatS: number) =>
+  apart(notes, from, to, QUICK_S / beatS);
 
 /** How much the mood of the song weighs against how good a shot is. */
 const WEIGHT = 1.2;

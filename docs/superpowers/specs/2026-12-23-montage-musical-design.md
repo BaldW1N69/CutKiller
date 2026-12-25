@@ -76,6 +76,11 @@ moments forts suivent les coups exacts, un silence tient le plan.
 - **Ambiance** : chaque plan est comparé à 7 ambiances (tâche `feel`, CLIP). Ceux qui vont avec le morceau sont tenus, les autres ne font que passer ou restent dehors.
   Moins d'un tiers des plans dans l'ambiance : avertissement.
 - **Paroles** : un mot sûr (70 %), qui nomme une chose et qu'un plan montre nettement, amène ce plan au moment où il est chanté. Le plus incertain des quatre.
+- **Explosion attendue** (« le morceau sombre : je ne ressens rien », 2026-12-25) : elle est datée là où le niveau saute, l'extrait garde au moins 3 s de calme avant elle.
+  Morceau sombre ou tendu qui frappe fort : plans calmes et tenus (rien de fort montré d'avance), arrêt, plan le plus fort et lumineux dessus, puis une image entière par
+  temps, sans mosaïque ; les plans forts reviennent, la fin est un plan fort. Trop peu de plans : montage habituel. Contrôle : `montage.drop`.
+- **Phrase rapide** d'une guitare ou d'un clavier (4 notes au moins, entre deux notes tenues) : après l'explosion, un plan tenu laisse place à des images sur les notes ;
+  à la fin, une petite mosaïque. Demande : « la guitare fait un petit accord, ça accélère le rythme, tu pourrais mettre plein d'images ». Une mélodie qui ne s'arrête jamais ne compte pas.
 - `CUTKILLER_NO_LISTEN=1` s'en passe (modèles : environ 1 Go téléchargé une fois).
 
 ### 2. Choisir les plans

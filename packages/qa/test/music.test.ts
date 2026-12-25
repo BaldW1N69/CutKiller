@@ -6,6 +6,7 @@ import { options, randomCases, sheetOf, shots } from "../../montage/test/helpers
 import {
   buildReport,
   checkCellFaces,
+  checkDrop,
   checkMusicCues,
   checkNoRepeat,
   checkVariety,
@@ -191,5 +192,30 @@ describe("règles du montage musical", () => {
     const end = last ? clipEnd(last, made.edl.output.fps) : 0;
     const windows = darkWindows(made.edl, base.presets as PresetRegistry);
     expect(windows.some(([a, b]) => a < end - 10 && b >= end)).toBe(true);
+  });
+
+  it("une explosion sans attente, sans image, ou suivie de plans mous est vue", () => {
+    const { edl, analysis } = example();
+    const song = edl.audio.flatMap((t) => t.clips).find((x) => x.source === "song");
+    const cut = edl.video
+      .flatMap((t) => t.clips)
+      .filter((c) => c.at > 90 && !c.box && !c.freeze)
+      .sort((a, b) => a.at - b.at)[0];
+    if (!song || !cut) throw new Error("montage trop court");
+    const at = (frame: number, more = {}) => {
+      const t = song.in + (frame - song.at) / edl.output.fps;
+      const grid = {
+        ...analysis.beats?.song,
+        drops: [{ t, db: 12 }],
+        sections: [{ start: 0, end: 200, level: "strong", trend: "flat", loudnessDb: -5, attacks: 5 }],
+      };
+      return checkDrop(edl, { ...analysis, beats: { song: grid }, ...more } as unknown as Analysis);
+    };
+    expect(checkDrop(edl, analysis).status).toBe("not-evaluated");
+    expect(at(cut.at).status).toBe("pass");
+    expect(at(cut.at + 5).violations).toHaveLength(1);
+    expect(at(10).violations.length).toBeGreaterThanOrEqual(1);
+    const heard = { song: { mood: { dark: 0.7, happy: 0.1, intense: 0.2 } } };
+    expect(at(cut.at, { heard }).violations.length).toBeGreaterThan(0);
   });
 });

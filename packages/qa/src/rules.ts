@@ -145,6 +145,16 @@ export const RULES: readonly Rule[] = [
     optional: true,
   },
   {
+    id: "montage.drop",
+    category: "montage",
+    titleFr: "Montage en musique : l'explosion du morceau se prépare et se voit",
+    titleEn: "Edit cut on music: the drop of the song is waited for and seen",
+    weight: 2,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
     id: "montage.variety",
     category: "montage",
     titleFr: "Montage en musique : jamais deux fois de suite le même effet",
@@ -552,6 +562,11 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return tr("each face whole, or out of the cell", "chaque visage entier, ou hors de la case");
     case "montage.no-repeat":
       return tr("each instant of a shot once", "chaque instant d'un plan une seule fois");
+    case "montage.drop":
+      return tr(
+        "2 s of wait, a picture on the drop, then no shot over 1.8 s on a heavy song",
+        "2 s d'attente, une image sur l'explosion, puis aucun plan de plus de 1,8 s sur un morceau violent",
+      );
     case "montage.variety":
       return tr(
         "no recipe nor mosaic shape twice in a row (held shots may)",

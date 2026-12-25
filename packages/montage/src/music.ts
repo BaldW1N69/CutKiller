@@ -1,5 +1,5 @@
 import type { BeatGrid, Heard, MusicSection } from "@cutkiller/core";
-import { type Struck, struckOn } from "./heard";
+import { type Struck, songMood, struckOn } from "./heard";
 
 /** The song as an edit reads it: beats as output frames, parts as beat indexes. */
 export interface CueSheet {
@@ -19,6 +19,10 @@ export interface CueSheet {
   fps: number;
   /** How much the song drives, 0 (strings, a slow piano) to 1 (drums and bass). Unknown: a pop song. */
   drive?: number;
+  /** Beat the song explodes on, out of something quieter. */
+  drop?: number;
+  /** Dark or intense, and driving: once it has exploded, a whole picture on every beat. */
+  heavy?: boolean;
   /** What the drums strike and where the song stops, when it was listened to. */
   struck?: Struck;
 }
@@ -57,16 +61,24 @@ export function driveOf(grid: BeatGrid, range: { in: number; out: number }): num
 
 const LEVELS: readonly MusicSection["level"][] = ["calm", "medium", "strong"];
 
+/** A change of level this close to a drop is the same event. */
+const NEAR_DROP_S = 3;
+/** Seconds of the wait an edit keeps before a drop, when the song is short. */
+const WAIT_S = 3;
+
 /** Times where the level of the song changes; `size`, 0 to 1: how much louder or softer it gets. */
 function changes(grid: BeatGrid): { at: number; drop: boolean; size: number }[] {
   const parts = grid.sections ?? [];
-  return parts.flatMap((part, i) => {
+  const drops = (grid.drops ?? []).map(({ t, db }) => ({ at: t, drop: true, size: ramp(db, 0, 10) }));
+  const known = (at: number) => drops.some((d) => Math.abs(d.at - at) <= NEAR_DROP_S);
+  const turns = parts.flatMap((part, i) => {
     const before = parts[i - 1];
-    if (!before || before.level === part.level) return [];
+    if (!before || before.level === part.level || known(part.start)) return [];
     const levels = Math.abs(LEVELS.indexOf(part.level) - LEVELS.indexOf(before.level)) / 2;
     const heard = ramp(Math.abs(part.loudnessDb - before.loudnessDb), 0, 10);
     return [{ at: part.start, drop: part.level === "strong", size: 0.75 * levels + 0.25 * heard }];
   });
+  return [...drops, ...turns].sort((a, b) => a.at - b.at);
 }
 
 /** The grid with the beats of the rise before the first tracked one. A bar starts where the song gets strong. */
@@ -113,7 +125,8 @@ export function excerpt(
       const place = (turn.at - start) / (out - start);
       if (place <= 0 || place >= 1) continue;
       // Before the middle rather than after: what the build-up promised needs room.
-      if (turn.drop && place >= 0.3 && place <= 0.75)
+      const waits = grid.drops?.some((d) => d.t === turn.at) && turn.at - start >= WAIT_S;
+      if (turn.drop && (place >= 0.3 || waits) && place <= 0.75)
         hit = Math.max(hit, (place <= 0.55 ? 3 : 2) * (0.5 + turn.size));
       else others += 0.5;
     }
@@ -173,6 +186,13 @@ export function cueSheet(
     fps,
     ...(drive !== undefined ? { drive } : {}),
   };
+  // The biggest, with something before it.
+  const drop = (grid.drops ?? [])
+    .filter((d) => d.t > range.in + 3 * half && d.t < range.out - 8 * half)
+    .sort((a, b) => b.db - a.db)[0];
+  if (drop) sheet.drop = nearest(drop.t);
+  const mood = heard && songMood(heard.mood);
+  if ((mood === "dark" || mood === "intense") && (drive ?? 0) >= DRIVING) sheet.heavy = true;
   // Listened to elsewhere in the song: it says nothing here.
   if (heard && heard.in <= range.in + 0.05 && heard.out >= range.out - 0.05)
     sheet.struck = struckOn(sheet, heard, range.in);

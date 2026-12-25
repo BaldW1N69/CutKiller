@@ -79,6 +79,8 @@ export interface BeatGrid {
   durationS: number;
   /** Beats of the rise before the first of `beats`, where the song can already be heard. */
   lead?: number[];
+  /** Beats the song explodes on: its full level at once, `db` louder than what came before. */
+  drops?: { t: number; db: number }[];
   /** First beat of each bar (four beats), a subset of `beats`. */
   downbeats?: number[];
   /** Parts covering the song; the quiet ends may hold borders outside `beats`. */
@@ -106,6 +108,8 @@ export interface Heard {
   out: number;
   /** Every kick and snare, on its attack; `force`: 1 for the hardest. */
   hits: { t: number; kind: "kick" | "snare"; force: number }[];
+  /** The notes of each quick phrase of a guitar, a keyboard, between two held notes or rests. */
+  licks?: number[][];
   /** Where the song stops for an instant. */
   hushes: [number, number][];
   /** Where someone sings or raps. */

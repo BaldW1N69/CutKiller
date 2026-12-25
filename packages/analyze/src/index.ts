@@ -41,11 +41,11 @@ const ANALYZER_VERSION = {
   activity: "1",
   transcribe: "14",
   vad: "5",
-  beats: "8",
+  beats: "10",
   prosody: "1",
   subjects: "3",
   shots: "2",
-  listen: "1",
+  listen: "2",
   feel: "1",
 } as const;
 

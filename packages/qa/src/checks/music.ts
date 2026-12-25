@@ -44,6 +44,7 @@ export const MUSIC_RULES: ReadonlySet<string> = new Set([
   "montage.cell-faces",
   "montage.no-repeat",
   "montage.variety",
+  "montage.drop",
 ]);
 
 const CUE_TOLERANCE = 1;
@@ -85,6 +86,69 @@ export function checkMusicCues(edl: Edl, analysis: Analysis | undefined): CheckR
       });
   }
   return graded(id, events.size, violations, { cues: events.size, beats: beats.length });
+}
+
+/** Seconds of quiet that make a drop felt, and longest held shot of a heavy song after it. */
+const DROP = { waitS: 2, holdS: 1.8 };
+
+/** Where the song explodes: it is waited for, a picture lands on it, and a heavy song keeps hitting. */
+export function checkDrop(edl: Edl, analysis: Analysis | undefined): CheckResult {
+  const id = "montage.drop";
+  const { fps } = edl.output;
+  const song = edl.audio
+    .flatMap((t) => t.clips)
+    .find((c) => c.source !== undefined && analysis?.beats?.[c.source]?.drops);
+  const total = edlDurationFrames(edl);
+  if (!song?.source) return notEvaluated(id, tr("no drop heard", "aucune explosion entendue"));
+  const drops = (analysis?.beats?.[song.source]?.drops ?? [])
+    .map((d) => ({ at: song.at + (d.t - song.in) * fps, db: d.db }))
+    // Heard at the very start: the edit cut off the wait. Too near the end: nothing follows.
+    .filter((d) => d.at > -DROP.waitS * fps && d.at < total - 3 * fps);
+  const drop = drops.sort((a, b) => b.db - a.db)[0];
+  if (!drop) return notEvaluated(id, tr("no drop in the edit", "aucune explosion dans le montage"));
+  const violations: Violation[] = [];
+  const frame = Math.max(0, Math.round(drop.at));
+  if (drop.at < DROP.waitS * fps)
+    violations.push({
+      message: tr(
+        "the song explodes with nothing before it: the wait was cut off",
+        "le morceau explose sans rien avant : l'attente a été coupée",
+      ),
+      frame,
+    });
+  const shots = allClips(edl)
+    .filter(({ track }) => track !== "cover")
+    .map(({ clip }) => clip);
+  const near = Math.min(...shots.map((c) => Math.abs(c.at - drop.at)));
+  if (near > CUE_TOLERANCE + 1e-6)
+    violations.push({
+      message: tr("no picture lands where the song explodes", "aucune image n'arrive sur l'explosion"),
+      frame,
+    });
+  const mood = analysis?.heard?.[song.source]?.mood;
+  const after = (analysis?.beats?.[song.source]?.sections ?? []).find(
+    (s) => s.end > song.in + drop.at / fps + 1,
+  );
+  // Drums that hit without a rest, on a dark or tense song.
+  const heavy =
+    mood &&
+    Math.max(mood.dark, mood.intense) >= Math.max(...Object.values(mood)) &&
+    after?.level === "strong" &&
+    (after.attacks ?? 0) >= 4;
+  if (heavy)
+    for (const c of shots) {
+      const end = clipEnd(c, fps);
+      // The last picture may stay.
+      if (c.at < drop.at - 1 || end >= total - 1 || end - c.at <= DROP.holdS * fps) continue;
+      violations.push({
+        message: tr(
+          `${c.id}: held ${((end - c.at) / fps).toFixed(1)} s while the song hits hard`,
+          `${c.id} : tenu ${((end - c.at) / fps).toFixed(1)} s alors que le morceau frappe fort`,
+        ),
+        frame: c.at,
+      });
+    }
+  return graded(id, 2 + shots.length, violations, { at: Math.round((100 * drop.at) / fps) / 100 });
 }
 
 /** The part of the source a clip shows, in fractions of it (a slow push aside). */

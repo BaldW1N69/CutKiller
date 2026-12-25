@@ -26,6 +26,9 @@ FAINT_DB = -18
 #: The song stops: this much under its loud level, for this long.
 HUSH_DB, HUSH_S = -14, 0.2
 
+#: A quick phrase: this many notes, none waiting longer than `gap_s`, over this share of the time at most.
+LICK = {"notes": 4, "note_s": 0.08, "gap_s": 0.4, "quick_s": 0.3, "share": 0.65}
+
 #: Asked of any song, the model leans to « happy » and « dark »: its mean answer over 37 songs edits are cut on.
 USUAL = {
     "dark": 0.26,
@@ -137,6 +140,39 @@ def hits(drums: np.ndarray) -> list[dict[str, Any]]:
     ]
 
 
+def licks(melody: np.ndarray) -> list[list[float]]:
+    """The notes of each quick phrase of a guitar, a keyboard, a synth, between two held notes or rests.
+
+    Empty when the melody never rests: a phrase that never stops is no event.
+    """
+    import librosa
+
+    if not np.any(np.abs(melody) > 1e-4):
+        return []
+    env = librosa.onset.onset_strength(y=melody, sr=RATE, hop_length=HOP)
+    found = librosa.onset.onset_detect(onset_envelope=env, sr=RATE, hop_length=HOP, delta=0.05)
+    step = round(0.06 * RATE)
+    level = lambda t: float(10 * np.log10((melody[int(t * RATE) :][:step] ** 2).mean() + 1e-10))
+    loud = float(np.percentile(_levels(melody, step), 90))
+    notes: list[float] = []
+    for t in (f * HOP / RATE for f in found):
+        # Closer than this it is a string that buzzes, not another note.
+        apart = not notes or t - notes[-1] >= LICK["note_s"]
+        if apart and t * RATE + step < len(melody) and level(t) > loud + FAINT_DB:
+            notes.append(t)
+    phrases: list[list[float]] = []
+    for t in notes:
+        if phrases and t - phrases[-1][-1] <= LICK["gap_s"]:
+            phrases[-1].append(t)
+        else:
+            phrases.append([t])
+    kept = [p for p in phrases if len(p) >= LICK["notes"] and float(np.median(np.diff(p))) <= LICK["quick_s"]]
+    played = sum(p[-1] - p[0] for p in kept)
+    if played > LICK["share"] * len(melody) / RATE:
+        return []
+    return [[round(_attack(melody, t), 3) for t in p] for p in kept]
+
+
 def _attack(y: np.ndarray, t: float) -> float:
     """Where the sound first crosses half of its rise around `t`, to the millisecond."""
     step = RATE // 1000
@@ -212,6 +248,7 @@ def listen(request: dict[str, Any]) -> dict[str, Any]:
         "in": start,
         "out": round(start + y.shape[1] / RATE, 3),
         "hits": [{**h, "t": round(h["t"] + start, 3)} for h in hits(parts["drums"])],
+        "licks": [[round(t + start, 3) for t in p] for p in licks(parts["other"])],
         "hushes": shift(hushes(whole)),
         "sung": shift(sung(parts["vocals"], whole)),
         "mood": mood(whole),
