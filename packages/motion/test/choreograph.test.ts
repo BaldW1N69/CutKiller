@@ -12,7 +12,7 @@ import type {
 import { firstDrawn, profileSafeArea, validateEdl } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { captionZone, choreograph, faceBoxes, graphicsPass, modelOf, readingS } from "../src";
+import { captionZone, choreograph, coveredPass, faceBoxes, graphicsPass, modelOf, readingS } from "../src";
 import { CAPTION_GAP, fullBox } from "../src/zone";
 import { CENTRE, FPS, meet, type Talk, talk } from "./speech";
 
@@ -907,6 +907,9 @@ describe("a hold cut short by what follows", () => {
     const at = (from: number, to: number) => spans(line("about two years ago.", ago(from, to), cutAt(160)));
     // Whole for 0.7 s before it leaves: the transition goes by behind it (gone at 160, « ago » was never seen).
     expect(at(150, 161)).toEqual([["title", 125, 189]]);
+    // Behind it, only the background would move: the shot changes on a plain cut.
+    const shown = (s: Set) => coveredPass.run(run(s).edl, s.ctx).edl.transitions;
+    expect(shown(line("about two years ago.", ago(150, 161), cutAt(160)))).toEqual([]);
     // The same when it is asked for.
     const asked = line("about two years ago.", ago(150, 161), cutAt(160));
     const phrase = choice({ model: "phrase", text: "two years ago" }, { wordFrom: 0, wordTo: 4 });
@@ -917,6 +920,7 @@ describe("a hold cut short by what follows", () => {
     // Gone before a transition that leaves it whole long enough, its last words written a little ahead.
     const late = line("about two years ago.", ago(150, 161), cutAt(180));
     expect(spans(late)).toEqual([["title", 125, 180]]);
+    expect(shown(late)).toHaveLength(1);
   });
 
   it("a line before footage leaves the face its time, and is not said across it", () => {

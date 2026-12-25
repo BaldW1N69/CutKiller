@@ -108,6 +108,7 @@ export const PASS_ORDER = [
   "captions",
   "caption-room",
   "graphics",
+  "covered-transitions",
   "audio",
 ] as const;
 export type PassId = (typeof PASS_ORDER)[number];

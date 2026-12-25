@@ -6,6 +6,7 @@ import {
   clipEnd,
   type Edl,
   type Graphic,
+  type Pass,
   type PassContext,
   type StyleProfile,
   ThemeParamsSchema,
@@ -161,6 +162,26 @@ export const passesBehind = (edl: Edl, b: Span & { what: string }, s: Span): boo
   edl.output.height >= edl.output.width &&
   s.fromFrame + TITLE_IN_S * edl.output.fps <= b.fromFrame &&
   b.toFrame <= s.toFrame - TITLE_OUT_S * edl.output.fps;
+
+/**
+ * The edit without the transitions its titles are held over: behind them only the background
+ * would move, as a smear. The shot changes on a plain cut.
+ */
+export function withoutCovered(edl: Edl, ctx: PassContext): Edl {
+  const titles = edl.graphics.filter((g) => g.type === "title");
+  const covered = busySpans({ ...edl, video: [] }, ctx).map((b) =>
+    titles.some((g) => passesBehind(edl, b, g)),
+  );
+  return covered.includes(true)
+    ? { ...edl, transitions: edl.transitions.filter((_, i) => !covered[i]) }
+    : edl;
+}
+
+/** After the graphics, before the sounds: a transition nobody sees has no whoosh. */
+export const coveredPass: Pass = {
+  id: "covered-transitions",
+  run: (edl, ctx) => ({ edl: motionOn(ctx) ? withoutCovered(edl, ctx) : edl, diagnostics: [] }),
+};
 
 /**
  * The end of a graphic held until `to`, moved up to what comes next: its last word has been said

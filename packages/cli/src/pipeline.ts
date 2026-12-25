@@ -45,12 +45,14 @@ import {
   busySpans,
   captionRoomPass,
   choreograph,
+  coveredPass,
   findMoments,
   graphicsPass,
   motionPass,
   type SpokenWord,
   spokenWords,
   withoutChoices,
+  withoutCovered,
 } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
 import { reframePass, screenZoomPass } from "@cutkiller/reframe";
@@ -72,6 +74,7 @@ export const PASSES = [
   captionsPass,
   captionRoomPass,
   graphicsPass,
+  coveredPass,
   audioPass,
 ];
 
@@ -665,7 +668,10 @@ export async function applyMotion(
           const result = place(edl);
           // Without anything new, an edit from before the themes keeps its look.
           const output = result.graphics.some(isOurs) ? { ...edl.output, theme } : edl.output;
-          return { edl: { ...edl, output, graphics: result.graphics }, diagnostics: result.diagnostics };
+          return {
+            edl: withoutCovered({ ...edl, output, graphics: result.graphics }, ctx),
+            diagnostics: result.diagnostics,
+          };
         },
       },
       audioPass,
