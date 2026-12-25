@@ -130,6 +130,13 @@ export function leftOut(edl: Edl, kind: "xml" | "otio"): string[] {
       ),
     );
   if (edl.meta.kind !== "music-montage") return out;
+  if (clips.some((c) => c.ramp))
+    out.push(
+      tr(
+        "the shots that rush into the cuts play at their own speed",
+        "les plans qui accélèrent vers les coupes sont à leur vitesse normale",
+      ),
+    );
   const moves = new Set(edl.keyframes.map((k) => k.target.split(".").at(-1)));
   if (moves.has("x") || moves.has("y"))
     out.push(

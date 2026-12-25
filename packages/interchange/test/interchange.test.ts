@@ -295,5 +295,8 @@ describe("montage en musique", () => {
     expect(leftOut(montage, "xml")).toHaveLength(1);
     expect(leftOut(montage, "otio")).toHaveLength(2);
     expect(leftOut(edl, "otio")).toEqual([]);
+    const rushed = structuredClone(montage);
+    for (const c of rushed.video[0]?.clips ?? []) c.ramp = { enter: 2.6, hold: 1, leave: 2.6 };
+    expect(leftOut(rushed, "xml").join()).toMatch(/accélèrent|rush/);
   });
 });

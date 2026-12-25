@@ -238,6 +238,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Vidéo envoyée le 2026-12-25, « t'es capable de faire ce genre de choses ? »** (sponsor CarVertical d'un vidéaste auto, 1 min 58, 16:9) : personne filmée puis incrustée dans des décors
 > qui changent (garage de Noël, cockpit, plage), un gag dessiné par phrase, costumes, fausses fenêtres, séquence du sponsor en motion design (36 à 53 s), secousses et très gros plans.
 > Réponse donnée : motion design, détourage, titres, zooms, sons = oui ; décor remplacé, objets ajoutés derrière et devant la personne = à construire ; idées de gags = proposées, à valider par lui.
+> **Commencé le 2026-12-25, utilisé dans une vidéo seulement s'il le demande.** Essai de 10 s envoyé, sans fond vert (détourage MODNet, bord net sur 12 s) : A décor filmé (garage flouté, teinte et
+> lumière rapprochées, changement calé sur un geste), B collage (contour blanc, trame, voitures découpées, 8 images/s), C fenêtres vidéo derrière et devant. **Style à choisir par lui** avant d'écrire le module.
 > **Relances demandées par lui** : toutes les 5 h jusqu'au samedi 26/12, 11 h (Paris).
 > **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
