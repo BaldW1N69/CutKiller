@@ -52,6 +52,10 @@ FIRST = frozenset(
 # The subject is lost when it jumps this far (frame widths), or is missing this long (samples).
 JUMP = 0.22
 MISSING = 3
+# Another thing: its size is not the one it had a sample ago.
+GROWTH = 2.0
+# A band across the whole picture is a wall or a stand, not what races before it.
+BAND = (0.95, 0.45)
 
 Box = tuple[float, float, float, float, float]  # score, centre x, centre y, width, height
 
@@ -102,12 +106,16 @@ def _detect(pictures: np.ndarray) -> tuple[list[list[Box]], list[list[Box]]]:
             best, label = scores.max(-1)
             sure = torch.nonzero(best > SURE)[:, 0].tolist()
             found = [(int(label[q]), (float(best[q]), *boxes[q].tolist())) for q in sure]
-            things.append([b for n, b in found if n in first])
+            things.append([b for n, b in found if n in first and not is_band(b)])
             persons.append([b for n, b in found if n in people])
     return things, persons
 
 
-def chain(seen: list[list[Box]], jump: float = JUMP) -> dict[int, Box]:
+def is_band(box: Box) -> bool:
+    return box[3] > BAND[0] and box[4] < BAND[1]
+
+
+def chain(seen: list[list[Box]], jump: float = JUMP, missing: int = MISSING) -> dict[int, Box]:
     """The most visible subject of the passage, picture by picture, while it can be told apart."""
     every = [(b[0] * b[3] * b[4], k, b) for k, boxes in enumerate(seen) for b in boxes]
     if not every:
@@ -117,10 +125,11 @@ def chain(seen: list[list[Box]], jump: float = JUMP) -> dict[int, Box]:
     for step in (1, -1):
         last, speed, missed = anchor, 0.0, 0
         k = start + step
-        while 0 <= k < len(seen) and missed <= MISSING:
+        while 0 <= k < len(seen) and missed <= missing:
             due = last[1] + speed * (missed + 1)
             near = min(seen[k], key=lambda b: abs(b[1] - due) + abs(b[3] - last[3]), default=None)
-            if near is not None and abs(near[1] - due) < jump:
+            grown = max(near[3], last[3]) / max(1e-6, min(near[3], last[3])) if near is not None else 0.0
+            if near is not None and abs(near[1] - due) < jump and grown < GROWTH:
                 speed = 0.5 * speed + 0.5 * (near[1] - last[1]) / (missed + 1)
                 kept[k] = last = near
                 missed = 0
@@ -137,7 +146,8 @@ def follow(request: dict[str, Any]) -> list[dict[str, float]]:
     for start, end in request["spans"]:
         things, persons = _detect(_pictures(request["path"], start, end, fps))
         jump = JUMP * max(1.0, FPS / fps)
-        kept = chain(things, jump) or chain(persons, jump)
+        missing = max(1, round(MISSING * fps / FPS))
+        kept = chain(things, jump, missing) or chain(persons, jump, missing)
         samples += [
             {
                 "t": round(start + k / fps, 3),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cutkiller_workers.follow import MISSING, chain
+from cutkiller_workers.follow import MISSING, chain, is_band
 
 
 def _car(x: float, width: float = 0.4, score: float = 0.9):
@@ -22,3 +22,10 @@ def test_stops_when_the_subject_is_gone():
     seen = [[_car(0.5)]] * 4 + [[]] * (MISSING + 1) + [[_car(0.5, 0.2)]] * 3
     assert set(chain(seen)) == {0, 1, 2, 3}
     assert chain([[], []]) == {}
+
+
+def test_neither_a_stand_nor_a_far_car_takes_the_place_of_the_subject():
+    assert is_band((0.9, 0.5, 0.18, 1.0, 0.35))
+    assert not is_band((0.9, 0.5, 0.5, 1.0, 0.9))
+    seen = [[_car(0.5)]] * 4 + [[_car(0.5, 0.12)]] * 4
+    assert set(chain(seen)) == {0, 1, 2, 3}

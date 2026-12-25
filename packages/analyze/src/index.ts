@@ -48,7 +48,7 @@ const ANALYZER_VERSION = {
   shots: "2",
   listen: "2",
   feel: "1",
-  follow: "1",
+  follow: "2",
 } as const;
 
 /**
