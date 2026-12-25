@@ -166,3 +166,32 @@ describe("phrase rapide d'une guitare", () => {
     }
   });
 });
+
+describe("morceau violent sans ambiance nette", () => {
+  const sheet = (mood: Moods, db: number) => {
+    const grid = { ...violent(), drops: [{ t: 7.5, db }] };
+    const range = excerpt(grid, O);
+    if (!range) throw new Error("aucun extrait");
+    return cueSheet(grid, range, 30, heard(range.in, { mood }));
+  };
+  const VAGUE: Moods = { ...NEUTRAL, calm: 0.25, intense: 0.21, happy: 0.2, sad: 0.19 };
+
+  it("une grosse explosion suffit", () => expect(sheet(VAGUE, 12).heavy).toBe(true));
+  it("l'attente prend les plans sombres et calmes", () => {
+    const cues = sheet(VAGUE, 12);
+    const moments = shots(16).moments.map((m, i) => ({
+      ...m,
+      luma: i % 2 ? 0.1 : 0.7,
+      power: 0.2,
+      suits: 0,
+    }));
+    const { board } = plan(options(cues, moments));
+    const dark = new Set(moments.filter((m) => m.luma < 0.5).map((m) => m.source));
+    const wait = board.steps.filter((s) => s.toBeat <= (cues.drop as number)).flatMap((s) => s.shots);
+    expect(wait.length).toBeGreaterThan(1);
+    expect(wait.every((s) => dark.has(s.source))).toBe(true);
+  });
+  it("une petite ne suffit pas", () => expect(sheet(VAGUE, 6).heavy).toBeUndefined());
+  it("un morceau joyeux reste joyeux", () =>
+    expect(sheet({ ...NEUTRAL, happy: 0.6 }, 12).heavy).toBeUndefined());
+});

@@ -227,8 +227,14 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > sur ses deux essais ; retour du refrain utile surtout sur les montages longs ; environ 1 Go de modèles téléchargés une fois.
 > **Son avis (2026-12-25)** : « Loser » « **c'est top** », le morceau sombre « **je ne ressens rien** » (l'extrait sautait le calme et partait sur l'explosion) : refait, « **Morceau sombre validé** ». Ne plus changer ces deux montages : les rejouer après chaque réglage.
 > **« Quand la guitare fait son petit accord, ça accélère : mets plein d'images »**, à la fin aussi, « une petite mosaïque » : FAIT (phrases rapides, § 1 ter). S'inspirer de ses modèles
-> (clonage et autres effets sur ces accords) sans cloner là où ça n'a pas d'intérêt. À vérifier ensuite : sur une dizaine de ses 37 morceaux, l'explosion tombe à un demi-temps de la
-> grille (temps détectés à contretemps ?) ; elle n'est alors pas utilisée.
+> (clonage et autres effets sur ces accords) sans cloner là où ça n'a pas d'intérêt. Ensuite : sur une dizaine de ses 37 morceaux, l'explosion tombe à un demi-temps de la
+> grille et n'est pas utilisée. Mesuré : les temps sont bons, c'est la date de l'explosion qui prend le coup d'après.
+> **« Fais-moi un edit de voiture de course » (2026-12-25)** : morceau 36 de sa playlist, 28 photos Unsplash (licence libre) animées par la caméra + un compte-tours Mixkit (« Free »).
+> Un morceau sans ambiance nette mais qui explose d'au moins 10 dB est traité comme violent ; l'attente prend les plans sombres et calmes. À corriger : l'accord de lumière entre plans
+> assombrit les flammes et éclaircit la nuit, neutralisé à la main ici. Plans libres accessibles en session cloud : Unsplash et Mixkit ; pas DVIDS (compte), ni Commons (429).
+> **Vidéo envoyée le 2026-12-25, « t'es capable de faire ce genre de choses ? »** (sponsor CarVertical d'un vidéaste auto, 1 min 58, 16:9) : personne filmée puis incrustée dans des décors
+> qui changent (garage de Noël, cockpit, plage), un gag dessiné par phrase, costumes, fausses fenêtres, séquence du sponsor en motion design (36 à 53 s), secousses et très gros plans.
+> Réponse donnée : motion design, détourage, titres, zooms, sons = oui ; décor remplacé, objets ajoutés derrière et devant la personne = à construire ; idées de gags = proposées, à valider par lui.
 > **Relances demandées par lui** : toutes les 5 h jusqu'au samedi 26/12, 11 h (Paris).
 > **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant

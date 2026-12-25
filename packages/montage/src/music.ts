@@ -21,8 +21,10 @@ export interface CueSheet {
   drive?: number;
   /** Beat the song explodes on, out of something quieter. */
   drop?: number;
-  /** Dark or intense, and driving: once it has exploded, a whole picture on every beat. */
+  /** Violent, and driving: once it has exploded, a whole picture on every beat. */
   heavy?: boolean;
+  /** Violent by its drop alone: no mood says which pictures go with its wait. */
+  vague?: boolean;
   /** What the drums strike and where the song stops, when it was listened to. */
   struck?: Struck;
 }
@@ -30,6 +32,8 @@ export interface CueSheet {
 /** Under it a song is soft: no burst, long shots melting into each other. Over it, it is driving. */
 export const SOFT = 0.35;
 export const DRIVING = 0.65;
+/** A drop this big makes a song violent when nothing says its mood. */
+const VIOLENT_DB = 10;
 
 /** A pace asked for, whatever the song: the drive it stands for. */
 export const PACES = { soft: 0.2, moderate: 0.5, driving: 0.9 } as const;
@@ -192,7 +196,12 @@ export function cueSheet(
     .sort((a, b) => b.db - a.db)[0];
   if (drop) sheet.drop = nearest(drop.t);
   const mood = heard && songMood(heard.mood);
-  if ((mood === "dark" || mood === "intense") && (drive ?? 0) >= DRIVING) sheet.heavy = true;
+  // Dark or tense, or with no mood of its own but a drop that says enough.
+  const violent = mood ? mood === "dark" || mood === "intense" : (drop?.db ?? 0) >= VIOLENT_DB;
+  if (heard && violent && (drive ?? 0) >= DRIVING) {
+    sheet.heavy = true;
+    if (!mood) sheet.vague = true;
+  }
   // Listened to elsewhere in the song: it says nothing here.
   if (heard && heard.in <= range.in + 0.05 && heard.out >= range.out - 0.05)
     sheet.struck = struckOn(sheet, heard, range.in);

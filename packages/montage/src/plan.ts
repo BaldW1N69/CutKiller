@@ -648,7 +648,9 @@ function cast(
     steps.reduce((n, s) => n + s.shots.filter((x) => x?.source === source).length, 0);
   /** What is strong is kept for the drop: shown before it, it spoils it. */
   const waits = (s: Step) => pounding && s.fromBeat < (sheet.drop as number);
-  const early = (s: Step, m: Moment) => (waits(s) ? 2 * (m.power ?? 0) : 0);
+  // With no mood to choose them, the pictures of the wait are the dark and quiet ones.
+  const early = (s: Step, m: Moment) =>
+    waits(s) ? 2 * (m.power ?? 0) + (sheet.vague ? 4 * m.luma + Math.min(0.6, m.motion) : 0) : 0;
 
   // The best shots go where they count: first, on the hit, last.
   const hit = dropOf(sheet);
