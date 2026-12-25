@@ -225,7 +225,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Mieux juger la musique : FAIT le 2026-12-25** (§ 1 ter du design). Ses choix : ambiance, coups, structure et paroles ; plans qui vont le mieux + une ligne
 > d'avertissement ; coups exacts aux moments forts seulement. Limites : ambiance et paroles pas vérifiées à l'oreille ; aucune parole n'a encore amené un plan
 > sur ses deux essais ; retour du refrain utile surtout sur les montages longs ; environ 1 Go de modèles téléchargés une fois.
-> **Son avis (2026-12-25)** : « Loser » « **c'est top** », le morceau sombre « **je ne ressens rien** » (l'extrait sautait le calme et partait sur l'explosion) : refait, avis attendu.
+> **Son avis (2026-12-25)** : « Loser » « **c'est top** », le morceau sombre « **je ne ressens rien** » (l'extrait sautait le calme et partait sur l'explosion) : refait, « **Morceau sombre validé** ». Ne plus changer ces deux montages : les rejouer après chaque réglage.
 > **« Quand la guitare fait son petit accord, ça accélère : mets plein d'images »**, à la fin aussi, « une petite mosaïque » : FAIT (phrases rapides, § 1 ter). S'inspirer de ses modèles
 > (clonage et autres effets sur ces accords) sans cloner là où ça n'a pas d'intérêt. À vérifier ensuite : sur une dizaine de ses 37 morceaux, l'explosion tombe à un demi-temps de la
 > grille (temps détectés à contretemps ?) ; elle n'est alors pas utilisée.
