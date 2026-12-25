@@ -55,7 +55,7 @@ import {
   withoutCovered,
 } from "@cutkiller/motion";
 import { parseLabels, qualityCheck, reportMarkdown } from "@cutkiller/qa";
-import { reframePass, screenZoomPass } from "@cutkiller/reframe";
+import { cleanEdgesPass, reframePass, screenZoomPass } from "@cutkiller/reframe";
 import { render, renderGraphicLayers } from "@cutkiller/render";
 import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkiller/style";
 import { setInDepth } from "./depth";
@@ -67,6 +67,7 @@ import { userSounds, withUserSounds } from "./sounds";
 export const PASSES = [
   cutPass,
   brollPass,
+  cleanEdgesPass,
   reframePass,
   screenZoomPass,
   colorPass,

@@ -16,7 +16,7 @@ import {
   tr,
   type VoiceActivity,
 } from "@cutkiller/core";
-import { confinePath, probeSource } from "@cutkiller/media";
+import { confinePath, darkEdge, probeSource } from "@cutkiller/media";
 import { runWorker } from "./worker";
 
 export { runWorker, workersDir } from "./worker";
@@ -49,6 +49,7 @@ const ANALYZER_VERSION = {
   listen: "2",
   feel: "1",
   follow: "2",
+  edge: "1",
 } as const;
 
 /**
@@ -69,6 +70,10 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
     if (!opts.deep) continue;
     const key = await contentKey(probe.path);
     if (probe.hasVideo) {
+      const edge = probe.still
+        ? 0
+        : await cached<number>(cacheDir, `${key}.edge-${ANALYZER_VERSION.edge}`, () => darkEdge(probe));
+      if (edge > 0) probe.darkEdge = edge;
       opts.log?.(tr(`faces and colour of ${id}…`, `visages et couleurs de ${id}…`));
       const subjects = await cached<Subjects>(cacheDir, `${key}.subjects-${ANALYZER_VERSION.subjects}`, () =>
         runWorker("subjects", { path: probe.path }),

@@ -15,6 +15,7 @@ import {
   shotAround,
   shows,
   standsStill,
+  whyNot,
 } from "../src/footage";
 
 const look = (matches: number[], other: number, bars = false) => ({ matches, other, otherLabel: "x", bars });
@@ -43,6 +44,17 @@ describe("footage framed on the thing", () => {
 });
 
 describe("footage of what is said", () => {
+  it("tells why a picture is left out, never a likeness that is not the reason", () => {
+    const fine = look([0.3], 0.2);
+    expect(whyNot(fine)).toBeUndefined();
+    const reasons = [{ bars: true }, { archive: true }, { flat: 0.1 }, { beauty: -0.2 }, { fits: false }];
+    const told = reasons.map((r) => whyNot({ ...fine, ...r }));
+    expect(new Set(told).size).toBe(5);
+    expect(told.every((t) => t && !t.includes("x"))).toBe(true);
+    expect(whyNot(look([0.24], 0.27))).toContain("x");
+    expect(whyNot(null)).toBeDefined();
+  });
+
   it("shows the thing: more than anything else, and more still with the context alone", () => {
     expect(shows(look([0.3], 0.2))).toBe(true);
     expect(shows(look([0.19], 0.1))).toBe(false); // looks like nothing in particular

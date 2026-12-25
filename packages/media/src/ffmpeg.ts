@@ -182,6 +182,41 @@ export async function isVariableFrameRate(path: string, seconds = 10): Promise<b
   return deltas.some((d) => Math.abs(d - median) > median * 0.1);
 }
 
+/** Wider than this, black at an edge is a format (cinema bars) rather than a leftover of the recording. */
+const EDGE_MAX = 0.03;
+
+/**
+ * Widest black line along an edge of a video that is there all along, as a fraction of its height
+ * (or width): a broadcast recording often keeps a few. 0 when there is none.
+ */
+export async function darkEdge(probe: SourceProbe): Promise<number> {
+  const { width: W, height: H } = probe;
+  if (!W || !H) return 0;
+  // Key frames only, over the whole length: what is black in all of them.
+  const { stderr } = await ffmpeg([
+    "-skip_frame",
+    "nokey",
+    ...mediaInput(probe.path),
+    "-map",
+    "0:v:0",
+    "-vf",
+    "cropdetect=limit=24:round=2:skip=0:reset=0",
+    "-fps_mode",
+    "passthrough",
+    "-frames:v",
+    "120",
+    "-an",
+    "-f",
+    "null",
+    "-",
+  ]);
+  const last = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].at(-1);
+  if (!last) return 0;
+  const [w, h, x, y] = last.slice(1).map(Number) as [number, number, number, number];
+  const edges = [y / H, (H - y - h) / H, x / W, (W - x - w) / W];
+  return Math.max(0, ...edges.filter((e) => e <= EDGE_MAX));
+}
+
 export async function ffmpegVersion(): Promise<{ major: number; raw: string }> {
   const { stdout } = await run(ffmpegBin(), ["-version"]);
   const raw = stdout.toString().split("\n")[0] ?? "";

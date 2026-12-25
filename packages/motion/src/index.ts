@@ -11,6 +11,7 @@ export {
   depthSpans,
   isDepthGraphic,
   matteName,
+  nearAtTail,
   writtenBy,
 } from "./depth";
 export { emphasisScores } from "./emphasis";

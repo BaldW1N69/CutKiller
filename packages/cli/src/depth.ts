@@ -20,6 +20,7 @@ import {
   sortedClips,
   type ThemeParams,
   tr,
+  type VideoClip,
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import {
@@ -34,6 +35,7 @@ import {
   faceBoxes,
   isDepthGraphic,
   matteName,
+  nearAtTail,
   onFeatures,
   placeIn,
   placeOf,
@@ -68,6 +70,10 @@ const DOUBT = 0.12;
 const FLICKER = 0.02;
 /** How much of the strong words the person hides: enough to be seen in front, never more than a quarter. */
 const HIDDEN = { least: 0.07, wanted: 0.15, most: 0.24 };
+/** In a view that comes nearer, no letter loses more of its height than this to the head: it is still read. */
+const DEEPEST = 0.34;
+/** Then a round head only touches the words. */
+const TOUCHED = 0.03;
 /** Most the person comes down, as a fraction of the frame's height. */
 const DOWN = 0.26;
 /** Most they come up, a face that fills the frame leaving no room for the captions under it. */
@@ -126,6 +132,23 @@ export function toCut<G extends Standing>(edl: Edl, g: G, presets: PresetRegistr
   );
   const longer = !taken && (cut > g.toFrame || cut - g.fromFrame >= 0.85 * (g.toFrame - g.fromFrame));
   return longer ? ({ ...g, ...leave, toFrame: cut } as G & { leave?: Leave }) : g;
+}
+
+/**
+ * The person keeps their size under a drawing they stand in front of: the zoom that hides a jump cut
+ * would throw their head over its words. A cut under it holds the framing it began with.
+ */
+export function steady(edl: Edl, g: Span): Edl {
+  const [first, ...next] = (depthSpans(edl, g.fromFrame, g.toFrame) ?? []).map((s) => s.clip);
+  if (!first) return edl;
+  const { scale } = first.transform;
+  const moved = new Set(
+    next.filter((c) => c.source === first.source && c.transform.scale !== scale).map((c) => c.id),
+  );
+  if (moved.size === 0) return edl;
+  const hold = (c: VideoClip): VideoClip =>
+    moved.has(c.id) ? { ...c, transform: { ...c.transform, scale } } : c;
+  return { ...edl, video: edl.video.map((t, i) => (i === 0 ? { ...t, clips: t.clips.map(hold) } : t)) };
 }
 
 /** One person, alone on screen in the main track, all along. */
@@ -202,6 +225,7 @@ export function depthPlace(
     camera && seen.furthest > FURTHEST ? seen.furthest * (1 + 2 * CAMERA.side) : 0,
   );
   const grown = 1 + PERSON_DRIFT + (camera ? CAMERA.near : 0);
+  const met = camera ? 1 + nearAtTail(g, fps) : grown;
 
   const ink = inkOfLine(lines.hero.text, theme.accentFont, theme.tracking);
   const small = (text: string, most: number) => {
@@ -233,21 +257,34 @@ export function depthPlace(
         return covered / Math.max(1, across.length);
       }),
     );
+  /** Whether a letter is lost behind the head, once the view has come to them. */
+  const lost = (y: number, scale: number, shift: number) =>
+    camera &&
+    outlines.some((points) =>
+      points.some(
+        ({ at: [x, head], body }) =>
+          body &&
+          Math.abs((x - 0.5) * scale) < hero.w / 2 &&
+          y + hero.h - down(head, scale, shift) > DEEPEST * hero.h,
+      ),
+    );
   let best: { room: number; scale: number; shift: number; y: number; px: number } | undefined;
   for (let scale = 1; scale >= furthest - 1e-9; scale -= 0.02) {
     if (best && scale < BACK - 1e-9) break;
     // As large as at its end.
     const last = scale * grown;
     let shift = 0;
-    while (hidden(top, last, shift) > HIDDEN.wanted && shift < DOWN) shift += 0.005;
+    while ((hidden(top, last, shift) > HIDDEN.wanted || lost(top, last, shift)) && shift < DOWN)
+      shift += 0.005;
     // The face stays above the captions: no lower than that, higher if need be.
-    shift = Math.min(shift, Math.max(-UP, floor - air - down(chin, last, 0)));
-    const room = floor - air - down(chin, last, shift);
-    if (room < -1e-9 || hidden(top, last, shift) > HIDDEN.most) continue;
+    shift = Math.min(shift, Math.max(-UP, floor - air - down(chin, scale * met, 0)));
+    const room = floor - air - down(chin, scale * met, shift);
+    if (room < -1e-9 || hidden(top, last, shift) > HIDDEN.most || lost(top, last, shift)) continue;
     // A head low in the frame: the words come down to it.
     let y = top;
-    while (shift <= 0 && y < 0.45 && hidden(y + 0.005, last, shift) < HIDDEN.wanted) y += 0.005;
-    if (hidden(y, last, shift) < HIDDEN.least) continue;
+    const reads = (at: number) => hidden(at, last, shift) < HIDDEN.wanted && !lost(at, last, shift);
+    while (shift <= 0 && y < 0.45 && reads(y + 0.005)) y += 0.005;
+    if (hidden(y, last, shift) < (camera ? TOUCHED : HIDDEN.least)) continue;
     const tail = lines.tail ? small(lines.tail.text, Math.min(size.tail, room)) : undefined;
     const found = { room, scale, shift, y, px: tail?.px ?? 0 };
     if (!best || found.px > best.px) best = found;
@@ -554,7 +591,10 @@ export async function setInDepth(
     const spans = depthSpans(out, g.fromFrame, g.toFrame);
     if (!name || !spans || !onePerson(out, ctx, g)) return false;
     const file = join(base, "mattes", name);
+    const before = out;
+    out = steady(out, g);
     const flat = (why: string) => {
+      out = before;
       console.error(
         tr(
           `ℹ [title.depth] « ${said(g)} » stays flat: ${why}`,
@@ -580,7 +620,10 @@ export async function setInDepth(
         return flat(tr("the outline is not sure enough", "contour trop incertain"));
       const placed = place(g, matte);
       if (typeof placed === "string") return flat(placed);
-      if (!existsSync(file)) return false;
+      if (!existsSync(file)) {
+        out = before;
+        return false;
+      }
       const made = placed({ matte: `mattes/${name}`, ...(leave && { leave }) });
       out = { ...out, graphics: out.graphics.map((x) => (x.id === g.id ? made : x)) };
       return true;

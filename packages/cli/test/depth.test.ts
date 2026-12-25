@@ -176,6 +176,27 @@ describe("titles set in depth", () => {
     expect(entered((await run(plain)).out)).not.toContain("stroke");
   });
 
+  it("holds the framing of the person under it: the zoom of a jump cut would throw them over the words", async () => {
+    const shot = (id: string, at: number, out: number, scale: number) => ({
+      ...{ id, source: "s", in: at / 30, out: out / 30, at },
+      transform: { scale, x: 0, y: 0 },
+    });
+    const clips = [
+      shot("a", 0, 90, 1.08),
+      shot("b", 90, 110, 1),
+      shot("c", 110, 200, 1.12),
+      shot("d", 200, 540, 1),
+    ];
+    const scales = (edl: Edl) => edl.video[0]?.clips.map((c) => c.transform.scale);
+    const { out } = await run(set([title("claude-1", 60, 130)], { clips }));
+    expect(deep(out)).toEqual(["claude-1"]);
+    expect(scales(out)).toEqual([1.08, 1.08, 1.08, 1]);
+    // The title stays flat: so does the shot.
+    await rm(join(dir, "mattes"), { recursive: true });
+    const flat = await run(set([title("claude-1", 60, 130)], { clips }), outline(0.17, { doubt: 0.3 }));
+    expect(scales(flat.out)).toEqual([1.08, 1, 1.12, 1]);
+  });
+
   it("ends a title on the cut that comes about there", async () => {
     const clips = [
       { id: "a", source: "s", in: 0, out: 4.2, at: 0 },
@@ -210,6 +231,21 @@ describe("titles set in depth", () => {
     const { out } = await run(set([title("claude-1", 60, 130, "Internationalement")]));
     expect(out.graphics[0]).toMatchObject({ aside: { enter: "rise" } });
     expect(deep(out)).toEqual([]);
+  });
+
+  it("never loses a letter behind a head that comes nearer", () => {
+    const { edl, ctx } = set([title("claude-1", 60, 130)]);
+    const g = edl.graphics[0] as Extract<Graphic, { type: "motion" }>;
+    const place = (camera: boolean) => {
+      const at = depthPlace(edl, ctx, g, themeOf(presets, "editorial@1"), outline(0.17), camera);
+      if (typeof at === "string") throw new Error(at);
+      // The top of the head at the end, against the foot of the letters.
+      const head = 1 + (0.17 - 1) * at.scale * (camera ? 1.1 : 1.03) + at.shift;
+      return (at.hero.y + at.hero.h - head) / at.hero.h;
+    };
+    expect(place(false)).toBeGreaterThan(0);
+    expect(place(true)).toBeGreaterThan(0);
+    expect(place(true)).toBeLessThan(0.35);
   });
 
   it("says why there is no room", () => {

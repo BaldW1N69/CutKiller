@@ -11,7 +11,16 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
-import { ffmpeg, ffmpegBin, ffprobeBin, MEDIA_FORMATS, mediaInput, probeSource, run } from "@cutkiller/media";
+import {
+  darkEdge,
+  ffmpeg,
+  ffmpegBin,
+  ffprobeBin,
+  MEDIA_FORMATS,
+  mediaInput,
+  probeSource,
+  run,
+} from "@cutkiller/media";
 import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD, USER_AGENT } from "./net";
 import { type StockClip, searchCommons, searchPexels, searchPixabay } from "./stock";
 
@@ -62,6 +71,18 @@ export const margin = (l: Look | null | undefined): number =>
       )
     : -1;
 export const shows = (l: Look | null | undefined): l is Look => margin(l) >= 0;
+/** Why a picture is left out, in words; undefined when it shows the thing. */
+export function whyNot(l: Look | null | undefined): string | undefined {
+  if (margin(l) >= 0) return undefined;
+  if (!l) return tr("could not be read", "illisible");
+  if (l.fits === false) return tr("another thing of the same name", "autre chose du même nom");
+  if (l.bars) return tr("black bars", "bandes noires");
+  if (l.archive) return tr("black and white", "noir et blanc");
+  if ((l.flat ?? 0) >= FLAT) return tr("a slate or a collage", "un carton ou un collage");
+  if ((l.beauty ?? 0) <= UGLY) return tr("dark or blurred", "sombre ou floue");
+  if (Math.max(...l.matches) < l.other) return tr(`rather ${l.otherLabel}`, `plutôt ${l.otherLabel}`);
+  return tr("the thing is hard to see", "on y voit mal la chose");
+}
 /** Which of the pictures that show it comes first: the clearest, the closest to what is said, the finest. */
 export const appeal = (l: Look | null | undefined): number =>
   margin(l) + (l?.context ?? 0) + (l?.beauty ?? 0);
@@ -484,6 +505,7 @@ export async function findFootage(
           if (best === undefined) continue;
           focus = views[best];
         }
+        const edge = await darkEdge(probe);
         return {
           clip: m.clip,
           video: {
@@ -493,6 +515,7 @@ export async function findFootage(
             height: probe.height,
             ...(probe.fps ? { fps: probe.fps } : {}),
             ...(focus !== undefined && focus !== 0.5 ? { focus } : {}),
+            ...(edge > 0 ? { darkEdge: edge } : {}),
           },
         };
       } catch (e) {

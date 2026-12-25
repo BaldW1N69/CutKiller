@@ -204,7 +204,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **3D (2026-12-24)**, tâche 10 FAITE. **Ses réponses, sur maquettes** : **les quatre** (écrans, titre en volume, objet, caméra dans le plan), matière « **1 · Satiné** »
 > (ni verre ni métal), « **Moments forts** » (1 ou 2 par Short). Extraits envoyés : « **Valider la 3D** ». Restes : gros plans serrés sans objet ni volume (pas de place) ; trois
 > écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; pas choisissable par Claude dans `place_motion` ; environ 2 images/s pendant une scène.
-> Vus en route : liseré noir de 6 px en haut du rush Hurley, visible au rendu.
+> Le liseré noir du rush Hurley (6 px en haut) est corrigé : `darkEdge` à l'analyse, cadre juste à l'intérieur (`clean-edges`), vidéos d'illustration comprises.
 > **« Trier les illustrations » (2026-12-24)** : FAIT. Chaque image est comparée à la phrase où le mot est dit ; un nom d'un seul mot (Boeing, Tesla, Apple) est jugé sur
 > la phrase **sans le nom** ; seuils réglés sur 215 images triées à l'œil. Une image fausse vaut moins que l'orateur : mieux vaut rien. En vertical, chaque vidéo est cadrée sur son sujet (5 cadrages jugés). Reste : un métier dont l'extrait
 > ne dit pas le domaine (« pilote » de bateau montré en avion) ; un nom dont la phrase ne dit rien n'a pas d'image.
@@ -240,6 +240,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > Réponse donnée : motion design, détourage, titres, zooms, sons = oui ; décor remplacé, objets ajoutés derrière et devant la personne = à construire ; idées de gags = proposées, à valider par lui.
 > **Commencé le 2026-12-25, utilisé dans une vidéo seulement s'il le demande.** Essai de 10 s envoyé, sans fond vert (détourage MODNet, bord net sur 12 s) : A décor filmé (garage flouté, teinte et
 > lumière rapprochées, changement calé sur un geste), B collage (contour blanc, trame, voitures découpées, 8 images/s), C fenêtres vidéo derrière et devant. **Style à choisir par lui** avant d'écrire le module.
+> **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
+> le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),
+> vraie raison d'une image refusée, plage de volume non jugée dans un montage en musique.
 > **Relances demandées par lui** : toutes les 5 h jusqu'au samedi 26/12, 11 h (Paris).
 > **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
@@ -262,10 +265,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
    Restes des Shorts : trous de 12 s quand rien de concret n'est dit. Sous-titres descendus sous la bouche (0,66 → 0,715, le plus bas permis par la zone sûre) ; ils la touchent encore quand la personne se penche.
    Restes du n°10 (français) : trous de 22 à 24,5 s quand rien de concret n'est dit, 23,976 → 30 i/s (saccade), pas de carte ni de photo d'archive du lieu.
    Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant.
-1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
+1. **Images, suite** : image détourée qui sort du cadre (avec le détourage).
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
    ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
-3. **Bandes noires des sources** : `cropdetect` à l'analyse (Hurley : 6 px en haut) puis `crop` en tête de `decoderChain` (render/video.ts).
+3. ~~Bandes noires des sources~~ : fait le 2026-12-25 pour les lignes de 3 % au plus (pas dans les montages en musique : ceux validés ne bougent pas).
    « you know » en milieu de phrase encore gardés (8 dans l'entraînement n°1).
 4. **Graphismes, suite** : placement qui évite le visage, mots-clés en `pop`, CTA de fin, nombres en toutes lettres, barre de progression.
 5. ~~SFX enregistrés à la place des SFX synthétisés~~ : fait le 2026-12-23.

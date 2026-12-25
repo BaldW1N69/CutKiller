@@ -25,6 +25,8 @@ export interface SourceProbe {
   /** Variable frame rate (typical of phone footage). */
   vfr?: boolean;
   still?: boolean;
+  /** Widest black line along an edge of the picture, as a fraction of its size there; absent: none. */
+  darkEdge?: number;
   /** When it was shot, as written in the file (ISO 8601). */
   createdAt?: string;
   /** B-roll (cutaways, montage material): not transcribed, never on the speech track. */
@@ -67,6 +69,8 @@ export interface Illustration {
     fps?: number;
     /** Where the thing is across the picture (0–1), when the frame is narrower than the clip. */
     focus?: number;
+    /** See `SourceProbe.darkEdge`. */
+    darkEdge?: number;
   };
 }
 
@@ -109,6 +113,7 @@ export const PASS_ORDER = [
   "caption-room",
   "graphics",
   "covered-transitions",
+  "clean-edges",
   "audio",
 ] as const;
 export type PassId = (typeof PASS_ORDER)[number];

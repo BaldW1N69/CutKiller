@@ -1,5 +1,6 @@
 import {
   type Box,
+  cleanScale,
   clipEnd,
   type Diagnostic,
   dominantLanguage,
@@ -983,7 +984,7 @@ export function placeImages(
     if (pic.video) {
       lastFull = true;
       const id = `footage-${String(out.footage.length + 1).padStart(3, "0")}`;
-      const { in: start, durationS, width, height, fps: rate, focus } = pic.video;
+      const { in: start, durationS, width, height, fps: rate, focus, darkEdge } = pic.video;
       out.sources[id] = {
         path: pic.file,
         durationS,
@@ -1001,6 +1002,7 @@ export function placeImages(
         at: fromFrame,
         // Framed on the thing, which is not in the middle of the clip.
         ...(focus !== undefined && { reframe: { axis: "x", keys: [{ frame: fromFrame, value: focus }] } }),
+        ...(darkEdge && { transform: { scale: cleanScale(darkEdge) } }),
         why: { kind: "broll", note },
       });
       continue;

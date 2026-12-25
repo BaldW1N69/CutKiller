@@ -7,6 +7,7 @@
 import {
   type Box,
   type Caption,
+  cleanScale,
   clipEnd,
   type Diagnostic,
   type Edl,
@@ -119,7 +120,8 @@ export const captionRoomPass: Pass = {
       if (!tight(found)) return found;
       // Punched in, the face takes the room of its captions: the shot comes in less, or not at all.
       for (const share of [0.5, 0]) {
-        const scale = 1 + share * (clip.transform.scale - 1);
+        const least = cleanScale(ctx.analysis.sources[clip.source]?.darkEdge);
+        const scale = Math.max(least, 1 + share * (clip.transform.scale - 1));
         if (scale >= clip.transform.scale) break;
         const less = measure(clip, scale);
         if (tight(less)) continue;

@@ -100,6 +100,12 @@ export function clipUpscale(edl: Edl, clip: VideoClip, maxScale = 1): number | u
   return fit(W / source.width, H / source.height) * clip.transform.scale * maxScale;
 }
 
+/** Hides a little more than the black line: its last row is often half grey. */
+const EDGE_AIR = 1.25;
+
+/** Static scale from which a full-frame shot hides the black line its rush keeps along an edge (1: none). */
+export const cleanScale = (darkEdge = 0): number => Math.ceil(1e3 / (1 - 2 * EDGE_AIR * darkEdge)) / 1e3;
+
 /** Fractions of the frame left on each side. */
 export interface Margins {
   top: number;

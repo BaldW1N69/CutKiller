@@ -189,7 +189,8 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     if (!montage) await run(() => checkChannelBalance(video));
     await run(() => checkClipping(video, edl.output.fps));
     await run(() => checkDropouts(video, edl.output.fps));
-    await run(() => checkLoudnessRange(video, profile));
+    // A song that goes from quiet to its explosion is meant to: only a voice has to stay level.
+    if (!montage) await run(() => checkLoudnessRange(video, profile));
     await run(() => checkSfxSync(video, edl, profile));
     const hasSpeech = Object.keys(analysis?.transcripts ?? {}).length > 0;
     if (hasSpeech) await run(() => checkDucking(video, edl, profile));

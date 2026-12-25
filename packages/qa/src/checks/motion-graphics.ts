@@ -26,7 +26,9 @@ import {
   CAMERA,
   captionZone,
   faceBoxes,
+  isDepthGraphic,
   modelOf,
+  nearAtTail,
   onFeatures,
   placeIn,
   readingS,
@@ -178,8 +180,11 @@ function depthProblems(
     ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame, window && placeIn(window))
     : undefined;
   if (!faces) return undefined;
-  // A view that moves around them ends nearer, and has shown them on each side.
-  const camera = "hero" in set && set.space === "camera" ? CAMERA : { near: 0, side: 0 };
+  // A view that moves around them has come nearer when the line in front arrives, and shows them on each side.
+  const camera =
+    "hero" in set && set.space === "camera" && isDepthGraphic(g)
+      ? { near: nearAtTail(g, edl.output.fps), side: CAMERA.side }
+      : { near: 0, side: 0 };
   const scale = set.scale * (1 + camera.near);
   const { shift } = set;
   const x = "x" in set ? set.x : 0;

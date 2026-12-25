@@ -75,6 +75,16 @@ export function depthLines(
   return { hero, ...(lead && { lead }), ...(tail && { tail }) };
 }
 
+/**
+ * How much nearer the person has come when the line in front of them arrives, in a view that moves
+ * around them. Growing from the foot of the frame lifts their chin: that is when it is the lowest.
+ */
+export function nearAtTail(g: DepthGraphic, fps: number): number {
+  const said = depthLines(g, fps)?.tail?.words[0]?.fromFrame ?? g.toFrame;
+  const p = Math.min(1, Math.max(0, (said - g.fromFrame) / Math.max(1, g.toFrame - g.fromFrame)));
+  return CAMERA.near * p * p * (3 - 2 * p);
+}
+
 /** What an animation writes on screen: of a headline in depth, its lines without the small one. */
 export function writtenBy(g: Extract<Graphic, { type: "motion" }>): string[] {
   const lines = g.depth ? depthLines(g, 1) : undefined;

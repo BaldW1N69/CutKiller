@@ -24,6 +24,7 @@ import {
   type LookFn,
   shows,
   VIDEO_PROVIDERS,
+  whyNot,
 } from "./footage";
 import { commonsJson, fetchPublic, fetchTimed, type HostResolver, USER_AGENT } from "./net";
 
@@ -763,13 +764,15 @@ export async function illustrate(
             .filter((f) => shows(f.look))
             .sort((a, b) => appeal(b.look) - appeal(a.look))
         : got;
-      if (look && got.length > 0 && good.length === 0)
+      if (look && got.length > 0 && good.length === 0) {
+        const reasons = [...new Set(looks.flatMap((l) => whyNot(l) ?? []))].join(", ");
         log(
           tr(
-            `« ${q} »: ${got.length} picture(s) with the right title show something else (${looks.find((l) => l)?.otherLabel ?? "?"}), left out`,
-            `« ${q} » : ${got.length} image(s) au bon titre montrent autre chose (${looks.find((l) => l)?.otherLabel ?? "?"}), écartées`,
+            `« ${q} »: ${got.length} picture(s) with the right title left out: ${reasons}`,
+            `« ${q} » : ${got.length} image(s) au bon titre écartée(s) : ${reasons}`,
           ),
         );
+      }
       for (const f of good.slice(0, want - kept)) {
         shownTitles.add(f.pic.title);
         const file = name(c.term, f.ext);
