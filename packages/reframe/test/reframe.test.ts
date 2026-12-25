@@ -3,6 +3,7 @@ import {
   clipEnd,
   clipFraming,
   type EdlInput,
+  PASS_ORDER,
   parseEdl,
   type Subjects,
   validateEdl,
@@ -73,6 +74,9 @@ it("un rush qui garde une ligne noire est cadré juste à l'intérieur, un plan 
   expect((1 - 1 / scaleOf(1, 6 / 720)) / 2).toBeGreaterThan(6 / 720);
   expect(scaleOf(1, 6 / 720)).toBeLessThan(1.03);
   expect(scaleOf(1.08, 6 / 720)).toBe(1.08);
+  // Before whatever looks at the framing: the camera, the zooms, the captions, the titles.
+  const after = ["reframe", "motion", "caption-room", "graphics"] as const;
+  for (const id of after) expect(PASS_ORDER.indexOf("clean-edges")).toBeLessThan(PASS_ORDER.indexOf(id));
 });
 
 describe("caméra virtuelle", () => {

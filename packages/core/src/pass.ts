@@ -105,6 +105,7 @@ export interface Pass {
 export const PASS_ORDER = [
   "cut",
   "broll",
+  "clean-edges",
   "reframe",
   "screen-zoom",
   "color",
@@ -113,7 +114,6 @@ export const PASS_ORDER = [
   "caption-room",
   "graphics",
   "covered-transitions",
-  "clean-edges",
   "audio",
 ] as const;
 export type PassId = (typeof PASS_ORDER)[number];
