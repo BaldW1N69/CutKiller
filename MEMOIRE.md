@@ -244,7 +244,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > Module écrit (`docs/decors.md` : `place_decor`, `find_object`, objets 3D libres), puis **refusé sur le premier rendu : « ce n'est pas du tout ce que j'attends. Je veux des animations de haut niveau »**, et
 > « je ne parlerai pas du même thème mais je veux avoir les mêmes animations et rendus 3D ». Le défaut : des objets posés autour d'une personne fixe, alors que chez son modèle toute la scène est animée.
 > **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
-> (`docs/research/scenes/cadeau.py`, 4,4 s, environ 15 s de calcul par image en 720p). **Son avis d'abord** ; ensuite seulement, en faire des scènes réutilisables (cadeau, objet qui vole, calendrier, imprimante).
+> (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent). **Son avis d'abord** ; ensuite seulement, en faire des scènes réutilisables (cadeau, objet qui vole, calendrier, imprimante).
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
 > le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),

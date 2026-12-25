@@ -253,9 +253,7 @@ def shot(f):
         p=(f-WHIP+3)/(END-WHIP+3); k=smooth((f-WHIP+3)/7)
         A1=(Vector((-.40,-2.42,1.16)),Vector((.03,.05,1.46)),-4.3,41); B1=(Vector((-.72+.12*p,-3.02+.12*p,1.62)),Vector((-.02,.0,1.37)),5-1.2*p,33)
         at=A1[0].lerp(B1[0],k); to=A1[1].lerp(B1[1],k); roll=A1[2]+(B1[2]-A1[2])*k; lens=A1[3]+(B1[3]-A1[3])*k
-        # the swing of the head between the two
-        to.x+=1.1*sin(pi*k)*(1-k)
-        z=cl((f-END+4)/6); lens*=1+2.6*z*z; focus=(at-Vector((0,0,1.2))).length
+        z=cl((f-END+4)/6); lens*=1+2.6*z*z; to=to.lerp(Vector((.43,.05,1.56)),smooth(2*z)); focus=(at-Vector((0,0,1.2))).length
     at+=Vector((sh*sin(f*2.7),0,sh*cos(f*3.1))); to+=Vector((sh*.6*sin(f*3.3),0,sh*.8*cos(f*2.2)))
     return at,to,roll,lens,focus
 
