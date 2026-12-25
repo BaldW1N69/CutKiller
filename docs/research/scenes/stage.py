@@ -4,7 +4,7 @@ Blender is an outside tool: `uv venv -p 3.13 v && uv pip install -p v bpy numpy`
 `v/bin/python <scene>.py in=inputs out=frames w=1280 spp=7 [f=30,60] [from=1 step=2] [again=1]`.
 In `in=`: `place.hdr` (a panorama of the place, for instance small_hangar_01 of Poly Haven, CC0) and
 `person/0001.png`... (the person cut out, straight alpha, 30 pictures a second); `tall=2.05`: height
-of that picture in the scene, in metres.
+of that picture in the scene, in metres. `person.py` makes them.
 Then, in FFmpeg: `eq=contrast=1.13:saturation=1.16:gamma=.97,vignette=a=PI/7`.
 """
 # ruff: noqa
@@ -109,7 +109,7 @@ PUFF=mat('puff',puff); pm=bpy.data.meshes.new('puff'); pm.from_pydata([(-1,0,-1)
 # ---------------------------------------------------------------- sparks
 SPARK=mat('spark',plain('#FFD35A',.5,emit=14)); sm=bpy.data.meshes.new('spark')
 sm.from_pydata([(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)],[],[(0,2,4),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,5),(3,1,5),(0,3,5)]); sm.materials.append(SPARK)
-def sparks(at,f0,rnd,away=(0,0,0),n=70,life=.75,size=.009):
+def sparks(at,f0,rnd,away=(0,0,0),n=120,life=.75,size=.0062):
     """A shower where something hits, and its flash."""
     for i in range(n):
         o=link(bpy.data.objects.new('spark',sm)); o.visible_shadow=False

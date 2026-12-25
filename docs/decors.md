@@ -44,6 +44,11 @@ Une personne filmée est détourée puis replacée dans un autre lieu, avec des 
 
 ## Scènes (prototype)
 
-`docs/research/scenes/cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumière, personne, caméra, calcul) en tête de `stage.py`.
+
+- `cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+- `voiture.py` : 3,6 s, un objet traverse le lieu, cogne les bords de l'image (étincelles, secousse), passe derrière la tête et retombe dans la poussière.
+  L'objet est au choix (`thing=`, un modèle 3D trouvé par `find_object`). Filmer la personne **en largeur, bras entiers**, avec un geste à chaque choc.
+
 Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
 installé à part et jamais livré avec CutKiller.

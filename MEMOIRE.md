@@ -244,7 +244,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > Module écrit (`docs/decors.md` : `place_decor`, `find_object`, objets 3D libres), puis **refusé sur le premier rendu : « ce n'est pas du tout ce que j'attends. Je veux des animations de haut niveau »**, et
 > « je ne parlerai pas du même thème mais je veux avoir les mêmes animations et rendus 3D ». Le défaut : des objets posés autour d'une personne fixe, alors que chez son modèle toute la scène est animée.
 > **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
-> (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent). **Son avis d'abord** ; ensuite seulement, en faire des scènes réutilisables (cadeau, objet qui vole, calendrier, imprimante).
+> (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent). Envoyé, **avis attendu**.
+> Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **Suite selon son avis** : scènes pilotées par les mots, puis calendrier et imprimante.
+> Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
 > le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),
@@ -288,7 +290,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passage du cadeau refait en scène 3D entière avec Blender, à juger par lui. | PR #20 |
+| 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
 | 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion attendue, phrases de guitare, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |
 | 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. Couleurs de l'edit tirées des images. **Animations 3D** : titre en volume, caméra, écrans flottants, objets. | PR #20 |
