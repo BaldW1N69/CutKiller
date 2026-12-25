@@ -1,4 +1,4 @@
-import { type Analysis, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
+import { type Analysis, cleanScale, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -246,6 +246,15 @@ describe("motionPass", () => {
     expect(track.keys.map((k) => k.frame)).toEqual([52, 58]);
     // 1.06 is the next static punch: the animated one must use another level.
     expect(track.keys[1]?.value).toBe(1.1);
+    // Framed inside the black line of its rush, the shot still comes in on the word, to the same level.
+    const lined = { path: "a.mp4", durationS: 10, hasVideo: true, hasAudio: true, darkEdge: 6 / 720 };
+    const wide = structuredClone(edl);
+    const shot = wide.video[0]!.clips[0]!;
+    shot.transform.scale = cleanScale(lined.darkEdge);
+    const inside = { ...analysis, sources: { a: lined } };
+    const { edl: clean } = motionPass.run(wide, { analysis: inside, profile, presets: registry });
+    expect(shot.transform.scale).toBeGreaterThan(1);
+    expect(shot.transform.scale * (clean.keyframes[0]?.keys[1]?.value ?? 0)).toBeCloseTo(1.1, 3);
   });
 
   it("pose une transition à une rupture (changement de source), espacée, preset du profil", () => {

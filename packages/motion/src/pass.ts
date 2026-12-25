@@ -1,4 +1,5 @@
 import {
+  cleanScale,
   clipEnd,
   type Diagnostic,
   type Edl,
@@ -37,6 +38,8 @@ function resolver(ctx: PassContext): PresetResolver {
  * - transitions aux ruptures (jump cuts qui ont retiré au moins `minRemovedS` de rush,
  *   ou changement de source), espacées, presets du profil utilisés à tour de rôle.
  */
+const round = (v: number) => Math.round(v * 1e4) / 1e4;
+
 export const motionPass: Pass = {
   id: "motion",
   run(edl: Edl, ctx: PassContext) {
@@ -61,8 +64,11 @@ export const motionPass: Pass = {
     let lastPunchFrame = Number.NEGATIVE_INFINITY;
     let levelIndex = 0;
     let punches = 0;
+    // As wide as its rush allows, a shot is not a punch-in: it can still get one.
+    const widest = (c: VideoClip) => cleanScale(ctx.analysis.sources[c.source]?.darkEdge);
+    const tight = (c: VideoClip) => c.transform.scale > widest(c) + 1e-4;
     clips.forEach((clip, k) => {
-      if (clip.transform.scale > 1.0001) {
+      if (tight(clip)) {
         lastPunchLevel = clip.transform.scale;
         return;
       }
@@ -86,7 +92,7 @@ export const motionPass: Pass = {
       }
       if (!best) return;
       // Never the level of the previous punch-in, nor of the next static one.
-      const nextStatic = clips.slice(k + 1).find((c) => c.transform.scale > 1.0001)?.transform.scale;
+      const nextStatic = clips.slice(k + 1).find(tight)?.transform.scale;
       let level: number | undefined;
       for (let tries = 0; tries < m.punchLevels.length; tries++) {
         const candidate = m.punchLevels[(levelIndex + tries) % m.punchLevels.length] as number;
@@ -104,7 +110,8 @@ export const motionPass: Pass = {
         preset: `${punchPreset.name}@${punchPreset.version}`,
         keys: [
           { frame: best.frame, value: 1 },
-          { frame: best.frame + punchFrames, value: level, ease: punch.ease },
+          // The level is that of the whole picture, the framing it starts from included.
+          { frame: best.frame + punchFrames, value: round(level / clip.transform.scale), ease: punch.ease },
         ],
         why: {
           kind: "emphasis",
