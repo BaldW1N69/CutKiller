@@ -136,6 +136,9 @@ const ratio = (
   measured,
 });
 
+/** A frame that chases a car whose picture rushes into the cut may turn this much harder. */
+const CHASE = 3;
+
 /**
  * image.reframe — the 9:16 crop follows the subject without jolts:
  * - camera path (shared framing geometry): acceleration of the crop centre ≤ maxAccelPx;
@@ -178,12 +181,13 @@ export async function checkReframe(
       }
     }
     peakAccel = Math.max(peakAccel, worst);
-    if (worst > cfg.maxAccelPx) {
+    const max = clip.reframe?.why?.kind === "montage-follow" ? CHASE * cfg.maxAccelPx : cfg.maxAccelPx;
+    if (worst > max) {
       badClips++;
       violations.push({
         message: tr(
-          `virtual camera jerk: ${worst.toFixed(1)} px/frame² (max ${cfg.maxAccelPx})`,
-          `à-coup de la caméra virtuelle : ${worst.toFixed(1)} px/frame² (max ${cfg.maxAccelPx})`,
+          `virtual camera jerk: ${worst.toFixed(1)} px/frame² (max ${max})`,
+          `à-coup de la caméra virtuelle : ${worst.toFixed(1)} px/frame² (max ${max})`,
         ),
         frame: at,
       });
@@ -275,7 +279,9 @@ export async function checkColor(video: string, edl: Edl, profile: StyleProfile)
   for (const s of steadySamples(edl, subjects))
     if (s.faces.length > 0)
       skins.set(s.clip.id, [...(skins.get(s.clip.id) ?? []), largest(s.faces).rgb as Rgb]);
-  const shots = main.flatMap((clip) => {
+  // Shots that keep the light they were filmed in are other places and other people: no common skin.
+  const compared = edl.meta.ownLight ? [] : main;
+  const shots = compared.flatMap((clip) => {
     const rgb = skins.get(clip.id) ?? [];
     if (rgb.length < 2) return [];
     const tone = [0, 1, 2].map((c) => median(rgb.map((v) => v[c] as number))) as Rgb;
@@ -294,8 +300,12 @@ export async function checkColor(video: string, edl: Edl, profile: StyleProfile)
     return {
       ...ratio("image.color", 1, violations.length, violations, measured),
       note: tr(
-        "fewer than two shots with a face: only the look is checked",
-        "moins de deux plans avec un visage : seul le look est vérifié",
+        edl.meta.ownLight
+          ? "each shot keeps the light it was filmed in: only the look is checked"
+          : "fewer than two shots with a face: only the look is checked",
+        edl.meta.ownLight
+          ? "chaque plan garde la lumière de son tournage : seul le look est vérifié"
+          : "moins de deux plans avec un visage : seul le look est vérifié",
       ),
     };
   }

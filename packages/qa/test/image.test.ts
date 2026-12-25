@@ -192,6 +192,8 @@ describe("étalonnage entre deux caméras (QA image.color)", () => {
     expect(result.status).toBe("fail");
     expect(result.measured?.shots).toBe(4);
     expect(result.measured?.maxDeltaL).toBeGreaterThan(profile.color.maxSkinDeltaL);
+    const own = await checkColor(out, { ...base, meta: { ...base.meta, ownLight: true } }, profile);
+    expect(own.status).toBe("not-evaluated");
   });
 
   it("égalise la peau d'une caméra sur l'autre, même look partout", async () => {

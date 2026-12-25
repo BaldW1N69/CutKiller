@@ -1,6 +1,7 @@
 import { CaptionTimeline } from "@cutkiller/captions";
 import {
   animationIndex,
+  clipEnd,
   clipFrames,
   clipUpscale,
   type Edl,
@@ -271,8 +272,13 @@ async function sourceFacts(
   cache: Map<string, FrameStats>,
 ): Promise<SourceFrameFacts> {
   const edl = ctx.edl as Edl;
-  // A photo, or a picture held on purpose.
-  if (edl.sources[clip.source]?.still || clip.freeze) return { duplicate: local > 0, black: false };
+  // A photo, or a picture held on purpose: the last one of the shot it stops, when it comes after it.
+  if (edl.sources[clip.source]?.still || clip.freeze) {
+    const stops = edl.video.some((t) =>
+      t.clips.some((c) => c.source === clip.source && clipEnd(c, edl.output.fps) === clip.at),
+    );
+    return { duplicate: local > 0 || stops, black: false };
+  }
   let stats = cache.get(clip.id);
   if (!stats) {
     stats = await clipFrameStats(edl, clip, ctx.baseDir, ctx.profile.export.blackPixelThreshold);
