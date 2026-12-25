@@ -27,6 +27,9 @@
           "enum": [
             "music-montage"
           ]
+        },
+        "ownLight": {
+          "type": "boolean"
         }
       }
     },
@@ -557,6 +560,29 @@
                 },
                 "freeze": {
                   "type": "boolean"
+                },
+                "ramp": {
+                  "type": "object",
+                  "properties": {
+                    "enter": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 4
+                    },
+                    "hold": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0.25,
+                      "maximum": 1
+                    },
+                    "leave": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 4
+                    }
+                  }
                 },
                 "gainDb": {
                   "default": 0,
