@@ -24,8 +24,12 @@ const SENTENCE_PAUSE_S = 0.8;
 /** It comes in this much sooner than usual when what it says is said faster than it is read. */
 const EARLIER_S = 0.5;
 
-/** The last word of a title takes this long to come in: never less, even with its hold cut short. */
-export const LAST_WORD_S = 0.3;
+/** The last word of a title comes in (0.3 s), then the title stays whole this long before it leaves (0.3 s). */
+const WHOLE_S = 0.7;
+/** From its last word to its end: never less, even with its hold cut short. */
+export const LAST_WORD_S = 0.3 + WHOLE_S + 0.3;
+/** The words of a title may be written this much before they are said, when it cannot stay longer. */
+export const AHEAD_S = 0.5;
 /** This much of the last word may be heard once the graphic has left for a transition. */
 const LAST_SOUND_S = 0.1;
 
@@ -144,6 +148,19 @@ export function busySpans(
       .map((c) => ({ ...span(c), what: "teaser" as const })),
   ];
 }
+
+/** A title comes in, then goes out: the shot is still seen meanwhile. */
+const TITLE_IN_S = 0.35;
+const TITLE_OUT_S = 0.25;
+/**
+ * Whether a transition goes by behind a title held over these frames. In a Short the title takes the
+ * frame: a transition that starts and ends behind it does not disturb it.
+ */
+export const passesBehind = (edl: Edl, b: Span & { what: string }, s: Span): boolean =>
+  b.what === "transition" &&
+  edl.output.height >= edl.output.width &&
+  s.fromFrame + TITLE_IN_S * edl.output.fps <= b.fromFrame &&
+  b.toFrame <= s.toFrame - TITLE_OUT_S * edl.output.fps;
 
 /**
  * The end of a graphic held until `to`, moved up to what comes next: its last word has been said

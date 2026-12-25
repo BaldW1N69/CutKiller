@@ -66,7 +66,7 @@ const byAuthor = (g: Graphic) => (g.type === "motion" ? g.origin === "manual" : 
 /** A figure announced this long before the list it counts is still what the list is about. */
 const ANNOUNCED_S = 10;
 /** The last thing to come on screen stays at least this long. */
-const LAST_CUE_S = 0.4;
+const LAST_CUE_S = 1;
 /** Smallest ink of a line set in the shot, as a fraction of the frame's shorter side: under it, nobody reads it on a phone. */
 const LEAST_INK = 0.022;
 /** What takes the frame shows something by then. */
@@ -289,7 +289,10 @@ export function checkMotionReading(edl: Edl, _profile: StyleProfile, _analysis?:
         ),
       );
     }
-    const last = g.type === "motion" ? g.cues.at(-1) : undefined;
+    const last =
+      g.type === "motion"
+        ? g.cues.at(-1)
+        : Math.max(...g.lines.flatMap((l) => l.words.map((w) => w.fromFrame)));
     if (last !== undefined && g.toFrame - last < Math.ceil(LAST_CUE_S * fps))
       problems.push(
         tr(

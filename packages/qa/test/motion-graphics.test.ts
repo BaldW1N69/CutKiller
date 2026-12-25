@@ -365,11 +365,15 @@ describe("contrôle des animations", () => {
     expect(fonts("magazine@1", "karaoke-pop@1")).toMatch(/3 polices/);
   });
 
-  it("lecture : le dernier élément reste au moins 0,4 s", () => {
-    expect(run(checkMotionReading, [motion({ cues: [78] })]).status).toBe("pass");
-    const r = run(checkMotionReading, [motion({ cues: [80] })]);
+  it("lecture : le dernier élément reste au moins 1 s, le dernier mot d'un titre aussi", () => {
+    expect(run(checkMotionReading, [motion({ cues: [60] })]).status).toBe("pass");
+    const r = run(checkMotionReading, [motion({ cues: [62] })]);
     expect(r.status).toBe("fail");
-    expect(said(r)).toMatch(/0,4 s|0\.4 s/);
+    expect(said(r)).toMatch(/1 s/);
+    // « About 2 years ago », gone 0.3 s after « ago »: it was leaving before it had come in.
+    const ago = (fromFrame: number) => titleOver({ lines: [{ words: [{ text: "AGO", fromFrame }] }] });
+    expect(run(checkMotionReading, [ago(80)]).status).toBe("fail");
+    expect(run(checkMotionReading, [ago(51)]).status).toBe("pass");
   });
 
   it("lecture : en plein cadre, rien à voir pendant plus de 0,5 s échoue", () => {

@@ -905,17 +905,18 @@ describe("a hold cut short by what follows", () => {
       [from, to],
     ];
     const at = (from: number, to: number) => spans(line("about two years ago.", ago(from, to), cutAt(160)));
-    // In a little earlier, to be read all the same.
-    expect(at(150, 161)).toEqual([["title", 120, 160]]);
+    // Whole for 0.7 s before it leaves: the transition goes by behind it (gone at 160, « ago » was never seen).
+    expect(at(150, 161)).toEqual([["title", 125, 189]]);
     // The same when it is asked for.
     const asked = line("about two years ago.", ago(150, 161), cutAt(160));
     const phrase = choice({ model: "phrase", text: "two years ago" }, { wordFrom: 0, wordTo: 4 });
     const titles = counted(run({ ...asked, ctx: { ...asked.ctx, motionChoices: [phrase] } }).edl.graphics);
-    expect(titles.map((g) => [g.id, g.toFrame])).toEqual([["claude-001", 160]]);
-    // Still being said during the transition: it hides behind the title, which takes the frame.
-    expect(at(150, 166)).toEqual([["title", 125, 181]]);
-    // So does one that starts too soon after the last word for it to be seen.
-    expect(at(154, 160)).toEqual([["title", 125, 178]]);
+    expect(titles.map((g) => [g.id, g.toFrame])).toEqual([["claude-001", 189]]);
+    expect(at(150, 166)).toEqual([["title", 125, 189]]);
+    expect(at(154, 160)).toEqual([["title", 125, 193]]);
+    // Gone before a transition that leaves it whole long enough, its last words written a little ahead.
+    const late = line("about two years ago.", ago(150, 161), cutAt(180));
+    expect(spans(late)).toEqual([["title", 125, 180]]);
   });
 
   it("a line before footage leaves the face its time, and is not said across it", () => {
@@ -926,9 +927,10 @@ describe("a hold cut short by what follows", () => {
       [169, 176],
     ];
     const at = (frame: number) => spans(line("it's been incredibly exciting.", said, footageAt(frame)));
-    expect(at(260)).toEqual([["title", 106, 191]]);
-    expect(at(200)).toEqual([["title", 106, 179]]);
-    expect(at(196)).toEqual([]);
+    expect(at(260)).toEqual([["title", 106, 208]]);
+    // Its last word written a little ahead; closer still, it would leave as soon as it is whole: none.
+    expect(at(215)).toEqual([["title", 106, 194]]);
+    expect(at(200)).toEqual([]);
     expect(at(172)).toEqual([]);
   });
 

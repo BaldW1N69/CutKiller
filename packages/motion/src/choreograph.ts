@@ -33,6 +33,7 @@ import {
   motionOn,
   offBeat,
   overlap,
+  passesBehind,
   readableFrom,
   readingS,
   type Span,
@@ -56,9 +57,11 @@ const COUNTER_LEAD_S = 0.1;
 const EARLY_S = 1;
 /** …nor this long before the first thing it draws: a panel with nothing on it is a hole… */
 const EMPTY_S = 0.35;
-/** …and stays this long after its last word, or its last cue. */
+/** …and stays this long after its last word… */
 const HOLD_S = 0.5;
-const CUE_HOLD_S = 0.8;
+/** …or its last cue: what is read is seen whole, a figure or a drawing comes in at once. */
+const holdS = (content: MotionChoice["content"]): number =>
+  isMotion(content) || content.model === "phrase" ? LAST_WORD_S : 0.8;
 /** Longest time held for a long range of words with nothing new coming in. */
 const LONGEST_S = 6;
 /** Time on screen of what is asked for by hand without a duration. */
@@ -214,12 +217,15 @@ function timed(
   else if (content.model === "number") to = from + frames(ctx.profile.graphics.durationS);
   else if (range && atS === undefined)
     to = Math.max(
-      (cues.at(-1) ?? from) + frames(CUE_HOLD_S),
+      (cues.at(-1) ?? from) + frames(holdS(content)),
       Math.min((words[range[1] - 1] as SpokenWord).toFrame + frames(HOLD_S), from + frames(LONGEST_S)),
     );
   if (durationS === undefined) to = Math.max(to, from + read);
   // By hand, a duration is an order, and what is asked for stays long enough to be read.
-  const limit = range ? sentenceLimit(words, range[1] - 1, fps) : total;
+  // The last word of a title is seen, then the whole of it.
+  const seen = content.model === "phrase" && range ? (cues.at(-1) ?? from) + frames(LAST_WORD_S) : 0;
+  if (durationS === undefined) to = Math.max(to, seen);
+  const limit = range ? Math.max(seen, sentenceLimit(words, range[1] - 1, fps)) : total;
   to = Math.min(
     total,
     to,
@@ -228,7 +234,7 @@ function timed(
   if (range && atS === undefined && durationS === undefined) {
     // What comes next cuts the hold short, when there is still the time to see it all.
     const next = busySpans(edl, ctx).filter((b) => !manual || b.what !== "teaser");
-    const last = frames(content.model === "phrase" ? LAST_WORD_S : CUE_HOLD_S);
+    const last = frames(holdS(content));
     const at = { said: (words[range[1] - 1] as SpokenWord).toFrame, seen: (cues.at(-1) ?? from) + last };
     const cut = cutHold(to, at, next, fps);
     if (cut - (manual ? from : readableFrom(from, cut, read, fps)) >= read) to = cut;
@@ -556,7 +562,12 @@ export function choreograph(
       placed = placed.filter((g) => !isAuto(g) || !overlap(g, there));
       return undefined;
     }
-    const under = busy.find((b) => overlap(b, d) && !(origin === "manual" && b.what === "teaser"));
+    const under = busy.find(
+      (b) =>
+        overlap(b, d) &&
+        !(origin === "manual" && b.what === "teaser") &&
+        !(d.content.model === "phrase" && passesBehind(edl, b, d)),
+    );
     if (under)
       return {
         transition: tr("during a transition", "pendant une transition"),

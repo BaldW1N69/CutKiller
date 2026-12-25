@@ -19,8 +19,9 @@ import {
 import { choreograph, counterSpot, inOrder, titleRoom, upperCase, withoutChoices } from "./choreograph";
 import { counterPlace, type FreeSide, framedSideOf, freeSideOf } from "./free-side";
 import { findMoments, isMoney, SCORES } from "./moments";
-import { type Phrase, strongPhrases, titleLines } from "./phrases";
+import { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 import {
+  AHEAD_S,
   busySpans,
   crowded,
   cutHold,
@@ -30,6 +31,7 @@ import {
   motionOn,
   offBeat,
   overlap,
+  passesBehind,
   readableFrom,
   readingS,
   type Span,
@@ -460,9 +462,8 @@ const TITLE_OVER_S = 0.3;
 const TITLE_MARGIN_S = 0.7;
 /** At this score a phrase is worth its place even in a stretch that is not too long. */
 const TITLE_WORTH = 4;
-/** The panel of a full-frame title sweeps in, then out: the shot is still seen meanwhile. */
-const PANEL_IN_S = 0.35;
-const PANEL_OUT_S = 0.25;
+/** Words written ahead of the voice come at least this far apart. */
+const WORD_APART_S = 0.1;
 /** Most titles tried together in one stretch, and phrases looked at. */
 const TITLES_PER_GAP = 5;
 const PHRASES_PER_GAP = 16;
@@ -487,6 +488,19 @@ function titleOpens(
         toFrame - fromFrame <= g.titles.maxDurationS * fps &&
         !taken.some((t) => fromFrame < t.toFrame + margin && t.fromFrame < toFrame + margin),
     );
+}
+
+/** Lines whose last word is written `by` frames sooner, and the others before it, a beat apart. */
+function writtenAhead(lines: readonly TitleLine[], by: number, from: number, fps: number): TitleLine[] {
+  if (by === 0) return [...lines];
+  const apart = Math.round(WORD_APART_S * fps);
+  const words = lines.flatMap((l) => l.words);
+  let left = words.length - 1;
+  const last = Math.max(from + left * apart, (words.at(-1)?.fromFrame ?? 0) - by);
+  return lines.map((l) => ({
+    ...l,
+    words: l.words.map((w) => ({ ...w, fromFrame: Math.min(w.fromFrame, last - apart * left--) })),
+  }));
 }
 
 /**
@@ -541,16 +555,14 @@ export function placeTitles(
     ...blocked.filter((b) => b.what !== "footage"),
     ...busy.map((b) => ({ fromFrame: b.fromFrame - margin })),
   ];
-  // In a Short the title takes the frame: a transition that starts and ends behind it is not seen.
-  const hidden = (b: (typeof blocked)[number], s: Span) =>
-    b.what === "transition" &&
-    edl.output.height >= edl.output.width &&
-    s.fromFrame + PANEL_IN_S * fps <= b.fromFrame &&
-    b.toFrame <= s.toFrame - PANEL_OUT_S * fps;
   const refused = (s: Span) =>
     motion &&
-    (blocked.some((b) => overlap(b, s) && !hidden(b, s)) ||
+    (blocked.some((b) => overlap(b, s) && !passesBehind(edl, b, s)) ||
       crowded(edl, motion.ctx, s, motion.graphics) !== undefined);
+  // How long before it is said the last word has to be written for the title to be seen whole.
+  const ahead = (phrase: Phrase, toFrame: number) =>
+    motion ? Math.max(0, (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps) - toFrame) : 0;
+  const most = Math.round(AHEAD_S * fps);
   const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
     let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
     const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);
@@ -559,12 +571,18 @@ export function placeTitles(
     let limit = total;
     if (motion) {
       const last = words.findLastIndex((w) => w.toFrame <= phrase.endFrame);
-      limit = Math.min(total, sentenceLimit(words, last, fps));
-      toFrame = Math.min(toFrame, limit);
+      const seen = (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps);
+      limit = Math.min(total, Math.max(seen, sentenceLimit(words, last, fps)));
+      toFrame = Math.min(Math.max(toFrame, seen), limit);
       // On the last words, it stays to the end: no flash of the speaker after it.
       if (toFrame > total - margin) toFrame = total;
-      const seen = (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps);
-      toFrame = cutHold(toFrame, { said: phrase.endFrame, seen }, next, fps);
+      const held = cutHold(toFrame, { said: phrase.endFrame, seen }, next, fps);
+      // What comes next cannot wait: gone before it, its last words written a little ahead of the voice.
+      const near = busy.some((b) => b.fromFrame > fromFrame && b.fromFrame - margin < held);
+      toFrame =
+        near || refused({ fromFrame, toFrame: held })
+          ? cutHold(toFrame, { said: phrase.endFrame, seen: seen - most }, next, fps)
+          : held;
       least = Math.ceil(readingS(phrase.words.map((w) => w.text)) * fps);
       fromFrame = readableFrom(fromFrame, toFrame, least, fps);
     } else if (toFrame === total && toFrame - fromFrame < minSpan)
@@ -623,6 +641,8 @@ export function placeTitles(
             (s.over || (motion && gap.from === 0) || s.fromFrame >= gap.from + margin) &&
             s.toFrame - s.fromFrame <= maxSpan &&
             s.toFrame - s.fromFrame >= s.least &&
+            // On the last words nothing can be added after it: written ahead, whatever it takes.
+            (s.toFrame === total || ahead(s.phrase, s.toFrame) <= most) &&
             (s.toFrame === total || s.toFrame <= gap.to - margin) &&
             !used.has(s.key) &&
             // In another stretch, a picture away: maybe still too close.
@@ -671,7 +691,7 @@ export function placeTitles(
   let lastSide = true;
   const out: Graphic[] = [];
   for (const s of chosen.sort((x, y) => x.fromFrame - y.fromFrame)) {
-    const lines = titleLines(s.phrase, language);
+    const lines = writtenAhead(titleLines(s.phrase, language), ahead(s.phrase, s.toFrame), s.fromFrame, fps);
     // Full frame and beside the speaker in turn; what counts up gets the frame.
     const full = (s.over && !motion) || s.phrase.kind === "quantity" || t.style === "full";
     const free = wide ? freeSide(s.fromFrame, s.toFrame) : undefined;
