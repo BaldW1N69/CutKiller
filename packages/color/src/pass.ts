@@ -84,7 +84,7 @@ function levelled(
   const common = [0, 1, 2].map((c) => median([...tints.values()].map((t) => t[c] as number)));
   const balanceOf = (source: string): Rgb => {
     const own = tints.get(source);
-    if (!own) return [1, 1, 1];
+    if (!own || edl.meta.ownLight) return [1, 1, 1];
     const gains = own.map((v, c) => ((common[c] as number) / v) ** TINT.share) as Rgb;
     // The level is the exposure's business: the balance keeps the picture's luminance.
     const norm = lumaLinear(gains.map((g, c) => g * (own[c] as number)) as Rgb);
@@ -97,6 +97,7 @@ function levelled(
   };
   const reference = levels.size > 0 ? median([...levels.values()]) : 1;
   const evOf = (source: string) => {
+    if (edl.meta.ownLight) return 0;
     const ev = LEVEL.share * Math.log2(reference / (levels.get(source) ?? reference));
     const kept = Math.max(-LEVEL.most, Math.min(LEVEL.most, ev));
     return Math.abs(kept) < ctx.profile.color.minCorrection ? 0 : Math.round(kept * 1e3) / 1e3;

@@ -185,6 +185,15 @@ export interface ShotQuality {
   cuts: number[];
 }
 
+/** Where the subject the frame follows is, at an instant of a shot (fractions of the picture; x, y: its centre). */
+export interface SubjectAt {
+  t: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** Per-source analyzer results, keyed by source id. */
 export interface AnalyzerResults {
   subjects?: Record<string, Subjects>;
@@ -196,4 +205,5 @@ export interface AnalyzerResults {
   beats?: Record<string, BeatGrid>;
   heard?: Record<string, Heard>;
   feel?: Record<string, Feel[]>;
+  follow?: Record<string, SubjectAt[]>;
 }

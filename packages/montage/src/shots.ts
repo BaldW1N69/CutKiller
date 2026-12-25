@@ -40,6 +40,8 @@ export interface Framed {
 const BLURRY = 0.5;
 const DARK = 0.08;
 const SHAKY = 0.15;
+/** What races is filmed by a camera that whips after it, blurred behind the subject, often at night. */
+const ACTION = { blurry: 0.2, dark: 0.03, shaky: 0.6 };
 /** Starting and stopping the camera shakes the first and last instants of a take. */
 const TAKE_EDGE_S = 0.3;
 /** Cuts are found to about a twelfth of a second. */
@@ -56,13 +58,17 @@ const median = (values: number[]): number =>
     ? 0
     : ([...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)] as number);
 
-/** Every stretch of the shots worth showing, and the files that have none. */
-export function moments(a: Analysis, o: { minS: number }): { usable: Moment[]; rejected: Rejected[] } {
+/** Every stretch of the shots worth showing, and the files that have none. `action`: what races is judged as such. */
+export function moments(
+  a: Analysis,
+  o: { minS: number; action?: boolean },
+): { usable: Moment[]; rejected: Rejected[] } {
   const files = Object.entries(a.sources).filter(([, s]) => s.hasVideo);
   const dated = files.every(([, s]) => s.createdAt !== undefined);
   const ranked = dated
     ? [...files].sort(([, s], [, t]) => ((s.createdAt as string) < (t.createdAt as string) ? -1 : 1))
     : files;
+  const limits = o.action ? ACTION : { blurry: BLURRY, dark: DARK, shaky: SHAKY };
   const usable: Moment[] = [];
   const rejected: Rejected[] = [];
   ranked.forEach(([source, probe], order) => {
@@ -89,7 +95,13 @@ export function moments(a: Analysis, o: { minS: number }): { usable: Moment[]; r
         for (const s of samples) {
           if (s.t + step <= from || s.t >= to) continue;
           const reason =
-            s.sharp < BLURRY ? "blurry" : s.luma < DARK ? "dark" : s.shake > SHAKY ? "shaky" : undefined;
+            s.sharp < limits.blurry
+              ? "blurry"
+              : s.luma < limits.dark
+                ? "dark"
+                : s.shake > limits.shaky
+                  ? "shaky"
+                  : undefined;
           if (reason) {
             reasons.push(reason);
             close(s.t);

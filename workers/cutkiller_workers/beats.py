@@ -7,7 +7,17 @@ from typing import Any
 import numpy as np
 
 from .audio import load_mono
-from .music import add_traits, border_on_drops, downbeats, drops, lead_in, mark_repeats, on_beats, sections
+from .music import (
+    add_traits,
+    border_on_drops,
+    downbeats,
+    drops,
+    lead_in,
+    mark_repeats,
+    on_beats,
+    sections,
+    through_drops,
+)
 
 RATE = 22_050
 HOP = 256  # 11.6 ms
@@ -41,6 +51,12 @@ def beats(request: dict[str, Any]) -> dict[str, Any]:
     every = on_hits(untrimmed)
     parts = sections(y, every, RATE)
     heard = [{**d, "t": round(_attack(y, d["t"] + 0.025, 0.06), 3)} for d in drops(y, RATE)]
+
+    def strength(t: float) -> float:
+        k = round(t * RATE / HOP)
+        return float(onset_env[max(0, k - 2) : k + 3].max(initial=0.0))
+
+    grid = through_drops(heard, grid, strength)
     found, lead = on_beats(heard, lead_in(y, every, grid, RATE), grid)
     border_on_drops(parts, found)
     add_traits(y, parts, RATE)

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { analyzeSources, feelOf, listenTo, runWorker } from "@cutkiller/analyze";
+import { analyzeSources, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
 import {
@@ -20,6 +20,7 @@ import { usableWord } from "@cutkiller/editorial";
 import { confinePath, probeSource } from "@cutkiller/media";
 import {
   beatAt,
+  bestInstants,
   buildMontage,
   type CueSheet,
   checkStoryboard,
@@ -27,6 +28,7 @@ import {
   cueSheet,
   dropOf,
   excerpt,
+  followSpans,
   frameAt,
   frameIn,
   moments,
@@ -34,6 +36,7 @@ import {
   type Pace,
   paceOf,
   planStoryboard,
+  pursued,
   type Rejected,
   type Step,
   type Storyboard,
@@ -64,6 +67,8 @@ export interface MontageOptions {
   variant?: number;
   /** How lively, instead of what the song calls for. */
   pace?: Pace;
+  /** What races, jumps or drifts: the frame follows it, the pictures rush into the cuts. */
+  action?: boolean;
   /** Keep the sound of the shots under the song. */
   keepSound?: boolean;
 }
@@ -181,7 +186,7 @@ async function sungThings({ words }: Heard): Promise<string[]> {
  * they feel like: both go in the analysis. An edit is made without them when they cannot be had,
  * or are not wanted (CUTKILLER_NO_LISTEN=1: about 1 GB of models, downloaded once).
  */
-async function listen(analysis: Analysis, durationS: number): Promise<void> {
+async function listen(analysis: Analysis, durationS: number, action = false): Promise<void> {
   const song = songOf(analysis, durationS);
   if (!song?.range || process.env.CUTKILLER_NO_LISTEN === "1") return;
   const { source, range, probe } = song;
@@ -192,7 +197,7 @@ async function listen(analysis: Analysis, durationS: number): Promise<void> {
       analysis.heard = { ...analysis.heard, [source]: await listenTo(probe.path, range) };
     }
     const at = new Map<string, number[]>();
-    for (const m of moments(analysis, { minS: MOMENT_MIN_S }).usable) {
+    for (const m of moments(analysis, { minS: MOMENT_MIN_S, action }).usable) {
       const spots = m.still ? [0] : m.out - m.in > 3 ? [0.25, 0.75] : [0.5];
       const times = spots.map((k) => Math.round(1000 * (m.in + k * (m.still ? 0 : m.out - m.in))) / 1000);
       at.set(m.source, [...(at.get(m.source) ?? []), ...times]);
@@ -262,7 +267,7 @@ export function chooseStoryboard(
       "montage.no-music",
       tr("no music: held shots only, in silence", "sans musique : plans posés seulement, en silence"),
     );
-  const { usable, rejected } = moments(analysis, { minS: MOMENT_MIN_S });
+  const { usable, rejected } = moments(analysis, { minS: MOMENT_MIN_S, action: o.action === true });
   for (const r of rejected)
     warn(
       "montage.shot-left-out",
@@ -277,9 +282,15 @@ export function chooseStoryboard(
   const sung = (sheet?.struck ? (heard?.words?.words ?? []) : []).flatMap((w) =>
     w.shows ? [{ word: w.shows, start: w.start }] : [],
   );
+  const rated = mood ? suited(usable, mood, feel) : usable;
   const planned = planStoryboard({
-    sheet: { ...(sheet ?? silentSheet(durationS, fps)), ...(o.pace ? { drive: PACES[o.pace] } : {}) },
-    moments: mood ? suited(usable, mood, feel) : usable,
+    sheet: {
+      ...(sheet ?? silentSheet(durationS, fps)),
+      // What races is cut hard whatever the song feels like: from its drop on, a picture on every beat.
+      ...(o.action && sheet ? { drive: PACES.driving, heavy: true, vague: true } : {}),
+      ...(o.pace ? { drive: PACES[o.pace] } : {}),
+    },
+    moments: o.action ? pursued(rated, analysis.follow, SCOUT_FPS) : rated,
     ...(sheet && music && sung.length > 0 ? { sung: shownWords(sheet, music.in, sung, feel) } : {}),
     wide: profile.format.width > profile.format.height,
     band: visibleBand(profile),
@@ -305,8 +316,70 @@ export function chooseStoryboard(
         ),
       );
   }
-  const board = { ...planned.board, ...(o.pace ? { pace: o.pace } : {}) };
+  const board = {
+    ...planned.board,
+    ...(o.pace ? { pace: o.pace } : {}),
+    ...(o.action ? { action: true } : {}),
+  };
   return { board, diagnostics: [...diagnostics, ...planned.diagnostics] };
+}
+
+/** Pictures looked at a second, to know which shots have a subject. */
+const SCOUT_FPS = 2;
+
+/** Looks through every shot an action edit may use, before it chooses. Without the detector, it chooses without. */
+async function scout(analysis: Analysis): Promise<void> {
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, action: true });
+  const spans = new Map<string, [number, number][]>();
+  for (const m of usable) if (!m.still) spans.set(m.source, [...(spans.get(m.source) ?? []), [m.in, m.out]]);
+  console.error(`… ${tr("which shots have a subject…", "quels plans ont un sujet…")}`);
+  try {
+    const follow: Analysis["follow"] = {};
+    for (const [source, stretches] of spans)
+      follow[source] = await followIn(analysis.sources[source]?.path as string, stretches, SCOUT_FPS);
+    analysis.follow = follow;
+  } catch (e) {
+    console.error(
+      tr(
+        `⚠ [montage.follow] subjects not looked for: ${(e as Error).message.split("\n")[0]}`,
+        `⚠ [montage.follow] sujets non cherchés : ${(e as Error).message.split("\n")[0]}`,
+      ),
+    );
+  }
+}
+
+/**
+ * Looks for the subject of each shot of an action edit; `choose`: each one then starts where its
+ * subject shows best. Without the detector, the frames stay still.
+ */
+async function pursue(
+  board: Storyboard,
+  analysis: Analysis,
+  profile: StyleProfile,
+  choose: boolean,
+): Promise<Storyboard> {
+  if (!board.action) return board;
+  const sheet = sheetOf(board, analysis, outputFps(analysis, profile));
+  if (checkStoryboard(board, sheet, analysis).some((d) => d.level === "error")) return board;
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, action: true });
+  try {
+    console.error(`… ${tr("subject of the shots…", "sujet des plans…")}`);
+    const spans = followSpans(board, sheet, analysis, usable);
+    for (const [source, stretches] of spans)
+      analysis.follow = {
+        ...analysis.follow,
+        [source]: await followIn(analysis.sources[source]?.path as string, stretches),
+      };
+  } catch (e) {
+    console.error(
+      tr(
+        `⚠ [montage.follow] subjects not looked for, frames stay still: ${(e as Error).message.split("\n")[0]}`,
+        `⚠ [montage.follow] sujets non cherchés, cadres fixes : ${(e as Error).message.split("\n")[0]}`,
+      ),
+    );
+    return board;
+  }
+  return choose ? bestInstants(board, sheet, analysis, usable) : board;
 }
 
 /** The edit of a storyboard; its errors, each naming its step, are thrown before anything is written. */
@@ -346,9 +419,11 @@ export async function musicMontage(
 ): Promise<Montage> {
   checkOptions(o);
   const analysis = await analyzeMontage(inputs);
-  await listen(analysis, o.durationS ?? MONTAGE_S.default);
-  const { board, diagnostics } = chooseStoryboard(analysis, profile, o);
+  await listen(analysis, o.durationS ?? MONTAGE_S.default, o.action);
+  if (o.action) await scout(analysis);
+  const { board: chosen, diagnostics } = chooseStoryboard(analysis, profile, o);
   printDiagnostics(diagnostics);
+  const board = await pursue(chosen, analysis, profile, true);
   const montage = await assemble(board, analysis, profile, edlPath, o.keepSound ?? false);
   await mkdir(dirname(resolve(edlPath)), { recursive: true });
   await writeFile(analysisPath(edlPath), `${JSON.stringify(analysis)}\n`);
@@ -448,6 +523,8 @@ export interface MontageChanges {
   /** Another edit of the same files, or another pace: chosen again by the rules. */
   variant?: number;
   pace?: Pace;
+  /** Cut for action, or no longer. */
+  action?: boolean;
 }
 
 /**
@@ -478,7 +555,7 @@ export async function editMontage(
       ),
     );
   const profile = await plannedProfile(before, given);
-  const { title, variant, pace, steps, change } = changes;
+  const { title, variant, pace, action, steps, change } = changes;
   checkOptions({
     ...(title ? { title } : {}),
     ...(variant !== undefined ? { variant } : {}),
@@ -492,16 +569,22 @@ export async function editMontage(
       MONTAGE_S.max,
       Math.max(MONTAGE_S.min, Math.round(edlDurationFrames(before) / before.output.fps)),
     );
-    await listen(analysis, durationS);
+    await listen(analysis, durationS, action ?? board.action);
+    if (action ?? board.action) await scout(analysis);
     const chosen = chooseStoryboard(analysis, profile, {
       variant: variant ?? board.variant,
       ...(kept ? { pace: kept } : {}),
+      ...((action ?? board.action) ? { action: true } : {}),
       durationS,
       ...(board.title ? { title: board.title } : {}),
     });
     printDiagnostics(chosen.diagnostics);
-    board = chosen.board;
+    board = { ...chosen.board, ...(board.action ? { action: true } : {}) };
   }
+  // Chosen again, its shots start where they show best; as written by someone, they stay as written.
+  const choose = action === true || ((variant !== undefined || pace !== undefined) && board.action === true);
+  if (action !== undefined) board = { ...board, action };
+  if (choose) board = await pursue(board, analysis, profile, true);
   if (steps) board = { ...board, steps };
   for (const step of change ?? []) {
     const i = board.steps.findIndex((s) => s.id === step.id);
@@ -514,6 +597,7 @@ export async function editMontage(
       );
     board = { ...board, steps: board.steps.with(i, step) };
   }
+  board = await pursue(board, analysis, profile, false);
   // Its own look and theme, which the profile's name does not say.
   const look = before.video[0]?.clips[0]?.color?.look;
   const theme = before.output.theme;
@@ -531,6 +615,7 @@ export async function editMontage(
   );
   const montage = await assemble(board, analysis, dressedAsBefore, edlPath, keepSound);
   montage.edl = { ...montage.edl, output: before.output };
+  if (board.action) await writeFile(analysisPath(edlPath), `${JSON.stringify(analysis)}\n`);
   await saveBoard(edlPath, board);
   await writeEdl(edlPath, montage.edl);
   return montage;
@@ -549,7 +634,10 @@ export function montageBrief(montage: Montage): string {
   const { board, sheet, analysis } = montage;
   const last = sheet.beats.length - 1;
   const beat = (sheet.beats[last] as number) / last / sheet.fps;
-  const { usable: rated, rejected } = moments(analysis, { minS: MOMENT_MIN_S });
+  const { usable: rated, rejected } = moments(analysis, {
+    minS: MOMENT_MIN_S,
+    action: board.action === true,
+  });
   const heard = sheet.struck && board.music && analysis.heard?.[board.music.source];
   const usable = heard ? suited(rated, heard.mood, analysis.feel ?? {}) : rated;
   const n = (v: number) => Number(v.toFixed(2));

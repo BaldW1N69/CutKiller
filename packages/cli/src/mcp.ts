@@ -369,12 +369,18 @@ export function createServer(): McpServer {
         durationS: z.number().min(MONTAGE_S.min).max(MONTAGE_S.max).default(MONTAGE_S.default),
         variant: z.number().int().min(0).default(0).describe("Another edit of the same files: 0, 1, 2…"),
         pace: Pace.describe("Left out: read from the drums, bass, notes and tempo of the song"),
+        action: z
+          .boolean()
+          .default(false)
+          .describe(
+            "For what races, jumps or drifts (cars, sport): the frame follows the subject, the pictures rush into the cuts, each shot keeps its own light",
+          ),
         keepSound: z.boolean().default(false).describe("Keep the sound of the shots, low, under the song"),
         ...common,
         profile: common.profile.default("cinematic"),
       },
     },
-    async ({ inputs, edlPath, music, title, durationS, variant, pace, keepSound, profile, look }) => {
+    async ({ inputs, edlPath, music, title, durationS, variant, pace, action, keepSound, profile, look }) => {
       edlPath = confineMontage(edlPath);
       inputs = inputs.map((i) => confinePath(i));
       const options = {
@@ -382,6 +388,7 @@ export function createServer(): McpServer {
         durationS,
         variant,
         ...(pace ? { pace } : {}),
+        action,
         keepSound,
       };
       checkOptions(options);
@@ -420,10 +427,11 @@ export function createServer(): McpServer {
           .describe('New title, « A | B »; "" takes it off. Only words the user gave'),
         variant: z.number().int().min(0).optional().describe("Start again from another edit of the rules"),
         pace: Pace.describe("Start again, slower or livelier"),
+        action: z.boolean().optional().describe("Follow what moves and rush into the cuts, or no longer"),
         profile: edlProfile,
       },
     },
-    async ({ edlPath, change, steps, title, variant, pace, profile }) => {
+    async ({ edlPath, change, steps, title, variant, pace, action, profile }) => {
       edlPath = confineMontage(edlPath);
       const made = await editMontage(
         edlPath,
@@ -433,6 +441,7 @@ export function createServer(): McpServer {
           ...(title !== undefined ? { title } : {}),
           ...(variant !== undefined ? { variant } : {}),
           ...(pace ? { pace } : {}),
+          ...(action !== undefined ? { action } : {}),
         },
         profile ? await profileOf(profile) : undefined,
       );

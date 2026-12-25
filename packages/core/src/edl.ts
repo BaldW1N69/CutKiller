@@ -137,6 +137,18 @@ export const VideoClipSchema = z.object({
   raise: z.number().min(0).max(0.25).optional(),
   /** Shows the picture of `in` for the whole duration of the clip (its sound plays on). */
   freeze: z.boolean().optional(),
+  /**
+   * Changing speed of the picture: it arrives at `enter` times its speed, settles at `hold`
+   * (under 1: slow motion), and rushes into the cut at `leave`. The clip still lasts out - in;
+   * what it reads of the source goes further (`rampOffsets`). Its sound is not changed.
+   */
+  ramp: z
+    .object({
+      enter: z.number().min(1).max(4).default(1),
+      hold: z.number().min(0.25).max(1).default(1),
+      leave: z.number().min(1).max(4).default(1),
+    })
+    .optional(),
   gainDb: z.number().default(0),
   /**
    * Moving framing (9:16 from 16:9, or the reverse): the crop's centre along
@@ -657,6 +669,8 @@ export const EdlSchema = z.object({
       profile: z.string().optional(),
       /** An edit cut on a song, without speech. */
       kind: z.enum(["music-montage"]).optional(),
+      /** Its shots keep the light they were filmed in, instead of being brought closer to one another. */
+      ownLight: z.boolean().optional(),
     })
     .default({}),
   output: OutputSchema,

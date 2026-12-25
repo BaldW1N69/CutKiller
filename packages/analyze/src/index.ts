@@ -10,6 +10,7 @@ import {
   type Heard,
   type Prosody,
   type ShotQuality,
+  type SubjectAt,
   type Subjects,
   type Transcript,
   tr,
@@ -41,12 +42,13 @@ const ANALYZER_VERSION = {
   activity: "1",
   transcribe: "14",
   vad: "5",
-  beats: "10",
+  beats: "11",
   prosody: "1",
   subjects: "3",
   shots: "2",
   listen: "2",
   feel: "1",
+  follow: "1",
 } as const;
 
 /**
@@ -141,6 +143,25 @@ export async function feelOf(
   const all = createHash("sha256").update(JSON.stringify([keys, shots.map((s) => s.at), words]));
   return cached<Feel[][]>(cacheDir, `${all.digest("hex").slice(0, 32)}.feel-${ANALYZER_VERSION.feel}`, () =>
     runWorker("feel", { shots, words }),
+  );
+}
+
+/** Where the subject of a shot is, over the stretches given (seconds). */
+export async function followIn(
+  path: string,
+  spans: readonly (readonly [number, number])[],
+  /** Pictures looked at a second. */
+  fps = 6,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<SubjectAt[]> {
+  const at = createHash("sha256")
+    .update(JSON.stringify([spans, fps]))
+    .digest("hex")
+    .slice(0, 16);
+  return cached<SubjectAt[]>(
+    cacheDir,
+    `${await contentKey(path)}.follow-${ANALYZER_VERSION.follow}-${at}`,
+    () => runWorker("follow", { path, spans, fps }),
   );
 }
 

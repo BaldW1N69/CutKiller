@@ -155,3 +155,23 @@ def test_an_even_song_and_a_slow_rise_have_no_drop(tmp_path):
 
     assert drops(_strong(40), RATE) == []
     assert drops(np.concatenate([_strong(1) * g for g in np.geomspace(0.1, 1, 40)]), RATE) == []
+
+
+def test_beats_leave_again_from_a_drop_they_walk_past():
+    from cutkiller_workers.music import through_drops
+
+    # The tracker follows the snares of the intro, half a beat off, and falls in step at 9 s.
+    late = [round(0.25 + k * BEAT, 3) for k in range(17)]
+    right = [round(9 + k * BEAT, 3) for k in range(20)]
+    beats = through_drops([{"t": 6.0, "db": 10.0}], [*late, *right], lambda t: 1.0)
+    assert [b for b in beats if b >= 6] == [round(6 + k * BEAT, 3) for k in range(26)]
+    assert [b for b in beats if b < 5.8] == [b for b in late if b < 5.8]
+
+
+def test_beats_that_are_struck_are_not_moved_for_a_drop():
+    from cutkiller_workers.music import through_drops
+
+    grid = [round(k * BEAT, 3) for k in range(40)]
+    struck = lambda t: 1.0 if min(abs(t - b) for b in grid) < 0.03 else 0.2
+    assert through_drops([{"t": 6.25, "db": 10.0}], grid, struck) == grid
+    assert through_drops([{"t": 6.02, "db": 10.0}], grid, struck) == grid

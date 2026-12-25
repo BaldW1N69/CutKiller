@@ -4,7 +4,7 @@ import { type Edl, EdlSchema, LIMITS, SPATIAL_PROPERTIES } from "./edl";
 import { clipRect } from "./framing";
 import { tr } from "./i18n";
 import { cueCount } from "./motion-graphic";
-import { clipEnd, clipFrames, mainAudioSpans, sortedClips } from "./timeline";
+import { clipEnd, clipFrames, mainAudioSpans, rampOffsets, sortedClips } from "./timeline";
 
 export interface Diagnostic {
   level: "error" | "warning" | "info";
@@ -90,7 +90,8 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       if (clip.out <= clip.in) err("clip.empty", tr("out must be > in", "out doit être > in"), path);
       else if (clipFrames(clip, fps) < 1) err("clip.empty", "clip plus court qu'une frame", path);
       // A frozen clip reads the picture of its in point only.
-      checkSourceRange(clip.source, clip.in, clip.freeze ? clip.in + 1 / fps : clip.out, path);
+      const read = clip.ramp ? clip.in + (rampOffsets(clip, fps).at(-1) as number) : clip.out;
+      checkSourceRange(clip.source, clip.in, clip.freeze ? clip.in + 1 / fps : read, path);
       if (clip.box) {
         const { x, y, w, h } = clip.box;
         const rect = clipRect(edl, clip);
@@ -292,7 +293,9 @@ export function validateEdl(edl: Edl): Diagnostic[] {
             tr("reframe position outside the source (0–1)", "position de recadrage hors de la source (0–1)"),
             path,
           );
-        if (isLinearEase(k.ease) && k !== clip.reframe.keys[0])
+        // A path measured on the subject, key after key, is not a move drawn between two points.
+        const measured = clip.reframe.why?.kind === "montage-follow";
+        if (!measured && isLinearEase(k.ease) && k !== clip.reframe.keys[0])
           err(
             "motion.linear",
             tr(

@@ -12,6 +12,7 @@ import {
   edlDurationFrames,
   framesToSeconds,
   maxAnimatedScale,
+  rampOffsets,
   type VideoClip,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, filterPath, mediaInput, waitFor } from "@cutkiller/media";
@@ -70,6 +71,7 @@ export function decoderChain(
   // A frozen clip needs the picture of its in point only.
   const frames = pad.head + (clip.freeze ? 1 : clipFrames(clip, fps) + pad.tail);
   const start = Math.max(0, clip.in - pad.head / fps);
+  const ramp = clip.ramp && !clip.freeze && !source.still ? rampFilters(clip, fps, pad.head) : undefined;
   // Crop before scaling: resampling only the kept area is several times cheaper.
   const { scale, x, y } = clip.transform;
   const cw = `min(iw,ih*${outW}/${outH})`;
@@ -128,14 +130,43 @@ export function decoderChain(
     // start_time=0: output time 0 is the seek point; if the video stream starts
     // later than that (offset streams), its first frame is held, never shifted.
     vf: [
-      `fps=${fps}:start_time=0:round=near`,
+      ...(ramp ? [ramp.time] : [`fps=${fps}:start_time=0:round=near`]),
       fit,
       ...(graded ? [] : filters),
       ...(raised ? [raised] : []),
+      ...(ramp ? [ramp.pace] : []),
     ].join(","),
     duration: framesToSeconds(frames, fps) + 0.5 / fps,
     width: W,
     height: H,
+  };
+}
+
+/**
+ * A ramp as filters. `time`: each picture of the source at the instant it shows; `pace`: the
+ * output rate, the pictures passed over at speed mixed as a shutter would. The mix stays on all
+ * along (switched on and off, tmix shows old pictures); at normal speed it mixes one with itself.
+ */
+function rampFilters(clip: VideoClip, fps: number, head: number): { time: string; pace: string } {
+  const offsets = rampOffsets(clip, fps);
+  // Stretches of one speed: [source start, source length, output length], in seconds.
+  const runs: [number, number, number][] = head > 0 ? [[0, head / fps, head / fps]] : [];
+  for (let f = 1; f < offsets.length; f++) {
+    const from = head / fps + (offsets[f - 1] as number);
+    const step = (offsets[f] as number) - (offsets[f - 1] as number);
+    const last = runs.at(-1);
+    if (last && Math.abs(last[1] / last[2] - step * fps) < 0.02) {
+      last[1] += step;
+      last[2] += 1 / fps;
+    } else runs.push([from, step, 1 / fps]);
+  }
+  const shown = runs.map(([from, source, out], i) => {
+    const most = i + 1 < runs.length ? source.toFixed(6) : "1e6";
+    return `clip(T-${from.toFixed(6)}\\,0\\,${most})*${(out / source).toFixed(6)}`;
+  });
+  return {
+    time: `setpts=(${shown.join("+")})/TB`,
+    pace: `fps=${4 * fps}:start_time=0:round=near,tmix=frames=3,fps=${fps}:start_time=0:round=near`,
   };
 }
 

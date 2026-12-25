@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from itertools import pairwise
 from typing import Any
 
@@ -215,7 +216,15 @@ def lead_in(y: np.ndarray, every: list[float], grid: list[float], rate: int) -> 
 
 
 # A drop: the song reaches its full level at once and stays there, out of something quieter.
-DROP = {"after_s": 2.0, "before_s": 3.0, "full_db": 2.5, "rise_db": 6.0, "near_db": 3.0, "off_s": 0.12}
+DROP = {
+    "after_s": 2.0,
+    "before_s": 3.0,
+    "full_db": 2.5,
+    "rise_db": 6.0,
+    "near_db": 3.0,
+    "off_s": 0.12,
+    "agree": 0.12,
+}
 # The wait before a drop is given beats this far back, even when nothing strikes them.
 WAIT_BEATS = 8
 
@@ -272,6 +281,43 @@ def on_beats(
         if abs(t - d["t"]) <= DROP["off_s"]:
             placed.append({"t": t, "db": d["db"]})
     return placed, lead
+
+
+def through_drops(
+    found: list[dict[str, float]], grid: list[float], strength: Callable[[float], float]
+) -> list[float]:
+    """The beats, set again from each drop they walk past.
+
+    A tracker that follows the snares of a quiet intro is half a beat off when the song
+    explodes, and only falls in step bars later. The drop is the surest hit there is: beats
+    leave from it, one gap at a time, until the tracked ones agree again. When they never
+    do, the new ones have to be struck as hard as those they replace.
+    """
+    beats = list(grid)
+    if len(beats) < 8:
+        return beats
+    gap = float(np.median(np.diff(beats)))
+    near = gap * DROP["agree"]
+    for d in found:
+        at = float(d["t"])
+        if not beats[0] <= at <= beats[-1] - 4 * gap or min(abs(b - at) for b in beats) <= DROP["off_s"]:
+            continue
+        new, t, agreed = [at], at, 0
+        while t + gap <= beats[-1] + near and agreed < 3:
+            t += gap
+            old = min(beats, key=lambda b: abs(b - t))
+            agreed = agreed + 1 if abs(old - t) <= near else 0
+            t = old if agreed else max((t + k * 0.01 for k in (0, -1, 1, -2, 2, -3, 3)), key=strength)
+            new.append(round(t, 3))
+        replaced = [b for b in beats if at < b <= new[-1] + near]
+        if agreed < 3:
+            struck, was = (float(np.mean([strength(b) for b in g])) for g in (new[1:], replaced))
+            if struck < was:
+                continue
+        # The beat just before stays when it leaves room for the drop to be one.
+        before = [b for b in beats if b <= at - 0.4 * gap]
+        beats = [*before, *new, *[b for b in beats if b > new[-1] + near]]
+    return beats
 
 
 def border_on_drops(parts: list[dict[str, Any]], found: list[dict[str, float]]) -> None:

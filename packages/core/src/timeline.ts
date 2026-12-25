@@ -19,6 +19,23 @@ export function effectiveOut(clip: { in: number; out: number }, fps: number): nu
   return clip.in + framesToSeconds(clipFrames(clip, fps), fps);
 }
 
+/** An arrival dies away, and a departure builds up, over about this long. */
+const RAMP_S = { enter: 0.09, leave: 0.3 };
+
+/** Seconds of source read at each output frame of a ramped clip, from its in point (one more than its frames). */
+export function rampOffsets(clip: Pick<VideoClip, "in" | "out" | "ramp">, fps: number): number[] {
+  const n = clipFrames(clip, fps);
+  const { enter = 1, hold = 1, leave = 1 } = clip.ramp ?? {};
+  const offsets = [0];
+  for (let f = 0; f < n; f++) {
+    const arriving = (enter - hold) * Math.exp(-f / fps / RAMP_S.enter);
+    const gone = Math.min(1, Math.max(0, 1 - (n - f) / fps / RAMP_S.leave));
+    const speed = hold + Math.max(clip.ramp ? arriving : 0, clip.ramp ? (leave - hold) * gone ** 2 : 0);
+    offsets.push((offsets[f] as number) + speed / fps);
+  }
+  return offsets;
+}
+
 export function sortedClips<T extends { at: number }>(clips: readonly T[]): T[] {
   return [...clips].sort((a, b) => a.at - b.at);
 }

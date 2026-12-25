@@ -105,6 +105,12 @@ def _translate(request: dict[str, Any]) -> Any:
     return translate(request)
 
 
+def _follow(request: dict[str, Any]) -> Any:
+    from .follow import follow
+
+    return follow(request)
+
+
 def _matte(request: dict[str, Any]) -> Any:
     from .matte import matte
 
@@ -124,6 +130,7 @@ TASKS: dict[str, Task] = {
     "look": _look,
     "feel": _feel,
     "listen": _listen,
+    "follow": _follow,
     "matte": _matte,
     "translate": _translate,
 }

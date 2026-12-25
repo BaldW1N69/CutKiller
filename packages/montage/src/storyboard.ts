@@ -40,6 +40,11 @@ export const StoryboardSchema = z.object({
   variant: z.number().int().min(0).default(0),
   /** Pace asked for; left out, the one the song calls for. */
   pace: z.enum(["soft", "moderate", "driving"]).optional(),
+  /**
+   * For what races, jumps or drifts: the frame follows the subject, the pictures rush from one
+   * cut to the next, each shot keeps its own light.
+   */
+  action: z.boolean().optional(),
   title: z.string().max(81).optional(),
   music: z.object({ source: z.string(), in: z.number(), out: z.number() }).optional(),
   steps: z.array(StepSchema).min(1),

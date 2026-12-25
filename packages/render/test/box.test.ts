@@ -1,7 +1,7 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Edl, EdlSchema, parseEdl, type VideoClip } from "@cutkiller/core";
+import { type Edl, EdlSchema, parseEdl, rampOffsets, type VideoClip } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type RenderLog, render } from "../src";
@@ -227,5 +227,35 @@ describe("cells and frozen clips (FFmpeg)", () => {
     expect(difference(0, 29, 290, H - 2)).toBeLessThan(3);
     expect(log.heldFrames).toBe(0);
     expect(log.warnings).toEqual([]);
+  });
+});
+
+describe("a changing speed (FFmpeg)", () => {
+  it("shows the source where the ramp says, for as many frames as without it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-ramp-"));
+    // Its grey tells the time: 40 a second.
+    const clock = `color=black:s=64x64:r=60,format=gray,geq=lum='16+40*T',format=yuv420p`;
+    await ffmpeg(["-v", "error", "-f", "lavfi", "-i", clock, "-t", "5", "-qp", "0", join(dir, "s.mp4")]);
+    const ramp = { enter: 2.6, hold: 0.5, leave: 2.6 };
+    const edl: Edl = EdlSchema.parse({
+      version: "1.7.0",
+      output: { ...output, width: 64, height: 64 },
+      sources: { s: { path: "s.mp4", width: 64, height: 64 } },
+      video: [{ id: "main", clips: [{ id: "c1", source: "s", in: 1, out: 2.5, at: 0, ramp }] }],
+    });
+    const clip = edl.video[0]?.clips[0] as VideoClip;
+    const offsets = rampOffsets(clip, 30);
+    for (const head of [0, 6]) {
+      const { input, vf, duration } = decoderChain(edl, clip, dir, 1, new Map(), { head, tail: 0 });
+      const raw = join(dir, `f${head}.gray`);
+      const out = ["-t", duration.toFixed(6), "-vf", `${vf},format=gray`, "-f", "rawvideo", raw];
+      await ffmpeg(["-v", "error", "-y", ...input, ...out]);
+      const data = await readFile(raw);
+      expect(data.length / 4096).toBeGreaterThanOrEqual(45 + head);
+      for (const f of [0, 5, 22, 40, 44]) {
+        const time = ((data[(f + head) * 4096 + 2080] as number) - 16) / 40;
+        expect(Math.abs(time - 1 - (offsets[f] as number)), `head ${head}, frame ${f}`).toBeLessThan(0.08);
+      }
+    }
   });
 });

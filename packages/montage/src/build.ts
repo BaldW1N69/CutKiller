@@ -11,6 +11,7 @@ import {
 } from "@cutkiller/core";
 import { assembleEdl } from "@cutkiller/cut";
 import { freeBox } from "@cutkiller/motion";
+import { followKeys, rush } from "./action";
 import { cells } from "./layouts";
 import type { CueSheet } from "./music";
 import { frameIn } from "./shots";
@@ -84,6 +85,8 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     const seen = (analysis.shots?.[source]?.samples ?? []).filter((s) => s.t >= from && s.t <= to);
     return seen.length === 0 ? 0 : seen.reduce((sum, s) => sum + s.motion, 0) / seen.length;
   };
+  /** Shots without a face to keep whole, and the axis their frame slides on. */
+  const free = new Map<string, "x" | "y">();
   const place = (p: Placement, step: Step): Clip => {
     const id =
       p.shot >= 0 ? `${step.id}-${p.shot + 1}${p.role === "cover" ? "-in" : ""}` : `${step.id}-${p.role}`;
@@ -112,6 +115,7 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
         ),
         path: `steps.${step.id}`,
       });
+    if (framed?.fill === 0 && !still && !p.frozen) free.set(id, framed.axis);
     return {
       id,
       source: p.source,
@@ -156,6 +160,18 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
       // The shot before a mosaic goes on behind it: one clip.
       if (goesOn) last.out += (p.to - p.from) / fps;
       else main.push(place(p, step));
+    }
+  }
+
+  if (board.action) {
+    const joints = new Set(
+      board.steps.filter((s) => s.enter !== "cut").map((s) => sheet.beats[s.fromBeat] as number),
+    );
+    rush(main, sheet, analysis, (frame) => joints.has(frame));
+    for (const clip of [...tracks.values()].flat()) {
+      const axis = free.get(clip.id);
+      const keys = axis && followKeys(clip, axis, analysis.follow?.[clip.source], fps);
+      if (keys) clip.reframe = { axis, keys, why: { kind: "montage-follow" } };
     }
   }
 
@@ -224,7 +240,12 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
   const draft: EdlInput = {
     ...base,
     output: { ...base.output, fps },
-    meta: { ...base.meta, kind: "music-montage", ...(board.title ? { title: board.title } : {}) },
+    meta: {
+      ...base.meta,
+      kind: "music-montage",
+      ...(board.action ? { ownLight: true } : {}),
+      ...(board.title ? { title: board.title } : {}),
+    },
     sources: Object.fromEntries(
       Object.entries(base.sources).map(([id, s]) => [
         id,
