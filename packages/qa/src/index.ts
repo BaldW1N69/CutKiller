@@ -198,7 +198,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     await run(() => checkStaticShots(edl, profile));
     await run(() => checkVisualRhythm(edl, profile));
     if (!montage) await run(() => checkIllustrations(edl, profile));
-    await run(() => checkPunchIns(edl, profile));
+    await run(() => checkPunchIns(edl, profile, analysis));
     await run(() => checkPresets(edl, registry, profile));
     await run(() => checkDurations(edl, profile, registry));
     await run(() => checkOvershoot(edl, registry, profile));

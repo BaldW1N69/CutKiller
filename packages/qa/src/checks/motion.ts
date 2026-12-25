@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { CaptionTimeline, captionStyle } from "@cutkiller/captions";
 import { BRIGHT, contrast, READABLE } from "@cutkiller/color";
 import {
+  type Analysis,
+  cleanScale,
   type Ease,
   type Edl,
   easeOvershoot,
@@ -374,18 +376,27 @@ export function checkMotionBlur(
   return graded("motion.blur", fast, violations, { fastFrames: fast, thresholdPxPerFrame: threshold });
 }
 
+/** Whether a title with the person in front of it is on screen across this frame. */
+const inDepthAt = (edl: Edl, frame: number): boolean =>
+  edl.graphics.some((g) => "depth" in g && g.depth !== undefined && g.fromFrame < frame && frame < g.toFrame);
+
 /**
  * Punch-ins, static (zoom cuts) and animated (on emphasis words), in timeline
  * order: level within range, never twice the same in a row, animated ones
  * anchored on the word they underline.
  */
-export function checkPunchIns(edl: Edl, profile: StyleProfile): CheckResult {
+export function checkPunchIns(edl: Edl, profile: StyleProfile, analysis?: Analysis): CheckResult {
   const [lo, hi] = profile.montage.punchInScale;
   const clips = sortedClips(edl.video[0]?.clips ?? []);
   const byId = new Map(clips.map((c) => [c.id, c]));
   const events: { frame: number; level: number; label: string; track?: KeyframeTrack }[] = [];
-  for (const c of clips)
-    if (c.transform.scale > 1.0001) events.push({ frame: c.at, level: c.transform.scale, label: c.id });
+  clips.forEach((c, k) => {
+    // As wide as its rush allows, just inside the black line it keeps along an edge.
+    if (c.transform.scale <= cleanScale(analysis?.sources[c.source]?.darkEdge) + 1e-4) return;
+    // The framing holds under a title the person stands in front of: not another punch-in.
+    const held = clips[k - 1]?.transform.scale === c.transform.scale && inDepthAt(edl, c.at);
+    if (!held) events.push({ frame: c.at, level: c.transform.scale, label: c.id });
+  });
   for (const track of edl.keyframes) {
     // Punches (micro) and the slow push-ins of the cinematic profiles (move) alike.
     if (trackProperty(track) !== "scale" || (track.role !== "micro" && track.role !== "move")) continue;

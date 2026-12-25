@@ -120,5 +120,17 @@ describe("montage checks", () => {
       /deux punch-ins/,
     );
     expect(checkPunchIns(edl(clips([1, 1.3])), profile).violations[0]?.message).toMatch(/130 %/);
+    // Framed inside the black line of its rush, a shot is as wide as it can be.
+    const wide = edl(clips([1.022, 1.08, 1.022, 1.12]));
+    expect(checkPunchIns(wide, profile).status).toBe("fail");
+    const lined = {
+      sources: { r: { path: "r.mp4", durationS: 20, hasVideo: true, hasAudio: true, darkEdge: 6 / 720 } },
+    };
+    expect(checkPunchIns(wide, profile, lined).status).toBe("pass");
+    // The framing holds under a title in depth, and nowhere else.
+    const title = { fromFrame: 40, toFrame: 80, depth: {} } as never;
+    const held = edl(clips([1, 1.08, 1.08, 1]));
+    expect(checkPunchIns(held, profile).status).toBe("fail");
+    expect(checkPunchIns({ ...held, graphics: [title] }, profile).status).toBe("pass");
   });
 });

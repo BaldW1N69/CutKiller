@@ -591,10 +591,7 @@ export async function setInDepth(
     const spans = depthSpans(out, g.fromFrame, g.toFrame);
     if (!name || !spans || !onePerson(out, ctx, g)) return false;
     const file = join(base, "mattes", name);
-    const before = out;
-    out = steady(out, g);
     const flat = (why: string) => {
-      out = before;
       console.error(
         tr(
           `ℹ [title.depth] « ${said(g)} » stays flat: ${why}`,
@@ -620,10 +617,7 @@ export async function setInDepth(
         return flat(tr("the outline is not sure enough", "contour trop incertain"));
       const placed = place(g, matte);
       if (typeof placed === "string") return flat(placed);
-      if (!existsSync(file)) {
-        out = before;
-        return false;
-      }
+      if (!existsSync(file)) return false;
       const made = placed({ matte: `mattes/${name}`, ...(leave && { leave }) });
       out = { ...out, graphics: out.graphics.map((x) => (x.id === g.id ? made : x)) };
       return true;
@@ -712,7 +706,10 @@ export async function setInDepth(
     const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
     if (deep.length >= most) break;
     if (deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
-    await set(toCut(out, g, presets), (ending, matte) => {
+    const before = out;
+    const ended = toCut(out, g, presets);
+    out = steady(out, ended);
+    const done = await set(ended, (ending, matte) => {
       let space = spaceOf(ending);
       let at = depthPlace(out, ctx, ending, theme, matte, space === "camera");
       if (typeof at === "string" && space === "camera") {
@@ -733,6 +730,7 @@ export async function setInDepth(
           : { ...ending, depth };
       };
     });
+    if (!done) out = before;
   }
   // The others that would hide the shot stand in it too, beside the person.
   let n = 0;

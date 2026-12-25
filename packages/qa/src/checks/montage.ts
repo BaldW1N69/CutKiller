@@ -366,6 +366,12 @@ export function checkStaticShots(edl: Edl, profile: StyleProfile): CheckResult {
     if (!prev || framingKey(prev) !== framingKey(c)) changes.add(c.at);
   });
   for (const track of edl.keyframes) for (const key of track.keys) changes.add(key.frame);
+  // So does a title in depth: the person steps back for it, then returns.
+  for (const g of edl.graphics)
+    if ("depth" in g && g.depth) {
+      changes.add(g.fromFrame);
+      changes.add(g.toFrame);
+    }
   // An overlay (cutaway) changes the picture when it comes in and when it leaves.
   for (const track of edl.video.slice(1))
     for (const c of track.clips) {
