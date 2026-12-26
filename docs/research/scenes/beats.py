@@ -49,7 +49,7 @@ SCENES = {
     },
     "imprimante": {
         "beats": [
-            ("land", 11, "l'imprimante touche le sol"),
+            ("land", 11, "l'imprimante tombe et s'arrête net"),
             ("fire", 10, "elle crache des tickets"),
             ("roll", 16, "le long ticket sort"),
             ("total", 45, "le total est imprimé"),

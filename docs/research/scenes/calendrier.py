@@ -4,7 +4,7 @@ How to run it: see `stage.py`. Here also: `face=painting.jpg`, `pics=folder` (on
 the first four are the ones we look at), `title=...`, `font=...ttf`. 180 frames, as many pictures of the person, three takes end to end:
 54 where they see it arrive (it lands on the 20th), 44 looking at us, 82 where the hand goes up on the 30th.
 `beats=beats.json` (made by `beats.py`): it lands, the door opens in close-up, then all of them, on the words spoken; the person in one take,
-no picture leaves its box.
+no picture leaves its box. `eyes=.80`, `mid=.5`: height of the face in its picture, how far from its left edge: the first frames are on it.
 """
 # ruff: noqa
 from stage import *
@@ -126,7 +126,7 @@ for i in range(22):
     linear(o)
 
 def shot(f):
-    sh=.05*exp(-(f-LAND)/3) if f>=LAND else 0; face=Vector((PX,0,.13+.80*PH))
+    sh=.05*exp(-(f-LAND)/3) if f>=LAND else 0; face=Vector((PX+(float(A.get('mid',.5))-.5)*PW,0,.13+float(A.get('eyes',.80))*PH))
     if f<CLOSE:
         # from the face, back fast to the whole place
         z=1-smooth((f-2)/9); at=Vector((.12,-3.95+.15*f/CLOSE,1.42)); to=Vector((.03,0,1.22)).lerp(face,z); lens=35*(1+1.7*z); roll=1.4*sin(f*.05)-3*z*(1-z)*4; focus=(at-Vector((PX,-.05,1.3))).length

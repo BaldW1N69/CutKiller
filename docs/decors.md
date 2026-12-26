@@ -55,8 +55,15 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
 - `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
   Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
-- `beats.py` calcule les temps d'une scène d'après les mots : quel mot pour la chute, le tremblement, l'ouverture, le mot final. L'objet part avant le
-  mot et frappe dessus ; seules les attentes s'allongent. Phrase trop courte : refus, avec la raison. Le cadeau seulement, pour l'instant.
+- `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
+  Phrase trop courte : refus, avec la raison. Les temps à donner, un mot chacun :
+
+  | Scène | Temps | Phrase la plus courte |
+  |---|---|---|
+  | `cadeau` | `hit` touche le sol, `shake` tremble, `open` s'ouvre, `word` le mot sort | 3,4 s |
+  | `voiture` | `right`, `left`, `top` cognent un bord, `land` retombe | 3,3 s |
+  | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,7 s |
+  | `imprimante` | `land` tombe et s'arrête net, `fire` crache, `roll` le long ticket sort, `total` le total est lu, `jam` se bloque | 4,6 s |
 - `person.py` détoure la personne, 30 images par seconde, en phase avec la voix ; `quick` pour un brouillon. Devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
 - `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
   Il se sert du Blender déjà installé (5.0 ou plus récent) ; sinon il télécharge le sien (environ 340 Mo).
@@ -69,7 +76,8 @@ Une scène sur une phrase, dans l'ordre :
 4. `cadeau.py … beats=beats.json word=GRAVITY tall=1.5 face=.71 mid=.43`, en petit d'abord (`w=640 spp=5`) ;
 5. la voix à partir du `start` de `beats.json`, un woosh sur les moments forts, puis le calcul final.
 
-La personne doit rester à l'écran sans coupe de l'ouverture à la fin (3 à 4 s).
+La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
+Bras qui sortent de l'image : `voiture.py at=0,.02 tall=2.3 land=1.55`, aussi large que l'écran ; l'objet retombe du côté libre.
 
 Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
 installé à part et jamais livré avec CutKiller.
