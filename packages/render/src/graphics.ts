@@ -398,6 +398,25 @@ export class GraphicsPainter {
     return !!this.stage.palette && this.cache.get(g, "bright", () => isBright(ctx, box));
   }
 
+  /** Where `g` is written straight on the shot, in an ink that depends on it; undefined for the rest. */
+  private inkBox(g: Graphic): Box | undefined {
+    if (!this.stage.palette) return undefined;
+    if (g.type === "title" && g.style === "over" && inOwnColours(g, this.theme))
+      return titleOverBox(g, this.hidden);
+    return g.type === "motion" && g.zone === "over" ? g.box : undefined;
+  }
+
+  /** Whether the ink of `g` depends on the shot under it. */
+  readsShot(g: Graphic): boolean {
+    return this.inkBox(g) !== undefined;
+  }
+
+  /** Picks the ink of `g` on the shot it comes in on (`ctx`), for a drawing then made on nothing. */
+  readShot(ctx: CanvasRenderingContext2D, g: Graphic): void {
+    const box = this.inkBox(g);
+    if (box) this.onBright(ctx, g, box);
+  }
+
   /** A title in the dark ink of the edit when it is on a bright picture, the same object at each frame. */
   private inked(g: TitleGraphic, bright: boolean): TitleGraphic {
     const ink = bright && this.stage.palette?.onLight;

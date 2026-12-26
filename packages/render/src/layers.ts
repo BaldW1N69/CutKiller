@@ -10,9 +10,11 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { CaptionTimeline } from "@cutkiller/captions";
 import { type Edl, type Graphic, graphicKeys, tr } from "@cutkiller/core";
 import { confinePath, ffmpegBin, waitFor } from "@cutkiller/media";
+import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { editTheme, PresetRegistry } from "@cutkiller/style";
 import { type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { GraphicsPainter } from "./graphics";
+import { drawShot, gradeFiles } from "./shot";
 
 /** Folders clips are written in before they are moved into place. */
 const WORK_PREFIX = ".tmp-cutkiller-";
@@ -160,6 +162,11 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
     // Written aside then moved: never half an export, nor a write through a link already there.
     work = await mkdtemp(join(outDir, WORK_PREFIX));
     const names = new Set<string>();
+    // On a bright shot words are in dark ink: the shot is looked at as the render does.
+    const timeline = new MotionTimeline(edl, resolveTransitions(edl, registry));
+    const looks = edl.graphics.some((g) => painter.readsShot(g))
+      ? await gradeFiles(edl, registry, work)
+      : new Map<string, string>();
     for (const [g, key] of graphicKeys(edl.graphics)) {
       if (!painter.canDraw(g)) {
         // An animation has already been told of.
@@ -179,6 +186,20 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
           );
         continue;
       }
+      if (painter.readsShot(g))
+        try {
+          const shot = picture();
+          await drawShot(shot, edl, timeline, g.fromFrame, { baseDir: o.baseDir, looks });
+          painter.readShot(shot, g);
+        } catch (e) {
+          const why = (e as Error).message.split("\n")[0];
+          warn(
+            tr(
+              `graphic « ${g.id} » in light ink: the shot under it cannot be read (${why})`,
+              `graphisme « ${g.id} » en encre claire : le plan dessous est illisible (${why})`,
+            ),
+          );
+        }
       // The key, so that a repeated id is named after its rank whether the others are drawn or not.
       const name = fileName(key.replace("#", "_"), names);
       if (await writeLayer(edl, g, painter, ctx, join(work, name), warn)) written.push([key, name]);

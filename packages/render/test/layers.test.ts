@@ -361,3 +361,64 @@ describe("graphics exported as transparent layers", () => {
     });
   });
 });
+
+describe("the ink of a title in a layer", () => {
+  const palette = {
+    text: "#F2FAFE",
+    accent: "#91D9FA",
+    ink: "#061921",
+    background: "#0E3545",
+    onLight: { text: "#0C2028", accent: "#015B77" },
+  };
+  const exported = async (grey?: number) => {
+    const edl = edlOf(
+      [
+        {
+          id: "t",
+          type: "title",
+          style: "over",
+          lines: [{ accent: true, words: [{ text: "MAJEUR", fromFrame: 10 }] }],
+          color: palette.text,
+          accent: palette.accent,
+          fromFrame: 10,
+          toFrame: 60,
+        },
+      ],
+      "editorial@1",
+    );
+    edl.output.palette = palette;
+    const dir = await workdir();
+    if (grey !== undefined) {
+      const ctx = createCanvas(W, H).getContext("2d");
+      ctx.fillStyle = `rgb(${grey},${grey},${grey})`;
+      ctx.fillRect(0, 0, W, H);
+      await writeFile(join(dir, "s.png"), ctx.canvas.toBuffer("image/png"));
+    }
+    const made = await layersOf(edl, dir);
+    const p = decode(made.layers.get("t") as string)[30] as Buffer;
+    const count = (hex: string) => {
+      const c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4)
+        if (p[i + 3] === 255 && c.every((v, k) => Math.abs((p[i + k] as number) - v) < 10)) n++;
+      return n;
+    };
+    return { ...made, light: count(palette.accent), dark: count(palette.onLight.accent) };
+  };
+
+  it("is that of the render: light on a dark shot, dark on a bright one", async () => {
+    const night = await exported(40);
+    expect(night.light).toBeGreaterThan(100);
+    expect(night.dark).toBe(0);
+    const snow = await exported(240);
+    expect(snow.dark).toBeGreaterThan(100);
+    expect(snow.light).toBe(0);
+    expect([...night.problems, ...snow.problems]).toEqual([]);
+  });
+
+  it("stays light and says so when the shot cannot be read", async () => {
+    const lost = await exported();
+    expect(lost.light).toBeGreaterThan(100);
+    expect(lost.problems.join()).toMatch(/« t »/);
+  });
+});

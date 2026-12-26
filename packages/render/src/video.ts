@@ -328,6 +328,37 @@ export function shutterSamples(f: number, n: number, shutterAngle: number): numb
   return Array.from({ length: n }, (_, i) => f - open / 2 + (open * (i + 0.5)) / n);
 }
 
+/** Lays the picture of a clip, decoded `k` times larger, where its layer has it at time t. */
+export function paintLayer(
+  target: CanvasRenderingContext2D,
+  edl: Edl,
+  layer: LayerPlan,
+  d: { canvas: Canvas; width: number; height: number; k: number },
+  t: number,
+  alpha = 1,
+): void {
+  const { width: W, height: H } = edl.output;
+  const s = layer.state(t);
+  const r = clipRect(edl, layer.clip);
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  if (layer.clip.box) {
+    // The window stays put: what zooms or moves inside is cut at its edges.
+    target.save();
+    target.beginPath();
+    target.rect(r.x, r.y, r.w, r.h);
+    target.clip();
+  }
+  target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
+  target.translate(r.x + r.w / 2 + s.x * W, r.y + r.h / 2 + s.y * H);
+  if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
+  const scale = s.scale / d.k;
+  target.scale(scale, scale);
+  target.drawImage(d.canvas, -d.width / 2, -d.height / 2);
+  if (layer.clip.box) target.restore();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = 1;
+}
+
 /** Instants a frame of a drawing set in the shot is the sum of, at most: each one costs a whole picture. */
 const SET_SAMPLES = 14;
 
@@ -489,27 +520,8 @@ export async function renderVideo(
   const paint = (target: CanvasRenderingContext2D, layers: LayerPlan[], t: number, alpha = 1) => {
     for (const layer of layers) {
       const d = decoders.get(layer.clip.id);
-      if (!d) continue;
-      const s = layer.state(t);
-      const r = clipRect(edl, layer.clip);
-      target.setTransform(1, 0, 0, 1, 0, 0);
-      if (layer.clip.box) {
-        // The window stays put: what zooms or moves inside is cut at its edges.
-        target.save();
-        target.beginPath();
-        target.rect(r.x, r.y, r.w, r.h);
-        target.clip();
-      }
-      target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
-      target.translate(r.x + r.w / 2 + s.x * W, r.y + r.h / 2 + s.y * H);
-      if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
-      const scale = s.scale / d.k;
-      target.scale(scale, scale);
-      target.drawImage(d.canvas, -d.width / 2, -d.height / 2);
-      if (layer.clip.box) target.restore();
+      if (d) paintLayer(target, edl, layer, d, t, alpha);
     }
-    target.setTransform(1, 0, 0, 1, 0, 0);
-    target.globalAlpha = 1;
   };
 
   const clear = (target: CanvasRenderingContext2D) => {
