@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Edl, type Graphic, type PassContext, type StyleProfile, validateEdl } from "@cutkiller/core";
+import {
+  type Edl,
+  type Graphic,
+  type In3d,
+  type PassContext,
+  type StyleProfile,
+  validateEdl,
+} from "@cutkiller/core";
 import { checkMotionPlacement } from "@cutkiller/qa";
 import { loadProfile, PresetRegistry, themeOf } from "@cutkiller/style";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,15 +79,20 @@ const set = (graphics: Graphic[], o: Partial<Talk> = {}) => {
   edl.graphics = graphics;
   return { edl, ctx: { analysis, profile: short, presets } satisfies PassContext };
 };
-const run = async ({ edl, ctx }: { edl: Edl; ctx: PassContext }, matte: Matte = outline(0.17)) => {
+const run = async (
+  { edl, ctx }: { edl: Edl; ctx: PassContext },
+  matte: Matte = outline(0.17),
+  in3d?: ReadonlyMap<string, In3d>,
+) => {
   const asked: { out: string; spans: { start: number; frames: number }[] }[] = [];
-  const out = await setInDepth(edl, ctx, join(dir, "edit.edl.json"), async (request) => {
+  const cut = async (request: unknown) => {
     const r = request as (typeof asked)[number];
     asked.push(r);
     await mkdir(dirname(r.out), { recursive: true });
     await writeFile(r.out, "matte");
     return matte;
-  });
+  };
+  const out = await setInDepth(edl, ctx, join(dir, "edit.edl.json"), cut, in3d);
   return { out, asked };
 };
 const deep = (edl: Edl) =>
@@ -107,6 +119,43 @@ describe("strong moments in 3D", () => {
     expect(spaces(out)).toEqual(["volume", "camera", undefined]);
     expect(checkMotionPlacement(out, short, ctx.analysis, presets).violations).toEqual([]);
     expect(validateEdl(out).filter((d) => d.level === "error")).toEqual([]);
+  });
+
+  it("go to the titles they are asked for, before any other, still one or two", async () => {
+    const wish = new Map<string, In3d>([
+      ["claude-0", "none"],
+      ["claude-5", "camera"],
+    ]);
+    const { out } = await run(set(at, { seconds: 45 }), outline(0.17), wish);
+    const of = (id: string) => {
+      const g = out.graphics.find((x) => x.id === id);
+      return g?.type === "motion" ? g.depth?.space : undefined;
+    };
+    expect(of("claude-5")).toBe("camera");
+    expect(of("claude-0")).toBeUndefined();
+    expect(spaces(out).filter(Boolean)).toHaveLength(2);
+    const three = new Map<string, In3d>(["claude-1", "claude-3", "claude-5"].map((id) => [id, "volume"]));
+    expect(spaces((await run(set(at, { seconds: 45 }), outline(0.17), three)).out)).toEqual([
+      "volume",
+      "volume",
+      undefined,
+    ]);
+  });
+
+  it("one asked for later takes the place of one the tool chose, and the count holds", async () => {
+    const { edl, ctx } = set(
+      at.map((g, i) => ({ ...g, id: `auto-${i}` })),
+      { seconds: 45 },
+    );
+    const { out } = await run({ edl, ctx });
+    expect(spaces(out)).toEqual(["volume", "camera", undefined]);
+    const late = { ...title("claude-9", 700, 760) };
+    const again = { ...out, graphics: [...out.graphics, late] };
+    const wish = new Map<string, In3d>([["claude-9", "volume"]]);
+    const after = (await run({ edl: again, ctx }, outline(0.17), wish)).out;
+    expect(spaces(after)).toEqual([undefined, "camera", undefined, "volume"]);
+    // Nothing asked for: nothing more in 3D than there was.
+    expect(spaces((await run({ edl: again, ctx })).out).filter(Boolean)).toHaveLength(2);
   });
 
   it("are left out on request, and in a still theme", async () => {

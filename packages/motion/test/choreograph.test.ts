@@ -12,7 +12,16 @@ import type {
 import { firstDrawn, profileSafeArea, validateEdl } from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { captionZone, choreograph, coveredPass, faceBoxes, graphicsPass, modelOf, readingS } from "../src";
+import {
+  captionZone,
+  choreograph,
+  coveredPass,
+  faceBoxes,
+  graphicsPass,
+  modelOf,
+  readingS,
+  repeated,
+} from "../src";
 import { CAPTION_GAP, fullBox } from "../src/zone";
 import { CENTRE, FPS, meet, type Talk, talk } from "./speech";
 
@@ -250,6 +259,19 @@ describe("where", () => {
     expect(second?.words.map((w) => w.text.toLowerCase())).toContain("encore");
     expect(second?.toFrame).toBeLessThanOrEqual(g?.toFrame ?? 0);
     expect(g?.hides).toEqual(s.edl.captions.map((c) => c.id));
+  });
+
+  it("so does one that starts just before the animation, not one that is mostly read before it", () => {
+    const { edl } = set({ said: [["been incredibly", 1]], seconds: 12, face: "none" });
+    const [c] = edl.captions;
+    if (!c) throw new Error("no caption");
+    const length = c.toFrame - c.fromFrame;
+    const from = (share: number) => ({
+      fromFrame: c.fromFrame + Math.round(length * share),
+      toFrame: c.toFrame + 60,
+    });
+    expect(repeated(edl, from(0.3), ["incredibly exciting"])).toEqual([c.id]);
+    expect(repeated(edl, from(0.7), ["incredibly exciting"])).toEqual([]);
   });
 });
 

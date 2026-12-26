@@ -310,7 +310,7 @@ function untrue(
 
 /**
  * Captions on screen meanwhile that say nothing more than what is shown; or little more
- * (half their words at most) when the animation outlasts them: the same words twice, in two
+ * (half their words at most) when most of their time is under the animation: the same words twice, in two
  * sizes, is the first thing one sees.
  */
 export function repeated(edl: Edl, at: Span, texts: readonly string[]): string[] {
@@ -325,8 +325,8 @@ export function repeated(edl: Edl, at: Span, texts: readonly string[]): string[]
     .filter((c) => {
       const said = c.words.flatMap((w) => words(w.text));
       const shown = said.filter((w) => all.has(w)).length;
-      const during = c.fromFrame >= at.fromFrame && c.toFrame <= at.toFrame;
-      return shown > 0 && shown >= said.length * (during ? 0.5 : 1);
+      const under = Math.min(c.toFrame, at.toFrame) - Math.max(c.fromFrame, at.fromFrame);
+      return shown > 0 && shown >= said.length * (under >= (c.toFrame - c.fromFrame) / 2 ? 0.5 : 1);
     })
     .map((c) => c.id);
 }

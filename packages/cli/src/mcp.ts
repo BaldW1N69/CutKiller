@@ -13,6 +13,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   fontLookLines,
+  type Graphic,
   type MotionBrief,
   type MotionChoice,
   parseClaudeChoice,
@@ -191,6 +192,12 @@ const Choice = z.unknown().meta({
     wordTo: { type: "integer", description: "Number after the last one" },
     atS: { type: "number", description: "Start in seconds, instead of the time of its words" },
     durationS: { type: "number", description: "Time on screen, instead of the one worked out" },
+    in3d: {
+      type: "string",
+      enum: ["volume", "camera", "none"],
+      description:
+        "headline and phrase only, the words then standing behind the person. volume: thick satin letters, for a word or two; camera: a view that moves around them; none: never in 3D. One or two in a Short: ask it for the strongest moments. Left out: the tool chooses",
+    },
     note: { type: "string", maxLength: 200, description: "Why this graphic, in a few words" },
   },
   required: ["content"],
@@ -583,6 +590,15 @@ export function createServer(): McpServer {
         }
       };
       const placed = (result?.edl.graphics ?? []).filter((g) => g.id.startsWith("claude-"));
+      /** What became of a title in 3D, asked for or not. */
+      const solidity = (g: Graphic) => {
+        const space = g.type === "motion" || g.type === "title" ? g.depth?.space : undefined;
+        const asked = result?.in3d.get(g.id);
+        if (space) return `, in 3D (${space})`;
+        return asked && asked !== "none"
+          ? ", asked in 3D but flat: not a headline nor a phrase, no room behind the person there, a figure that counts, or already one or two in this video"
+          : "";
+      };
       const lengths = new Map<string, string>();
       const asked = valid.flatMap(({ choice: { content: c } }) => (c.model === "lottie" ? [c.src] : []));
       for (const src of new Set(asked)) lengths.set(src, await lasts(src));
@@ -596,7 +612,7 @@ export function createServer(): McpServer {
           ...(result ? [] : ["None of the choices can be used: nothing was changed in the EDL."]),
           ...placed.map(
             (g) =>
-              `- ${g.id} ${g.type === "motion" ? `${g.content.model}, ${g.zone === "full" ? "full frame" : "over the shot"}` : g.type}, ${(g.fromFrame / fps).toFixed(1)}–${(g.toFrame / fps).toFixed(1)} s${g.type === "lottie" ? (lengths.get(g.src) ?? "") : ""}`,
+              `- ${g.id} ${g.type === "motion" ? `${g.content.model}, ${g.zone === "full" ? "full frame" : "over the shot"}` : g.type}, ${(g.fromFrame / fps).toFixed(1)}–${(g.toFrame / fps).toFixed(1)} s${g.type === "lottie" ? (lengths.get(g.src) ?? "") : ""}${solidity(g)}`,
           ),
           ...(result?.soundsReplaced
             ? [

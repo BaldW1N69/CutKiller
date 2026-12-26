@@ -14,6 +14,7 @@ import {
   type Depth,
   type Edl,
   type Graphic,
+  type In3d,
   motionText,
   type PassContext,
   profileSafeArea,
@@ -591,6 +592,8 @@ export async function setInDepth(
   ctx: PassContext,
   edlPath: string,
   cut: (request: unknown) => Promise<Matte> = (request) => runWorker<Matte>("matte", request),
+  /** What was asked of a title, by its id: it goes before what is chosen here. */
+  in3d: ReadonlyMap<string, In3d> = new Map(),
 ): Promise<Edl> {
   if (!edl.output.theme || ctx.noMotion) return edl;
   const around = swaps(edl, ctx);
@@ -658,23 +661,44 @@ export async function setInDepth(
   const seconds = Math.max(0, ...clips.map((c) => clipEnd(c, fps))) / fps;
   const inSpace =
     ctx.profile.graphics.motion.space !== false && theme.pace !== "still" ? spaceBudget(seconds) : 0;
-  let solid = 0;
+  const wants3d = (g: Graphic) => ["volume", "camera"].includes(in3d.get(g.id) ?? "");
+  const titles = candidates(edl).sort((a, b) => Number(wants3d(b)) - Number(wants3d(a)));
+  const asked3d = titles.filter(wants3d).length;
+  /** Left to choose here, once the titles asked for in 3D have theirs. */
+  const free = inSpace - asked3d;
+  /** What is in 3D already, from an earlier pass. */
+  const inside = (g: Graphic) => g.type === "space" || (isDepthGraphic(g) && g.depth?.space !== undefined);
+  let solid = edl.graphics.filter(inside).length;
+  // One asked for takes the place of one the tool chose, which goes back to letters without 3D.
+  if (inSpace > 0 && asked3d > 0)
+    out = {
+      ...out,
+      graphics: out.graphics.map((g) => {
+        if (solid + asked3d <= inSpace || !g.id.startsWith("auto-") || !isDepthGraphic(g) || !g.depth?.space)
+          return g;
+        solid--;
+        const { space: _, ...depth } = g.depth;
+        return { ...g, depth };
+      }),
+    };
   let last: Depth["space"];
   /**
    * What the next title in depth is in 3D, the strongest first: a short word in thick letters, large
    * enough for their sides to show, a longer one in a view that moves; never the same twice in a row.
    */
   const spaceOf = (g: DepthGraphic): Depth["space"] => {
-    if (solid >= inSpace) return undefined;
+    const asked = in3d.get(g.id);
+    if (asked === "none" || solid >= inSpace) return undefined;
     // A figure counts up: its letters are not the same all along.
     const words = depthLines(g, fps)?.hero.words ?? [];
     if (words.some((w) => w.count !== undefined)) return undefined;
+    if (asked) return asked;
     if (last) return last === "volume" ? "camera" : "volume";
     return words.map((w) => w.text).join(" ").length <= THICK_LETTERS ? "volume" : "camera";
   };
 
   // One of them at most in a short: an illustration that has several pictures becomes screens around them.
-  for (const { edl: swapped, graphic, pictures } of inSpace > 0 ? around : []) {
+  for (const { edl: swapped, graphic, pictures } of free > 0 ? around : []) {
     const before = out;
     out = swapped;
     const done = await set(toCut(out, graphic, presets), (ending, matte) => {
@@ -694,7 +718,7 @@ export async function setInDepth(
   // Then one thing that is spoken of.
   for (const g of spoken) {
     const { scene } = g;
-    if (solid >= inSpace) break;
+    if (solid >= free) break;
     if (
       scene.model !== "object" ||
       out.graphics.some((x) => x.fromFrame < g.toFrame && g.fromFrame < x.toFrame)
@@ -718,10 +742,12 @@ export async function setInDepth(
     out = before;
   }
 
-  for (const g of candidates(edl)) {
+  for (const g of titles) {
     const deep = out.graphics.filter((x) => isDepthGraphic(x) && x.depth).map((x) => inOrder.indexOf(x.id));
-    if (deep.length >= most) break;
-    if (deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
+    // Those asked for come first, and are not held to the measure of the others.
+    const own = wants3d(g);
+    if (!own && deep.length >= most) break;
+    if (!own && deep.some((i) => Math.abs(i - inOrder.indexOf(g.id)) === 1)) continue;
     const before = out;
     const ended = toCut(out, g, presets);
     out = steady(out, ended);

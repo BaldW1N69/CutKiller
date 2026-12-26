@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **A title in 3D on request** (`in3d` of a choice in `place_motion`: `volume`, `camera` or `none`): it goes before those the tool chooses and takes the place of one, still one or two in a Short; the answer says what became of it. A second pass counts the 3D already there.
 - **Another place around the speaker, with gags in it, only when asked for** (`decor`, `place_decor`; provisional look, see `docs/decors.md`): the person is cut out and stands in a filmed place; objects in 3D, slabs and thick words come in on the chosen words, never on the face or the captions. `object` and `find_object` look for free 3D objects (Objaverse, CC BY and CC0 only) and keep their credits.
 - **A title behind the speaker stays readable**: the zoom that hides a jump cut no longer throws their head over its words, the framing holds under the title; the line in front of them is placed for when it arrives, where their chin is the lowest.
 - **The black line some recordings keep along an edge** is measured on each rush, and the shots are framed just inside it. A refused picture is told with its real reason (black bars, slate, blurred, a namesake). A music edit is no longer marked down for a song that goes from quiet to loud.
@@ -88,6 +89,8 @@ Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2
 - **Final renders 21 % faster** (54 s Short: 155 s → 122 s): delivery encodes use x264 `faster` instead of `medium`. At the delivery bitrate they measured the same: PSNR 37.04 vs 37.01 dB and SSIM 0.896 vs 0.893 on dense film grain (the hardest case), transparent on screen text, -0.9 dB at 54 dB on a soft interview. `veryfast` was rejected (-0.9 dB on grain). The upscale sharpening was kept: it multiplies fine detail by 5.4 (Laplacian variance), a visible effect, though it costs most of the decoding time.
 
 ### Fixed
+- A caption that starts just before a title or an animation and mostly repeats its words is hidden too (it was only when it lay wholly under it).
+- Titles over a bright shot keep the dark ink of the render in the layers exported for DaVinci Resolve and Premiere Pro (they were always light).
 - Third-party requests (music, SFX, B-roll searches and downloads) give up after 30 s without an answer: `auto --music` could hang forever.
 - Docker image: the virtual display is started by `docker/with-display.sh`; `xvfb-run` as the container's PID 1 never returned.
 - Shader sources are sent to OpenGL as ASCII: a multi-byte character in a comment made `ArrowWipe` fail to compile on CI.

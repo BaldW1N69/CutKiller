@@ -216,6 +216,19 @@ describe("Claude chooses the animations", () => {
     expect(synced).toEqual(expect.arrayContaining(["graphic:claude-001", "graphic:claude-002"]));
   });
 
+  it("place_motion says what became of a title asked for in 3D, and refuses another way of being", async () => {
+    const { edlPath } = await planned();
+    const text = await call("place_motion", {
+      edlPath,
+      choices: [
+        { ...RING, in3d: "volume" },
+        { ...LIST, in3d: "glass" },
+      ],
+    });
+    expect(text).toMatch(/claude-001 ring.*asked in 3D but flat: not a headline/);
+    expect(text).toMatch(/choices\[1\].*in3d/);
+  });
+
   it("motion_brief offers the four looks, and place_motion re-styles the edit in the one asked for", async () => {
     const { edlPath, read } = await planned();
     const brief = await call("motion_brief", { edlPath });

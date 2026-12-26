@@ -201,10 +201,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > français et anglais, bleu-violet pour le plan au fond violet, or, olive ou rose sur ses modèles. « Seulement 4 couleurs ? » : planche de 4 versions, il a choisi
 > « **D · Deux teintes vives** » et la 2e aux « **moments forts seulement** » : `second` = mot fort des titres, jamais sous-titres ni listes ; prise dans l'image, même un écusson ;
 > un orangé devient or (trop proche de la peau) ; pas de 2e couleur dans l'image (rush français) → une seule teinte vive. Sur fond clair, encre de la 1re teinte. Restes : sous-titres blancs avec ombre
-> même sur une fenêtre claire (à cheval sur la veste) ; les calques exportés pour DaVinci gardent le texte clair quand le titre n'est pas détouré.
+> même sur une fenêtre claire (à cheval sur la veste). Les calques exportés pour DaVinci prennent la même encre que le rendu depuis le 26/12.
 > **3D (2026-12-24)**, tâche 10 FAITE. **Ses réponses, sur maquettes** : **les quatre** (écrans, titre en volume, objet, caméra dans le plan), matière « **1 · Satiné** »
 > (ni verre ni métal), « **Moments forts** » (1 ou 2 par Short). Extraits envoyés : « **Valider la 3D** ». Restes : gros plans serrés sans objet ni volume (pas de place) ; trois
-> écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; pas choisissable par Claude dans `place_motion` ; environ 2 images/s pendant une scène.
+> écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; environ 2 images/s pendant une scène. Depuis le 26/12, `in3d` (volume, camera, none) dans `place_motion` : une demande prend la place d'un choix automatique, toujours 1 ou 2 par Short.
 > Le liseré noir du rush Hurley (6 px en haut) est corrigé : `darkEdge` à l'analyse, cadre juste à l'intérieur (`clean-edges`), vidéos d'illustration comprises.
 > **« Trier les illustrations » (2026-12-24)** : FAIT. Chaque image est comparée à la phrase où le mot est dit ; un nom d'un seul mot (Boeing, Tesla, Apple) est jugé sur
 > la phrase **sans le nom** ; seuils réglés sur 215 images triées à l'œil. Une image fausse vaut moins que l'orateur : mieux vaut rien. En vertical, chaque vidéo est cadrée sur son sujet (5 cadrages jugés). Reste : un métier dont l'extrait
@@ -290,6 +290,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
 | 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion attendue, phrases de guitare, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |

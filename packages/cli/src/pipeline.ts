@@ -16,6 +16,7 @@ import {
   fontLookTheme,
   type Graphic,
   type Illustration,
+  type In3d,
   isFontLook,
   lexicon,
   localizeProfile,
@@ -221,9 +222,14 @@ export async function plan(
 }
 
 /** The edit with its strongest titles behind the person, written when that changes it. */
-async function inDepth(edl: Edl, ctx: PassContext, edlPath: string): Promise<Edl> {
+async function inDepth(
+  edl: Edl,
+  ctx: PassContext,
+  edlPath: string,
+  in3d?: ReadonlyMap<string, In3d>,
+): Promise<Edl> {
   const t0 = performance.now();
-  const set = await setInDepth(edl, ctx, edlPath);
+  const set = await setInDepth(edl, ctx, edlPath, undefined, in3d);
   if (set === edl) return edl;
   await writeEdl(edlPath, set);
   timing("depth", t0);
@@ -234,7 +240,8 @@ async function inDepth(edl: Edl, ctx: PassContext, edlPath: string): Promise<Edl
 export async function placeMotion(...asked: Parameters<typeof applyMotion>): ReturnType<typeof applyMotion> {
   const [edlPath, profile] = asked;
   const result = await applyMotion(...asked);
-  return { ...result, edl: await inDepth(result.edl, (await forMotion(edlPath, profile)).ctx, edlPath) };
+  const { ctx } = await forMotion(edlPath, profile);
+  return { ...result, edl: await inDepth(result.edl, ctx, edlPath, result.in3d) };
 }
 
 /** Sets other places around the person, and gags, as asked for: never on the tool's own idea. */
@@ -639,6 +646,8 @@ export async function applyMotion(
   refused: { index: number; reason: string }[];
   /** Sounds already in the edit were replaced. */
   soundsReplaced: boolean;
+  /** What was asked of the graphics placed, by their id. */
+  in3d: ReadonlyMap<string, In3d>;
 }> {
   if (look !== undefined && !isFontLook(look)) {
     const names = FONT_LOOKS.map((l) => l.name).join(", ");
@@ -661,7 +670,7 @@ export async function applyMotion(
           `ni le montage ni le profil « ${ctx.profile.id} » n'ont de thème`,
         );
     const refused = choices.map((_, index) => ({ index, reason }));
-    return { edl: before, placed: 0, refused, soundsReplaced: false };
+    return { edl: before, placed: 0, refused, soundsReplaced: false, in3d: new Map() };
   }
   const place = (edl: Edl): { graphics: Graphic[]; diagnostics: Diagnostic[] } => {
     let taken = edl.graphics.filter((g) => !isClaude(g));
@@ -703,6 +712,7 @@ export async function applyMotion(
   // Two choices that come to the same graphic: the second is not one more.
   const off = new Set(refused.map((r) => r.index));
   const given = new Set<string>();
+  const in3d = new Map<string, In3d>();
   for (const [index, choice] of choices.entries()) {
     if (off.has(index)) continue;
     const others = withoutChoices(edl, { ...ctx, motionChoices: [choice] }, edl.graphics);
@@ -712,13 +722,17 @@ export async function applyMotion(
         index,
         reason: tr("the same graphic as an earlier choice", "le même graphisme qu'un choix précédent"),
       });
-    for (const id of own) given.add(id);
+    for (const id of own) {
+      if (choice.in3d && !given.has(id)) in3d.set(id, choice.in3d);
+      given.add(id);
+    }
   }
   return {
     edl,
     placed: choices.length - refused.length,
     refused,
     soundsReplaced: soundsReplaced(before, edl),
+    in3d,
   };
 }
 

@@ -196,6 +196,10 @@ export interface Moment {
   suggestion?: ChoiceContent;
 }
 
+/** How a title asked for is to stand in the shot: in thick letters, in a view that moves, or without 3D. */
+export const In3dSchema = z.enum(["volume", "camera", "none"]);
+export type In3d = z.infer<typeof In3dSchema>;
+
 /** A graphic asked for by Claude or by hand, on a range of words (`wordTo` excluded) or at a time. */
 export interface MotionChoice {
   content: ChoiceContent;
@@ -203,6 +207,7 @@ export interface MotionChoice {
   wordTo?: number;
   atS?: number;
   durationS?: number;
+  in3d?: In3d;
   origin: "claude" | "manual";
   note?: string;
 }
@@ -214,6 +219,7 @@ export const ClaudeChoiceSchema = z.object({
   wordTo: z.number().int().min(1).optional(),
   atS: z.number().min(0).optional(),
   durationS: z.number().positive().optional(),
+  in3d: In3dSchema.optional(),
   /** Kept in the EDL: a few words, not an essay. */
   note: z
     .string()
