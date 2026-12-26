@@ -3,7 +3,8 @@
 `workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall|quick] [chair=.45]`:
 one picture of the clip per frame of the scene, 30 a second, in step with the voice. `quick`: for a draft, a light model and a rougher outline. `chair`: below this
 height (0 at the top), something black that touches the outline and never moves is the back of a chair, not them. `wall`: filmed before a white wall, which then tells where the person
-ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four.
+ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four,
+and at every one while something moves fast.
 """
 # ruff: noqa
 import sys,os,glob,subprocess,tempfile
@@ -25,6 +26,8 @@ def between(im,a,b):
     # a shine on the skin is as white as the wall: a hole is shut when the model saw the person there, a gap between arm and body stays
     n,lab,st,_=cv2.connectedComponentsWithStats((c<.75).astype(np.uint8)); sure=np.bincount(lab.ravel(),np.minimum(a,b).ravel(),n)/st[:,cv2.CC_STAT_AREA]
     c[np.isin(lab,[i for i in range(1,n) if sure[i]>.6 and st[i,cv2.CC_STAT_AREA]<9000])]=1
+    # a shine that reaches the edge of a hand is a notch, not a hole: filled where the model saw the person just before or just after
+    c=np.maximum(c,cv2.morphologyEx(c,cv2.MORPH_CLOSE,disc(27))*(np.maximum(a,b)>.9))
     return c
 def one(f,o,wall,a):
     im=cv2.imread(f); rgb=im.astype(np.float32)/255
@@ -60,11 +63,17 @@ if __name__=='__main__':
         # what the slow model sees is kept beside the pictures
         kept='' if 'quick' in sys.argv[5:] else out+'.seen'; seen={}
         if kept: os.makedirs(kept,exist_ok=True)
-        for i in sorted({*range(0,len(files),step),len(files)-1}):
+        def look(i):
             k=f'{kept}/{i+1:04d}.png'
-            if kept and os.path.exists(k): seen[i]=cv2.imread(k,0).astype(np.float32)/255; continue
+            if kept and os.path.exists(k): seen[i]=cv2.imread(k,0).astype(np.float32)/255; return
             seen[i]=alpha(cv2.imread(files[i]))
-            if kept: cv2.imwrite(k,(seen[i]*255).round().astype(np.uint8))
+            if kept: cv2.imwrite(k,(seen[i]*255).round().astype(np.uint8)); seen[i]=cv2.imread(k,0).astype(np.float32)/255
+        first=sorted({*range(0,len(files),step),len(files)-1}); small=lambda i:cv2.resize(seen[i],(480,270),interpolation=cv2.INTER_AREA)
+        for i in first: look(i)
+        # a hand that moves fast is not where its neighbours say: the model sees every picture there
+        for i,j in zip(first,first[1:]):
+            if j>i+1 and cv2.erode((np.abs(small(i)-small(j))>.5).astype(np.uint8),np.ones((3,3))).sum()>200:
+                for m in range(i+1,j): look(m)
         if chair: some=files[::max(1,len(files)//20)]; still=cv2.dilate((np.mean([black(cv2.imread(f)) for f in some],0)>.3).astype(np.uint8),np.ones((25,25)))>0
         def jobs():
             for i,f in enumerate(files):

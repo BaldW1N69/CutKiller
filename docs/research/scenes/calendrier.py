@@ -3,17 +3,20 @@
 How to run it: see `stage.py`. Here also: `face=painting.jpg`, `pics=folder` (one picture per box, in the order of their names;
 the first four are the ones we look at), `title=...`, `font=...ttf`. 180 frames, as many pictures of the person, three takes end to end:
 54 where they see it arrive (it lands on the 20th), 44 looking at us, 82 where the hand goes up on the 30th.
+On a voice: `cues.py` gives `land= close= open= wide= two= three= fly= back= all= end=`.
 `beats=beats.json` (made by `beats.py`): it lands, the door opens in close-up, then all of them, on the words spoken; the person in one take,
 no picture leaves its box. `eyes=.80`, `mid=.5`: height of the face in its picture, how far from its left edge: the first frames are on it.
 """
 # ruff: noqa
 from stage import *
 import glob
-rnd=np.random.default_rng(3); END=180; CLOSE,WIDE=55,99          # first frame of the second and third shots
-LAND=20; FLY,BACK=128,153                                         # it lands; the picture leaves its box, goes back
-DOOR=67; ALL=None
+# when things happen, in frames; `cues.py` sets them on the words of a voice
+rnd=np.random.default_rng(3); at_=lambda k,d:int(A.get(k,d)); LAND=at_('land',20); CLOSE,WIDE=at_('close',55),at_('wide',99)   # it lands; first frame of the second and third shots
+OPEN,TWO,THREE=at_('open',67),at_('two',104),at_('three',111)     # the first three doors
+FLY=at_('fly',128); BACK=at_('back',153); ALL=at_('all',BACK+7); END=at_('end',180)   # the picture leaves its box, goes back; all the others open
+RUN=ALL-4                                                           # the camera runs to the boxes
 if 'beats' in A:
-    B=json.load(open(A['beats'],encoding='utf-8')); LAND,DOOR,ALL=(B['beats'][k] for k in('land','door','all')); END=B['end']; CLOSE,WIDE=DOOR-12,ALL-6; FLY=BACK=10**6
+    B=json.load(open(A['beats'],encoding='utf-8')); LAND,OPEN,ALL=(B['beats'][k] for k in('land','door','all')); END=B['end']; CLOSE,WIDE,RUN=OPEN-12,ALL-6,ALL; FLY=BACK=10**6
 COLS,ROWS,CW,CH,HEAD,EDGE=5,4,.44,.372,.27,.05; BW=COLS*CW+2*EDGE; BH=ROWS*CH+HEAD+2*EDGE; DW,DH,DEEP=.355,.285,.10
 AT=Vector((-.80,.42,0)); PX=.93
 
@@ -53,10 +56,10 @@ U=lambda x,z:(.5+sx*(x/bw),.5+sz*((z-EDGE)/bh-.5))
 order=[13,6,18,2,11, 9,16,1,20,4, 3,12,7,15,19, 17,5,14,10,8]
 FIRST,SECOND,THIRD,OUT=(1,2),(1,3),(2,0),(2,1)                     # row from the top, column: the boxes we look at
 main=[FIRST,OUT,SECOND,THIRD]; rest=[(r,c) for r in range(ROWS) for c in range(COLS) if (r,c) not in main]; which={b:files[i%len(files)] for i,b in enumerate(main+rest)}
-opens={FIRST:DOOR,SECOND:104,THIRD:111,OUT:FLY-10}
+opens={FIRST:OPEN,SECOND:TWO,THIRD:THREE,OUT:FLY-10}
 far=lambda b:((b[0]-2)**2+(b[1]-1)**2)**.5
-for b in rest: opens[b]=int(BACK+7+3.2*far(b))
-if ALL: opens={b:DOOR if b==FIRST else int(ALL+2.4*far(b)) for b in main+rest}
+for b in rest: opens[b]=int(ALL+3.2*far(b))
+if 'beats' in A: opens={b:OPEN if b==FIRST else int(ALL+2.4*far(b)) for b in main+rest}
 front=[]; walls=[]; doors={}
 for r in range(ROWS):
     for c in range(COLS):
@@ -132,10 +135,10 @@ def shot(f):
         z=1-smooth((f-2)/9); at=Vector((.12,-3.95+.15*f/CLOSE,1.42)); to=Vector((.03,0,1.22)).lerp(face,z); lens=35*(1+1.7*z); roll=1.4*sin(f*.05)-3*z*(1-z)*4; focus=(at-Vector((PX,-.05,1.3))).length
     elif f<WIDE:
         # the face and the door that opens
-        p=(f-CLOSE)/(WIDE-CLOSE); e=p+.25*(1-exp(-8*p)); at=Vector((.06,-2.42+.22*e,1.30)); to=Vector((.0-.03*e,.2,1.23)); lens=40; roll=-1.5+1.2*p; focus=2.75; sh+=.02*exp(-(f-DOOR)/3) if f>=DOOR else 0
+        p=(f-CLOSE)/(WIDE-CLOSE); e=p+.25*(1-exp(-8*p)); at=Vector((.06,-2.42+.22*e,1.30)); to=Vector((.0-.03*e,.2,1.23)); lens=40; roll=-1.5+1.2*p; focus=2.75; sh+=.02*exp(-(f-OPEN)/3) if f>=OPEN else 0
     else:
         # wide again; it drifts in, then runs to the boxes as they all open
-        p=(f-WIDE)/(END-WIDE); e=smooth((f-(ALL or BACK+3))/16); at=Vector((.10-.10*p,-3.8+.25*p,1.40)).lerp(Vector((-.10,-2.55,1.22)),e); to=Vector((.03,0,1.20)).lerp(Vector((-.13,.3,1.12)),e); lens=35; roll=1.2*sin(f*.05)*(1-e)-2.0*e; focus=(at-Vector((PX,-.05,1.3))).length
+        p=(f-WIDE)/(END-WIDE); e=smooth((f-RUN)/16); at=Vector((.10-.10*p,-3.8+.25*p,1.40)).lerp(Vector((-.10,-2.55,1.22)),e); to=Vector((.03,0,1.20)).lerp(Vector((-.13,.3,1.12)),e); lens=35; roll=1.2*sin(f*.05)*(1-e)-2.0*e; focus=(at-Vector((PX,-.05,1.3))).length
     at+=Vector((sh*sin(f*2.7),0,sh*cos(f*3.1))); to+=Vector((sh*.7*sin(f*3.3),0,sh*.9*cos(f*2.2)))
     return at,to,roll,lens,focus
 film(shot,END,cuts=(CLOSE,WIDE),fstop=lambda f:1.6 if CLOSE<=f<WIDE else 1.3)

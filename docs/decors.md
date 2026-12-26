@@ -64,7 +64,10 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   | `voiture` | `right`, `left`, `top` cognent un bord, `land` retombe | 3,3 s |
   | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,7 s |
   | `imprimante` | `land` tombe et s'arrête net, `fire` crache, `roll` le long ticket sort, `total` le total est lu, `jam` se bloque | 4,6 s |
-- `person.py` détoure la personne, 30 images par seconde, en phase avec la voix ; `quick` pour un brouillon. Devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
+- `cues.py`, plus fin, règle le calendrier entier (la fusée sort de sa case) : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
+  Dans les deux cas, prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.
+- `person.py` détoure la personne, 30 images par seconde, en phase avec la voix ; `quick` pour un brouillon. Devant un mur blanc, une image sur quatre passe par le modèle, le mur donne
+  le contour des autres ; pendant un geste rapide, le modèle voit toutes les images.
 - `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
   Il se sert du Blender déjà installé (5.0 ou plus récent) ; sinon il télécharge le sien (environ 340 Mo).
 
