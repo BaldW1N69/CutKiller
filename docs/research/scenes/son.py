@@ -37,5 +37,5 @@ for s in json.load(open(sounds)):
     e=np.convolve((x**2).mean(1),np.ones(480)/480,'same'); top=int(e.argmax()); t=(B['beats'][s['on']]-1+s.get('plus',0))/30; x*=voice/level(x,.05)*10**(s['db']/20)
     a=int(t*R)-top; b=max(0,a); x=x[b-a:]; x=x[:max(0,n-b)]; mix[b:b+len(x)]+=x; c=min(max(0,int(t*R)-2400),n-4800); w=np.zeros((4800,2)); i,j=max(b,c),min(b+len(x),c+4800); w[i-c:j-c]=x[i-b:j-b]; said.append((round(t,2),s['use'],heard(w,v[c:c+4800])))
 y=v+mix; peak=np.abs(y).max(); y=np.tanh(y/.84)*.84 if peak>.84 else y; k=int(.12*R); y[-k:]*=np.linspace(1,0,k)[:,None]
-subprocess.run(['ffmpeg','-v','error','-y','-i',film,'-f','f32le','-ar',str(R),'-ac','2','-i','-','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out],input=y.astype(np.float32).tobytes(),check=True)
+subprocess.run(['ffmpeg','-v','error','-y','-i',film,'-f','f32le','-ar',str(R),'-ac','2','-i','-','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',out],input=y.astype(np.float32).tobytes(),check=True)
 print(os.path.basename(out),'; '.join(f'{t} s {u} {d:+} dB'+(' HIDDEN BY THE VOICE' if d<0 else '') for t,u,d in sorted(said)))
