@@ -31,6 +31,7 @@ place de ses constantes. `person.py` découpe la prise que `beats.py` demande.
 - [x] **2. La scène** — `cadeau.py` : `beats=beats.json`, `face=`. Preuve : mêmes images avant et après sans `beats=`.
 - [x] **3. La prise** — `person.py` : 30 images/s, mode `quick`.
 - [x] **4. Le PC** — `pc.py` : Blender déjà installé d'abord. Preuve : la scène dessinée par un vrai Blender 5.0 et 5.3.
-- [ ] **5. Le brouillon** — rush libre parlé, voix, woosh ; regardé, puis envoyé. **Son avis avant la suite.**
+- [x] **5. Le brouillon** — rush libre parlé, voix, woosh ; regardé, puis envoyé. **Son avis avant la suite.**
 - [x] **6. Fin de session** — `docs/decors.md`, `MEMOIRE.md`, `BILANS.md`, tests, PR brouillon.
-- [ ] **7. Après son avis** — calcul final, puis voiture, calendrier, imprimante, puis vertical.
+- [x] **7. Les autres scènes** — voiture, calendrier, imprimante en brouillon (« avance un maximum sans mon autorisation »).
+- [ ] **8. Après son avis** — calculs finaux, puis vertical.

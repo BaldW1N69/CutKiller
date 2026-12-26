@@ -215,6 +215,7 @@ def merge_apostrophes(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 HOP_S = 0.005
+VOICE_OVER_DB = 20.0  # a word this far above the threshold: what is under it is silence
 
 
 def _energy_db(audio: np.ndarray, rate: int) -> np.ndarray:
@@ -265,9 +266,12 @@ def refine_boundaries(
         while forced and b < hi_bound and db[b + 1] > threshold:
             b += 1
         # Also pull a boundary inwards when the CTC span starts or ends in silence.
-        while a < b and db[a] <= threshold:
+        # Over music, the threshold passes above the soft syllables: they are not
+        # silence (measured: « microgravity » started 0.6 s late), the edges stay.
+        silence = threshold <= peak - VOICE_OVER_DB
+        while silence and a < b and db[a] <= threshold:
             a += 1
-        while b > a and db[b] <= threshold:
+        while silence and b > a and db[b] <= threshold:
             b -= 1
         if not forced and a >= b:  # no voice under it at all: leave it as heard
             continue

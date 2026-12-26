@@ -91,6 +91,23 @@ def test_refine_boundaries_pulls_whisper_edges_in_to_the_voice():
     assert refine_boundaries(audio, silent, rate)[0]["start"] == 0.1
 
 
+def test_refine_boundaries_keeps_a_word_spoken_over_music():
+    from cutkiller_workers.align import refine_boundaries
+
+    rate = 16_000
+    rng = np.random.default_rng(0)
+    # Music all along; « microgravity » starts softly, its stressed syllable comes 0.4 s later.
+    level = np.full(rate * 2, 0.05)
+    level[int(0.50 * rate) : int(0.90 * rate)] = 0.09
+    level[int(0.90 * rate) : int(1.00 * rate)] = 0.30
+    level[int(1.00 * rate) : int(1.10 * rate)] = 0.09
+    audio = (level * rng.standard_normal(rate * 2)).astype(np.float32)
+    words = [{"text": "microgravity", "start": 0.50, "end": 1.10, "timing": "forced"}]
+    out = refine_boundaries(audio, words, rate)
+    assert abs(out[0]["start"] - 0.50) <= 0.01
+    assert abs(out[0]["end"] - 1.10) <= 0.02
+
+
 def test_merge_apostrophes():
     from cutkiller_workers.align import merge_apostrophes
 

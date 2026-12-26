@@ -40,7 +40,7 @@ SCENES = {
     "calendrier": {
         "beats": [
             ("land", 19, "le calendrier touche le sol"),
-            ("door", 34, "une case s'ouvre en gros plan"),
+            ("door", 30, "une case s'ouvre en gros plan"),
             ("all", 26, "toutes les cases s'ouvrent"),
         ],
         "tail": 32,

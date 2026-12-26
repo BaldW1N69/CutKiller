@@ -62,7 +62,7 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   |---|---|---|
   | `cadeau` | `hit` touche le sol, `shake` tremble, `open` s'ouvre, `word` le mot sort | 3,4 s |
   | `voiture` | `right`, `left`, `top` cognent un bord, `land` retombe | 3,3 s |
-  | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,7 s |
+  | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,6 s |
   | `imprimante` | `land` tombe et s'arrête net, `fire` crache, `roll` le long ticket sort, `total` le total est lu, `jam` se bloque | 4,6 s |
 - `cues.py`, plus fin, règle le calendrier entier (la fusée sort de sa case) : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
   Dans les deux cas, prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.

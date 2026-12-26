@@ -1,7 +1,7 @@
 """What the scenes share: the place and its light, the person set in it, the camera, the rendering.
 
 Blender is an outside tool: `uv venv -p 3.13 v && uv pip install -p v bpy numpy`, then
-`v/bin/python <scene>.py in=inputs out=frames w=1280 spp=7 [f=30,60] [from=1 step=2] [again=1]`.
+`v/bin/python <scene>.py in=inputs out=frames w=1280 [h=720] spp=7 [f=30,60] [from=1 step=2] [again=1]`.
 A graphics card is used when there is one (NVIDIA, AMD, Intel, Apple). `pc.py` packs a scene to run on another computer.
 In `in=`: `place.hdr` (a panorama of the place, for instance small_hangar_01 of Poly Haven, CC0) and
 `person/0001.png`... (the person cut out, straight alpha, 30 pictures a second); `tall=2.05`: height
@@ -158,7 +158,7 @@ def draw(end,picture):
     """Every frame up to `end`; `picture(f)`: number of the picture of the person there."""
     R=S.render; R.engine='CYCLES'; cy=S.cycles; print('drawn by',fastest(cy),flush=True); cy.samples=int(A.get('spp',16)); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.04; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
     cy.max_bounces=5; cy.diffuse_bounces=2; cy.glossy_bounces=2; cy.transparent_max_bounces=96; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=4
-    R.resolution_x=int(A.get('w',640)); R.resolution_y=R.resolution_x*9//16; R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
+    R.resolution_x=int(A.get('w',640)); R.resolution_y=int(A.get('h',R.resolution_x*9//16)); R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
     S.view_settings.view_transform='Khronos PBR Neutral'; S.view_settings.exposure=float(A.get('exp',0)); R.image_settings.file_format='PNG'
     o=A.get('out','t'); os.makedirs(o,exist_ok=True)
     fr=[int(x) for x in A['f'].split(',')] if 'f' in A else range(int(A.get('from',1)),end+1,int(A.get('step',1)))

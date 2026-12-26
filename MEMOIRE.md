@@ -248,9 +248,11 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **« Oui, fais les autres » (2026-12-26) : niveau validé pour ces deux passages.**
 > Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Scènes pilotées par les mots** : essai demandé avec une voix de synthèse (`cues.py`, scène du calendrier) ; pour ses vraies vidéos, 20 à 30 s de lui sur son thème.
 > **Scènes pilotées par les mots, « Valide le plan » (2026-12-26)** : `docs/superpowers/specs/2026-12-26-scenes-par-les-mots-design.md`. Quatre scènes réglables ; Claude propose phrase, scène et mots, rien
-> sans son accord ; horizontal d'abord. **Cadeau FAIT** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillon de 7 s envoyé : « A third issue is convection. So on Earth, GRAVITY… ». **Son avis attendu**,
-> puis calcul final, voiture, calendrier, imprimante, puis vertical. Rush d'essai : NASA « How Do We Do Research in Zero Gravity », 66,8 à 73,8 s (série « We Asked a NASA Expert » : personnes qui parlent,
-> téléchargement libre par images-api.nasa.gov ; plans face caméra de 5 s au plus ; la musique de fond n'est pas forcément libre, ne pas publier).
+> sans son accord ; horizontal d'abord. **Les quatre scènes suivent les mots** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillons horizontaux
+> faits pendant son absence (« essaie d'avancer un maximum sans mon autorisation ») : cadeau, microscope qui vole, calendrier, imprimante. **Son avis attendu sur les quatre**, puis calculs finaux et vertical.
+> Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
+> Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
+> Microscope : Objaverse 9562226299a045bab13c3d66f8593208, Eugen Vahrushin, CC BY 4.0, crédit à garder avec la vidéo.
 > **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
 > Windows (pas encore essayé sous Windows ni sur une vraie carte). **Il a déjà Blender sur son PC** : `pc.py` s'en sert s'il est en 5.0 ou plus, essayé avec de vrais Blender 5.0 et 5.3 sous Linux.
 > Son PC « MSI » (Windows, RTX 4060 8 Go, 16 cœurs, 32 Go, **Blender 5.3**) est ouvert aux sessions cloud depuis le 2026-12-26. **Sa règle : ne rien regarder ni toucher hors du projet** : se connecter au seul dossier
@@ -300,7 +302,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-26 (3) | **Scène cadeau pilotée par les mots** : chute, tremblement, ouverture et mot final sur quatre mots d'une phrase, personne en une prise calée sur la voix ; dossier PC qui se sert du Blender installé. Brouillon envoyé. | PR #26, bâtie sur #20 |
+| 2026-12-26 (3) | **Quatre scènes 3D pilotées par les mots** (cadeau, objet qui vole, calendrier, imprimante), personne en une prise calée sur la voix, à juger par lui ; dossier PC qui se sert du Blender installé. **Début des mots corrigé** quand une musique couvre la voix (jusqu'à 0,6 s de retard, sous-titres et coupes compris). | PR #26, bâtie sur #20 |
 | 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante envoyée, à juger par lui. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse. | PR #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
