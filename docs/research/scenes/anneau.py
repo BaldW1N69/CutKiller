@@ -87,9 +87,9 @@ if 'sun' in A:
     hm=bpy.data.meshes.new('halo'); hm.from_pydata([(-1,0,-1),(1,0,-1),(1,0,1),(-1,0,1)],[],[(0,1,2,3)]); hm.materials.append(mat('halo',halo)); g=link(bpy.data.objects.new('halo',hm),h); g.scale=(R*3.1,)*3; g.location=(0,.05,0); g.visible_shadow=False
     warm=bpy.data.lights.new('warm','POINT'); warm.color=(1,.62,.28); warm.shadow_soft_size=R; wo=link(bpy.data.objects.new('warm',warm)); wo.location=at
     for f in range(DRAW-7,END+1):
-        t=(f-DRAW+5)/30; k=0 if t<0 else back(t/.36,1.5)*(1+.012*sin(5*t)); key(h,'scale',f,(max(.001,k),)*3); key(b,'rotation_euler',f,(0,0,.25*t)); warm.energy=150*cl(k); warm.keyframe_insert('energy',frame=f)
+        t=(f-DRAW+5)/30; k=0 if t<0 else back(t/.36,1.5)*(1+.012*sin(5*t)); key(h,'scale',f,(max(.001,k),)*3); key(b,'rotation_euler',f,(0,0,.25*t)); warm.energy=150*cl(k); warm.keyframe_insert('energy',frame=f); person.color=(1,1,1,cl(k)); person.keyframe_insert('color',frame=f)   # its light on their outline (`edge=`)
         for o in(b,g): o.hide_render=t<0; o.keyframe_insert('hide_render',frame=f)
-    linear(h); linear(b); linear(warm)
+    linear(h); linear(b); linear(warm); linear(person)
 
 # ---------------------------------------------------------------- the camera: the face, then all of it at once
 FACE=Vector((PX+HX*PW,0,PZ+HEAD*PH)); WIDE=PZ+float(A.get('middle',.70))*PH

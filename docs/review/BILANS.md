@@ -14,6 +14,24 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 8. Quand l'utilisateur envoie une banque ou des modèles, tout analyser, même ce qui semble hors sujet, puis proposer un choix à voir ou à écouter.
 9. Avant de construire ce qui se voit : un passage du modèle relevé image par image, refait en 4 s. Avant de dire « terminé » : les deux planches côte à côte, un verdict par critère.
 
+10. Noter chaque réalisation sur 100, critère par critère, sur des images en grand : c'est ce qui a montré que la personne ne recevait pas la lumière du décor.
+
+## Notes sur 100 (2026-12-26, brouillons ; mon avis, le sien prime)
+
+| Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
+|---|---|---|---|---|---|---|---|---|
+| Chiffre géant | 18 | 16 | 16 | 15 | 14 | 8 | **87** | Partir du plan filmé au lieu d'un fond vide |
+| Ruban | 18 | 15 | 18 | 14 | 11 | 8 | **84** | Bras rapides mal découpés : détourage précis au calcul final |
+| Équation | 19 | 15 | 16 | 13 | 13 | 8 | **84** | Étiquettes plus grandes ; le titre n'est pas dit dans la phrase |
+| Portique | 17 | 13 | 18 | 14 | 11 | 7 | **80** | Peau trop rouge ; lumière du décor sur la personne |
+| Calendrier | 18 | 15 | 16 | 12 | 12 | 7 | **80** | Titre coupé pendant le gros plan |
+| Imprimante | 19 | 15 | 17 | 9 | 11 | 7 | **78** | Tickets illisibles en mouvement : les tenir face à nous 0,5 s |
+| Anneau de planètes | 17 | 11 | 17 | 14 | 11 | 7 | **77** | Pas de lumière du soleil sur la personne (corrigé ensuite) ; halo quadrillé |
+| Filtres | 17 | 12 | 17 | 14 | 12 | 5 | **77** | Mains rapides trouées ; son de la démonstration trop bas ; 80 s de calcul pour 5 s |
+| Microscope qui vole | 19 | 14 | 13 | 10 | 11 | 7 | **74** | Objet petit, flou, au bord ; la personne ne réagit pas aux chocs |
+
+Partout : un seul woosh pour tout, même hangar, brouillons en 960 px. Calage mesuré sur l'équation, le microscope et l'imprimante (48 ms au plus) ; calculé seulement ailleurs.
+
 ## Bilans (le plus récent en haut)
 
 | Date | Réalisation | Conforme à la demande ? | Mieux ou plus vite | Avec moins | Structure retenue |

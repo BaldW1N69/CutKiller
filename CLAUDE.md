@@ -22,5 +22,9 @@ dont la réponse est déjà dans `MEMOIRE.md` ou se vérifie dans le code.
 4. Comment obtenir le même résultat avec moins (tokens, étapes, code) ?
 5. Quelle structure adopter la prochaine fois ?
 
+6. **Une note sur 100 par réalisation** (demandé par l'utilisateur le 2026-12-26), détaillée par critère, avec ce qui la fait baisser et comment gagner des points :
+   calage sur les mots 20, intégration de la personne ou qualité du dessin 20, mise en scène 20, lisibilité 15, finition de l'image 15, son 10.
+   Note donnée sur des images en grand ; ce qui n'est pas mesuré est dit. C'est mon avis : le sien prime.
+
 Noter la réponse dans `docs/review/BILANS.md` : une ligne par réalisation. Une leçon qui se répète devient une règle ; 10 règles au plus,
 une nouvelle en remplace une. Le bilan prend quelques minutes, jamais un agent. Pas de bilan pour une simple réponse ou une retouche.

@@ -92,7 +92,20 @@ def skin(nt,out):
     t=N(nt,'ShaderNodeTexImage'); t.image=_p; t.extension='CLIP'
     em=N(nt,'ShaderNodeEmission'); g=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g.inputs[0].default_value=1; g.inputs[7].default_value=(1.10,1.0,.90,1); L(nt,t.outputs[0],g.inputs[6]); L(nt,g.outputs[2],em.inputs[0]); em.inputs[1].default_value=float(A.get('skin',1.25))
     d=N(nt,'ShaderNodeBsdfDiffuse'); L(nt,g.outputs[2],d.inputs[0]); ad=N(nt,'ShaderNodeMixShader'); ad.inputs[0].default_value=.22; L(nt,em.outputs[0],ad.inputs[1]); L(nt,d.outputs[0],ad.inputs[2])
-    tr=N(nt,'ShaderNodeBsdfTransparent'); mx=N(nt,'ShaderNodeMixShader'); L(nt,t.outputs[1],mx.inputs[0]); L(nt,tr.outputs[0],mx.inputs[1]); L(nt,ad.outputs[0],mx.inputs[2]); L(nt,mx.outputs[0],out.inputs[0])
+    lit=ad.outputs[0]
+    if 'edge' in A:
+        # the light of the place on the outline: where the picture, moved a little, is no longer the person. `edge=#FFB060,1,.04,60`: colour, strength, how deep, where it comes from (degrees, 90 is above)
+        c,k,w,side=(A['edge'].split(',')+['1','.04','90'][len(A['edge'].split(','))-1:])[:4]; side=math.radians(float(side)); tc=N(nt,'ShaderNodeTexCoord'); tot=None; w=float(w)
+        for i in range(12):
+            r=w*(.25,.5,.75,1)[i%4]; an=side+math.radians((-42,0,42)[i//4]); mp=N(nt,'ShaderNodeVectorMath',operation='ADD'); mp.inputs[1].default_value=(r*cos(an)*_p.size[1]/_p.size[0],r*sin(an),0); L(nt,tc.outputs['UV'],mp.inputs[0]); q=N(nt,'ShaderNodeTexImage'); q.image=_p; q.extension='EXTEND'; L(nt,mp.outputs[0],q.inputs[0])
+            if tot is None: tot=q.outputs[1]
+            else: ma=N(nt,'ShaderNodeMath',operation='ADD'); L(nt,tot,ma.inputs[0]); L(nt,q.outputs[1],ma.inputs[1]); tot=ma.outputs[0]
+        mr=N(nt,'ShaderNodeMapRange',interpolation_type='SMOOTHSTEP'); mr.inputs['From Min'].default_value=12; mr.inputs['From Max'].default_value=1; L(nt,tot,mr.inputs[0])
+        # hair and cloth take it by their own colour, a little of it stays its own
+        mc=N(nt,'ShaderNodeMix',data_type='RGBA'); mc.inputs[0].default_value=.12; L(nt,t.outputs[0],mc.inputs[6]); mc.inputs[7].default_value=(.5,.5,.5,1); mu=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); mu.inputs[0].default_value=1; L(nt,mc.outputs[2],mu.inputs[6]); mu.inputs[7].default_value=rgb(c)
+        oi=N(nt,'ShaderNodeObjectInfo'); st=N(nt,'ShaderNodeMath',operation='MULTIPLY'); st.inputs[1].default_value=6*float(k); L(nt,mr.outputs[0],st.inputs[0]); s2=N(nt,'ShaderNodeMath',operation='MULTIPLY'); L(nt,st.outputs[0],s2.inputs[0]); L(nt,oi.outputs['Alpha'],s2.inputs[1])
+        ge=N(nt,'ShaderNodeEmission'); L(nt,mu.outputs[2],ge.inputs[0]); L(nt,s2.outputs[0],ge.inputs[1]); ag=N(nt,'ShaderNodeAddShader'); L(nt,lit,ag.inputs[0]); L(nt,ge.outputs[0],ag.inputs[1]); lit=ag.outputs[0]
+    tr=N(nt,'ShaderNodeBsdfTransparent'); mx=N(nt,'ShaderNodeMixShader'); L(nt,t.outputs[1],mx.inputs[0]); L(nt,tr.outputs[0],mx.inputs[1]); L(nt,lit,mx.inputs[2]); L(nt,mx.outputs[0],out.inputs[0])
 me.materials.append(mat('person',skin)); person=link(bpy.data.objects.new('person',me)); 
 
 # ---------------------------------------------------------------- dust

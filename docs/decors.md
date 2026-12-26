@@ -92,6 +92,8 @@ Une scène sur une phrase, dans l'ordre :
 4. `cadeau.py … beats=beats.json word=GRAVITY tall=1.5 face=.71 mid=.43`, en petit d'abord (`w=640 spp=5`) ;
 5. la voix à partir du `start` de `beats.json`, un woosh sur les moments forts, puis le calcul final.
 
+Lumière du décor sur le bord de la personne : `edge=#FFA850,1.6,.06,90` (couleur, force, profondeur, d'où elle vient en degrés, 90 = au-dessus). Doux dans un lieu réel (force 0,5), fort devant un soleil.
+
 La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
 Bras qui sortent de l'image : `voiture.py at=0,.02 tall=2.3 land=1.55`, aussi large que l'écran ; l'objet retombe du côté libre.
 
