@@ -112,6 +112,18 @@ Lumière du décor sur la personne, dans les scènes 3D :
 - `edge=#FFD9A0,.5,.022,40` : un filet de lumière sur son contour, du même côté (couleur, force, profondeur, direction). Devant un soleil : `edge=#FFA850,1.6,.06,90`.
 - `tint=.96,1,.96` : la couleur de la peau (rouge, vert, bleu) ; par défaut `1.10,1,.90`, trop rouge pour un visage déjà rose.
 
+Qualité finale (1080p, rien d'agrandi) :
+
+- scènes 3D : `w=1920 spp=14 prefilter=ACCURATE` ; 48 passes ne montrent rien de plus et coûtent trois fois le temps. Compter 25 à 50 s par image sans carte graphique ;
+- scènes dessinées : `"sharp": 1.5` dans leur fichier `.json` ; tout est redessiné plus fin, une à trois minutes par film.
+- comparer la durée au brouillon : `site`, `trajet` et `papier` font un dessin par image, les autres quatre.
+
+Produit inventé (« Lunorbe », veilleuse et sa boîte), pour les modèles qui vendent quelque chose :
+
+- `boite.cjs` dessine les faces de la boîte, `produit.py` calcule la boîte qui tourne et s'ouvre et les trois veilleuses, sur fond transparent ;
+- `pub.cjs` en fait six scènes : boîte (08), choix (21), prix (23), coches (25), catalogue (28), carte de fin (07). `cuts` coupe les phrases, `at` donne l'instant de chaque chose ;
+- voix d'essai : Kokoro (Apache 2.0, voix `ff_siwis`), installée à part. Le QR code ne mène nulle part, il dit « produit inventé, démo ».
+
 Sons : `son.py film.mp4 rush.mp4 <s> beats.json sons.json sortie.mp4` refait la bande son sans toucher aux images. Un bruit par chose (carton, papier, souffle), au mot près ;
 il signale tout son que la voix couvre. Exemples et licences (CC0) : `sons/`.
 
