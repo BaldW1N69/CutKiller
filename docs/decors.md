@@ -118,6 +118,9 @@ Qualité finale (1080p, rien d'agrandi) :
 - scènes dessinées : `"sharp": 1.5` dans leur fichier `.json` ; tout est redessiné plus fin, une à trois minutes par film.
 - comparer la durée au brouillon : `site`, `trajet` et `papier` font un dessin par image, les autres quatre.
 
+Les huit scènes 3D d'un coup sur un PC avec carte graphique : `pc_tout.py <commit> try film`, dans un dossier à part. Il télécharge tout de sources publiques, refait les découpes des personnes
+sur place (jamais par le dépôt), dessine, sonorise, range dans `videos/`, écrit `journal.txt` et reprend où il en était. Découpage : plusieurs minutes par personne, sans rien afficher.
+
 Produit inventé (« Lunorbe », veilleuse et sa boîte), pour les modèles qui vendent quelque chose :
 
 - `boite.cjs` dessine les faces de la boîte, `produit.py` calcule la boîte qui tourne et s'ouvre et les trois veilleuses, sur fond transparent ;
