@@ -74,7 +74,7 @@ def empty(clip,start,count,out,most=64):
     while lo>0 and same(lo-1,lo): lo-=1
     while hi<len(I)-1 and same(hi,hi+1): hi+=1
     keep=list(range(lo+1,hi)) if hi-lo>8 else list(range(lo,hi+1)); I=np.stack([I[i] for i in keep[::max(1,-(-len(keep)//most))]])
-    A=[light(i) for i in I]; free=np.stack([cv2.dilate(x,np.ones((41,41)))<.1 for x in A]); always=np.mean([cv2.morphologyEx((x>.5).astype(np.uint8),cv2.MORPH_CLOSE,disc(31)) for x in A],0)>.97
+    A=[light(i) for i in I]; free=np.stack([cv2.dilate(x,np.ones((21,21)))<.1 for x in A]); always=np.mean([cv2.morphologyEx((x>.5).astype(np.uint8),cv2.MORPH_CLOSE,disc(31)) for x in A],0)>.97
     def strip(y):
         X=np.sort(np.where(free[:,y:y+60,:,None],I[:,y:y+60].astype(np.float32),np.nan),0); n=free[:,y:y+60].sum(0); take=lambda q:np.take_along_axis(X,np.clip((n*q).astype(int),0,len(X)-1)[None,...,None],0)[0]
         return np.nan_to_num(take(.5)),(n>=3)&((take(.8)-take(.2)).max(-1)<20)
@@ -84,7 +84,7 @@ def empty(clip,start,count,out,most=64):
     k=cv2.erode(known.astype(np.float32),disc(9)); q=lambda v:cv2.resize(v,None,fx=.125,fy=.125,interpolation=cv2.INTER_AREA); kb,kk=q(B*k[...,None]),q(k); fill=np.zeros_like(kb); done=np.zeros_like(kk)
     for z in(2,5,12,30,80):
         m=cv2.GaussianBlur(kk,(0,0),z); on=(m>.05)&(done<.5); fill[on]=(cv2.GaussianBlur(kb,(0,0),z)/np.maximum(m,1e-4)[...,None])[on]; done[on]=1
-    B=np.where(k[...,None]>0,B,cv2.resize(cv2.GaussianBlur(fill,(0,0),1),B.shape[1::-1])); return B,cv2.erode(known.astype(np.float32),disc(5)),cv2.erode((always&~known).astype(np.float32),disc(51))
+    B=np.where(k[...,None]>0,B,cv2.resize(cv2.GaussianBlur(fill,(0,0),1),B.shape[1::-1])); return B,cv2.erode(known.astype(np.float32),disc(5)),cv2.erode((always&~known).astype(np.float32),disc(81))
 def against(im,a,B,K,always):
     """The outline `a` of the model corrected by the empty place."""
     x=im.astype(np.float32); G=soft
@@ -103,7 +103,7 @@ def against(im,a,B,K,always):
     n,lab,st,_=cv2.connectedComponentsWithStats((s<.5).astype(np.uint8)); seen=np.bincount(lab.ravel(),K.ravel(),n)/st[:,4]; s=np.maximum(s,np.isin(lab,[i for i in range(1,n) if seen[i]<.25 and st[i,4]<40000 and np.median(far[lab==i])>18]).astype(np.float32))
     # along the outline: how far each point has gone from the empty place to their own colour beside it
     core=(cv2.erode(s,disc(23))>.9).astype(np.float32); m=G(core,14); v=G(x*core[...,None],14)/np.maximum(m,1e-3)[...,None]-b; l=(v*v).sum(-1); t=np.clip(((x-b)*v).sum(-1)/np.maximum(l,1),0,1)
-    band=(core<.5)&(cv2.dilate(s,disc(21))>.1)&(m>.02); trust=np.clip((np.sqrt(l)-30)/40,0,1)*K; t=np.maximum(t,np.clip((d-14)/40,0,1))
+    band=(core<.5)&(cv2.dilate(s,disc(21))>.1)&(m>.02); trust=np.clip((np.sqrt(l)-45)/50,0,1)*K; t=np.maximum(t,np.clip((d-14)/40,0,1)*(s>a+.3))
     # before something brown, the colour tells a hand better than how light it is
     t=np.maximum(t,np.clip((z.max(-1)-z.min(-1)-.08)/.12,0,1)*(d>8)*(b.min(-1)<140)*(b.min(-1)>60))
     return np.where(band,s*(1-trust)+t*trust,s).astype(np.float32)
