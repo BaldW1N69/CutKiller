@@ -2,10 +2,12 @@
 // A screen gives `build()` and `draw(t)`, in the page; `t` is the second of the clip. Needs Playwright, its browser installed.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const FPS = 30;
-const SUB = 4; // moments averaged into one picture: the blur of what moves
+const MOMENTS = 4; // moments averaged into one picture: the blur of what moves
 
 const near = (list) => (p) => path.resolve(path.dirname(list), p);
 const image = (at) =>
@@ -43,15 +45,69 @@ ${js}
 </script>`;
 }
 
+/** A bare picture to paint on, for what is not a card: `X` is its brush, `S.pictures` its images by name; `fonts`: `{ T: "a.ttf" }`. */
+function canvas(s, fonts, js) {
+  const [W, H] = [s.width ?? 1280, s.height ?? 720];
+  const pictures = Object.entries(s.pictures ?? {}).map(([k, v]) => `<img id="p-${k}" src="${image(v)}">`);
+  return `<!doctype html><style>${Object.entries(fonts)
+    .map(
+      ([k, v]) =>
+        `@font-face{font-family:${k};src:url("data:font/ttf;base64,${fs.readFileSync(v).toString("base64")}")}`,
+    )
+    .join("")}
+*{margin:0}body{width:${W}px;height:${H}px;overflow:hidden}img{display:none}</style><canvas id=c width=${W} height=${H}></canvas>${pictures.join("")}${Object.keys(
+    fonts,
+  )
+    .map((k) => `<i style="font-family:${k}">.</i>`)
+    .join("")}
+<script>
+const S=${JSON.stringify({ ...s, pictures: undefined })},W=${W},H=${H},X=document.getElementById("c").getContext("2d"),pic=(k)=>document.getElementById("p-"+k);
+const cl=(x)=>Math.max(0,Math.min(1,x)),ease=(x)=>{x=cl(x);return x*x*(3-2*x)},pop=(x)=>x<=0?0:1-Math.exp(-6.5*x)*Math.cos(9.5*x),mix=(a,b,k)=>a+(b-a)*k;
+const rnd=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+const own=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);return c};
+const at=(x,y,z,r,f)=>{X.save();X.translate(x,y);X.rotate(r);X.scale(z,z);f();X.restore()};
+${js}
+</script>`;
+}
+
+/** Clean pictures of the clip to paint behind: each of `shots` has a `plate: [from, to]`, in seconds, free of any drawing of the source. Adds them to `s.pictures` as `0-0`, `0-1`... */
+function plates(s, clip, shots, rate = 15, wide = 960) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "plates-"));
+  s.pictures ??= {};
+  shots.forEach((c, i) => {
+    const [a, b] = c.plate;
+    const cut = [
+      "-v",
+      "error",
+      "-ss",
+      `${a}`,
+      "-t",
+      `${b - a}`,
+      "-i",
+      clip,
+      "-vf",
+      `fps=${rate},scale=${wide}:-2`,
+    ];
+    execFileSync("ffmpeg", [...cut, "-q:v", "4", `${tmp}/${i}-%03d.jpg`]);
+    const all = fs.readdirSync(tmp).filter((f) => f.startsWith(`${i}-`));
+    c.count = all.length;
+    all.sort().forEach((f, k) => {
+      s.pictures[`${i}-${k}`] = path.join(tmp, f);
+    });
+  });
+  return () => fs.rmSync(tmp, { recursive: true });
+}
+
 /** Draws the pictures of `html` into `out`: some moments (`only`, seconds) or all of them, four for each picture of the film. */
 async function draw(s, html, out, only) {
+  const SUB = s.moments ?? MOMENTS;
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const open = async () => {
     const p = await browser.newPage({ viewport: { width: s.width ?? 1280, height: s.height ?? 720 } });
     await p.setContent(html);
     await p.evaluate(async () => {
-      await document.fonts.load("40px T");
+      await Promise.all([...document.fonts].map((f) => f.load()));
       await Promise.all([...document.images].map((i) => i.decode()));
       build();
       await Promise.all([...document.images].map((i) => i.decode()));
@@ -82,4 +138,4 @@ async function draw(s, html, out, only) {
   }
   await browser.close();
 }
-module.exports = { page, draw, near, image };
+module.exports = { page, canvas, plates, draw, near, image };

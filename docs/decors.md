@@ -58,6 +58,7 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
 - `anneau.py` : 4,7 s, un trait de lumière fait le tour de la personne, des objets en sortent et tournent autour d'elle, devant puis derrière.
   Les objets sont une liste (`things.json`) : boules avec leur peau (planètes) ou images détourées ; soleil derrière au choix (`sun=`).
+  Avec un soleil, l'orbite fait le tour du soleil et de la personne. La scène vérifie avant de calculer que rien ne traverse rien (objets, ligne, soleil, personne).
 - `ruban.py` : 5,4 s, un ruban de papier monte autour de la personne et avance d'un cran sec à chaque mot (liste, dates, étapes).
   Le ruban se fabrique avec `ribbon.cjs` à partir d'une liste de mots et d'images (11 panneaux). **Il ne traverse jamais le corps** : il est plus large que l'image de la personne,
   ses côtés restent hors du cadre, et la scène dit au départ si une image fait exception.
@@ -66,7 +67,17 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
 - `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),
   puis tout se rassemble en une seule grande image. Rien n'y est écrit qui ne soit dit.
 - `chiffre.cjs` : sans 3D non plus, 4,6 s ; une chose arrive sur son nom, un chiffre géant défile et s'arrête sur son dernier mot, son unité, puis une flèche qui le mesure.
-  `carte.cjs` : ce que ces deux écrans partagent (carte penchée, lettres épaisses, calcul des images).
+  `carte.cjs` : ce que les écrans dessinés partagent (carte penchée, lettres épaisses, toile nue, calcul des images).
+- `geant.py` : 2,4 s, d'énormes mots de métal claquent à côté de la personne, le dernier bien plus gros, et tout explose derrière lui. Un à trois mots courts (`words=`).
+- `fiche.py` : 6,1 s, une fiche arrive avec une question, une boule en relief se lève et gonfle dans sa fenêtre, un surligneur passe sur les mots, un tampon frappe la réponse,
+  une horloge tombe et s'emballe. `fiche.cjs` dessine la fiche et le tampon à partir des mots.
+- **Pastiches**, sans Blender, moins d'une minute de calcul chacun, tout calé sur les mots :
+  `titre.cjs` écran-titre de vieux jeu vidéo ; `papier.cjs` monde en papier découpé (nuage, avion, voiture, bateau) dont les choses rétrécissent vers l'horizon, sauf une ;
+  `annonce.cjs` bande-annonce de cinéma sur des images du rush ; `site.cjs` page web de l'an 2000, la question s'y tape et la réponse sort en fenêtres d'erreur.
+  `trajet.cjs` carte de vieux jeu : une petite voiture suit une route pointillée d'un monde à l'autre, sans en toucher un, pendant que les années défilent.
+  Le mode d'emploi et le fichier à écrire sont en tête de chacun.
+- `incruste.cjs` : ce qui se pose sur les images du rush : `board` tableau de course dont les lignes sont éliminées une à une, `tags` étiquettes cochées qui tombent puis se rangent,
+  `word` mot géant qui se déforme, `ticker` bandeau défilant, `big` mots plein écran. Les plans du rush (`plate`) se choisissent sans aucun habillage.
 - `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
   Phrase trop courte : refus, avec la raison. Les temps à donner, un mot chacun :
 

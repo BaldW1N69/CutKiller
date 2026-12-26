@@ -1,0 +1,11 @@
+[
+  { "on": "vents", "use": "deep-boom", "db": 0 },
+  { "on": "deep", "use": "deep-boom", "db": 0, "rate": 0.85 },
+  { "on": "deep", "use": "air-reverse", "db": -12, "plus": -3 },
+  { "on": "dark", "use": "choc-sourd", "db": -4, "rate": 0.6 },
+  { "on": "warm", "use": "deep-boom", "db": 0, "rate": 0.95 },
+  { "on": "warm", "use": "air-short", "db": -12, "rate": 0.5 },
+  { "on": "ocean", "plus": -2, "use": "rise-short", "db": -12 },
+  { "on": "ocean", "use": "deep-boom", "db": 3, "rate": 0.75 },
+  { "on": "ocean", "use": "choc-sourd", "db": -5, "rate": 0.5 }
+]

@@ -101,11 +101,11 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 ### Référence analysée le 2026-12-26 (ne pas ré-analyser) : 29 techniques, placements de Sylvain Lyve
 Sa vidéo est un usage privé : **ne jamais republier ni réutiliser ses images, logos ou sons**. Cinq familles ; ✔ = refait comme modèle (`docs/decors.md`).
 - **Autour de la personne** (03, 05, 08, 09, 13 ✔, 14, 18, 20, 21, 23) : un trait de lumière part et fait le tour du torse, une douzaine d'icônes en sortent en 0,4 s
-  puis tournent lentement, grandes et floues devant, cachées par la personne derrière ; juste avant, très gros plan puis recul d'un coup. 18 : pictos, horloge, fiche à lignes surlignées.
+  puis tournent lentement, grandes et floues devant, cachées par la personne derrière ; juste avant, très gros plan puis recul d'un coup. 18 ✔ : fiche à lignes surlignées, tampon, horloge.
 - **Écran animé** (07, 17, 19, 22, 24, 25, 26 ✔, 28) : carte arrondie penchée qui oscille, fond vif, motif répété pâle, rayons, voiles de lumière, titres épais lettre par lettre,
   couleurs qui clignotent entre deux teintes (19 ✔ : chiffre géant à côté d'un téléphone qui pivote).
-- **Grandes scènes 3D** : 06 ✔ ruban qui avance d'un cran par étape ; 04 ✔ portique routier, bandeau qui change à chaque information ; 27 texte géant.
-- **Pastiches** (01 jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 machine à sous) et **incrustations** (02, 16 classement, 29 bandeau) : à faire.
+- **Grandes scènes 3D** : 06 ✔ ruban qui avance d'un cran par étape ; 04 ✔ portique routier, bandeau qui change à chaque information ; 27 ✔ texte géant.
+- **Pastiches** ✔ : 01 carte de jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 écran-titre de jeu. **Incrustations** ✔ : 02 étiquettes et mot plein écran, 16 classement, 29 mot géant et bandeau (le téléphone du 02 reste à faire).
 
 ### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
 Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
@@ -261,13 +261,17 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > sans son accord ; horizontal d'abord. **Les quatre scènes suivent les mots** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillons horizontaux
 > faits pendant son absence (« essaie d'avancer un maximum sans mon autorisation ») : cadeau, microscope qui vole, calendrier, imprimante. **Son avis attendu sur les quatre**, puis calculs finaux et vertical.
 > **« voilà d'autres modèles à faire » (2026-12-26)** : sa vidéo de 29 techniques, analysée au § 3. Un modèle par famille d'abord : `anneau.py`, `ruban.py`, `portique.py` (3D), `ecran.cjs` et `chiffre.cjs` (sans 3D, 30 s de calcul),
-> brouillons envoyés, **son avis attendu**. Ensuite, dans l'ordre d'utilité pour une vidéo parlée : fiche aux lignes surlignées et horloge (18), texte géant (27), puis les pastiches.
+> brouillons envoyés, **son avis attendu**.
 > **Filtres (« un module pour des filtres d'images ou de personnes », 2026-12-26) : FAITS**, planche et deux vidéos envoyées ; il doit choisir ses préférés. Limite : mains très rapides trouées sur les filtres de personne.
 > **« Détourage et lumière » (2026-12-26)**, son choix parmi les points faibles notés : `person.py … room` (compare à la pièce vide, caméra fixe) et `shade=`/`edge=`/`tint=` (`docs/decors.md`). Ruban, anneau, portique et cadeau refaits et envoyés (notes 88, 80, 82, 89), **son avis attendu**. Microscope, calendrier et imprimante pilotés par les mots gardent l'ancien détourage.
 > **Sa règle (2026-12-26) : « fais en sorte que l'anneau ne traverse aucune partie du corps »** : ce qui entoure une personne passe devant ou derrière elle, jamais au travers, bras tendus compris. Le ruban est élargi en ovale ; l'orbite des planètes la respectait déjà ; la boîte du cadeau coupait l'épaule, corrigé.
 > **Test principal de GitHub : 17 min, chaque envoi annule celui en cours** : regrouper les envois, et lire sa conclusion (`cancelled` n'est pas une réussite, la notification ne le dit pas).
-> **« Sons plus variés » (2026-12-26), son avis attendu** : `docs/research/scenes/son.py` donne à chaque chose son bruit (carton, papier, souffle grave, objet posé), calé sur les mêmes mots, sans refaire les images ;
-> il dit si un son est caché par la voix. Woosh gardé pour les grands mouvements, ni métal ni ressort. 12 sons CC0 dans `sons/`. Fait sur cadeau, ruban, anneau, portique ; les autres scènes après son verdict.
+> **« Tu fais la correction et ensuite tu fais ton boulot », « avance un maximum sans autorisation » (2026-12-26)** : planètes corrigées, puis dix modèles de sa vidéo refaits et envoyés, **son avis attendu** :
+> texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant et bandeau (`docs/decors.md`, notes dans `BILANS.md`). Suite, sans redemander : les modèles encore sans ✔ au § 3.
+> **Ses défauts relevés (2026-12-26)** : « ça rentre dans le soleil, c'est pas normal » → **rien ne traverse rien**, objets entre eux compris ; « une transition moche à souhait » → c'était l'habillage de la vidéo NASA :
+> **la vidéo finit avec la scène**, et le rush se vérifie image par image à ses deux bouts (cercles, volets, carrés de couleur).
+> **« Sons plus variés » (2026-12-26) : « c'est pas mal les sons »**, à étendre aux autres scènes : `docs/research/scenes/son.py` donne à chaque chose son bruit (carton, papier, souffle grave, objet posé), calé sur les mêmes mots, sans refaire les images ;
+> il dit si un son est caché par la voix. Woosh gardé pour les grands mouvements, ni métal ni ressort. 12 sons CC0 dans `sons/`. Fait sur cadeau, ruban, anneau, portique les dix nouvelles, microscope, calendrier et imprimante : partout.
 > Reste à faire : la même idée de détourage dans les filtres.
 > Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
 > Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
@@ -321,6 +325,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 (5) | **Planètes et fins de vidéo corrigées** d'après ses deux captures. **Dix autres modèles de sa vidéo refaits** : texte géant, fiche tamponnée, écran-titre de jeu, monde en papier, bande-annonce, site de l'an 2000, carte de jeu, classement, étiquettes, mot géant, tous sonorisés et calés sur les mots. | PR #26, bâtie sur #20 |
 | 2026-12-26 (4) | **Filtres** d'image et de personne (18 styles, commande `filter`, posés aussi dans un montage). **Cinq modèles tirés de sa vidéo de 29 techniques** : objets qui tournent autour de la personne, ruban, portique routier, équation en images, chiffre géant ; tous calés sur les mots, à juger par lui. | PR #26, bâtie sur #20 |
 | 2026-12-26 (3) | **Quatre scènes 3D pilotées par les mots** (cadeau, objet qui vole, calendrier, imprimante), personne en une prise calée sur la voix, à juger par lui ; dossier PC qui se sert du Blender installé. **Début des mots corrigé** quand une musique couvre la voix (jusqu'à 0,6 s de retard, sous-titres et coupes compris). | PR #26, bâtie sur #20 |
 | 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante envoyée, à juger par lui. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse envoyé, à juger. **Conversation close à sa demande** : reste son avis sur l'imprimante, cet essai et les deux edits voiture ; calcul en 1080p sur son PC s'il le veut (il faut lui envoyer les images, puis ses autorisations). | PR #20 |

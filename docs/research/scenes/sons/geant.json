@@ -1,0 +1,8 @@
+[
+  { "on": "1", "plus": -4, "use": "air-quick", "db": -10 },
+  { "on": "1", "use": "choc-sourd", "db": -5 },
+  { "on": "2", "plus": -4, "use": "air-short", "db": -9, "rate": 0.8 },
+  { "on": "2", "use": "deep-boom", "db": 3 },
+  { "on": "2", "use": "choc-sourd", "db": -4, "rate": 0.6 },
+  { "on": "2", "plus": 12, "use": "air-short", "db": -14, "rate": 0.35, "low": 500 }
+]

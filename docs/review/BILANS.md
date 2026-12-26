@@ -5,7 +5,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 ## Règles en vigueur (10 au plus)
 
 1. Montrer un rendu à l'utilisateur toutes les 2 à 3 tâches : c'est lui qui juge, pas la note.
-2. Regarder une vraie vidéo dès le premier dessin, à la taille d'un téléphone, avant de polir le code.
+2. Regarder une vraie vidéo dès le premier dessin, à la taille d'un téléphone, avant de polir le code ; puis de la première à la dernière image, et chaque objet contre tous les autres, pas seulement contre la personne.
 3. Un agent à la fois, neuf à chaque tâche, consigne d'une page ; jamais relancé avec un long historique.
 4. De vraies vidéos par défaut ; des photos animées seulement si l'utilisateur est prévenu avant. Une relecture et un tour de correction par tâche ; ne bloque que ce qui se voit ou fait perdre du travail, le reste est noté pour plus tard.
 5. Modèle le moins coûteux par défaut, le plus capable seulement pour un vrai jugement.
@@ -20,6 +20,16 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 
 | Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
 |---|---|---|---|---|---|---|---|---|
+| Monde en papier | 18 | 18 | 18 | 15 | 13 | 8 | **90** | Voitures vues de côté alors qu'elles s'éloignent ; une demi-seconde de paysage vide |
+| Site de l'an 2000 | 18 | 18 | 18 | 14 | 14 | 7 | **89** | Rien ne réagit à la personne ; elle n'entre qu'à 1,4 s (cachée avant par l'habillage du rush) |
+| Écran-titre de jeu | 18 | 18 | 17 | 14 | 14 | 7 | **88** | Le soleil reste seul plus d'une seconde avant « SUPER » |
+| Mot géant et bandeau | 18 | 17 | 17 | 15 | 13 | 7 | **87** | « FINITE » et « INFINITE » se ressemblent trop ; première seconde sans rien |
+| Fiche, tampon, horloge | 18 | 17 | 17 | 15 | 13 | 7 | **87** | La personne ne réagit pas au tampon ; elle sort floue de l'image à la fin |
+| Carte de vieux jeu | 18 | 17 | 16 | 14 | 13 | 7 | **85** | Tiers du bas vide avant le compteur |
+| Classement de course | 18 | 17 | 17 | 15 | 13 | 7 | **87** | Moitié droite vide ; presque une seconde avec le titre seul avant « all the way up » |
+| Étiquettes | 17 | 16 | 17 | 14 | 13 | 7 | **84** | Une fois rangées, elles sont petites sur un téléphone |
+| Bande-annonce | 18 | 16 | 16 | 15 | 13 | 7 | **85** | Rushs trop courts entre deux habillages : les mêmes images reviennent ; « HYDROTHERMAL » petit |
+| Texte géant | 18 | 15 | 18 | 14 | 12 | 8 | **85** | Cheveux un peu dentelés au premier plan ; scène de 2,4 s seulement |
 | Chiffre géant | 18 | 16 | 16 | 15 | 14 | 8 | **87** | Partir du plan filmé au lieu d'un fond vide |
 | Cadeau (2e version : détourage, lumière, boîte qui ne coupe plus l'épaule) | 18 | 17 | 19 | 14 | 13 | 8 | **89** | Visage un peu sombre devant les rayons ; calage repris de la 1re version, pas remesuré |
 | Ruban (3e version : l'anneau ne traverse plus les bras) | 18 | 18 | 18 | 14 | 12 | 8 | **88** (la 2e, notée 87, valait 83 : bras coupés, vus par lui et pas par moi) | Bord du tee-shirt un peu dentelé ; calcul final plus grand |
@@ -27,7 +37,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 | Portique (2e version : lumière de la fenêtre sur la personne) | 17 | 15 | 18 | 14 | 11 | 7 | **82** (80 avant) | Peau encore trop rouge ; panneau lumineux vide pendant 2 s |
 | Calendrier | 18 | 15 | 16 | 12 | 12 | 7 | **80** | Titre coupé pendant le gros plan |
 | Imprimante | 19 | 15 | 17 | 9 | 11 | 7 | **78** | Tickets illisibles en mouvement : les tenir face à nous 0,5 s |
-| Anneau de planètes (2e version : le soleil éclaire la personne) | 17 | 14 | 17 | 14 | 11 | 7 | **80** (77 avant) | Visage encore éclairé de face alors que le soleil est derrière ; halo quadrillé |
+| Anneau de planètes (3e version : plus rien ne traverse le soleil, fin propre) | 18 | 16 | 18 | 14 | 11 | 7 | **84** (la 2e, notée 80, valait moins : Jupiter dans le soleil, vu par lui et pas par moi) | Visage encore éclairé de face alors que le soleil est derrière |
 | Filtres | 17 | 12 | 17 | 14 | 12 | 5 | **77** | Mains rapides trouées ; son de la démonstration trop bas ; 80 s de calcul pour 5 s |
 | Microscope qui vole | 19 | 14 | 13 | 10 | 11 | 7 | **74** | Objet petit, flou, au bord ; la personne ne réagit pas aux chocs |
 
@@ -37,6 +47,7 @@ Partout : un seul woosh pour tout (nouveaux sons sur cadeau, ruban, anneau et po
 
 | Date | Réalisation | Conforme à la demande ? | Mieux ou plus vite | Avec moins | Structure retenue |
 |---|---|---|---|---|---|
+| 2026-12-26 | Correction des planètes et des fins de vidéo, puis dix modèles de sa vidéo (texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant) | Oui d'après les planches regardées de bout en bout ; son avis attendu. Les sons sont mesurés contre la voix, pas écoutés | Trier les phrases des rushs avant de dessiner : quatre phrases disaient déjà le modèle (« clouds and planes and cars and ships », « drive to Pluto ») | Huit scènes sur dix sans Blender : moins d'une minute de calcul, contre 15 min ; trois calculs lancés ensemble ont tout ralenti par 3, un seul à la fois | Relevé du modèle, phrase qui le dit, 9 images d'essai, correction, film, planche entière |
 | 2026-12-26 (11) | Sons plus variés sur quatre scènes | Mesuré, pas entendu : voix à la même place (5 ms), même volume, chaque son au-dessus de la voix. Le goût reste à juger par lui ; note du son inchangée jusque-là | Choisir d'après ce qu'on voit à l'image, une planche par scène, avant de chercher les sons | Aucune image recalculée ; quatre bandes son en quelques secondes | Un fichier de sons par scène, relu par `son.py` ; faire écouter quatre scènes avant de toucher aux autres |
 | 2026-12-26 (10) | Cadeau refait avec détourage et lumière | Oui sur la vidéo entière en planche ; avis attendu. Sa remarque sur l'anneau valait ici aussi : la boîte coupait l'épaule, vu sur les images d'essai, corrigé avant le calcul | Appliquer toute remarque aux autres scènes le jour même | Neuf images d'essai, un seul calcul de 17 min | Contrôle dans la scène (largeur de la personne contre la boîte) ; regrouper les envois : chaque envoi annule le test de 17 min en cours |
 | 2026-12-26 (9) | Ruban qui ne traverse plus le corps | Oui sur la vidéo entière en planche et quatre images en grand ; contrôle calculé sur chaque image. Le défaut était visible sur mes planches et je l'avais laissé passer | Pour tout objet qui entoure ou touche la personne, suivre des yeux où il passe devant puis derrière, bras compris | Neuf images d'essai en 20 s, un seul calcul de 13 min | Contrôle écrit dans la scène, lancé avant le calcul |

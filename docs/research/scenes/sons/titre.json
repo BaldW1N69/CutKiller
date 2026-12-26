@@ -1,0 +1,10 @@
+[
+  { "on": "rise", "use": "rise-short", "db": -13, "rate": 0.7 },
+  { "on": "ball", "use": "plop", "db": -4, "rate": 0.9 },
+  { "on": "super", "use": "choc-sourd", "db": -7 },
+  { "on": "hot", "use": "choc-sourd", "db": -6, "rate": 1.15 },
+  { "on": "hot", "use": "air-short", "db": -12, "rate": 0.6 },
+  { "on": "title", "use": "deep-boom", "db": 1 },
+  { "on": "title", "use": "carton", "db": -10, "rate": 0.8 },
+  { "on": "title", "plus": -7, "use": "air-quick", "db": -12 }
+]
