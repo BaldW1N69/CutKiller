@@ -59,6 +59,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   Les objets sont une liste (`things.json`) : boules avec leur peau (planètes) ou images détourées ; soleil derrière au choix (`sun=`).
 - `ruban.py` : 5,4 s, un ruban de papier monte autour de la personne et avance d'un cran sec à chaque mot (liste, dates, étapes).
   Le ruban se fabrique avec `ribbon.cjs` à partir d'une liste de mots et d'images.
+- `portique.py` : 4,2 s, un portique d'autoroute tombe derrière la personne, chaque panneau bascule sur son mot, le bandeau lumineux change sur les suivants,
+  puis la caméra passe au ras du sol et regarde vers les panneaux. `gantry.cjs` dessine les panneaux à partir des mots ; un globe au choix (`globe=`).
 - `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),
   puis tout se rassemble en une seule grande image. Rien n'y est écrit qui ne soit dit.
 - `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
@@ -71,6 +73,7 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,6 s |
   | `anneau` | `open` la vue s'ouvre, `draw` le trait part, `all` le dernier objet est là | 2,7 s |
   | `ruban` | `1`, `2`, `3`… un cran par mot | à fixer à la main |
+  | `portique` | `gantry` tombe, `s1` à `s3` un panneau chacun, `b1`… le bandeau, `view` la caméra plonge | à fixer à la main |
   | `imprimante` | `land` tombe et s'arrête net, `fire` crache, `roll` le long ticket sort, `total` le total est lu, `jam` se bloque | 4,6 s |
 - `cues.py`, plus fin, règle le calendrier entier (la fusée sort de sa case) : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
   Dans les deux cas, prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.
@@ -89,6 +92,8 @@ Une scène sur une phrase, dans l'ordre :
 
 La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
 Bras qui sortent de l'image : `voiture.py at=0,.02 tall=2.3 land=1.55`, aussi large que l'écran ; l'objet retombe du côté libre.
+
+Images d'essai à créditer si une vidéo sort : planètes « Solar System Scope » (CC BY 4.0), pictogrammes « Fluent Emoji » de Microsoft (MIT).
 
 Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
 installé à part et jamais livré avec CutKiller.

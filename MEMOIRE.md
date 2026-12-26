@@ -22,6 +22,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Tout d'un coup | `pnpm cutkiller auto rush.mp4 [musique.mp3] -p short -o out [--draft] [--look neon-80s] [--broll-search "…"] [--music "…"]` |
 | Vidéo longue → N Shorts classés | `pnpm cutkiller shorts long.mp4 -p short -o out --count 5 [--ai]` |
 | Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
+| Filtres sur l'image ou la personne (18 : BD, peinture, VHS, néon, autocollant, clones…), **seulement s'il le demande** | `cutkiller filter video.mp4 --with comic@2.3-4.1 -o sortie.mp4` ; sans `--with` : planche des styles ; aussi sur un `edit.edl.json` ; MCP `place_filters` ; `docs/filtres.md` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
@@ -96,6 +97,15 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 |---|---|---|
 | minhmigoi « The art of Color Grading » (17,5 s, 5:3, 24 i/s) | Titre serif + gras en bas à gauche, 2e ligne sur le temps ; image plate → tracés de masques → **étalonnage par zones** (feuilles orange, néons cyan et rose, ciel chaud), coupes surtout sur le temps | Titre : chantier 1 (`title`). Étalonnage : chantier 5 |
 | shotbysob « 5 Cinematic Fonts » (11,8 s, 16:9, 24 i/s) | **Titre immobile centré** crème `#F4ECD2`, lettres très serrées, petite légende en bas ; plan toutes les 1,4 s environ ; coupe en **négatif noir et blanc de 2 images**, texte compris ; franges de couleur sur les bords ; fin « Save this for later » | Thème `cinema`, `title`, `flash-invert` (chantier 1, à valider) ; franges : chantier 5 |
+
+### Référence analysée le 2026-12-26 (ne pas ré-analyser) : 29 techniques, placements de Sylvain Lyve
+Sa vidéo est un usage privé : **ne jamais republier ni réutiliser ses images, logos ou sons**. Cinq familles ; ✔ = refait comme modèle (`docs/decors.md`).
+- **Autour de la personne** (03, 05, 08, 09, 13 ✔, 14, 18, 20, 21, 23) : un trait de lumière part et fait le tour du torse, une douzaine d'icônes en sortent en 0,4 s
+  puis tournent lentement, grandes et floues devant, cachées par la personne derrière ; juste avant, très gros plan puis recul d'un coup. 18 : pictos, horloge, fiche à lignes surlignées.
+- **Écran animé** (07, 17, 19, 22, 24, 25, 26 ✔, 28) : carte arrondie penchée qui oscille, fond vif, motif répété pâle, rayons, voiles de lumière, titres épais lettre par lettre,
+  couleurs qui clignotent entre deux teintes (19 : chiffre géant à côté d'un téléphone qui pivote).
+- **Grandes scènes 3D** : 06 ✔ ruban qui avance d'un cran par étape ; 04 ✔ portique routier, bandeau qui change à chaque information ; 27 texte géant.
+- **Pastiches** (01 jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 machine à sous) et **incrustations** (02, 16 classement, 29 bandeau) : à faire.
 
 ### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
 Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
@@ -250,6 +260,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Scènes pilotées par les mots, « Valide le plan » (2026-12-26)** : `docs/superpowers/specs/2026-12-26-scenes-par-les-mots-design.md`. Quatre scènes réglables ; Claude propose phrase, scène et mots, rien
 > sans son accord ; horizontal d'abord. **Les quatre scènes suivent les mots** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillons horizontaux
 > faits pendant son absence (« essaie d'avancer un maximum sans mon autorisation ») : cadeau, microscope qui vole, calendrier, imprimante. **Son avis attendu sur les quatre**, puis calculs finaux et vertical.
+> **« voilà d'autres modèles à faire » (2026-12-26)** : sa vidéo de 29 techniques, analysée au § 3. Un modèle par famille d'abord : `anneau.py`, `ruban.py`, `portique.py` (3D) et `ecran.cjs` (sans 3D, 30 s de calcul),
+> brouillons envoyés, **son avis attendu**. Ensuite, dans l'ordre d'utilité pour une vidéo parlée : chiffre géant (19), fiche aux lignes surlignées et horloge (18), texte géant (27), puis les pastiches.
+> **Filtres (« un module pour des filtres d'images ou de personnes », 2026-12-26) : FAITS**, planche et deux vidéos envoyées ; il doit choisir ses préférés. Limite : mains très rapides trouées sur les filtres de personne.
 > Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
 > Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
 > Microscope : Objaverse 9562226299a045bab13c3d66f8593208, Eugen Vahrushin, CC BY 4.0, crédit à garder avec la vidéo.
@@ -302,6 +315,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 (4) | **Filtres** d'image et de personne (18 styles, commande `filter`, posés aussi dans un montage). **Quatre modèles tirés de sa vidéo de 29 techniques** : objets qui tournent autour de la personne, ruban, portique routier, équation en images ; tous calés sur les mots, à juger par lui. | PR #26, bâtie sur #20 |
 | 2026-12-26 (3) | **Quatre scènes 3D pilotées par les mots** (cadeau, objet qui vole, calendrier, imprimante), personne en une prise calée sur la voix, à juger par lui ; dossier PC qui se sert du Blender installé. **Début des mots corrigé** quand une musique couvre la voix (jusqu'à 0,6 s de retard, sous-titres et coupes compris). | PR #26, bâtie sur #20 |
 | 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante envoyée, à juger par lui. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse. | PR #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
