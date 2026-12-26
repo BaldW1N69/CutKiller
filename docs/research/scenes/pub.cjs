@@ -17,15 +17,15 @@ const js = `
 const A=S.at,CUT=[S.from-9,...S.cuts,S.to+9],two=(n)=>String(n).padStart(2,"0"),TAU=Math.PI*2;
 const box=(x,y,w,h,r)=>{X.beginPath();X.roundRect(x,y,w,h,r)};
 const sprite=(k,i,x,y,z,r=0)=>{X.save();X.translate(x,y);X.rotate(r);X.drawImage(pic("s-"+k+"-"+two(Math.max(0,Math.round(i)))),-z/2,-z/2,z,z);X.restore()};
-const turn=(t,n=24)=>{const v=(t*9)%(2*n-2);return v<n?v:2*n-2-v};       // the ball turns one way, then the other
-const lamp=(k,x,foot,z,t,r=0)=>{X.save();X.translate(x,foot);X.rotate(r);sprite(k,turn(t),0,-z*.40,z);X.restore()};   // stands on its foot
+const turn=(t,n=24)=>{const v=(t*9)%(2*n-2);return v<n-1?v:2*n-2-v};       // the ball turns one way, then the other
+const lamp=(k,x,foot,z,t,r=0)=>{X.save();X.translate(x,foot);X.rotate(r);const v=turn(t),f=v%1;sprite(k,Math.floor(v),0,-z*.40,z);if(f>.02){X.globalAlpha*=f;sprite(k,Math.floor(v)+1,0,-z*.40,z)}X.restore()};   // stands on its foot
 const fat=(text,x,y,size,fill="#fff",edge="#120a3c",font="P",k=.20)=>{X.font=size+"px "+font;X.textAlign="center";X.textBaseline="middle";X.lineJoin="round";for(let d=6;d>0;d--){X.fillStyle=X.strokeStyle=edge;X.lineWidth=size*k;X.strokeText(text,x+d*.6,y+d*size*.012)}X.fillStyle=fill;X.fillText(text,x,y)};
 const wide=(t,size,font="P")=>{X.font=size+"px "+font;return X.measureText(t).width};
 const star=(x,y,r,a=0)=>{X.save();X.translate(x,y);X.rotate(a);X.beginPath();for(let i=0;i<8;i++){const q=i%2?r*.30:r,b=i*TAU/8;X.lineTo(q*Math.cos(b),q*Math.sin(b))}X.closePath();X.fill();X.restore()};
 let BALL={},TILE,SLEEP;
 function build(){const size=360;                                              // a ball from its map: each column of the picture falls on the sphere where it should
-  for(const [k,off] of [["earth",.06],["moon",.0],["mars",.2],["saturn",.1]])BALL[k]=own(size,size,(g)=>{const src=own(1024,512,(q)=>q.drawImage(pic(k),0,0,1024,512)).getContext("2d").getImageData(0,0,1024,512).data,o=g.createImageData(size,size),R=size/2-1;
-    for(let j=0;j<size;j++)for(let i=0;i<size;i++){const x=(i-size/2)/R,y=(j-size/2)/R,d=x*x+y*y;if(d>1.012)continue;const z=Math.sqrt(Math.max(0,1-d)),u=((Math.atan2(x,z)/TAU+off+1)%1)*1023|0,v=Math.min(511,Math.acos(Math.max(-1,Math.min(1,-y)))/Math.PI*511|0),p=((511-v)*1024+u)*4,l=(k==="earth"?1.9:1)*(.30+.95*Math.max(0,(-x*.5-y*.55+z*.67))),q=(j*size+i)*4;for(let c=0;c<3;c++)o.data[q+c]=src[p+c]*l;o.data[q+3]=255*Math.min(1,(1.012-d)*60)}g.putImageData(o,0,0)});
+  for(const [k,off] of [["earth",.54],["moon",.0],["mars",.2],["saturn",.1]])BALL[k]=own(size,size,(g)=>{const src=own(1024,512,(q)=>q.drawImage(pic(k),0,0,1024,512)).getContext("2d").getImageData(0,0,1024,512).data,o=g.createImageData(size,size),R=size/2-1;
+    for(let j=0;j<size;j++)for(let i=0;i<size;i++){const x=(i-size/2)/R,y=(j-size/2)/R,d=x*x+y*y;if(d>1.012)continue;const z=Math.sqrt(Math.max(0,1-d)),u=((Math.atan2(x,z)/TAU+off+1)%1)*1023|0,v=Math.min(511,Math.acos(Math.max(-1,Math.min(1,-y)))/Math.PI*511|0),p=(v*1024+u)*4,l=(k==="earth"?1.9:1)*(.30+.95*Math.max(0,(-x*.5-y*.55+z*.67))),q=(j*size+i)*4;for(let c=0;c<3;c++)o.data[q+c]=src[p+c]*l;o.data[q+3]=255*Math.min(1,(1.012-d)*60)}g.putImageData(o,0,0)});
   BALL.ringed=own(720,720,(g)=>{const ring=(from)=>{g.save();g.translate(360,360);g.rotate(-.35);g.scale(1,.30);for(const [r,w,c] of [[250,34,"#e8cf9d"],[296,40,"#c9a974"],[334,18,"#f3e2bd"]]){g.beginPath();g.arc(0,0,r,from,from+Math.PI);g.lineWidth=w;g.strokeStyle=c;g.stroke()}g.restore()};ring(Math.PI);g.drawImage(BALL.saturn,180,180,360,360);ring(0)});
   SLEEP=own(400,400,(g)=>{g.fillStyle="#ffe6a8";g.beginPath();g.arc(200,200,170,0,TAU);g.fill();g.globalCompositeOperation="destination-out";g.beginPath();g.arc(272,150,146,0,TAU);g.fill()});
   TILE=own(150,150,(g)=>{g.globalAlpha=1;g.drawImage(BALL.moon,30,28,64,64);g.drawImage(BALL.ringed,84,80,66,66)})}
@@ -64,13 +64,15 @@ function choice(t){const last=THREE.reduce((n,[k],i)=>t>=A[k]?i:n,-1),ticks=A.pi
 // 3. the prices: a card for each planet, the lowest one wins
 const ROWS=[["mars","MARS","mars"],["ringed","SATURNE","ringed"],["earth","TERRE","earth"]];
 function prices(t){const P=A.prices,win=P[2],w1=t>=win.paid?pop((t-win.paid)/.6):0,z=ease((t-win.paid)/.45);card(t,"#e9e4ff","#b9a8ff","#7b52ff",()=>{
-  shade(1015,632,190,.55);X.save();X.globalCompositeOperation="source-over";const q=X.createRadialGradient(1015,360,30,1015,360,330);q.addColorStop(0,"#fff");q.addColorStop(1,"#fff0");X.fillStyle=q;X.fillRect(680,30,600,660);X.restore();lamp("moon",1015,632,640,t);
-  P.forEach((p,i)=>{const T=t-p.at,k=pop((T+.10)/.5);if(k<=0)return;const [b,name]=ROWS[i],best=i===2&&t>=win.paid,w=640,h=142,y=150+i*172+(best?-10*z:0),off=i<2?z:0,x=390-off*22,paid=t-p.paid,s=(1-.10*off)*(best?1+.10*w1:1);
+  shade(1015,632,190,.55);X.save();X.globalCompositeOperation="source-over";const q=X.createRadialGradient(1015,360,30,1015,360,330);q.addColorStop(0,"#fff");q.addColorStop(1,"#fff0");X.fillStyle=q;X.fillRect(680,30,600,660);X.restore();{const d=P.reduce((a,p)=>t>=p.paid?t-p.paid:a,9),j=Math.exp(-d*5)*Math.sin(d*17),up=Math.max(0,Math.sin(Math.min(1,d/.36)*Math.PI))*(d<.36)*34;X.save();X.translate(1015,632-up);X.scale(1+.05*j,1-.07*j);lamp("moon",0,0,640,t,.05*j);X.restore()}
+  const low=P.reduce((a,p,i)=>a+(i?ease((t-p.at+.26)/.24):0),0);
+  if(w1)for(let i=0;i<34;i++){const q=t-win.paid,a=-Math.PI*rnd(i+2),v=300+620*rnd(i+9);X.save();X.translate(400+v*q*Math.cos(a)*1.1,560+v*q*Math.sin(a)+760*q*q);X.rotate(q*9*(rnd(i)-.5)+i);X.globalAlpha=cl(2.2-q*1.7);X.fillStyle=["#ff5fa8","#ffcf3d","#7b52ff","#27c8ff"][i%4];X.fillRect(-9,-5,18,10);X.restore()}
+  P.forEach((p,i)=>{const T=t-p.at,k=pop((T+.10)/.5);if(k<=0)return;const [b,name]=ROWS[i],best=i===2&&t>=win.paid,w=640,h=142,y=290+(i-low/2)*172+(best?-10*z:0),off=i<2?z:0,x=390-off*22,paid=t-p.paid,s=(1-.10*off)*(best?1+.10*w1:1);
     X.save();X.translate(x-(1-Math.min(1,k))*900+(best?22*z:0),y+h/2);X.rotate((i%2?.012:-.012)+(1-Math.min(1,k))*-.12+(best?-.028*z:0));X.scale(s,s);X.globalAlpha=1-.45*off;X.shadowColor="#2a146055";X.shadowBlur=30;X.shadowOffsetY=14;X.fillStyle=best?"#c9ff5e":"#fff";box(-w/2,-h/2,w,h,28);X.fill();X.shadowColor="transparent";if(best){X.strokeStyle="#120a3c";X.lineWidth=7;X.stroke()}
     ball(b,-w/2+86,0,b==="ringed"?36:48,.12*Math.sin(t*2+i));X.fillStyle="#1a1040";X.font="52px P";X.textAlign="left";X.textBaseline="middle";X.fillText(name,-w/2+158,3);
     if(paid>-.02){const c=pop((paid+.02)/.35),v=p.price;X.save();X.translate(w/2-40,3);X.scale(c,c);X.fillStyle=best?"#120a3c":"#6a35e0";X.font=(best?82:66)+"px P";X.textAlign="right";X.fillText(v+" €",0,0);X.restore()}
     else for(let d=0;d<3;d++){X.fillStyle="#c9bdf5";X.beginPath();X.arc(w/2-120+d*30,3+8*Math.sin(t*9-d*.8),8,0,TAU);X.fill()}X.restore()});
-  if(w1)for(let i=0;i<34;i++){const q=t-win.paid,a=-Math.PI*rnd(i+2),v=300+620*rnd(i+9);X.save();X.translate(400+v*q*Math.cos(a)*1.1,560+v*q*Math.sin(a)+760*q*q);X.rotate(q*9*(rnd(i)-.5)+i);X.globalAlpha=cl(2.2-q*1.7);X.fillStyle=["#ff5fa8","#ffcf3d","#7b52ff","#27c8ff"][i%4];X.fillRect(-9,-5,18,10);X.restore()}})}
+})}
 
 // 4. the ticks: the question lands, the answer stamps it
 const TICKS=[["ÉTOILES","#1b1259"],["PLANÈTES","#3b1f8a"],["SILENCE","#12406b"]];
