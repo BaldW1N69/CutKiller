@@ -54,6 +54,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
 - `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
   Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
+- `cues.py` cale une scène sur une voix : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
+  Seul `calendrier.py` se règle ainsi pour l'instant. Prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.
 - `person.py` détoure la personne : devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
 - `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
 

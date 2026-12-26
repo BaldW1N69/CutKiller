@@ -246,9 +246,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
 > (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent).
 > Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **« Oui, fais les autres » (2026-12-26) : niveau validé pour ces deux passages.**
-> Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Suite** : scènes pilotées par les mots.
+> Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Scènes pilotées par les mots** : essai demandé avec une voix de synthèse (`cues.py`, scène du calendrier) ; pour ses vraies vidéos, 20 à 30 s de lui sur son thème.
 > **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
-> Windows (pas encore essayé sur une vraie carte). Son PC « MSI » apparaît dans la liste, mais n'est **pas prêté aux sessions cloud** : mettre à jour l'application Claude là-bas, ou y ouvrir la session.
+> Windows (pas encore essayé sur une vraie carte). Son PC « MSI » (RTX 4060 portable, 8 Go, 16 cœurs) est **accessible depuis le 2026-12-26**, dossier « CutKiller » ;
+> chaque commande y affiche une demande d'autorisation : ne pas l'utiliser quand il veut être tranquille. Une autre session y a son dossier `rendus-3d` : ne pas y toucher.
 > Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
@@ -293,7 +294,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante en cours de calcul. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur son PC. | PR #20 |
+| 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante en cours de calcul. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse. | PR #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
