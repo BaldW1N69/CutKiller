@@ -18,6 +18,8 @@ export {
   type StemKind,
 } from "./audio";
 export { contactSheet, pictureShape } from "./contact-sheet";
+export { FILTERS, type FilterAsk, FilterPainter, pictureFile } from "./filters";
+export { FrameReader } from "./frames";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
 export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
 export { type LayerOptions, renderGraphicLayers } from "./layers";

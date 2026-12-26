@@ -35,6 +35,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
                                             graphismes en calques transparents (--no-layers : sans eux)
+  filter <image|vidéo|edl.json> --with <filtre[:person|background][@début-fin]>… [-o sortie]
+                                            filtres d'image ou de personne (docs/filtres.md) ; sans --with, la planche de tous les filtres
   object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
   decor <edl.json> <decors.json>            place la personne dans un décor filmé, avec des gags sur les mots choisis (docs/decors.md)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
@@ -78,6 +80,8 @@ const USAGE_EN = `cutkiller <command> [options]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
+  filter <picture|video|edl.json> --with <filter[:person|background][@from-to]>… [-o out]
+                                            filters over the picture or the person (docs/filtres.md); without --with, a board of them all
   object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
   decor <edl.json> <decors.json>            sets the person in a filmed place, with gags on the words you choose (docs/decors.md)
   check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
@@ -165,6 +169,8 @@ async function main(argv: string[]): Promise<void> {
     options: {
       profile: { type: "string", short: "p" },
       out: { type: "string", short: "o" },
+      with: { type: "string", multiple: true },
+      at: { type: "string" },
       edl: { type: "string" },
       json: { type: "string" },
       md: { type: "string" },
@@ -268,6 +274,17 @@ async function main(argv: string[]): Promise<void> {
       const asks = await readAsks(need(positionals[1], "decors.json"));
       const profile = values.profile ? await profileOf() : undefined;
       console.log(decorText(await placeDecor(edlPath, profile, asks), asks.length, edlPath));
+      return;
+    }
+    case "filter": {
+      const input = need(positionals[0], "input");
+      const { filterFile, filterText, placeFilters, readFilterAsks } = await import("./filter");
+      const asks = readFilterAsks(values.with ?? []);
+      if (input.endsWith(".json")) {
+        console.log(filterText(await placeFilters(input, asks), input));
+        return;
+      }
+      console.log(await filterFile(input, asks, { out: values.out, at: Number(values.at ?? 0) }));
       return;
     }
     case "object": {

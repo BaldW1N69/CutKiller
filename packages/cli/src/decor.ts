@@ -356,20 +356,17 @@ export async function setDecors(
             .slice(0, 300),
         },
       };
-      // A drawing with its own cut-out would show them twice, in two lights.
-      for (const x of edl.graphics) {
-        if (x.fromFrame >= g.toFrame || g.fromFrame >= x.toFrame) continue;
-        const own =
-          x.type === "space" || ((x.type === "title" || x.type === "motion") && (x.depth ?? x.aside));
-        // Nor is one the tool put in place of the shot to hide what was asked for.
-        const over =
+      // A drawing with its own cut-out would show them twice, in two lights; and one the tool put in
+      // place of the shot would hide what was asked for.
+      const freed = freeShot(
+        edl,
+        g,
+        (x) =>
           x.id.startsWith("auto-") &&
-          ((x.type === "title" && x.style === "full") || (x.type === "motion" && x.zone === "full"));
-        if (!own && !over) continue;
-        changed.push(x.id);
-        if (x.type === "space" || x.id.startsWith("auto-")) edl = without(edl, x.id);
-        else edl = { ...edl, graphics: edl.graphics.map((y) => (y.id === x.id ? flat(y) : y)) };
-      }
+          ((x.type === "title" && x.style === "full") || (x.type === "motion" && x.zone === "full")),
+      );
+      edl = freed.edl;
+      changed.push(...freed.changed);
       for (const [n, gag] of ask.gags.entries()) {
         const not = (why: string) =>
           refused.push(`${name}, gag ${n + 1} (${basename(gag.src ?? gag.text ?? gag.as)}) : ${why}`);
@@ -444,6 +441,25 @@ export async function setDecors(
     }
   }
   return { edl, placed, refused, changed };
+}
+
+/** The edit without the drawings that show the person of these frames again, nor `also`; which ones they were. */
+export function freeShot(
+  before: Edl,
+  span: { fromFrame: number; toFrame: number },
+  also: (g: Graphic) => boolean = () => false,
+): { edl: Edl; changed: string[] } {
+  let edl = before;
+  const changed: string[] = [];
+  for (const x of before.graphics) {
+    if (x.fromFrame >= span.toFrame || span.fromFrame >= x.toFrame) continue;
+    const own = x.type === "space" || ((x.type === "title" || x.type === "motion") && (x.depth ?? x.aside));
+    if (!own && !also(x)) continue;
+    changed.push(x.id);
+    if (x.type === "space" || x.id.startsWith("auto-")) edl = without(edl, x.id);
+    else edl = { ...edl, graphics: edl.graphics.map((y) => (y.id === x.id ? flat(y) : y)) };
+  }
+  return { edl, changed };
 }
 
 /** A drawing as it is without its person. */

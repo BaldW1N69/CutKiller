@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **18 filters over the picture or the person, only on request** (`filter`, `place_filters`, `docs/filtres.md`): cartoon, paint, sketch, print, pixels, tape, neon…, on all of the picture, the person alone or what is around them; sticker, outline, aura, clones, silhouette… made with their outline. On a file, or on some seconds of an edit, under its captions. Without a filter named: a board of them all on one's own picture.
 - **Four 3D scenes set on the words spoken** (prototype, `docs/research/scenes/beats.py`): the gift, the flying object, the calendar and the ticket printer strike on the chosen words, the person in one take in step with the voice; a sentence too short is refused with the reason. `h=` draws them upright.
 - **Two more 3D passages** (prototype, `docs/research/scenes`): the calendar whose boxes open and the ticket printer that jams. A scene is drawn by the graphics card when there is one, and `pc.py` packs it for a Windows computer. `cues.py` sets the calendar's events on the words of a voice.
 - **A title in 3D on request** (`in3d` of a choice in `place_motion`: `volume`, `camera` or `none`): it goes before those the tool chooses and takes the place of one, still one or two in a Short; the answer says what became of it. A second pass counts the 3D already there.
