@@ -20,9 +20,10 @@ def between(im,a,b):
     q=lambda v:cv2.resize(v,None,fx=.125,fy=.125,interpolation=cv2.INTER_AREA); o=(q(far)<.05).astype(np.float32); g=lambda v:cv2.GaussianBlur(v,(0,0),14); wall=cv2.resize(g(q(x)*o[...,None])/np.maximum(g(o),1e-4)[...,None],x.shape[1::-1])
     c=np.clip((cv2.GaussianBlur(np.max(wall-x,-1),(0,0),.8)-.07)/.22,0,1)
     c=np.maximum(c,cv2.morphologyEx((c>.6).astype(np.float32),cv2.MORPH_CLOSE,disc(9))*(c>.25))
-    c[cv2.erode(np.minimum(a,b),disc(45))>.9]=1; c[far<.1]=0
-    # a shine on the skin is as white as the wall: small holes are shut
-    n,lab,st,_=cv2.connectedComponentsWithStats((c<.75).astype(np.uint8)); c[np.isin(lab,[i for i in range(1,n) if st[i,cv2.CC_STAT_AREA]<900])]=1
+    c=np.maximum(c,cv2.erode(np.minimum(a,b),disc(3))); c[far<.1]=0
+    # a shine on the skin is as white as the wall: a hole is shut when the model saw the person there, a gap between arm and body stays
+    n,lab,st,_=cv2.connectedComponentsWithStats((c<.75).astype(np.uint8)); sure=np.bincount(lab.ravel(),np.minimum(a,b).ravel(),n)/st[:,cv2.CC_STAT_AREA]
+    c[np.isin(lab,[i for i in range(1,n) if sure[i]>.6 and st[i,cv2.CC_STAT_AREA]<9000])]=1
     return c
 def one(f,o,wall,a):
     im=cv2.imread(f); rgb=im.astype(np.float32)/255
@@ -48,7 +49,14 @@ if __name__=='__main__':
         subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-vf',"fps=30,scale='min(1920,iw)':-2",'-frames:v',count,t+'/%04d.png'],check=True)
         files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1; alpha=light if 'quick' in sys.argv[5:] else object_alpha
         if len(files)<int(count): sys.exit(f'the clip stops after {len(files)} pictures of {count}')
-        seen={i:alpha(cv2.imread(files[i])) for i in sorted({*range(0,len(files),step),len(files)-1})}
+        # what the slow model sees is kept beside the pictures
+        kept='' if 'quick' in sys.argv[5:] else out+'.seen'; seen={}
+        if kept: os.makedirs(kept,exist_ok=True)
+        for i in sorted({*range(0,len(files),step),len(files)-1}):
+            k=f'{kept}/{i+1:04d}.png'
+            if kept and os.path.exists(k): seen[i]=cv2.imread(k,0).astype(np.float32)/255; continue
+            seen[i]=alpha(cv2.imread(files[i]))
+            if kept: cv2.imwrite(k,(seen[i]*255).round().astype(np.uint8))
         def jobs():
             for i,f in enumerate(files):
                 a=seen.get(i)
