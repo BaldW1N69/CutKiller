@@ -63,6 +63,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   puis la caméra passe au ras du sol et regarde vers les panneaux. `gantry.cjs` dessine les panneaux à partir des mots ; un globe au choix (`globe=`).
 - `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),
   puis tout se rassemble en une seule grande image. Rien n'y est écrit qui ne soit dit.
+- `chiffre.cjs` : sans 3D non plus, 4,6 s ; une chose arrive sur son nom, un chiffre géant défile et s'arrête sur son dernier mot, son unité, puis une flèche qui le mesure.
+  `carte.cjs` : ce que ces deux écrans partagent (carte penchée, lettres épaisses, calcul des images).
 - `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
   Phrase trop courte : refus, avec la raison. Les temps à donner, un mot chacun :
 
