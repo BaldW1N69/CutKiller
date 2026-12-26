@@ -65,7 +65,7 @@ Une scène sur une phrase, dans l'ordre :
 
 1. transcrire le rush (`transcribe`), choisir les mots avec l'utilisateur ;
 2. `python3 beats.py cadeau mots.json hit=1 shake=2 open=4 word=8 > beats.json` (numéros des mots, à partir de 0) ;
-3. `person.py rush.mp4 inputs/person <start> <count> quick`, avec le `start` et le `count` donnés sous `person` ;
+3. `person.py rush.mp4 inputs/person <start> <count> quick`, avec le `start` et le `count` donnés sous `person` ; `chair=.45` retire un dossier noir ;
 4. `cadeau.py … beats=beats.json word=GRAVITY tall=1.5 face=.71 mid=.43`, en petit d'abord (`w=640 spp=5`) ;
 5. la voix à partir du `start` de `beats.json`, un woosh sur les moments forts, puis le calcul final.
 

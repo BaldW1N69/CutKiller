@@ -252,9 +252,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > puis calcul final, voiture, calendrier, imprimante, puis vertical. Rush d'essai : NASA « How Do We Do Research in Zero Gravity », 66,8 à 73,8 s (série « We Asked a NASA Expert » : personnes qui parlent,
 > téléchargement libre par images-api.nasa.gov ; plans face caméra de 5 s au plus ; la musique de fond n'est pas forcément libre, ne pas publier).
 > **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
-> Windows (pas encore essayé sous Windows ni sur une vraie carte). **Il a déjà Blender sur son PC** (version inconnue) : `pc.py` s'en sert s'il est en 5.0 ou plus, essayé avec de vrais Blender 5.0 et 5.3 sous Linux.
-> Son PC « MSI » est ouvert aux sessions cloud depuis le 2026-12-26, avec quatre dossiers étrangers au projet (Projet fusee, Downloads, Jeu, SkyNet). **Sa règle : ne rien regarder ni toucher hors du projet.**
-> Ne s'attacher à aucun de ces quatre dossiers ; attendre un dossier réservé à CutKiller. Aucun connecteur Blender ici.
+> Windows (pas encore essayé sous Windows ni sur une vraie carte). **Il a déjà Blender sur son PC** : `pc.py` s'en sert s'il est en 5.0 ou plus, essayé avec de vrais Blender 5.0 et 5.3 sous Linux.
+> Son PC « MSI » (Windows, RTX 4060 8 Go, 16 cœurs, 32 Go, **Blender 5.3**) est ouvert aux sessions cloud depuis le 2026-12-26. **Sa règle : ne rien regarder ni toucher hors du projet** : se connecter au seul dossier
+> `CutKiller` (jamais Projet fusee, Downloads, Jeu, SkyNet), et n'y travailler que dans le sous-dossier `rendus-3d` ; le reste est sa propre copie du projet. Un rappel programmé bloque la connexion au PC.
 > Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant

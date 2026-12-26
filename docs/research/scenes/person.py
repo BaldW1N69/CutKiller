@@ -1,7 +1,8 @@
 """Cuts the person out of a clip for a 3D scene: a clean outline, a thin warm light along it.
 
-`workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall|quick]`:
-one picture of the clip per frame of the scene, 30 a second, in step with the voice. `quick`: for a draft, a light model and a rougher outline. `wall`: filmed before a white wall, which then tells where the person
+`workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall|quick] [chair=.45]`:
+one picture of the clip per frame of the scene, 30 a second, in step with the voice. `quick`: for a draft, a light model and a rougher outline. `chair`: below this
+height (0 at the top), something black that touches the outline is the back of a chair, not them. `wall`: filmed before a white wall, which then tells where the person
 ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four.
 """
 # ruff: noqa
@@ -42,12 +43,18 @@ def one(f,o,wall,a):
     b=cv2.GaussianBlur(np.pad(s,((0,40),(0,0)),mode='edge'),(0,0),5)[:s.shape[0]]; e=np.clip((1-b)*1.9,0,1)**1.5*np.clip(1.3-np.linspace(0,1,s.shape[0]),0,1)[:,None]
     c=1-(1-c)*(1-e[...,None]*np.array([.5,.82,1])*.5)
     cv2.imwrite(o,(np.dstack([c,s])*255).clip(0,255).astype(np.uint8))
+def unseat(im,a,top):
+    """The outline without the black back of a chair behind the shoulders."""
+    dark=(cv2.GaussianBlur(im,(0,0),2).max(-1)<62)&(a>.1); dark[:int(top*a.shape[0])]=False
+    dark=cv2.morphologyEx(dark.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9))); out=cv2.dilate((a<.1).astype(np.uint8),np.ones((15,15)))>0
+    n,lab,st,_=cv2.connectedComponentsWithStats(dark); gone=np.isin(lab,[i for i in range(1,n) if st[i,cv2.CC_STAT_AREA]>600 and out[lab==i].any()]).astype(np.float32)
+    return a*(1-np.clip(cv2.GaussianBlur(cv2.dilate(gone,np.ones((13,13))),(0,0),1.5),0,1))
 def finish(job): cv2.setNumThreads(1); one(*job)
 if __name__=='__main__':
     clip,out,start,count=sys.argv[1:5]; os.makedirs(out,exist_ok=True)
     with tempfile.TemporaryDirectory() as t:
         subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-vf',"fps=30,scale='min(1920,iw)':-2",'-frames:v',count,t+'/%04d.png'],check=True)
-        files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1; alpha=light if 'quick' in sys.argv[5:] else object_alpha
+        files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1; alpha=light if 'quick' in sys.argv[5:] else object_alpha; chair=next((float(x[6:]) for x in sys.argv[5:] if x.startswith('chair=')),0)
         if len(files)<int(count): sys.exit(f'the clip stops after {len(files)} pictures of {count}')
         # what the slow model sees is kept beside the pictures
         kept='' if 'quick' in sys.argv[5:] else out+'.seen'; seen={}
@@ -61,6 +68,7 @@ if __name__=='__main__':
             for i,f in enumerate(files):
                 a=seen.get(i)
                 if a is None: k=i-i%step; a=between(cv2.imread(f),seen[k],seen[min(k+step,len(files)-1)])
+                if chair: a=unseat(cv2.imread(f),a,chair)
                 yield f,os.path.join(out,os.path.basename(f)),wall,a
         with get_context("spawn").Pool(min(4,os.cpu_count() or 1)) as pool:   # a fork would hang on the threads of the model
             for _ in pool.imap_unordered(finish,jobs()): pass
