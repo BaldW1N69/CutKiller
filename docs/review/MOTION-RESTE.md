@@ -3,7 +3,7 @@
 Rien ici ne bloque un montage. À reprendre quand on touche au fichier concerné, pas en chantier à part.
 
 ## Se voit à l'image
-- Six étiquettes de 16 caractères se chevauchent dans `chart`.
+- Six étiquettes de 16 caractères dans `chart` ne se touchent plus, mais restent petites (des barres couchées iraient mieux).
 - Un texte très long peut passer sous la taille des sous-titres.
 - Sans thème, un titre peut chevaucher un compteur.
 - Futur et « une fois que » mal compris dans les étapes d'une liste.

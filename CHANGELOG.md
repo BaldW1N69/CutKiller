@@ -89,6 +89,7 @@ Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2
 - **Final renders 21 % faster** (54 s Short: 155 s → 122 s): delivery encodes use x264 `faster` instead of `medium`. At the delivery bitrate they measured the same: PSNR 37.04 vs 37.01 dB and SSIM 0.896 vs 0.893 on dense film grain (the hardest case), transparent on screen text, -0.9 dB at 54 dB on a soft interview. `veryfast` was rejected (-0.9 dB on grain). The upscale sharpening was kept: it multiplies fine detail by 5.4 (Laplacian variance), a visible effect, though it costs most of the decoding time.
 
 ### Fixed
+- Line charts: the line no longer runs across the numbers; long labels keep apart.
 - Titles read numbers said in several words as a whole, or not at all: « mille deux cents » gave 100200, « quatre vingt dix » 4, « twenty one » 20, and « vingt et un ans » cut the sentence in two. One reader is left (`exactNumberInWords`).
 - A figure in a title keeps the mark of its language once it has counted up (« 8,5 », not « 8.5 »).
 - A caption that starts just before a title or an animation and mostly repeats its words is hidden too (it was only when it lay wholly under it).

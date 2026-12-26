@@ -592,6 +592,30 @@ describe("chart", () => {
       }
   });
 
+  it("never runs a line across a number", () => {
+    const frame = FRAMES[1] as Frame;
+    const items = [12, 30, 65, 22, 41, 8].map((value, k) => ({ label: `n${k}`, value }));
+    for (const emphasize of [1, 3, 4]) {
+      const c: MotionContent = { model: "chart", kind: "line", items, unit: "%", emphasize };
+      const px = shot(graphic(c, frame.box), 170, frame);
+      const row = (y: number) =>
+        Array.from({ length: frame.W }, (_, x) => x).filter((x) => yellow(px, (y * frame.W + x) * 4));
+      // The number is the first thing in yellow from the top; its dot is lower.
+      let y = 0;
+      while (row(y).length === 0) y++;
+      const [top, xs] = [y, [] as number[]];
+      for (let on = row(y); on.length > 0; on = row(++y)) xs.push(...on);
+      expect(y - top).toBeGreaterThan(15);
+      let white = 0;
+      for (let v = top; v < y; v++)
+        for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
+          const at = (v * frame.W + x) * 4;
+          if ([0, 1, 2, 3].every((k) => (px[at + k] as number) > 225)) white++;
+        }
+      expect(white, `n${emphasize}`).toBeLessThan(8);
+    }
+  });
+
   it("writes numbers in the language spoken", () => {
     const c: MotionContent = {
       model: "chart",

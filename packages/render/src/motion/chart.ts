@@ -142,6 +142,7 @@ function figure(
   y: number,
   side: "over" | "under",
   lean = 0,
+  curve: readonly (readonly [number, number])[] = [],
 ): void {
   const { ctx, theme, language } = sc;
   const { base } = made;
@@ -151,9 +152,15 @@ function figure(
   const gap = 0.016 * base;
   const pitch = (made.right - made.left) / made.columns.length;
   const shift = Math.min(0.45 * width, Math.max(0, pitch - width - gap));
-  const baseline = side === "over" ? y - gap : y + gap + capHeight(ctx, font, col.px);
   // Not into the next column. Never past the edges of the chart either, for the first and last points of a line.
   const x = Math.min(Math.max(col.x + lean * shift - 0.5 * width, made.left), made.right - width);
+  let baseline = side === "over" ? y - gap : y + gap + capHeight(ctx, font, col.px);
+  if (side === "over") {
+    // Above all of the curve it stands over, where it will stand once at its value: never crossed.
+    const last = textWidth(ctx, withUnit(value, col.decimals, made.suffix, language), font, col.px, tracking);
+    const under = curve.filter(([cx]) => Math.abs(cx - x - width / 2) <= (last + gap) / 2);
+    baseline = Math.min(baseline, ...under.map(([, cy]) => cy - gap));
+  }
   if (p > 0) drawText(ctx, text, x, baseline, { font, px: col.px, tracking, fill: col.color });
 }
 
@@ -238,6 +245,7 @@ function line(sc: SceneOf<"chart">, made: Layout): void {
       col.y + (under ? off : -off),
       under ? "under" : "over",
       lean,
+      curve,
     );
   });
 }
@@ -332,7 +340,7 @@ function layoutAt(sc: SceneOf<"chart">, base: number): { made: () => Layout; lef
   // Many columns: every other label goes a line lower, and each has twice the width.
   const stepped = n > 3 && least < Math.max(0.55 * xMax, captions);
   // Less than two columns in full: the first and the last, held back by the edges, meet no other.
-  const twice = (over ? 1.8 : 1.62) * pitch;
+  const twice = (over ? 1.7 : 1.62) * pitch;
   if (stepped) least = Math.min(...labelsAt(Math.max(0.64 * xMax, captions), twice).map((l) => l.fontPx));
   labels = labelsAt(least, stepped ? twice : undefined);
 
