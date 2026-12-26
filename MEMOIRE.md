@@ -251,7 +251,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
 > le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),
 > vraie raison d'une image refusée, plage de volume non jugée dans un montage en musique.
-> **Relances demandées par lui** : toutes les 5 h jusqu'au samedi 26/12, 11 h (Paris).
+> **Relances demandées par lui** : terminées le samedi 26/12 (dernière à 7 h 15, Paris).
 > **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
 > Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
 > avant la plus grosse explosion, et garde les temps de la montée.
