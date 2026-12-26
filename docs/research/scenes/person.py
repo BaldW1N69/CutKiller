@@ -31,6 +31,8 @@ def one(f,o,wall,a):
         h=a.shape[0]; wall=np.median(np.concatenate([rgb[:h//2,:200].reshape(-1,3),rgb[:h//2,-200:].reshape(-1,3)]),0)
         d=cv2.GaussianBlur(np.max(wall-rgb,-1),(0,0),1.2); key=np.clip((d-.06)/.26,0,1)
         near=cv2.dilate((a<.5).astype(np.uint8),np.ones((111,111)))>0; near[:int(.52*h)]=False
+        # only along the outline: deeper than that, what is as light as the wall is a shine on the skin
+        near&=~(cv2.erode(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(19,19)))>.9); key=np.maximum(key,cv2.morphologyEx(key,cv2.MORPH_CLOSE,np.ones((13,13)))*(a>.9))
         a=np.where(near,np.minimum(a,key),a)
     core=(cv2.erode(a,np.ones((7,7)))>.97).astype(np.float32); fill=rgb*core[...,None]; known=core.copy(); acc=fill.copy()
     for r in(3,6,12,30):
