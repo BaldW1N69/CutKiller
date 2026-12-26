@@ -55,6 +55,12 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
 - `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
   Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
+- `anneau.py` : 4,7 s, un trait de lumière fait le tour de la personne, des objets en sortent et tournent autour d'elle, devant puis derrière.
+  Les objets sont une liste (`things.json`) : boules avec leur peau (planètes) ou images détourées ; soleil derrière au choix (`sun=`).
+- `ruban.py` : 5,4 s, un ruban de papier monte autour de la personne et avance d'un cran sec à chaque mot (liste, dates, étapes).
+  Le ruban se fabrique avec `ribbon.cjs` à partir d'une liste de mots et d'images.
+- `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),
+  puis tout se rassemble en une seule grande image. Rien n'y est écrit qui ne soit dit.
 - `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
   Phrase trop courte : refus, avec la raison. Les temps à donner, un mot chacun :
 
@@ -63,6 +69,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   | `cadeau` | `hit` touche le sol, `shake` tremble, `open` s'ouvre, `word` le mot sort | 3,4 s |
   | `voiture` | `right`, `left`, `top` cognent un bord, `land` retombe | 3,3 s |
   | `calendrier` | `land` touche le sol, `door` une case en gros plan, `all` toutes les cases | 3,6 s |
+  | `anneau` | `open` la vue s'ouvre, `draw` le trait part, `all` le dernier objet est là | 2,7 s |
+  | `ruban` | `1`, `2`, `3`… un cran par mot | à fixer à la main |
   | `imprimante` | `land` tombe et s'arrête net, `fire` crache, `roll` le long ticket sort, `total` le total est lu, `jam` se bloque | 4,6 s |
 - `cues.py`, plus fin, règle le calendrier entier (la fusée sort de sa case) : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
   Dans les deux cas, prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.

@@ -59,6 +59,16 @@ SCENES = {
         "person": ("land", 11),
         "wait": 100,
     },
+    "anneau": {
+        "beats": [
+            ("open", 24, "la vue s'ouvre d'un coup"),
+            ("draw", 14, "le trait de lumière part"),
+            ("all", 9, "le dernier objet est là"),
+        ],
+        "tail": 35,
+        "person": ("open", 24),
+        "wait": 90,
+    },
 }
 
 
