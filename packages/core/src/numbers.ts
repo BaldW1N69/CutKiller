@@ -112,61 +112,6 @@ function wordValue(w: string, g: NumberGrammar): number | undefined {
   return total;
 }
 
-export interface NumberInWords {
-  value: number;
-  /** Words it takes, from `at`. */
-  used: number;
-}
-
-/**
- * The number that starts at word `at` (« eight and a half » → 8.5, « two hundred » → 200),
- * undefined when that word is not one or the language is not covered (en, fr).
- */
-export function numberInWords(
-  words: readonly string[],
-  at: number,
-  language?: string,
-): NumberInWords | undefined {
-  const g = grammar(language);
-  if (!g) return undefined;
-  const w = (k: number) => bare(words[at + k] ?? "");
-  // A comma or a full stop after a word ends the number (« five, six »).
-  const open = (k: number) => !/[,.;:!?…]$/.test((words[at + k] ?? "").trim());
-  const first = wordValue(w(0), g);
-  if (first === undefined) return undefined;
-  let value = first;
-  let used = 1;
-  let group = first;
-  let total = 0;
-  while (open(used - 1)) {
-    const next = w(used);
-    const scale = Object.hasOwn(g.scales, next) ? g.scales[next] : undefined;
-    if (scale !== undefined) {
-      if (scale === 100) group *= 100;
-      else {
-        total += group * scale;
-        group = 0;
-      }
-      used++;
-    } else {
-      const joined = next === g.and && open(used) ? 1 : 0;
-      const more = wordValue(w(used + joined), g);
-      // « twenty five », « two hundred and ten »; not « five six ».
-      const fits =
-        more !== undefined &&
-        ((group >= 100 && more < 100) || (group >= 20 && group % 10 === 0 && more < 10));
-      if (!fits) break;
-      group += more;
-      used += joined + 1;
-    }
-    value = total + group;
-  }
-  for (const h of g.half)
-    if (open(used - 1) && h.every((p, k) => w(used + k) === p))
-      return { value: value + 0.5, used: used + h.length };
-  return { value, used };
-}
-
 /** Words of « and a half » said after the unit (« deux ans et demi »), 0 when there are none at `at`. */
 export function halfAfterUnit(words: readonly string[], at: number, language?: string): number {
   const h = grammar(language)?.half.find((seq) => seq.every((p, k) => bare(words[at + k] ?? "") === p));
@@ -262,8 +207,8 @@ function wholeValue(parts: readonly Part[], fr: boolean): number | undefined {
 /**
  * The number that starts at word `at`, compounds included (« vingt et un », « mille deux
  * cents », « two and a half million », « trois virgule cinq »), for checking data against
- * speech. Stricter than `numberInWords`, which titles rest on: what follows is never left
- * out, so a number that cannot be read for sure has no value. Undefined when no number
+ * speech and for titles. What follows is never left out, so a number that cannot be read for
+ * sure has no value. Undefined when no number
  * starts there (« one » and « un » alone are articles) or the language is not covered.
  */
 export function exactNumberInWords(

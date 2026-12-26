@@ -5,7 +5,7 @@
  * Never a lone word, never a scrap of a sentence: a title that adds nothing is worse
  * than the speaker's face.
  */
-import { halfAfterUnit, lexicon, metaTalkIn, numberInWords } from "@cutkiller/core";
+import { exactNumberInWords, halfAfterUnit, lexicon, metaTalkIn } from "@cutkiller/core";
 import type { SpokenWord } from "./versus";
 
 export interface PhraseWord {
@@ -251,6 +251,14 @@ export function strongPhrases(
   const at = (i: number, seq: readonly string[]) => seq.every((s, k) => toks[i + k]?.b === s);
   const fillerAt = (i: number) => fillers.find((f) => at(i, f))?.length ?? 0;
 
+  // The words that go on with a number: « et » of « vingt et un » does not start a clause.
+  const inNumber = new Set<number>();
+  for (let i = 0; i < texts.length; i++) {
+    const used = exactNumberInWords(texts, i, language)?.used ?? 1;
+    for (let k = 1; k < used; k++) inNumber.add(i + k);
+    i += used - 1;
+  }
+
   // Clauses: between punctuation, pauses, fillers and joining words.
   const clauses: [number, number][] = [];
   let start = 0;
@@ -267,7 +275,8 @@ export function strongPhrases(
       continue;
     }
     // « half » of « eight and a half » does not start a clause.
-    if (i > start && g.clause.has(t.b) && halfAfterUnit(texts, i, language) === 0) cut(i, i);
+    if (i > start && g.clause.has(t.b) && !inNumber.has(i) && halfAfterUnit(texts, i, language) === 0)
+      cut(i, i);
     const next = toks[i + 1];
     if (ends(t.text) || !next || next.fromFrame - t.toFrame > PAUSE_S * fps) cut(i + 1, i + 1);
   }
@@ -317,9 +326,15 @@ export function strongPhrases(
       const n = digits
         ? { value: Number(digits[0].replace(",", ".")), used: 1 }
         : glued
-          ? numberInWords([head], 0, language)
-          : numberInWords(texts, i, language);
-      if (!n || !(n.value > 0)) continue;
+          ? exactNumberInWords([head], 0, language)
+          : exactNumberInWords(texts, i, language);
+      if (!n) continue;
+      if (n.value === undefined) {
+        // Not read for sure: nor is any part of it.
+        i += n.used - 1;
+        continue;
+      }
+      if (n.value <= 0) continue;
       const unitAt = glued ? i : i + n.used;
       const unit = glued ? tail : (toks[unitAt]?.b ?? "");
       if (unitAt >= b || !g.units.has(unit)) continue;

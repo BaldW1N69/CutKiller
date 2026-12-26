@@ -35,6 +35,9 @@ describe("phrases worth a title", () => {
       [false, 2],
     ]);
     expect(shown("We waited about 5 years for this.")).toContain("about 5 years");
+    expect(shown("Il y a vingt et un ans, tout a changé.", "fr")).toContain("Il y a 21 ans");
+    expect(shown("Il y a quatre vingt dix ans, tout a changé.", "fr")).toContain("Il y a 90 ans");
+    expect(shown("We waited twenty one years for this.").join()).not.toContain("20");
     expect(shown("Il y a huit ans et demi, tout a changé.", "fr")).toContain("Il y a 8.5 ans");
   });
 

@@ -6,7 +6,7 @@ Rien ici ne bloque un montage. À reprendre quand on touche au fichier concerné
 - Six étiquettes de 16 caractères se chevauchent dans `chart`.
 - Un texte très long peut passer sous la taille des sous-titres.
 - Sans thème, un titre peut chevaucher un compteur.
-- « vingt et un » est lu 20 (`numberInWords`) ; futur et « une fois que » mal compris dans les étapes d'une liste.
+- Futur et « une fois que » mal compris dans les étapes d'une liste.
 
 ## Commandes et export
 - `place_motion` refuse un nom donné par l'utilisateur mais jamais prononcé (« non dit ») : prévoir une confirmation.

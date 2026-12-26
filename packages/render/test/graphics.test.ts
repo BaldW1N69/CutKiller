@@ -8,6 +8,7 @@ import { createCanvas } from "canvas";
 import { describe, expect, it, vi } from "vitest";
 import { counterValue, formatCount, GraphicsPainter, graphicPhase } from "../src";
 import { BlockCache } from "../src/motion/kit";
+import { wordText } from "../src/motion/title-over";
 import { renderVideo } from "../src/video";
 import { legacyFrames, rasterizer } from "./legacy-frames";
 import reference from "./legacy-frames.json" with { type: "json" };
@@ -94,6 +95,14 @@ describe("motion graphics", () => {
     ctx.fillRect(0, 0, 108, 192);
     painter.draw(ctx, 130);
     expect(painted(ctx.getImageData(0, 0, 108, 192).data)).toBe(0);
+  });
+
+  it("a figure of a title is written as its language does, on the way up and at rest", () => {
+    const w = { text: "8.5", fromFrame: 0, count: 8.5 };
+    expect(wordText(w, 0.2, "fr")).toMatch(/^\d,\d$/);
+    expect([wordText(w, 9, "fr"), wordText(w, 9, "en")]).toEqual(["8,5", "8.5"]);
+    // Written with something else, it is left as it is.
+    expect(wordText({ ...w, text: "8.5 km" }, 9, "fr")).toBe("8.5 km");
   });
 
   it("lands the counter in the accent colour", () => {

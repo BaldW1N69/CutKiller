@@ -1,7 +1,10 @@
 import { describe, expect, it, test } from "vitest";
-import { exactNumberInWords, numberInWords, openingStrength, saysNumber } from "../src";
+import { exactNumberInWords, openingStrength, saysNumber } from "../src";
 
-const of = (text: string, language: string) => numberInWords(text.split(" "), 0, language);
+const of = (text: string, language: string) => {
+  const n = exactNumberInWords(text.split(" "), 0, language);
+  return n && { value: n.value, used: n.used };
+};
 
 describe("numbers said in words", () => {
   it("reads English and French", () => {
@@ -15,7 +18,7 @@ describe("numbers said in words", () => {
   });
 
   it("does not join separate numbers, nor invent one", () => {
-    expect(of("five six", "en")).toEqual({ value: 5, used: 1 });
+    expect(of("five six", "en")).toEqual({ value: undefined, used: 2 });
     expect(of("two, hundred", "en")).toEqual({ value: 2, used: 1 });
     expect(of("one day", "en")).toBeUndefined();
     expect(of("constructor", "en")).toBeUndefined();

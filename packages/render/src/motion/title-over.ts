@@ -75,11 +75,14 @@ export interface Stage {
   flat?: boolean | undefined;
 }
 
-/** What a word shows `s` seconds after its cue: its figure on the way up, then its text. */
+/**
+ * What a word shows `s` seconds after its cue: its figure on the way up, then its text. A figure and
+ * nothing else is written the same way all along, as its language does (« 8,5 », not « 8.5 »).
+ */
 export function wordText(w: TitleWord, s: number, language: string | undefined): string {
-  if (w.count === undefined || s >= TITLE_COUNT_S) return w.text;
+  if (w.count === undefined || (s >= TITLE_COUNT_S && w.text !== String(w.count))) return w.text;
   const decimals = (String(w.count).split(".")[1] ?? "").length;
-  return formatNumber(w.count * ease("ease-out-cubic", s / TITLE_COUNT_S), decimals, language);
+  return formatNumber(w.count * ease("ease-out-cubic", Math.min(1, s / TITLE_COUNT_S)), decimals, language);
 }
 
 /** A word of a title in the theme's font, `s` seconds after its cue. */
