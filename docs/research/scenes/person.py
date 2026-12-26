@@ -1,14 +1,18 @@
 """Cuts the person out of a clip for a 3D scene: a clean outline, a thin warm light along it.
 
-`workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall]`:
-one picture of the clip per frame of the scene. `wall`: filmed before a white wall, which then tells where the person
+`workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall|quick]`:
+one picture of the clip per frame of the scene, 30 a second, in step with the voice. `quick`: for a draft, a light model and a rougher outline. `wall`: filmed before a white wall, which then tells where the person
 ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four.
 """
 # ruff: noqa
 import sys,os,glob,subprocess,tempfile
+from multiprocessing import get_context
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../workers'))
 import cv2,numpy as np
 from cutkiller_workers.cutout import object_alpha
+def light(im):
+    from cutkiller_workers.matte import on_edges,silhouette,without_specks
+    return on_edges(without_specks(silhouette(im)),cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32)/255).astype(np.float32)
 def between(im,a,b):
     """The outline of a picture that comes between two whose outlines are known: sure inside both, nothing far from both, the wall tells the rest."""
     x=im.astype(np.float32)/255; disc=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); far=cv2.dilate(np.maximum(a,b),disc(91))
@@ -37,12 +41,18 @@ def one(f,o,wall,a):
     b=cv2.GaussianBlur(np.pad(s,((0,40),(0,0)),mode='edge'),(0,0),5)[:s.shape[0]]; e=np.clip((1-b)*1.9,0,1)**1.5*np.clip(1.3-np.linspace(0,1,s.shape[0]),0,1)[:,None]
     c=1-(1-c)*(1-e[...,None]*np.array([.5,.82,1])*.5)
     cv2.imwrite(o,(np.dstack([c,s])*255).clip(0,255).astype(np.uint8))
-clip,out,start,count=sys.argv[1:5]; os.makedirs(out,exist_ok=True)
-with tempfile.TemporaryDirectory() as t:
-    subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-vf',"scale='min(1920,iw)':-2",'-frames:v',count,t+'/%04d.png'],check=True)
-    files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1
-    seen={i:object_alpha(cv2.imread(files[i])) for i in sorted({*range(0,len(files),step),len(files)-1})}
-    for i,f in enumerate(files):
-        a=seen.get(i)
-        if a is None: k=i-i%step; a=between(cv2.imread(f),seen[k],seen[min(k+step,len(files)-1)])
-        one(f,os.path.join(out,os.path.basename(f)),wall,a)
+def finish(job): cv2.setNumThreads(1); one(*job)
+if __name__=='__main__':
+    clip,out,start,count=sys.argv[1:5]; os.makedirs(out,exist_ok=True)
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-vf',"fps=30,scale='min(1920,iw)':-2",'-frames:v',count,t+'/%04d.png'],check=True)
+        files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1; alpha=light if 'quick' in sys.argv[5:] else object_alpha
+        if len(files)<int(count): sys.exit(f'the clip stops after {len(files)} pictures of {count}')
+        seen={i:alpha(cv2.imread(files[i])) for i in sorted({*range(0,len(files),step),len(files)-1})}
+        def jobs():
+            for i,f in enumerate(files):
+                a=seen.get(i)
+                if a is None: k=i-i%step; a=between(cv2.imread(f),seen[k],seen[min(k+step,len(files)-1)])
+                yield f,os.path.join(out,os.path.basename(f)),wall,a
+        with get_context("spawn").Pool(min(4,os.cpu_count() or 1)) as pool:   # a fork would hang on the threads of the model
+            for _ in pool.imap_unordered(finish,jobs()): pass

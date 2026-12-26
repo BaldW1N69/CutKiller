@@ -47,6 +47,7 @@ Une personne filmée est détourée puis replacée dans un autre lieu, avec des 
 Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumière, personne, caméra, calcul) en tête de `stage.py`.
 
 - `cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+  **Les chocs peuvent tomber sur les mots prononcés** (`beats=`, voir plus bas).
 - `voiture.py` : 3,6 s, un objet traverse le lieu, cogne les bords de l'image (étincelles, secousse), passe derrière la tête et retombe dans la poussière.
   L'objet est au choix (`thing=`, un modèle 3D trouvé par `find_object`). Filmer la personne **en largeur, bras entiers**, avec un geste à chaque choc.
 
@@ -54,8 +55,21 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
 - `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
   Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
-- `person.py` détoure la personne : devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
+- `beats.py` calcule les temps d'une scène d'après les mots : quel mot pour la chute, le tremblement, l'ouverture, le mot final. L'objet part avant le
+  mot et frappe dessus ; seules les attentes s'allongent. Phrase trop courte : refus, avec la raison. Le cadeau seulement, pour l'instant.
+- `person.py` détoure la personne, 30 images par seconde, en phase avec la voix ; `quick` pour un brouillon. Devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
 - `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
+  Il se sert du Blender déjà installé (5.0 ou plus récent) ; sinon il télécharge le sien (environ 340 Mo).
+
+Une scène sur une phrase, dans l'ordre :
+
+1. transcrire le rush (`transcribe`), choisir les mots avec l'utilisateur ;
+2. `python3 beats.py cadeau mots.json hit=1 shake=2 open=4 word=8 > beats.json` (numéros des mots, à partir de 0) ;
+3. `person.py rush.mp4 inputs/person <start> <count> quick`, avec le `start` et le `count` donnés sous `person` ;
+4. `cadeau.py … beats=beats.json word=GRAVITY tall=1.5 face=.71 mid=.43`, en petit d'abord (`w=640 spp=5`) ;
+5. la voix à partir du `start` de `beats.json`, un woosh sur les moments forts, puis le calcul final.
+
+La personne doit rester à l'écran sans coupe de l'ouverture à la fin (3 à 4 s).
 
 Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
 installé à part et jamais livré avec CutKiller.
