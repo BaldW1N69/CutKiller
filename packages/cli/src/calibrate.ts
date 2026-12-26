@@ -13,6 +13,8 @@ import {
   clipFrames,
   type Edl,
   EdlSchema,
+  type Graphic,
+  GraphicSchema,
   parseEdl,
   type StyleProfile,
   sortedClips,
@@ -221,6 +223,32 @@ function silentPieces(edl: Edl, base: Base, source: string, want: number): { in:
     total += frames;
   }
   return pieces;
+}
+
+/** A headline over the shot, on the timeline from `fromS`: clear of the face and the captions. */
+function headline(id: string, fromS: number, text: string, extra: Record<string, unknown> = {}) {
+  return (fps: number): Graphic => {
+    const from = Math.round(fromS * fps);
+    return GraphicSchema.parse({
+      id,
+      type: "motion",
+      fromFrame: from,
+      toFrame: from + Math.round(1.6 * fps),
+      content: { model: "headline", lines: [{ text, voice: "display" }], align: "center" },
+      cues: [from + 6],
+      zone: "over",
+      box: { x: 0.2, y: 0.14, w: 0.6, h: 0.08 },
+      origin: "rules",
+      hides: [],
+      ...extra,
+    });
+  };
+}
+
+/** Adds animations to the edit, in place of the graphics its plan placed. */
+function animate(edl: Edl, ...graphics: ((fps: number) => Graphic)[]): void {
+  edl.graphics = graphics.map((g) => g(edl.output.fps));
+  for (const t of edl.audio) t.clips = t.clips.filter((c) => !c.syncTo?.startsWith("graphic:"));
 }
 
 // ————————————————————————————————————————————— the defects
@@ -494,6 +522,45 @@ export const VARIANTS: Variant[] = [
         .filter((p) => p.name === "zoom-punch" && p.version === "1.0.0")
         .map((p) => ({ ...p, version: "1.1.0", params: { ...p.params, durationMs: 600 } })),
     ],
+  },
+  {
+    // These four replace the graphics of the base: fewer new pictures is expected.
+    id: "motion-truth",
+    rule: "editorial.motion-truth",
+    expect: "fail",
+    detectedIf: (r) => r.violations.some((v) => /non dit|not said/.test(v.message)),
+    what: "un titre animé affiche un chiffre que personne n'a dit (97 %)",
+    consequences: ["editorial.visual-rhythm", "editorial.illustrations"],
+    edl: (edl) => animate(edl, headline("auto-motion-001", 1, "97 % de succès")),
+  },
+  {
+    id: "graphic-placement",
+    rule: "motion.graphic-placement",
+    expect: "fail",
+    detectedIf: (r) => r.violations.some((v) => /sur un visage|on a face/.test(v.message)),
+    what: "une animation est posée en plein sur le visage",
+    consequences: ["editorial.visual-rhythm", "editorial.illustrations"],
+    edl: (edl) =>
+      animate(edl, headline("auto-motion-001", 1, "Bonjour", { box: { x: 0.2, y: 0.25, w: 0.6, h: 0.3 } })),
+  },
+  {
+    id: "graphic-reading",
+    rule: "motion.graphic-reading",
+    expect: "fail",
+    detectedIf: (r) => r.violations.some((v) => /pour lire|to read/.test(v.message)),
+    what: "une animation de huit mots reste 1,6 s à l'écran (2,7 s pour les lire)",
+    consequences: ["editorial.visual-rhythm", "editorial.illustrations", "editorial.motion-truth"],
+    edl: (edl) => animate(edl, headline("auto-motion-001", 1, "un deux trois quatre cinq six sept huit")),
+  },
+  {
+    id: "graphic-rhythm",
+    rule: "motion.graphic-rhythm",
+    expect: "fail",
+    detectedIf: (r) => r.violations.some((v) => /s après|s after/.test(v.message)),
+    what: "deux animations du même modèle à 0,4 s l'une de l'autre",
+    consequences: ["editorial.visual-rhythm", "editorial.illustrations"],
+    edl: (edl) =>
+      animate(edl, headline("auto-motion-001", 1, "Bonjour"), headline("auto-motion-002", 3, "Merci")),
   },
   {
     id: "captions-sync",

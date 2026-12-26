@@ -1,6 +1,7 @@
 import { CaptionTimeline } from "@cutkiller/captions";
 import {
   animationIndex,
+  clipEnd,
   clipFrames,
   clipUpscale,
   type Edl,
@@ -110,8 +111,9 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
     const end = Math.round(Number(m[2]) * fps);
     for (let f = start; f < Math.max(end, start + 1); f++) blackFrames.push(f);
   }
-  // A dip to black is black by construction around its cut.
-  const dips = ctx.edl && ctx.registry ? dipWindows(ctx.edl, ctx.registry) : [];
+  // A dip to black is black by construction around its cut; a negative flash too, on a
+  // shot that is almost white.
+  const dips = ctx.edl && ctx.registry ? darkWindows(ctx.edl, ctx.registry) : [];
   const unplanned = blackFrames.filter((f) => !dips.some(([a, b]) => f >= a && f < b));
   const unexpected = ctx.edl ? await filterUnexplained(ctx, unplanned, (d) => d.black) : unplanned;
   const total =
@@ -128,11 +130,23 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
   );
 }
 
-/** Timeline windows [start, end) of the dip-to-black transitions. */
-function dipWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
-  return resolveTransitions(edl, registry).flatMap((t) =>
-    t.params.type === "dissolve" && t.params.via === "black" ? [t.window] : [],
+/** Timeline windows [start, end) of the dip-to-black and negative flash transitions, and of a fade to black. */
+export function darkWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
+  const main = new Set(edl.video[0]?.clips.map((c) => `${c.id}.opacity`));
+  const fades = edl.keyframes
+    .filter((k) => main.has(k.target))
+    .flatMap(({ keys }) =>
+      keys.slice(1).flatMap((key, i): [number, number][] => {
+        const before = keys[i] as (typeof keys)[number];
+        return (key.value === 0) !== (before.value === 0) ? [[before.frame, key.frame + 1]] : [];
+      }),
+    );
+  const passages = resolveTransitions(edl, registry).flatMap((t) =>
+    t.params.type === "invert" || (t.params.type === "dissolve" && t.params.via === "black")
+      ? [t.window]
+      : [],
   );
+  return [...passages, ...fades];
 }
 
 /** Luma MAD under which two consecutive frames count as the same picture. */
@@ -231,7 +245,7 @@ async function filterUnexplained(
   // Source stats of the clips concerned, decoded 4 at a time.
   const clips = [
     ...new Map(frames.flatMap((f) => clipAt(edl, f) ?? []).map((c) => [c.id, c])).values(),
-  ].filter((c) => !edl.sources[c.source]?.still);
+  ].filter((c) => !edl.sources[c.source]?.still && !c.freeze);
   for (let k = 0; k < clips.length; k += 4)
     await Promise.all(
       clips.slice(k, k + 4).map(async (c) => {
@@ -258,7 +272,13 @@ async function sourceFacts(
   cache: Map<string, FrameStats>,
 ): Promise<SourceFrameFacts> {
   const edl = ctx.edl as Edl;
-  if (edl.sources[clip.source]?.still) return { duplicate: local > 0, black: false };
+  // A photo, or a picture held on purpose: the last one of the shot it stops, when it comes after it.
+  if (edl.sources[clip.source]?.still || clip.freeze) {
+    const stops = edl.video.some((t) =>
+      t.clips.some((c) => c.source === clip.source && clipEnd(c, edl.output.fps) === clip.at),
+    );
+    return { duplicate: local > 0 || stops, black: false };
+  }
   let stats = cache.get(clip.id);
   if (!stats) {
     stats = await clipFrameStats(edl, clip, ctx.baseDir, ctx.profile.export.blackPixelThreshold);

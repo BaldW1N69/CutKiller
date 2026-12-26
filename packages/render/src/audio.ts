@@ -10,6 +10,7 @@ import {
 } from "@cutkiller/core";
 import {
   confinePath,
+  decodeStereo,
   ffmpeg,
   ffprobe,
   measureLoudness,
@@ -250,6 +251,8 @@ export interface AudioMixLog {
   musicLufs: number | null;
   /** Gain given to the music so that it sits `musicBedLu` under the voice. */
   musicGainDb: number;
+  /** Gain given to the effects so that they follow the loudness of the voice. */
+  sfxGainDb: number;
   ducks: number;
   sfx: number;
   /** Loudness before the final gain and limiter. */
@@ -286,11 +289,13 @@ export async function renderAudio(
   const total = totalSamplesOf(edl);
   const target = edl.output.audio;
 
-  // Sound effects: synthesized once per preset.
+  // Sound effects: synthesized or decoded once per preset.
   const assets = new Map<string, string>();
   for (const ref of new Set(edl.audio.flatMap((t) => t.clips.flatMap((c) => (c.asset ? [c.asset] : []))))) {
     if (!presets) throw new Error(`effet sonore ${ref} sans registre de presets`);
-    const sound = synthesize(SfxParamsSchema.parse(presets.resolve(ref).params), rate);
+    const params = SfxParamsSchema.parse(presets.resolve(ref).params);
+    const recorded = params.type === "sample" ? await decodeStereo(params.file, rate) : undefined;
+    const sound = synthesize(params, rate, recorded);
     const path = join(workDir, `sfx-${assets.size}.wav`);
     await writeWavF32(path, { rate, channels: 2, samples: sound.samples });
     assets.set(ref, path);
@@ -373,6 +378,15 @@ export async function renderAudio(
     if (Number.isFinite(voiceLufs) && Number.isFinite(musicLufs))
       musicGainDb = voiceLufs + target.musicBedLu - musicLufs;
   }
+  // A quiet recording must not leave the effects louder than the voice.
+  const sfxGainDb =
+    sfx && target.sfxVoiceLufs !== undefined && Number.isFinite(voiceLufs)
+      ? Math.max(-15, Math.min(6, voiceLufs - target.sfxVoiceLufs))
+      : 0;
+  if (sfx && sfxGainDb !== 0) {
+    const g = dbToGain(sfxGainDb);
+    for (let i = 0; i < sfx.length; i++) sfx[i] = (sfx[i] as number) * g;
+  }
   const env = duckEnvelope(edl);
   const bed = dbToGain(musicGainDb);
   const n = total * 2;
@@ -434,6 +448,7 @@ export async function renderAudio(
     voiceLufs: finite(voiceLufs),
     musicLufs: finite(musicLufs),
     musicGainDb: Math.round(musicGainDb * 100) / 100,
+    sfxGainDb: Math.round(sfxGainDb * 100) / 100,
     ducks: edl.audio.reduce((s, t) => s + t.clips.reduce((c, k) => c + k.duck.length, 0), 0),
     sfx: edl.audio.reduce((s, t) => s + t.clips.filter((k) => k.asset).length, 0),
     preLufs: finite(before.integrated),

@@ -16,6 +16,10 @@ export interface AssembleOptions {
   stillSeconds?: number;
   /** Trim on audio-only inputs (music); their level under the voice is set at render (`output.audio.musicBedLu`). */
   musicGainDb?: number;
+  /** Spoken language (ISO 639-1), written to `output.language`. */
+  language?: string;
+  /** Leaves out the theme of the graphics (`--no-motion`). */
+  noMotion?: boolean;
 }
 
 /**
@@ -41,6 +45,7 @@ export function outputFps(analysis: Analysis, profile: StyleProfile): number {
 
 export function assembleEdl(analysis: Analysis, profile: StyleProfile, opts: AssembleOptions): Edl {
   const { width, height, kind } = profile.format;
+  const { theme } = profile.graphics.motion;
   const fps = outputFps(analysis, profile);
   const sources: Edl["sources"] = {};
   const clips: EdlInput["video"][number]["clips"] = [];
@@ -97,6 +102,8 @@ export function assembleEdl(analysis: Analysis, profile: StyleProfile, opts: Ass
     meta: { generator: "cutkiller@0.1.0", profile: `${profile.id}@${profile.version}` },
     output: {
       format: kind,
+      ...(theme && !opts.noMotion ? { theme } : {}),
+      ...(opts.language ? { language: opts.language } : {}),
       width,
       height,
       fps,

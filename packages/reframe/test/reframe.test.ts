@@ -3,13 +3,14 @@ import {
   clipEnd,
   clipFraming,
   type EdlInput,
+  PASS_ORDER,
   parseEdl,
   type Subjects,
   validateEdl,
 } from "@cutkiller/core";
 import { loadProfile } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
-import { easePeakAcceleration, planCamera, reframePass, subjectTrack } from "../src";
+import { cleanEdgesPass, easePeakAcceleration, planCamera, reframePass, subjectTrack } from "../src";
 
 let short: Awaited<ReturnType<typeof loadProfile>>;
 beforeAll(async () => {
@@ -55,6 +56,28 @@ function plan(duration: number, centre: (t: number) => number) {
   };
   return reframePass.run(edl.edl, { analysis, profile: short });
 }
+
+it("un rush qui garde une ligne noire est cadré juste à l'intérieur, un plan déjà serré ne bouge pas", () => {
+  const { edl } = plan(4, () => 0.5);
+  const probe = { path: "a.mp4", durationS: 4, hasVideo: true, hasAudio: false };
+  const scaleOf = (scale: number, darkEdge?: number) => {
+    const clips = (edl.video[0]?.clips ?? []).map((c) => ({ ...c, transform: { ...c.transform, scale } }));
+    const analysis = { sources: { a: { ...probe, ...(darkEdge && { darkEdge }) } } };
+    const out = cleanEdgesPass.run({ ...edl, video: [{ id: "main", clips }] } as never, {
+      analysis,
+      profile: short,
+    });
+    return out.edl.video[0]?.clips[0]?.transform.scale ?? 0;
+  };
+  expect(scaleOf(1)).toBe(1);
+  // What is left out on each side of the frame's height.
+  expect((1 - 1 / scaleOf(1, 6 / 720)) / 2).toBeGreaterThan(6 / 720);
+  expect(scaleOf(1, 6 / 720)).toBeLessThan(1.03);
+  expect(scaleOf(1.08, 6 / 720)).toBe(1.08);
+  // Before whatever looks at the framing: the camera, the zooms, the captions, the titles.
+  const after = ["reframe", "motion", "caption-room", "graphics"] as const;
+  for (const id of after) expect(PASS_ORDER.indexOf("clean-edges")).toBeLessThan(PASS_ORDER.indexOf(id));
+});
 
 describe("caméra virtuelle", () => {
   it("reste immobile tant que le sujet bouge dans la zone morte", () => {

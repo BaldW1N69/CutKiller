@@ -1,0 +1,63 @@
+# Décors et gags autour d'une personne
+
+Une personne filmée est détourée puis replacée dans un autre lieu, avec des gags posés sur les mots choisis.
+**Jamais fait par l'outil de lui-même** : seulement ce qui est demandé, gag par gag.
+
+> **État (2026-12-25) : le détourage, les lieux filmés et la recherche d'objets servent ; le rendu des gags en 3D est provisoire.**
+> Posés autour d'une personne fixe, ils ont été jugés trop loin des vidéos modèles. La suite est une scène entière,
+> caméra comprise, calculée par Blender : voir « Scènes » plus bas.
+
+## Commandes
+
+| Besoin | Commande | En conversation |
+|---|---|---|
+| Chercher un objet 3D libre | `cutkiller object "piggy bank"` : planche de 8 objets, puis `cutkiller object <id>` | `find_object` |
+| Poser les décors | `cutkiller decor edit.edl.json decors.json`, puis `render` | `place_decor` |
+
+`decors.json` est une liste ; chaque appel remplace les décors du précédent, une liste vide les retire.
+
+```json
+[
+  {
+    "fromWord": 0,
+    "toWord": 14,
+    "src": "garage.mp4",
+    "enter": "lift",
+    "credit": "Pexels, vidéo 1234",
+    "gags": [
+      { "fromWord": 4, "as": "model", "src": "voiture.glb", "side": "right", "size": "large", "enter": "drop", "burst": "dust" },
+      { "fromWord": 9, "as": "words", "text": "PLAGE", "side": "top" }
+    ]
+  }
+]
+```
+
+- `fromWord`, `toWord` : numéros des mots du montage, à partir de 0.
+- `as` : `model` (objet 3D), `panel` (image sur une plaque), `words` (lettres épaisses), `photo` (objet détouré de sa photo).
+- `enter` d'un gag : `rise`, `side`, `pop`, `fly`, `drop`. `burst` : `confetti`, `sparks`, `dust`.
+
+## Ce qui est garanti
+
+- Un gag ne couvre jamais le visage ni les sous-titres ; sans place, il est refusé avec la raison.
+- Un mot écrit en grand n'est pas répété par le sous-titre.
+- Les objets viennent d'Objaverse, CC BY ou CC0 seulement ; leur crédit est écrit dans `credits.txt` et doit accompagner la vidéo.
+
+## Scènes (prototype)
+
+Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumière, personne, caméra, calcul) en tête de `stage.py`.
+
+- `cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+- `voiture.py` : 3,6 s, un objet traverse le lieu, cogne les bords de l'image (étincelles, secousse), passe derrière la tête et retombe dans la poussière.
+  L'objet est au choix (`thing=`, un modèle 3D trouvé par `find_object`). Filmer la personne **en largeur, bras entiers**, avec un geste à chaque choc.
+
+- `calendrier.py` : 6 s, un calendrier tombe à côté de la personne et rebondit, une case s'ouvre en gros plan, une image sort de sa case vers nous,
+  puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
+- `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
+  Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
+- `cues.py` cale une scène sur une voix : chaque événement prend l'instant du mot choisi (`land=calendrier open=jupiter fly=fusée all=tout`).
+  Seul `calendrier.py` se règle ainsi pour l'instant. Prendre les instants du calage précis (`align.py`) : ceux de Whisper avaient 0,3 s d'avance sur un mot.
+- `person.py` détoure la personne : devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres ; pendant un geste rapide, le modèle voit toutes les images.
+- `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
+
+Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
+installé à part et jamais livré avec CutKiller.

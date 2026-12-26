@@ -1,0 +1,12 @@
+{
+  "name": "rise-short",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Montée courte",
+  "params": {
+    "type": "sample",
+    "file": "rise-short.flac",
+    "durationMs": 2075.56,
+    "hitMs": 2000
+  }
+}

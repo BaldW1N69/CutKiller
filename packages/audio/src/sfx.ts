@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 /**
- * Procedural sound effects: every sound is computed from its preset (seeded
- * noise, filters, envelopes), so the repository ships no audio file and a given
- * preset version always renders the same samples. Each sound has a *hit*: the
+ * Sound effects: computed from their preset (seeded noise, filters, envelopes),
+ * or recorded (`sample`, a file next to the preset); either way a given preset
+ * version always renders the same samples. Each sound has a *hit*: the
  * instant of its loudest point, which the audio pass lands on the visual event.
  */
 const Common = {
@@ -42,6 +42,13 @@ export const SfxParamsSchema = z.discriminatedUnion("type", [
     toHz: z.number().positive(),
     decayMs: z.number().positive().default(60),
     click: z.number().min(0).max(1).default(0.3),
+  }),
+  /** A recorded sound, already trimmed and levelled by `prepareSample`. */
+  z.object({
+    type: z.literal("sample"),
+    ...Common,
+    /** Audio file: next to the preset file, absolute once the registry has loaded it. */
+    file: z.string().min(1),
   }),
 ]);
 
@@ -172,14 +179,22 @@ export function sfxTiming(params: SfxParams): { lengthS: number; hitS: number } 
   return { lengthS: SFX_PREROLL_S + params.durationMs / 1000, hitS: SFX_PREROLL_S + params.hitMs / 1000 };
 }
 
-export function synthesize(params: SfxParams, rate: number): SfxSound {
-  const body =
-    params.type === "whoosh"
-      ? whoosh(params, rate)
-      : params.type === "glitch"
-        ? glitch(params, rate)
-        : tick(params, rate);
-  normalise(body);
+/** The sound of a preset. `recorded`: the decoded file of a `sample`, interleaved stereo at `rate`. */
+export function synthesize(params: SfxParams, rate: number, recorded?: Float32Array): SfxSound {
+  let body: Float32Array;
+  if (params.type === "sample") {
+    if (!recorded) throw new Error(`effet sonore enregistré non décodé : ${params.file}`);
+    body = new Float32Array(Math.round((params.durationMs / 1000) * rate) * 2);
+    body.set(recorded.subarray(0, body.length));
+  } else {
+    body =
+      params.type === "whoosh"
+        ? whoosh(params, rate)
+        : params.type === "glitch"
+          ? glitch(params, rate)
+          : tick(params, rate);
+    normalise(body);
+  }
   const fade = Math.round(TAIL_FADE_S * rate);
   const frames = body.length / 2;
   for (let i = Math.max(0, frames - fade); i < frames; i++) {
@@ -191,6 +206,60 @@ export function synthesize(params: SfxParams, rate: number): SfxSound {
   const samples = new Float32Array(body.length + pre * 2);
   samples.set(body, pre * 2);
   return { samples, rate, hitSample: pre + Math.round((params.hitMs / 1000) * rate) };
+}
+
+/** Loudest 100 ms of every recorded sound: the level of the synthesized ones, so that none jumps out. */
+const SAMPLE_RMS = 0.24;
+const SAMPLE_PEAK = 10 ** (-1 / 20);
+
+/**
+ * A recording made ready for an edit: only the part around its loudest instant, without the
+ * silence before it, with soft ends, at the same level as every other sound. Undefined when silent.
+ */
+export function prepareSample(
+  recorded: Float32Array,
+  rate: number,
+  { beforeS = 0.8, afterS = 1.6 }: { beforeS?: number; afterS?: number } = {},
+): { samples: Float32Array; durationMs: number; hitMs: number } | undefined {
+  const frames = recorded.length / 2;
+  const win = Math.max(1, Math.round(0.01 * rate));
+  const loud: number[] = [];
+  for (let at = 0; at < frames; at += win) {
+    let sum = 0;
+    for (let i = at * 2; i < Math.min(frames, at + win) * 2; i++) sum += (recorded[i] as number) ** 2;
+    loud.push(Math.sqrt(sum / (win * 2)));
+  }
+  const top = loud.reduce((a, b) => Math.max(a, b), 0);
+  if (top < 1e-3) return undefined;
+  const hit = envelopePeak(recorded, rate);
+  const heard = (v: number) => v > top * 0.03;
+  const first = loud.findIndex(heard) * win;
+  const last = (loud.findLastIndex(heard) + 1) * win;
+  const from = Math.max(first, Math.round(hit - beforeS * rate), 0);
+  const to = Math.min(last, Math.round(hit + afterS * rate), frames);
+  const out = recorded.slice(from * 2, to * 2);
+  const n = to - from;
+  // A cut into the sound fades; its own attack is kept.
+  const fadeIn = from > first ? Math.min(hit - from, Math.round(0.15 * rate)) : Math.min(hit - from, 48);
+  const fadeOut = Math.min(to - hit, Math.round((to < last ? 0.6 : 0.04) * rate));
+  for (let i = 0; i < n; i++) {
+    const g = Math.min(1, fadeIn > 0 ? i / fadeIn : 1, fadeOut > 0 ? (n - 1 - i) / fadeOut : 1);
+    out[i * 2] = (out[i * 2] as number) * g;
+    out[i * 2 + 1] = (out[i * 2 + 1] as number) * g;
+  }
+  const span = Math.round(0.1 * rate) * 2;
+  let sum = 0;
+  let rms = 0;
+  let peak = 0;
+  for (let i = 0; i < out.length; i++) {
+    sum += (out[i] as number) ** 2 - (i >= span ? (out[i - span] as number) ** 2 : 0);
+    rms = Math.max(rms, sum / span);
+    peak = Math.max(peak, Math.abs(out[i] as number));
+  }
+  const gain = Math.min(SAMPLE_RMS / Math.sqrt(rms), SAMPLE_PEAK / peak);
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) * gain;
+  const ms = (f: number) => Math.round((f / rate) * 1e5) / 100;
+  return { samples: out, durationMs: ms(n), hitMs: ms(envelopePeak(out, rate)) };
 }
 
 /** Envelope peak (RMS over `windowMs`) of interleaved stereo samples, as a sample index. */

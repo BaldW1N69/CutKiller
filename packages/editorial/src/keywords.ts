@@ -20,7 +20,9 @@ export interface KeywordCandidate {
 
 /** Common words that name no picture (English and French). */
 const ABSTRACT = new Set(
-  `thing things something anything everything nothing people person time times way ways lot lots kind sort
+  `across through throughout toward towards around along behind beyond inside outside onto among against
+  within without beside above below under during until since
+  thing things something anything everything nothing people person time times way ways lot lots kind sort
   part point fact reason idea question answer moment year years day days today week month minute minutes
   second seconds hour hours first last next back again still also always never maybe really actually
   think thought know knew feel felt want wanted said says saying tell told talk talking look looking
@@ -43,7 +45,7 @@ const ABSTRACT = new Set(
 
 /** French words that join, point or act: never a thing to show (« puis », « parce », « rappelle »). */
 const FRENCH_OTHER = new Set(
-  `puis parce quand lorsque puisque tandis pendant depuis avant après entre contre envers malgré selon hors
+  `puis parce quand lors lorsque juste puisque tandis pendant depuis avant après entre contre envers malgré selon hors
   jusque jusqu'à dès afin ainsi ensuite alors sinon sauf vers loin près dessus dessous dehors dedans ailleurs
   partout ici aussitôt bientôt tôt tard hier demain maintenant souvent parfois rarement quelquefois longtemps
   plus moins très trop assez peu tant tellement presque plutôt surtout seulement quasiment environ
@@ -174,7 +176,8 @@ export function topicWords(words: readonly { text: string }[], language?: string
     .slice(0, max);
 }
 
-function usableWord(language?: string): (w: string) => boolean {
+/** Whether a word may name a thing to show: not a tool word, a verb form, a feeling or a number. */
+export function usableWord(language?: string): (w: string) => boolean {
   const lex = lexicon(language);
   const blocked = new Set(
     [...lex.stopWords, ...lex.fillerWords, ...lex.emphasisWords, ...lex.contextualFillers].map((w) =>

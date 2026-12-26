@@ -9,6 +9,8 @@ import {
   edlDurationFrames,
   type Pass,
   type PassContext,
+  peakFrame,
+  soundFamily,
   tr,
 } from "@cutkiller/core";
 import { TransitionParamsSchema } from "@cutkiller/motion";
@@ -62,6 +64,44 @@ function sfxClip(
   };
 }
 
+/** Dialogue loudness the profiles' effect gains are written for. */
+const SFX_VOICE_LUFS = -20;
+
+interface SoundEvent {
+  ref: string;
+  frame: number;
+  syncTo: string;
+  /** First or second sound of a `motion` graphic. */
+  motion?: "entry" | "peak";
+}
+
+/** Seconds at both ends of an edit where a sound carries the hook, or the last words. */
+const HOOK_S = 3;
+const ENDING_S = 6;
+
+/**
+ * The moments worth a sound, `most` of them, `apart` frames from each other: what tells something
+ * (an animation, a title, a figure, a new section), first of all in the hook and at the end; then
+ * the moves of the picture. Sounds that land together (a riser and its impact) are one moment.
+ */
+export function strongMoments(
+  events: readonly SoundEvent[],
+  { most, apart, last, fps }: { most: number; apart: number; last: number; fps: number },
+): SoundEvent[] {
+  const weight = (e: SoundEvent) => {
+    const kind = e.syncTo.split(":")[0];
+    const tells = kind === "graphic" ? 4 : kind === "cut" ? 3 : kind === "transition" ? 2 : 0;
+    const end = e.frame <= HOOK_S * fps || e.frame >= last - ENDING_S * fps;
+    return (e.motion === "peak" ? 1 : tells) + (end ? 2 : 0);
+  };
+  const kept: number[] = [];
+  for (const e of [...events].sort((x, y) => weight(y) - weight(x) || x.frame - y.frame)) {
+    if (kept.length >= most) break;
+    if (kept.every((f) => Math.abs(f - e.frame) >= Math.max(1, apart))) kept.push(e.frame);
+  }
+  return events.filter((e) => kept.includes(e.frame));
+}
+
 /**
  * Passe « audio » :
  * - cibles de mixage dans l'EDL (loudness intégrée, true peak, niveau de la musique sous la voix) ;
@@ -82,6 +122,7 @@ export const audioPass: Pass = {
         targetLufs: a.integratedLufs,
         truePeakDbtp: a.renderTruePeakDbtp,
         musicBedLu: a.musicBedLu,
+        sfxVoiceLufs: SFX_VOICE_LUFS,
         voiceCompression: a.voiceCompression,
         voiceCleanup: a.voiceCleanup,
       },
@@ -135,7 +176,9 @@ export const audioPass: Pass = {
     }));
 
     // Sound effects, on as many tracks as needed so that none overlaps.
-    const events: { ref: string; frame: number; syncTo: string }[] = [];
+    // `peak`: the second sound of an animation, dropped when it would run into its first.
+    const montage = edl.meta.kind === "music-montage";
+    let events: SoundEvent[] = [];
     for (const t of edl.transitions) {
       const preset = ctx.presets?.resolve(t.preset);
       const type = preset ? TransitionParamsSchema.parse(preset.params).type : undefined;
@@ -149,9 +192,16 @@ export const audioPass: Pass = {
     // Graphics: a counter lands on its final value, a word pops in.
     const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
     for (const g of edl.graphics) {
+      // A change of place is heard as a picture is; one the edit opens on is no change.
+      if (g.type === "motion" || (g.type === "decor" && g.fromFrame === 0)) continue;
       // A picture, a title or a half of an « A vs B » screen sweeps in: its own sound (a whoosh),
       // else the graphics one; the second half of a versus has its own whoosh, on its word.
-      const sweep = g.type === "image" || g.type === "versus" || g.type === "title";
+      const sweep =
+        g.type === "image" ||
+        g.type === "versus" ||
+        g.type === "title" ||
+        g.type === "space" ||
+        g.type === "decor";
       const ref = sweep ? (sweeps[0] ?? a.sfx.graphic) : a.sfx.graphic;
       if (!ref) continue;
       {
@@ -163,6 +213,22 @@ export const audioPass: Pass = {
       }
       if (g.type === "versus" && g.rightFrame !== undefined && g.rightFrame > g.fromFrame)
         events.push({ ref, frame: g.rightFrame, syncTo: `graphic:${g.id}#right` });
+    }
+    // Animations have their own sounds, taking turns per family in timeline order.
+    const turns = new Map<string, number>();
+    for (const g of [...edl.graphics].sort((x, y) => x.fromFrame - y.fromFrame)) {
+      if (g.type !== "motion") continue;
+      const family = soundFamily(g.content.model);
+      const refs = a.sfx.motion?.[family];
+      if (!refs) continue;
+      const turn = turns.get(family) ?? 0;
+      turns.set(family, turn + 1);
+      const ref = (k: number) => refs[k % refs.length] as string;
+      const syncTo = `graphic:${g.id}`;
+      events.push({ ref: ref(turn), frame: g.fromFrame, syncTo, motion: "entry" });
+      const peak = peakFrame(g);
+      if (peak !== undefined && peak > g.fromFrame && peak < g.toFrame)
+        events.push({ ref: ref(turn + 1), frame: peak, syncTo, motion: "peak" });
     }
     // Footage that replaces the speaker on a keyword sweeps in as a picture does.
     if (sweeps[0])
@@ -181,19 +247,41 @@ export const audioPass: Pass = {
         if (section)
           for (const ref of a.sfx.sectionChange) events.push({ ref, frame: c.at, syncTo: `cut:${c.id}` });
       }
+    // In an edit cut on music, the song does it all: no sound is added to it.
+    if (montage) events = [];
     events.sort((x, y) => x.frame - y.frame);
+    if (a.sfx.maxPerMin !== undefined)
+      events = strongMoments(events, {
+        most: Math.max(1, Math.round((a.sfx.maxPerMin * total) / fps / 60)),
+        apart: a.sfx.minSpacingS * fps,
+        last: total,
+        fps,
+      });
     // Every whoosh of the edit (pictures, and transitions that use one of the same sounds)
     // takes turns over the image sounds: the same whoosh every time wears the ear out.
     if (sweeps.length > 1) {
       let turn = 0;
       for (const e of events) {
-        if (!sweeps.includes(e.ref)) continue;
+        if (e.motion || !sweeps.includes(e.ref)) continue;
         // The second half of an « A vs B » screen keeps the sound of its first half.
         const k = e.syncTo.endsWith("#right") ? Math.max(0, turn - 1) : turn++;
         e.ref = sweeps[k % sweeps.length] as string;
       }
     }
+    // So few sounds are all heard: one heard a moment ago (among the last three) gives way to
+    // another of its family, and never plays twice in a row when it has one.
+    if (a.sfx.maxPerMin !== undefined)
+      for (const [k, e] of events.entries()) {
+        const [last, ...older] = [1, 2, 3].map((n) => events[k - n]?.ref);
+        if (e.syncTo.endsWith("#right") || ![last, ...older].includes(e.ref)) continue;
+        const family = [sweeps, ...Object.values(a.sfx.motion ?? {})].find((f) => f.includes(e.ref)) ?? [];
+        e.ref =
+          family.find((x) => x !== last && !older.includes(x)) ??
+          (e.ref === last ? family.find((x) => x !== last) : undefined) ??
+          e.ref;
+      }
     const sfxTracks: { id: string; clips: AudioClipInput[]; end: number }[] = [];
+    const entryEnds = new Map<string, number>();
     let n = 0;
     for (const e of events) {
       const clip = sfxClip(
@@ -208,6 +296,8 @@ export const audioPass: Pass = {
       );
       if (!clip) continue;
       const end = clip.at + Math.round((clip.out - clip.in) * fps);
+      if (e.motion === "peak" && clip.at < (entryEnds.get(e.syncTo) ?? 0)) continue;
+      if (e.motion === "entry") entryEnds.set(e.syncTo, end);
       let track = sfxTracks.find((t) => t.end <= clip.at);
       if (!track) {
         track = { id: `sfx${sfxTracks.length + 1}`, clips: [], end: 0 };

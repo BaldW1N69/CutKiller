@@ -1,0 +1,29 @@
+{
+  "name": "look-clean",
+  "version": "1.0.0",
+  "kind": "captions",
+  "description": "Look « clean » : 1 à 3 mots, Geist Bold blanc à contour noir épais, mot prononcé en jaune, apparition en pop.",
+  "params": {
+    "font": {
+      "file": "assets/fonts/geist/Geist-Bold.ttf",
+      "family": "Geist",
+      "weight": "700"
+    },
+    "sizeRel": 0.046,
+    "lineHeight": 1.15,
+    "uppercase": false,
+    "stripPunctuation": true,
+    "fill": "#FFFFFF",
+    "activeFill": "#FFE14D",
+    "stroke": {
+      "color": "#000000",
+      "widthRel": 0.2
+    },
+    "shadow": {
+      "color": "rgba(0,0,0,0.55)",
+      "blurRel": 0.12,
+      "offsetYRel": 0.06
+    },
+    "entry": "caption-pop@1"
+  }
+}

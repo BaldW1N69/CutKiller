@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
+import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import { PaletteSchema } from "./theme";
 
-export const EDL_VERSION = "1.5.0";
+export const EDL_VERSION = "1.7.0";
 
 const Id = z.string().regex(/^[A-Za-z0-9_.-]+$/, "identifiant alphanumérique");
 const Seconds = z.number().nonnegative();
@@ -20,6 +22,70 @@ export const SourceSchema = z.object({
   /** B-roll: illustration footage, shown as cutaways over the speech or cut on the music. */
   role: z.enum(["broll"]).optional(),
 });
+
+/** How the person of a shot stands when something is set in it with them. */
+const DepthBase = {
+  /** Film of the person (white) over these frames: path relative to the EDL. Its name says of which pictures. */
+  matte: z.string().min(1).max(1024),
+  /** How far the person comes down, as a fraction of the frame's height; less than 0, up, their foot in the dark. */
+  shift: z.number().min(-0.2).max(0.5),
+  /** Size of the person, from the bottom of the frame: less than 1, they step back. */
+  scale: z.number().min(0.4).max(1.2),
+  /** Where the words go when they leave, as the next cut does; absent: they fade, or that cut takes them away. */
+  leave: z.enum(["left", "right", "up", "down"]).optional(),
+};
+/**
+ * A title set in the depth of the shot: the person steps back and comes down to make room, the strong
+ * words stand behind them, the others in front or above. Boxes hold the ink of each line, in
+ * fractions of the frame. The person comes from `matte`, a grey film of the same pictures.
+ */
+export const DepthSchema = z.object({
+  ...DepthBase,
+  /** The strong words come out of a line drawn by hand, which stays under them; absent: letter after letter. */
+  enter: z.literal("stroke").optional(),
+  /**
+   * In three dimensions: "volume", the strong words are thick letters that turn into place; "camera",
+   * the view goes around the person, who comes nearer as the place goes away. Absent: flat.
+   */
+  space: z.enum(["volume", "camera"]).optional(),
+  hero: BoxSchema,
+  lead: BoxSchema.optional(),
+  tail: BoxSchema.optional(),
+});
+export type Depth = z.infer<typeof DepthSchema>;
+
+/**
+ * A drawing set in the shot: the person steps back and to the side, and it stands in the room
+ * this makes, in the place they were filmed in.
+ */
+export const AsideSchema = z.object({
+  ...DepthBase,
+  /** How far the person goes sideways, as a fraction of the frame's width; less than 0: to the left. */
+  x: z.number().min(-0.4).max(0.4).default(0),
+  /** Where the drawing stands. */
+  box: BoxSchema,
+  /**
+   * How it comes in: from behind the person, from the side, from further away, or, for a title,
+   * out of a line drawn by hand that stays under it.
+   */
+  enter: z.enum(["rise", "side", "depth", "stroke"]).default("rise"),
+  /**
+   * A face that fills the frame leaves no room: the picture shrinks to `box` (fractions of the
+   * frame) and shows more of the rush, its part `view` (fractions of the source). `shift`, `scale`
+   * and `x` are then those of someone who stays put.
+   */
+  window: z.object({ box: BoxSchema, view: BoxSchema }).optional(),
+});
+export type Window = NonNullable<z.infer<typeof AsideSchema>["window"]>;
+export type Aside = z.infer<typeof AsideSchema>;
+
+/** The person among things in space: how they stand, with nothing written beside them. */
+export const StandSchema = z.object({
+  ...DepthBase,
+  /** How far the person goes sideways, as a fraction of the frame's width; less than 0: to the left. */
+  x: z.number().min(-0.4).max(0.4).default(0),
+});
+export type Stand = z.infer<typeof StandSchema>;
 
 /** Why a clip exists: kept so a human can audit and override automatic decisions. */
 export const ReasonSchema = z.object({
@@ -62,6 +128,27 @@ export const VideoClipSchema = z.object({
       y: z.number().min(-0.5).max(0.5).default(0),
     })
     .default({ scale: 1, x: 0, y: 0 }),
+  /** Rectangle of the frame the picture fills (fractions); absent: the whole frame. */
+  box: BoxSchema.optional(),
+  /**
+   * The picture stands this much higher (fraction of the frame), so that captions fit under
+   * the mouth in a very close shot. What it leaves at the bottom is its own reflection, in the dark.
+   */
+  raise: z.number().min(0).max(0.25).optional(),
+  /** Shows the picture of `in` for the whole duration of the clip (its sound plays on). */
+  freeze: z.boolean().optional(),
+  /**
+   * Changing speed of the picture: it arrives at `enter` times its speed, settles at `hold`
+   * (under 1: slow motion), and rushes into the cut at `leave`. The clip still lasts out - in;
+   * what it reads of the source goes further (`rampOffsets`). Its sound is not changed.
+   */
+  ramp: z
+    .object({
+      enter: z.number().min(1).max(4).default(1),
+      hold: z.number().min(0.25).max(1).default(1),
+      leave: z.number().min(1).max(4).default(1),
+    })
+    .optional(),
   gainDb: z.number().default(0),
   /**
    * Moving framing (9:16 from 16:9, or the reverse): the crop's centre along
@@ -173,6 +260,8 @@ export const CaptionWordSchema = z.object({
   toFrame: Frame,
   /** Line of the caption the word sits on (0 = top line). */
   line: z.number().int().min(0).max(3).default(0),
+  /** The word the sentence leans on: written in the second voice of the style, when it has one. */
+  strong: z.boolean().optional(),
   /** Transcript word it comes from, for traceability and QA. */
   source: Id.optional(),
   wordId: z.number().int().nonnegative().optional(),
@@ -187,6 +276,8 @@ export const CaptionSchema = z.object({
   /** Frame after the caption disappears. */
   toFrame: Frame,
   words: z.array(CaptionWordSchema).min(1),
+  /** Middle of the block, as a fraction of the height, instead of `output.captions.placement`. */
+  y: z.number().min(0).max(1).optional(),
   why: ReasonSchema.optional(),
 });
 
@@ -209,11 +300,136 @@ const GraphicBase = {
 };
 const GraphicText = z.string().min(1).max(80);
 
+/** Frame of an « over » title that has no `box`, and its mark when it has no `mark`. */
+export const TITLE_OVER_BOX = { x: 0.08, y: 0.55, w: 0.84, h: 0.25 } as const;
+export const TITLE_MARK = "underline";
+
+/** Frame of an « over » title: its own, else the usual one, clear of what the platforms hide. */
+export function titleOverBox(
+  g: { box?: Box | undefined },
+  hidden: { top: number; bottom: number; left: number; right: number },
+): Box {
+  if (g.box) return g.box;
+  const { x, y, w, h } = TITLE_OVER_BOX;
+  const [left, top] = [Math.max(x, hidden.left), Math.max(y, hidden.top)];
+  const [right, bottom] = [Math.min(x + w, 1 - hidden.right), Math.min(y + h, 1 - hidden.bottom)];
+  // Margins that leave nothing of it are no reason to draw nothing.
+  return right > left && bottom > top
+    ? { x: left, y: top, w: right - left, h: bottom - top }
+    : TITLE_OVER_BOX;
+}
+
+/** What is in space around the person. */
+export const SceneSchema = z.discriminatedUnion("model", [
+  /** Screens that float around them, behind and in front, each with a picture or a film. */
+  z.object({
+    model: z.literal("screens"),
+    panels: z
+      .array(
+        z.object({
+          /** Picture or film: path relative to the EDL, or absolute. */
+          src: z.string().min(1).max(1024),
+          /** `src` is a film, shown from this time (s). */
+          in: Seconds.optional(),
+          /** Where it stands once in, in fractions of the frame; the picture fills it. */
+          box: BoxSchema,
+          /** In front of the person rather than behind. */
+          front: z.boolean().default(false),
+          /** Author and licence. */
+          credit: z.string().max(300).optional(),
+        }),
+      )
+      .min(1)
+      .max(4),
+  }),
+  /** One thing that is spoken of, large, behind their head. */
+  z.object({
+    model: z.literal("object"),
+    object: z.enum(["earth", "rocket", "coin", "clock", "heart"]),
+    /** Where it stands, in fractions of the frame: it fits in it, an orbit goes a little past. */
+    box: BoxSchema,
+    /** Sign on a coin. */
+    sign: z.string().min(1).max(2).default("$"),
+  }),
+]);
+
 /**
  * Motion graphics drawn over the pictures (under the captions): a number that
  * counts up and pops, a word that pops or slides in, an arrow or a hand-drawn
  * circle pointing at something, a call-to-action button.
  */
+/** Something set around the person for a gag. */
+export const GagSchema = z.object({
+  /**
+   * "photo": a thing cut out of its picture; "model": a real object in 3D; "panel": a picture on a
+   * slab that stands in the place; "words": a word or two in thick letters.
+   */
+  as: z.enum(["photo", "model", "panel", "words"]).default("photo"),
+  /** Transparent picture, model (.glb) or picture of the panel: path relative to the EDL, or absolute. */
+  src: z.string().min(1).max(1024).optional(),
+  /** What the thick letters say. */
+  text: z.string().min(1).max(16).optional(),
+  /** Colour of the thick letters; else that of the edit. */
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  /** What a panel is: a card, a printed photo with its white edge, or a phone. */
+  frame: z.enum(["card", "photo", "phone"]).default("card"),
+  /** How far a model is turned to show its good side (degrees). */
+  turn: z.number().min(-360).max(360).default(0),
+  /** The words it goes with. */
+  says: z.string().max(300).optional(),
+  /** Where it stands once in, in fractions of the frame; it may go a little past its edges. */
+  box: z.object({
+    x: z.number().min(-0.6).max(1),
+    y: z.number().min(-0.6).max(1),
+    w: z.number().min(0.03).max(1.6),
+    h: z.number().min(0.03).max(1.6),
+  }),
+  /** In front of the person rather than behind. */
+  front: z.boolean().default(false),
+  /**
+   * From below, from the nearest side, growing in place, thrown from beside the camera, or falling
+   * from above to bounce where it stands. The last two shake the picture a little.
+   */
+  enter: z.enum(["rise", "side", "pop", "fly", "drop"]).default("rise"),
+  /** What flies off as it arrives. */
+  burst: z.enum(["none", "confetti", "sparks", "dust"]).default("none"),
+  fromFrame: Frame,
+  toFrame: Frame,
+  /** Author and licence. */
+  credit: z.string().max(300).optional(),
+});
+export type Gag = z.infer<typeof GagSchema>;
+
+/**
+ * Another place around the person, cut out of their shot, and the gags set in it. It stands in for
+ * the shot: whatever else is drawn goes over it. Only ever made on request.
+ */
+const DecorSchema = z.object({
+  id: GraphicBase.id,
+  fromFrame: GraphicBase.fromFrame,
+  toFrame: GraphicBase.toFrame,
+  why: GraphicBase.why,
+  type: z.literal("decor"),
+  stand: StandSchema,
+  /** Film or picture of the place: path relative to the EDL, or absolute. */
+  src: z.string().min(1).max(1024),
+  /** `src` is a film, shown from this time (s); it starts again when it ends. */
+  in: Seconds.optional(),
+  /**
+   * "lift": the place they were filmed in goes up, like a stage set; "whip": the camera swings to
+   * it; "cut": at once.
+   */
+  enter: z.enum(["cut", "lift", "whip"]).default("cut"),
+  /** The camera swings away at the end, to what comes next. */
+  leave: z.enum(["cut", "whip"]).default("cut"),
+  gags: z.array(GagSchema).max(8).default([]),
+  /** Author and licence. */
+  credit: z.string().max(300).optional(),
+});
+
 export const GraphicSchema = z.discriminatedUnion("type", [
   z.object({
     ...GraphicBase,
@@ -223,6 +439,8 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     decimals: z.number().int().min(0).max(3).default(0),
     prefix: z.string().max(12).default(""),
     suffix: z.string().max(16).default(""),
+    /** What the number counts, shown with it. */
+    label: z.string().max(40).optional(),
   }),
   z.object({ ...GraphicBase, type: z.literal("pop"), text: GraphicText }),
   z.object({
@@ -285,9 +503,18 @@ export const GraphicSchema = z.discriminatedUnion("type", [
      * Animated typography: a phrase the speaker says, set in stacked lines, each word
      * coming in as it is said. "full": on a panel, in place of the speaker; "side": over
      * the shot, in the half of a wide frame the speaker leaves free (`x` ≥ 0.5: right).
+     * "over": over the shot, inside `box`.
      * The captions, which would say the same words twice, step aside while it is on.
      */
-    style: z.enum(["full", "side"]).default("full"),
+    style: z.enum(["full", "side", "over"]).default("full"),
+    /** Frame of the "over" style (default `TITLE_OVER_BOX`). */
+    box: BoxSchema.optional(),
+    /** How the accent is drawn on an "over" title (default `TITLE_MARK`). */
+    mark: TitleMarkSchema.optional(),
+    /** Set behind the person rather than as `style` says, which stays what is drawn without its matte. */
+    depth: DepthSchema.optional(),
+    /** Set beside the person, in the shot, rather than in place of it: without its matte, as `style` says. */
+    aside: AsideSchema.optional(),
     /** Edge the panel comes in from (it leaves by the opposite one). */
     enter: z.enum(["left", "right", "top", "bottom"]).default("right"),
     lines: z
@@ -312,6 +539,57 @@ export const GraphicSchema = z.discriminatedUnion("type", [
       .min(1)
       .max(5),
   }),
+  /** A designed animation (see `motion-graphic.ts`); it has its own frame, not the anchor and colours above. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("motion"),
+    content: MotionContentSchema,
+    /** Timeline frames something happens on, in order, inside the graphic. */
+    cues: z.array(Frame),
+    /** "over": over the shot; "full": in place of it. */
+    zone: z.enum(["over", "full"]),
+    box: BoxSchema,
+    /** Still picture behind it: path relative to the EDL, or absolute. */
+    background: z.string().min(1).max(1024).optional(),
+    origin: z.enum(["rules", "claude", "manual"]),
+    /** Ids of the captions not shown while it says the same words. */
+    hides: z.array(Id),
+    /** A headline set behind the person rather than as `zone` says, which stays what is drawn without its matte. */
+    depth: DepthSchema.optional(),
+    /** Set beside the person, in the shot, rather than in place of it: without its matte, as `zone` says. */
+    aside: AsideSchema.optional(),
+  }),
+  /** A ready-made Lottie animation over the shot, on a transparent background. */
+  /** Things in three dimensions around the person, in the place they were filmed in. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("space"),
+    stand: StandSchema,
+    scene: SceneSchema,
+  }),
+  DecorSchema,
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("lottie"),
+    /** Lottie JSON file: path relative to the EDL, or absolute. */
+    src: z.string().min(1).max(1024),
+    /** It is fitted inside, in the middle, its proportions kept. */
+    box: BoxSchema,
+    speed: z.number().min(0.1).max(4).default(1),
+    /** Starts again when it ends; otherwise its last picture stays. */
+    loop: z.boolean().default(false),
+    /** Author and licence of the animation. */
+    credit: z.string().max(300).optional(),
+  }),
 ]);
 
 /**
@@ -333,6 +611,15 @@ export const LIMITS = {
 
 export const OutputSchema = z.object({
   format: z.enum(["short", "long"]),
+  /** Theme of the graphics (preset `theme/`). */
+  theme: PresetRefSchema.optional(),
+  /** Colours of this edit, in place of the theme's. */
+  palette: PaletteSchema.optional(),
+  /** Spoken language of the edit, ISO 639-1 (a few languages only have a 639-3 code). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2,3}$/)
+    .optional(),
   width: z.number().int().positive().multipleOf(2).max(LIMITS.side),
   height: z.number().int().positive().multipleOf(2).max(LIMITS.side),
   fps: z.number().int().positive().max(LIMITS.fps),
@@ -418,6 +705,11 @@ export const OutputSchema = z.object({
      */
     musicBedLu: z.number().optional(),
     /**
+     * Dialogue loudness (LUFS) the gains of the sound effects are written for: a voice
+     * recorded quieter or louder moves every effect with it. Unset: the gains only.
+     */
+    sfxVoiceLufs: z.number().max(0).optional(),
+    /**
      * Light compression of the dialogue before the mix, so that the final limiter
      * only catches stray peaks. `thresholdLu` is relative to the dialogue's own
      * integrated loudness (measured at render).
@@ -448,6 +740,10 @@ export const EdlSchema = z.object({
       title: z.string().optional(),
       generator: z.string().optional(),
       profile: z.string().optional(),
+      /** An edit cut on a song, without speech. */
+      kind: z.enum(["music-montage"]).optional(),
+      /** Its shots keep the light they were filmed in, instead of being brought closer to one another. */
+      ownLight: z.boolean().optional(),
     })
     .default({}),
   output: OutputSchema,
@@ -479,6 +775,10 @@ export type Transition = z.infer<typeof TransitionSchema>;
 export type Caption = z.infer<typeof CaptionSchema>;
 export type CaptionWord = z.infer<typeof CaptionWordSchema>;
 export type Graphic = z.infer<typeof GraphicSchema>;
+export type MotionGraphic = Extract<Graphic, { type: "motion" }>;
+
+/** The strong moment of a motion graphic: its last cue, if it has any. */
+export const peakFrame = (g: MotionGraphic): number | undefined => g.cues.at(-1);
 
 export const SPATIAL_PROPERTIES = new Set(["x", "y", "scale", "opacity"]);
 

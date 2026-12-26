@@ -1,0 +1,27 @@
+{
+  "rasterizer": "a5f473d20f6c0949",
+  "frames": {
+    "short counter": "c3c5cef9e6268d41",
+    "short pop": "035c4f65c022d174",
+    "short slide": "c573627030fdd4eb",
+    "short arrow": "a10b0ae559aed0d3",
+    "short circle": "a9c8ccb08ee57e50",
+    "short cta": "fbf0ce569bc0bc10",
+    "short image": "8169489903acd954",
+    "short card": "f05e85908616d1cf",
+    "short versus": "4a6638faa007ec1b",
+    "short title-full": "c12833a133f76997",
+    "short title-side": "c12833a133f76997",
+    "long counter": "f7e26f8f82a82a54",
+    "long pop": "0cfed0258e2e9e6b",
+    "long slide": "3a8c268d5d0299d8",
+    "long arrow": "277ab6207db79aee",
+    "long circle": "07002afbadaef680",
+    "long cta": "6d67f8934d4563c9",
+    "long image": "6701bd7d3796c410",
+    "long card": "710c0ee7909bf51e",
+    "long versus": "c55e5e923858af3c",
+    "long title-full": "ea38feee1de8cef0",
+    "long title-side": "0da9046a3d3625ce"
+  }
+}

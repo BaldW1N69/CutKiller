@@ -1,0 +1,36 @@
+{
+  "name": "look-classic",
+  "version": "2.0.0",
+  "kind": "captions",
+  "description": "Look « classic » à deux voix : 1 à 3 mots IBM Plex Sans blancs, chacun à son tour, le mot fort de la phrase en DM Serif Display jaune ; ombre douce, plus dense sur fond clair.",
+  "params": {
+    "font": {
+      "file": "assets/fonts/ibm-plex-sans/IBMPlexSans-Medium.ttf",
+      "family": "IBM Plex Sans",
+      "weight": "500"
+    },
+    "sizeRel": 0.042,
+    "lineHeight": 1.15,
+    "uppercase": false,
+    "stripPunctuation": true,
+    "fill": "#FFFFFF",
+    "activeFill": "#FFFFFF",
+    "stroke": {
+      "color": "#000000",
+      "widthRel": 0
+    },
+    "strong": {
+      "font": {
+        "file": "assets/fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
+        "family": "DM Serif Display",
+        "weight": "400"
+      },
+      "scale": 1.25,
+      "fill": "#FFE14D"
+    },
+    "reveal": "word",
+    "halo": {
+      "color": "#000000"
+    }
+  }
+}

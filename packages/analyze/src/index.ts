@@ -6,13 +6,17 @@ import {
   type Activity,
   type Analysis,
   type BeatGrid,
+  type Feel,
+  type Heard,
   type Prosody,
+  type ShotQuality,
+  type SubjectAt,
   type Subjects,
   type Transcript,
   tr,
   type VoiceActivity,
 } from "@cutkiller/core";
-import { confinePath, probeSource } from "@cutkiller/media";
+import { confinePath, darkEdge, probeSource } from "@cutkiller/media";
 import { runWorker } from "./worker";
 
 export { runWorker, workersDir } from "./worker";
@@ -27,6 +31,8 @@ export interface AnalyzeOptions {
   log?: (message: string) => void;
   /** Screen recordings: also locate where the picture changes (screen zoom). */
   screen?: boolean;
+  /** Edits cut on music: also rate each instant of the shots, whose speech is not transcribed. */
+  shots?: boolean;
   /** Inputs that are B-roll (resolved paths): probed and analysed for faces and colour, never transcribed. */
   broll?: ReadonlySet<string>;
 }
@@ -36,9 +42,14 @@ const ANALYZER_VERSION = {
   activity: "1",
   transcribe: "14",
   vad: "5",
-  beats: "3",
+  beats: "11",
   prosody: "1",
   subjects: "3",
+  shots: "2",
+  listen: "2",
+  feel: "1",
+  follow: "2",
+  edge: "1",
 } as const;
 
 /**
@@ -59,6 +70,10 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
     if (!opts.deep) continue;
     const key = await contentKey(probe.path);
     if (probe.hasVideo) {
+      const edge = probe.still
+        ? 0
+        : await cached<number>(cacheDir, `${key}.edge-${ANALYZER_VERSION.edge}`, () => darkEdge(probe));
+      if (edge > 0) probe.darkEdge = edge;
       opts.log?.(tr(`faces and colour of ${id}…`, `visages et couleurs de ${id}…`));
       const subjects = await cached<Subjects>(cacheDir, `${key}.subjects-${ANALYZER_VERSION.subjects}`, () =>
         runWorker("subjects", { path: probe.path }),
@@ -73,8 +88,15 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
         );
         analysis.activity = { ...analysis.activity, [id]: activity };
       }
+      if (opts.shots) {
+        opts.log?.(tr(`quality of the shots of ${id}…`, `qualité des plans de ${id}…`));
+        const shots = await cached<ShotQuality>(cacheDir, `${key}.shots-${ANALYZER_VERSION.shots}`, () =>
+          runWorker("shots", { path: probe.path }),
+        );
+        analysis.shots = { ...analysis.shots, [id]: shots };
+      }
     }
-    if (!probe.hasAudio || probe.role === "broll") continue;
+    if (!probe.hasAudio || probe.role === "broll" || (opts.shots && probe.hasVideo)) continue;
     if (probe.hasVideo && !probe.still) {
       opts.log?.(tr(`transcribing ${id}…`, `transcription de ${id}…`));
       const transcript = await cached<Transcript>(
@@ -102,6 +124,50 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
     }
   }
   return analysis;
+}
+
+/** The song between two of its instants, instrument by instrument. */
+export async function listenTo(
+  path: string,
+  range: { in: number; out: number },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<Heard> {
+  const at = `${Math.round(range.in * 1000)}-${Math.round(range.out * 1000)}`;
+  return cached<Heard>(cacheDir, `${await contentKey(path)}.listen-${ANALYZER_VERSION.listen}-${at}`, () =>
+    runWorker("listen", { path, start: range.in, end: range.out }),
+  );
+}
+
+/** What the shots feel like at the instants given, and how much they look like `words`. */
+export async function feelOf(
+  shots: readonly { path: string; at: readonly number[] }[],
+  words: readonly string[] = [],
+  cacheDir = resolve(".cache/analysis"),
+): Promise<Feel[][]> {
+  const keys = await Promise.all(shots.map((s) => contentKey(s.path)));
+  const all = createHash("sha256").update(JSON.stringify([keys, shots.map((s) => s.at), words]));
+  return cached<Feel[][]>(cacheDir, `${all.digest("hex").slice(0, 32)}.feel-${ANALYZER_VERSION.feel}`, () =>
+    runWorker("feel", { shots, words }),
+  );
+}
+
+/** Where the subject of a shot is, over the stretches given (seconds). */
+export async function followIn(
+  path: string,
+  spans: readonly (readonly [number, number])[],
+  /** Pictures looked at a second. */
+  fps = 6,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<SubjectAt[]> {
+  const at = createHash("sha256")
+    .update(JSON.stringify([spans, fps]))
+    .digest("hex")
+    .slice(0, 16);
+  return cached<SubjectAt[]>(
+    cacheDir,
+    `${await contentKey(path)}.follow-${ANALYZER_VERSION.follow}-${at}`,
+    () => runWorker("follow", { path, spans, fps }),
+  );
 }
 
 async function cached<T>(dir: string, key: string, compute: () => Promise<T>): Promise<T> {

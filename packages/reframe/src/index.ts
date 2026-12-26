@@ -1,4 +1,5 @@
 import {
+  cleanScale,
   clipFrames,
   cubicBezierAt,
   type Diagnostic,
@@ -35,6 +36,23 @@ export function easePeakAcceleration(ease: Ease): number {
   for (let i = 1; i < n; i++) peak = Math.max(peak, Math.abs(y(i + 1) - 2 * y(i) + y(i - 1)) * n * n);
   return peak;
 }
+
+/**
+ * Rushes that keep a black line along an edge (`darkEdge`) are framed just inside it: a full-frame
+ * shot of them is never wider than that.
+ */
+export const cleanEdgesPass: Pass = {
+  id: "clean-edges",
+  run(edl: Edl, ctx) {
+    const inside = (clip: VideoClip): VideoClip => {
+      const scale = cleanScale(ctx.analysis.sources[clip.source]?.darkEdge);
+      if (clip.fit !== "cover" || clip.transform.scale >= scale) return clip;
+      return { ...clip, transform: { ...clip.transform, scale } };
+    };
+    const video = edl.video.map((t) => ({ ...t, clips: t.clips.map(inside) }));
+    return { edl: { ...edl, video }, diagnostics: [] };
+  },
+};
 
 /**
  * Passe « reframe » : quand le rush n'a pas le format de sortie (16:9 → 9:16), le

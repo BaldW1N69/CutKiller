@@ -16,11 +16,14 @@
     "@cutkiller/media": "workspace:*",
     "@cutkiller/motion": "workspace:*",
     "@cutkiller/style": "workspace:*",
-    "canvas": "3.2.3"
+    "@lottiefiles/dotlottie-web": "0.84.0",
+    "canvas": "3.2.3",
+    "three": "0.162.0"
   },
   "devDependencies": {
     "@cutkiller/fixtures": "workspace:*",
-    "@cutkiller/style": "workspace:*"
+    "@cutkiller/style": "workspace:*",
+    "@types/three": "0.162.0"
   },
   "optionalDependencies": {
     "gl": "8.1.6"

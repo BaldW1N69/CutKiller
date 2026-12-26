@@ -75,16 +75,52 @@ def _activity(request: dict[str, Any]) -> Any:
     return activity(request)
 
 
+def _shots(request: dict[str, Any]) -> Any:
+    from .shots import shots
+
+    return shots(request)
+
+
 def _look(request: dict[str, Any]) -> Any:
     from .look import look
 
     return look(request)
 
 
+def _feel(request: dict[str, Any]) -> Any:
+    from .look import feel
+
+    return feel(request)
+
+
+def _listen(request: dict[str, Any]) -> Any:
+    from .listen import listen
+
+    return listen(request)
+
+
 def _translate(request: dict[str, Any]) -> Any:
     from .translate import translate
 
     return translate(request)
+
+
+def _follow(request: dict[str, Any]) -> Any:
+    from .follow import follow
+
+    return follow(request)
+
+
+def _matte(request: dict[str, Any]) -> Any:
+    from .matte import matte
+
+    return matte(request)
+
+
+def _cutout(request: dict[str, Any]) -> Any:
+    from .cutout import cutout
+
+    return cutout(request)
 
 
 TASKS: dict[str, Task] = {
@@ -96,6 +132,12 @@ TASKS: dict[str, Task] = {
     "align": _align,
     "subjects": _subjects,
     "activity": _activity,
+    "shots": _shots,
     "look": _look,
+    "feel": _feel,
+    "listen": _listen,
+    "follow": _follow,
+    "matte": _matte,
+    "cutout": _cutout,
     "translate": _translate,
 }

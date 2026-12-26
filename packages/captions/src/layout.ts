@@ -1,37 +1,14 @@
-import type { Caption, Output, StyleProfile } from "@cutkiller/core";
+import type { Caption, Margins, Output } from "@cutkiller/core";
 import { type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { type CaptionStyle, fontCss } from "./style";
+
+export { type Margins, profileSafeArea } from "@cutkiller/core";
 
 export interface Rect {
   x: number;
   y: number;
   w: number;
   h: number;
-}
-
-export interface Margins {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
-/**
- * Intersection of every platform's safe area listed in the profile (fractions
- * hidden on each side), and the picture left between letterbox bars, with a 2 %
- * margin: captions stay on the picture, not on the bars.
- */
-export function profileSafeArea(profile: StyleProfile): Margins {
-  const zones = Object.values(profile.captions.safeZones);
-  const { width, height } = profile.format;
-  const ratio = profile.texture.letterbox;
-  const bar = ratio && width / ratio < height ? (1 - width / ratio / height) / 2 + 0.02 : 0;
-  return {
-    top: Math.max(bar, ...zones.map((z) => z.top)),
-    bottom: Math.max(bar, ...zones.map((z) => z.bottom)),
-    left: Math.max(0, ...zones.map((z) => z.left)),
-    right: Math.max(0, ...zones.map((z) => z.right)),
-  };
 }
 
 /** Safe area in pixels. */
@@ -52,6 +29,8 @@ export interface PlacedWord {
   x: number;
   baseline: number;
   width: number;
+  /** In the second voice of the style, at this size. */
+  strong?: { px: number };
 }
 
 export interface CaptionLayout {
@@ -93,18 +72,29 @@ export function layoutCaption(
   );
 
   let fontPx = style.sizeRel * H;
+  const second = style.strong;
   const metrics = (px: number) => {
-    ctx.font = fontCss(style, px);
+    const probed = (css: string) => {
+      ctx.font = css;
+      const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText("ÉÀÇgjpq");
+      return { up, down };
+    };
+    // With a second voice, room for it on every screen: the lines of all of them stay level.
+    const large = second ? probed(fontCss(style, px * second.scale, second.font)) : undefined;
+    const probe = probed(fontCss(style, px));
     const space = ctx.measureText(" ").width;
-    const widths = lines.map((line) => line.map(({ w }) => ctx.measureText(w.text).width));
+    const widthOf = (w: Caption["words"][number]) => {
+      ctx.font = w.strong && second ? fontCss(style, px * second.scale, second.font) : fontCss(style, px);
+      return ctx.measureText(w.text).width;
+    };
+    const widths = lines.map((line) => line.map(({ w }) => widthOf(w)));
     const lineWidths = widths.map((ws) => ws.reduce((a, b) => a + b, 0) + space * Math.max(0, ws.length - 1));
-    const probe = ctx.measureText("ÉÀÇgjpq");
     return {
       space,
       widths,
       lineWidths,
-      ascent: probe.actualBoundingBoxAscent,
-      descent: probe.actualBoundingBoxDescent,
+      ascent: Math.max(probe.up, large?.up ?? 0),
+      descent: Math.max(probe.down, large?.down ?? 0),
     };
   };
   let m = metrics(fontPx);
@@ -121,7 +111,7 @@ export function layoutCaption(
   const blockH = (lineCount - 1) * lineStep + m.ascent + m.descent + strokePx;
 
   const { anchor, y } = output.captions.placement;
-  let cy = anchor === "center" ? y * H : y * H - blockH / 2;
+  let cy = caption.y !== undefined ? caption.y * H : anchor === "center" ? y * H : y * H - blockH / 2;
   const halfW = (blockW * maxScale) / 2;
   const halfH = (blockH * maxScale) / 2;
   cy = Math.min(Math.max(cy, safe.y + halfH), safe.y + safe.h - halfH);
@@ -134,7 +124,8 @@ export function layoutCaption(
     let x = -(m.lineWidths[l] as number) / 2;
     line.forEach(({ w, index }, i) => {
       const width = (m.widths[l] as number[])[i] as number;
-      words.push({ index, text: w.text, x, baseline: firstBaseline + l * lineStep, width });
+      const voice = w.strong && second ? { strong: { px: fontPx * second.scale } } : {};
+      words.push({ index, text: w.text, x, baseline: firstBaseline + l * lineStep, width, ...voice });
       x += width + m.space;
     });
   });

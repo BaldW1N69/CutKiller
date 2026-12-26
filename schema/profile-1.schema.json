@@ -1203,6 +1203,11 @@
           "minDurationS": 1.8,
           "maxDurationS": 3.6,
           "maxPerMin": 4
+        },
+        "motion": {
+          "auto": false,
+          "maxPerMin": 4,
+          "minSpacingS": 6
         }
       },
       "type": "object",
@@ -1370,6 +1375,54 @@
               "default": 4,
               "type": "number",
               "exclusiveMinimum": 0
+            }
+          }
+        },
+        "motion": {
+          "default": {
+            "auto": false,
+            "maxPerMin": 4,
+            "minSpacingS": 6
+          },
+          "type": "object",
+          "properties": {
+            "auto": {
+              "default": false,
+              "type": "boolean"
+            },
+            "theme": {
+              "type": "string"
+            },
+            "themeChosen": {
+              "type": "boolean"
+            },
+            "palette": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "picture",
+                    "theme"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}(,#[0-9A-Fa-f]{6})?$"
+                }
+              ]
+            },
+            "space": {
+              "type": "boolean"
+            },
+            "maxPerMin": {
+              "default": 4,
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minSpacingS": {
+              "default": 6,
+              "type": "number",
+              "minimum": 0
             }
           }
         }
@@ -1564,6 +1617,7 @@
           "default": {
             "transitions": {},
             "sectionChange": [],
+            "minSpacingS": 3,
             "gainDb": -10
           },
           "type": "object",
@@ -1604,6 +1658,34 @@
               "items": {
                 "type": "string"
               }
+            },
+            "motion": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "list",
+                  "card"
+                ]
+              },
+              "additionalProperties": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "maxPerMin": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minSpacingS": {
+              "default": 3,
+              "type": "number",
+              "minimum": 0
             },
             "gainDb": {
               "default": -10,

@@ -133,6 +133,23 @@ describe("densité et safe zones", () => {
     expect(r.status).toBe("fail");
     expect(r.violations[0]?.message).toMatch(/déborde : \d+ px en bas/);
   });
+
+  it("refuse un sous-titre sur la bouche, sauf quand le plan est remonté", () => {
+    const { edl } = captioned("a.mp4", ["tout", "en", "bas"], short, [1080, 1920]);
+    const clip = edl.video[0]?.clips[0];
+    if (!clip) throw new Error("no clip");
+    const face = { x: 0.2, y: 0.19, w: 0.6, h: 0.65, score: 1 };
+    const samples = Array.from({ length: 50 }, (_, k) => ({ t: k / 5, faces: [face], rgb: [0, 0, 0] }));
+    const analysis = {
+      sources: {},
+      subjects: { [clip.source]: { width: 1080, height: 1920, sampleFps: 5, samples } },
+    } as unknown as Analysis;
+    const r = checkSafeZones(edl, short, registry, analysis);
+    expect(r.status).toBe("fail");
+    expect(r.violations[0]?.message).toMatch(/sur les yeux ou la bouche/);
+    clip.raise = 0.12;
+    expect(checkSafeZones(edl, short, registry, analysis).status).toBe("pass");
+  });
 });
 
 describe("contraste", () => {

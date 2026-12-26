@@ -1,4 +1,11 @@
-import { type Analysis, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
+import {
+  type Analysis,
+  type Caption,
+  type EdlInput,
+  type MotionGraphic,
+  parseEdl,
+  type Word,
+} from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { createCanvas } from "canvas";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -316,6 +323,103 @@ describe("mise en page et timeline", () => {
     const timeline = new CaptionTimeline({ ...edl, graphics: [title] }, registry);
     expect(timeline.at(c.fromFrame)).toBeUndefined();
     expect(timeline.at(c.fromFrame + 5)?.caption.id).toBe(c.id);
+    // What the title has just written is not written again: the caption goes on from there.
+    const said = c.words[0] as (typeof c.words)[number];
+    const next = { ...said, text: "neuf", fromFrame: said.fromFrame + 1 };
+    edl.captions = [{ ...c, words: [said, next] }];
+    const lines = [{ accent: true, words: [{ text: said.text.toUpperCase(), fromFrame: c.fromFrame }] }];
+    const after = (l: typeof lines) =>
+      new CaptionTimeline({ ...edl, graphics: [{ ...title, lines: l }] }, registry)
+        .at(c.toFrame - 1)
+        ?.caption.words.map((w) => w.text);
+    expect(after(lines)).toEqual(["neuf"]);
+    const all = [said, next].map((w) => ({ text: w.text, fromFrame: w.fromFrame }));
+    const long = { ...title, toFrame: c.toFrame - 2, lines: [{ accent: true, words: all }] };
+    expect(new CaptionTimeline({ ...edl, graphics: [long] }, registry).at(c.toFrame - 1)).toBeUndefined();
+  });
+
+  describe("sous une animation", () => {
+    const motion = (extra: Partial<MotionGraphic>): MotionGraphic => ({
+      id: "m",
+      type: "motion",
+      fromFrame: 0,
+      toFrame: 10,
+      content: { model: "ring", percent: 50 },
+      cues: [0],
+      zone: "over",
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.3 },
+      origin: "manual",
+      hides: [],
+      ...extra,
+    });
+
+    it("n'écrit pas le sous-titre que l'animation remplace, et le garde dans le .srt", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const srt = toSrt(edl.captions, edl.output.fps);
+      // The graphic leaves before the caption does: no flash of the words it has just said.
+      const g = motion({ fromFrame: a.fromFrame + 2, toFrame: a.toFrame - 2, hides: [a.id] });
+      const hidden = { ...edl, graphics: [g] };
+      const timeline = new CaptionTimeline(hidden, registry);
+      for (const f of [a.fromFrame, a.fromFrame + 3, a.toFrame - 1]) {
+        expect(timeline.at(f)).toBeUndefined();
+        expect(timeline.hiddenAt(f)).toBe(true);
+      }
+      expect(timeline.at(b.fromFrame)?.caption.id).toBe(b.id);
+      expect(toSrt(hidden.captions, hidden.output.fps)).toBe(srt);
+      expect(srt.toLowerCase()).toContain("anticonstitutionnellement");
+    });
+
+    it("garde les sous-titres que l'animation ne cite pas, ou qu'elle ne croise pas", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const over = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame });
+      const away = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame, hides: [b.id] });
+      for (const g of [over, away]) {
+        const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
+        expect(timeline.at(a.fromFrame)?.caption.id).toBe(a.id);
+        expect(timeline.at(b.fromFrame)?.caption.id).toBe(b.id);
+      }
+    });
+
+    it("en plein écran, n'écrit pas deux fois les mêmes mots et garde les autres", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const said = a.words.map((w) => w.text).join(" ");
+      const at = { fromFrame: a.fromFrame + 2, toFrame: b.toFrame };
+      const full = (text: string, extra: Partial<MotionGraphic> = {}) =>
+        motion({
+          ...at,
+          zone: "full",
+          content: { model: "headline", lines: [{ text, voice: "display" }], align: "center" },
+          ...extra,
+        });
+      const shown = (g: MotionGraphic) => {
+        const timeline = new CaptionTimeline({ ...edl, graphics: [g] }, registry);
+        return [a, b].map((c) => timeline.at(c.fromFrame)?.caption.id === c.id);
+      };
+      // Case and punctuation aside; the caption goes from its first frame to its last.
+      expect(shown(full(`« ${said.toLowerCase()} », ou presque.`))).toEqual([false, true]);
+      expect(shown(full("Tout autre chose"))).toEqual([true, true]);
+      expect(shown(full("Tout autre chose", { hides: [b.id] }))).toEqual([true, false]);
+      // Over the shot, only what it says it replaces.
+      expect(shown(full(said, { zone: "over" }))).toEqual([true, true]);
+    });
+
+    it("donne la bande où des sous-titres restent, et rien quand il n'y en a pas", () => {
+      const edl = shortEdl();
+      const [a, b] = edl.captions as [Caption, Caption];
+      const band = (graphics: MotionGraphic[], from: number, to: number) =>
+        new CaptionTimeline({ ...edl, graphics }, registry).band(from, to);
+      const seen = band([], a.fromFrame, a.toFrame);
+      const { box } = new CaptionTimeline(edl, registry).placed[0]!.layout;
+      expect(seen!.y * 1920).toBeLessThanOrEqual(box.y);
+      expect((seen!.y + seen!.h) * 1920).toBeGreaterThanOrEqual(box.y + box.h);
+      expect(seen!.h).toBeLessThan(0.2);
+      const g = motion({ fromFrame: a.fromFrame, toFrame: a.toFrame, hides: [a.id] });
+      expect(band([g], a.fromFrame, a.toFrame)).toBeUndefined();
+      expect(band([g], a.fromFrame, b.toFrame)).toBeDefined();
+    });
   });
 
   it("reste dans la safe zone, rebond compris, en réduisant un mot trop long", () => {
@@ -426,5 +530,58 @@ describe("validation EDL", () => {
     const codes = r.diagnostics.map((d) => d.code);
     expect(codes).toContain("captions.overlap");
     expect(codes).toContain("captions.word-range");
+  });
+});
+
+describe("the caption style of a look", () => {
+  /** Two words on one clip, in an edit of this theme. */
+  const run = (theme: string | undefined, profile = short) => {
+    const edl = edlOf({
+      version: "1.6.0",
+      output: {
+        format: "short",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        video: { bitrateMbps: 16 },
+        audio: {},
+        ...(theme ? { theme } : {}),
+      },
+      sources: { s: { path: "s.mp4", durationS: 4, hasAudio: true, width: 1080, height: 1920 } },
+      video: [
+        {
+          id: "main",
+          clips: [{ id: "c1", source: "s", in: 0, out: 4, at: 0, why: { kind: "cut", wordIds: [0, 1] } }],
+        },
+      ],
+    });
+    const words: Word[] = [
+      { text: "Bonjour", start: 0.5, end: 0.9, timing: "forced" },
+      { text: "Paris", start: 1, end: 1.4, timing: "forced" },
+    ];
+    const analysis = {
+      sources: {},
+      transcripts: { s: { language: "fr", durationS: 4, words } },
+    } as unknown as Analysis;
+    const out = captionsPass.run(edl, { analysis, profile, presets: registry }).edl.captions;
+    return [out[0]?.style, out[0]?.words[0]?.text];
+  };
+  const own = (style: string) => ({ ...short, captions: { ...short.captions, style } });
+
+  it("the theme of the edit decides it; without one, the profile as before", () => {
+    expect(run("editorial@1")).toEqual(["look-editorial@2.0.0", "Bonjour"]);
+    expect(run("modern@1")[0]).toBe("look-modern@2.0.0");
+    expect(run(undefined)).toEqual(["karaoke-pop@1.0.0", "BONJOUR"]);
+    expect(run("magazine@1")[0]).toBe("karaoke-pop@1.0.0");
+  });
+
+  it("a style of the user's own stays, unless they asked for the look", () => {
+    const mine = own("cinema-caption@1");
+    expect(run("editorial@1", mine)[0]).toBe("cinema-caption@1.0.0");
+    const chosen = {
+      ...mine,
+      graphics: { ...mine.graphics, motion: { ...mine.graphics.motion, themeChosen: true } },
+    };
+    expect(run("classic@1", chosen)[0]).toBe("look-classic@2.0.0");
   });
 });

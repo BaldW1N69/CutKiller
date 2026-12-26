@@ -126,6 +126,19 @@ describe("mix audio", () => {
     const r = 48_000;
     expect(rms(wet, 2.5 * r, 3.5 * r) - rms(dry, 2.5 * r, 3.5 * r)).toBeCloseTo(-15, 1);
     expect(rms(wet, 0.2 * r, 1.5 * r) - rms(dry, 0.2 * r, 1.5 * r)).toBeCloseTo(0, 3);
+    // The effects follow the voice: written for one 6 LU louder, they come down by 6 dB.
+    expect(log.sfxGainDb).toBe(0);
+    const peakOf = async (name: string) =>
+      (await readWavF32(join(dir, name))).samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const sfxVoiceLufs = Math.min(0, (log.voiceLufs as number) + 6);
+    const quiet = {
+      ...edl.edl,
+      output: { ...edl.edl.output, audio: { ...edl.edl.output.audio, sfxVoiceLufs } },
+    };
+    const presets = await PresetRegistry.load();
+    const low = await renderAudio(quiet, fx.dir, join(dir, "low.wav"), dir, presets, join(dir, "low"));
+    expect(low.sfxGainDb).toBeCloseTo(-6, 1);
+    expect(20 * Math.log10((await peakOf("low.sfx.wav")) / (await peakOf("v.sfx.wav")))).toBeCloseTo(-6, 1);
     for (const stem of ["v.voice.wav", "v.music.wav", "v.sfx.wav", "mix.wav"])
       expect((await readWavF32(join(dir, stem))).samples.length, stem).toBe(6 * r * 2);
   });

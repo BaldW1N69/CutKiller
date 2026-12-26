@@ -1,3 +1,19 @@
+export { captionRoomPass, captionsOnFace, onFeatures } from "./caption-room";
+export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
+export {
+  asideLines,
+  CAMERA,
+  type DepthGraphic,
+  type DepthLine,
+  type DepthSpan,
+  type DepthWord,
+  depthLines,
+  depthSpans,
+  isDepthGraphic,
+  matteName,
+  nearAtTail,
+  writtenBy,
+} from "./depth";
 export { emphasisScores } from "./emphasis";
 export { type FreeSide, freeSideOf } from "./free-side";
 export { applyGlitch, rng } from "./glitch";
@@ -9,6 +25,8 @@ export {
   type SpokenNumber,
   spokenNumbers,
 } from "./graphics";
+export { applyInvert } from "./invert";
+export { findMoments } from "./moments";
 export { motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
@@ -23,5 +41,8 @@ export {
   transitionParams,
   transitionWindow,
 } from "./presets";
+export { busySpans, coveredPass, repeats, withoutCovered } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
-export { type Opposition, oppositions, type SpokenWord } from "./versus";
+export { cuesFor, unspoken } from "./truth";
+export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
+export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeIn, placeOf } from "./zone";

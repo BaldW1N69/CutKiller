@@ -1,0 +1,28 @@
+{
+  "name": "minimal",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Sobre et clair : Inter Medium partout, tout en blanc, entrées en fondu, sans marqueur.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/inter/Inter-Medium.ttf",
+      "family": "Inter",
+      "weight": 500,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/inter/Inter-Medium.ttf",
+      "family": "Inter",
+      "weight": 500,
+      "italic": false
+    },
+    "text": "#FFFFFF",
+    "accent": "#FFFFFF",
+    "ink": "#111111",
+    "background": "#111111",
+    "tracking": 0,
+    "leading": 1.1,
+    "marker": false,
+    "pace": "calm"
+  }
+}

@@ -57,8 +57,17 @@ describe("bibliothèque de presets", () => {
   it("les presets du repo respectent toutes les règles", async () => {
     const r = checkPresets(edlOf(input()), registry, profile);
     expect(r.violations).toEqual([]);
-    // 11 fichiers + un preset par shader GL du catalogue.
-    expect(r.measured).toMatchObject({ presets: 11 + (await loadGlCatalog()).length });
+    // 12 fichiers + un preset par shader GL du catalogue.
+    expect(r.measured).toMatchObject({ presets: 12 + (await loadGlCatalog()).length });
+  });
+
+  it("accepte un flash négatif de 2 images, plus court qu'une transition en mouvement", () => {
+    const edl = edlOf(
+      input({ transitions: [{ id: "t", atFrame: 60, preset: "flash-invert@1", durationFrames: 2 }] }),
+    );
+    expect(checkDurations(edl, profile, registry).violations).toEqual([]);
+    expect(checkPresets(edl, registry, profile).violations).toEqual([]);
+    expect(checkOvershoot(edl, registry, profile).violations).toEqual([]);
   });
 
   it("signale durée, linéarité, forme et dépassement hors règles", async () => {

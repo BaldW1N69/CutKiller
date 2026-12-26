@@ -6,6 +6,15 @@ import { graphicsPass, parseAmount, spokenNumbers } from "../src";
 const words = (text: string, step = 10) =>
   text.split(" ").map((t, i) => ({ text: t, fromFrame: i * step, toFrame: i * step + step - 1 }));
 
+/** The profile as it is without a theme: no designed animation, and none of their rhythm. */
+const unthemed = async (id: string) => {
+  const profile = await loadProfile(id);
+  return {
+    ...profile,
+    graphics: { ...profile.graphics, motion: { ...profile.graphics.motion, theme: undefined } },
+  };
+};
+
 describe("spoken numbers", () => {
   it("reads thousands separators and decimal commas", () => {
     expect(parseAmount("1,000,000")).toEqual({ value: 1_000_000, decimals: 0 });
@@ -108,7 +117,7 @@ describe("graphics pass", () => {
 
 describe("keyword pictures", () => {
   it("puts a counter above the eyes in a vertical frame, where it was otherwise", async () => {
-    const profile = await loadProfile("short");
+    const profile = await unthemed("short");
     const at = (faceY: number, faceH: number) => {
       const parsed = parseEdl({
         version: "1.2.0",

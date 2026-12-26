@@ -9,23 +9,58 @@ import {
   type Analysis,
   clipEnd,
   type Edl,
+  type Graphic,
   metaTalkIn,
   openingStrength,
   type StyleProfile,
   sortedClips,
   tr,
 } from "@cutkiller/core";
+import { modelOf } from "@cutkiller/motion";
 import { type CheckResult, notEvaluated, pass, type Violation } from "../report";
 
+/**
+ * Graphics that bring something new. With a profile, an animation beyond its rhythm
+ * (`graphics.motion`: spacing, density) does not: piling them up never scores better.
+ */
+function counted(edl: Edl, profile: StyleProfile | undefined): Graphic[] {
+  if (!profile) return edl.graphics;
+  const { maxPerMin, minSpacingS } = profile.graphics.motion;
+  const fps = edl.output.fps;
+  const most = Math.max(1, Math.floor(maxPerMin));
+  const kept: Graphic[] = [];
+  return [...edl.graphics]
+    .sort((a, b) => a.fromFrame - b.fromFrame)
+    .filter((g) => {
+      if (!modelOf(g)) return true;
+      const prev = kept.at(-1);
+      const back = kept[kept.length - most];
+      const extra =
+        g.type === "motion" &&
+        ((prev !== undefined && g.fromFrame - prev.toFrame < Math.round(minSpacingS * fps)) ||
+          (back !== undefined && g.fromFrame - back.fromFrame < 60 * fps));
+      if (!extra) kept.push(g);
+      return !extra;
+    });
+}
+
 /** Frames where the picture shows something new (not a punch-in, not a caption). */
-export function visualEvents(edl: Edl): { frames: number[]; illustrations: number } {
+export function visualEvents(edl: Edl, profile?: StyleProfile): { frames: number[]; illustrations: number } {
   const fps = edl.output.fps;
   const frames = new Set<number>();
   let illustrations = 0;
-  for (const g of edl.graphics) {
+  for (const g of counted(edl, profile)) {
     frames.add(g.fromFrame);
-    if (g.type === "image" || g.type === "versus" || g.type === "title") frames.add(g.toFrame);
+    // A "full" animation takes the frame: the shot it gives back is a new picture too.
+    const covers =
+      g.type === "image" ||
+      g.type === "versus" ||
+      g.type === "title" ||
+      g.type === "space" ||
+      g.type === "decor";
+    if (covers || (g.type === "motion" && g.zone === "full")) frames.add(g.toFrame);
     if (g.type === "versus" && g.rightFrame !== undefined) frames.add(g.rightFrame);
+    if (g.type === "decor") for (const gag of g.gags) frames.add(gag.fromFrame);
     illustrations++;
   }
   for (const track of edl.video.slice(1))
@@ -61,7 +96,7 @@ export function checkVisualRhythm(edl: Edl, profile: StyleProfile): CheckResult 
   const end = timelineEnd(edl);
   if (end === 0) return notEvaluated(id, tr("empty timeline", "timeline vide"));
   const max = profile.montage.maxVisualGapS * fps;
-  const points = [0, ...visualEvents(edl).frames.filter((f) => f > 0 && f < end), end];
+  const points = [0, ...visualEvents(edl, profile).frames.filter((f) => f > 0 && f < end), end];
   const violations: Violation[] = [];
   let dead = 0;
   let longest = 0;
@@ -91,7 +126,7 @@ export function checkIllustrations(edl: Edl, profile: StyleProfile): CheckResult
   if (target <= 0 || end === 0)
     return notEvaluated(id, tr("no target for this profile", "pas d'objectif pour ce profil"));
   const minutes = end / edl.output.fps / 60;
-  const { illustrations } = visualEvents(edl);
+  const { illustrations } = visualEvents(edl, profile);
   const rate = illustrations / minutes;
   const measured = { illustrations, perMinute: Math.round(rate * 10) / 10 };
   if (rate >= target) return pass(id, measured);

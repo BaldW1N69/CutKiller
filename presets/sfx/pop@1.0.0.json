@@ -1,0 +1,12 @@
+{
+  "name": "pop",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Pop",
+  "params": {
+    "type": "sample",
+    "file": "pop.flac",
+    "durationMs": 150,
+    "hitMs": 5.31
+  }
+}

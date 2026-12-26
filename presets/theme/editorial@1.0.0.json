@@ -1,0 +1,29 @@
+{
+  "name": "editorial",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Éditorial : titres Instrument Serif, appuis en italique, sous-titres Geist Bold, jaune, marqueur.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/instrument-serif/InstrumentSerif-Regular.ttf",
+      "family": "Instrument Serif",
+      "weight": 400,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/instrument-serif/InstrumentSerif-Italic.ttf",
+      "family": "Instrument Serif",
+      "weight": 400,
+      "italic": true
+    },
+    "text": "#FFFFFF",
+    "accent": "#FFE14D",
+    "ink": "#111111",
+    "background": "#111111",
+    "tracking": -0.01,
+    "leading": 0.95,
+    "marker": true,
+    "pace": "lively",
+    "captions": "look-editorial@2"
+  }
+}

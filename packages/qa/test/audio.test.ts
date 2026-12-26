@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SfxParamsSchema, synthesize } from "@cutkiller/audio";
+import { SfxParamsSchema, sfxTiming, synthesize } from "@cutkiller/audio";
 import { type EdlInput, parseEdl } from "@cutkiller/core";
 import { ffmpeg, writeWavF32 } from "@cutkiller/media";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
@@ -141,5 +141,68 @@ describe("synchro des SFX", () => {
     const late = await checkSfxSync(video, edl, profile);
     expect(late.status).toBe("fail");
     expect(late.violations[0]?.message).toMatch(/impact à \+3\.\d frame\(s\) de keyframes:A\.scale/);
+  });
+
+  it("animation : un son à l'entrée ou au temps fort, sous le même « graphic:id »", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-sfx-motion-"));
+    const video = join(dir, "v.mp4");
+    const tick = synthesize(SfxParamsSchema.parse(registry.resolve("punch-tick@1").params), RATE);
+    // Entry on frame 30, strong moment on frame 90: each clip is trimmed to hit its own.
+    const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve("punch-tick@1").params));
+    const clips = [30, 90].map((frame, i) => ({
+      id: `fx${i + 1}`,
+      asset: "punch-tick@1",
+      in: hitS - 1 / 30,
+      out: 0.2,
+      at: frame - 1,
+      syncTo: "graphic:m1",
+    }));
+    const edl = edlOf({
+      version: "1.6.0",
+      audio: [{ id: "sfx1", clips }],
+      graphics: [
+        {
+          id: "m1",
+          type: "motion",
+          fromFrame: 30,
+          toFrame: 150,
+          content: { model: "swap", options: ["un", "deux"] },
+          cues: [30, 90],
+          zone: "over",
+          box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 },
+          origin: "rules",
+          hides: [],
+        },
+      ],
+    });
+    const stem = new Float32Array(6 * RATE * 2);
+    for (const c of clips)
+      stem.set(tick.samples.subarray(Math.round(c.in * RATE) * 2), Math.round((c.at / 30) * RATE) * 2);
+    await writeWavF32(`${video}.sfx.wav`, { rate: RATE, channels: 2, samples: stem });
+    const r = await checkSfxSync(video, edl, profile);
+    expect(r.status, JSON.stringify(r.violations)).toBe("pass");
+
+    // With two clips, the earlier one is the entry's and the later one the peak's; one may be either.
+    const at = async (frames: number[]) => {
+      const out = new Float32Array(6 * RATE * 2);
+      const placed = frames.map((frame, i) => ({ ...clips[0], id: `fx${i + 1}`, at: frame - 1 }));
+      for (const c of placed)
+        out.set(
+          tick.samples.subarray(Math.round((c.in as number) * RATE) * 2),
+          Math.round((c.at / 30) * RATE) * 2,
+        );
+      await writeWavF32(`${video}.sfx.wav`, { rate: RATE, channels: 2, samples: out });
+      return checkSfxSync(video, { ...edl, audio: [{ id: "sfx1", clips: placed as never }] }, profile);
+    };
+    for (const one of [30, 90]) expect((await at([one])).status, `${one}`).toBe("pass");
+    // The entry's clip halfway to the peak, nearer to it.
+    const between = await at([75, 90]);
+    expect(between.status).toBe("fail");
+    expect(between.violations.map((v) => v.message).join()).toMatch(/fx1.*\+45\.\d/);
+    // Both on the peak: the entry has no sound of its own.
+    expect((await at([90, 90])).status).toBe("fail");
+    expect((await at([33, 90])).status).toBe("fail");
+    expect((await at([30, 93])).status).toBe("fail");
+    expect((await at([93])).status).toBe("fail");
   });
 });

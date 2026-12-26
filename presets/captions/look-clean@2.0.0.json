@@ -1,0 +1,36 @@
+{
+  "name": "look-clean",
+  "version": "2.0.0",
+  "kind": "captions",
+  "description": "Look « clean » à deux voix : 1 à 3 mots Geist blancs, chacun à son tour, le mot fort de la phrase en Geist jaune ; ombre douce, plus dense sur fond clair.",
+  "params": {
+    "font": {
+      "file": "assets/fonts/geist/Geist-Medium.ttf",
+      "family": "Geist",
+      "weight": "500"
+    },
+    "sizeRel": 0.041,
+    "lineHeight": 1.15,
+    "uppercase": false,
+    "stripPunctuation": true,
+    "fill": "#FFFFFF",
+    "activeFill": "#FFFFFF",
+    "stroke": {
+      "color": "#000000",
+      "widthRel": 0
+    },
+    "strong": {
+      "font": {
+        "file": "assets/fonts/geist/Geist-ExtraBold.ttf",
+        "family": "Geist",
+        "weight": "800"
+      },
+      "scale": 1.18,
+      "fill": "#FFE14D"
+    },
+    "reveal": "word",
+    "halo": {
+      "color": "#000000"
+    }
+  }
+}

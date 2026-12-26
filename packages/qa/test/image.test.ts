@@ -192,6 +192,8 @@ describe("étalonnage entre deux caméras (QA image.color)", () => {
     expect(result.status).toBe("fail");
     expect(result.measured?.shots).toBe(4);
     expect(result.measured?.maxDeltaL).toBeGreaterThan(profile.color.maxSkinDeltaL);
+    const own = await checkColor(out, { ...base, meta: { ...base.meta, ownLight: true } }, profile);
+    expect(own.status).toBe("not-evaluated");
   });
 
   it("égalise la peau d'une caméra sur l'autre, même look partout", async () => {
@@ -366,5 +368,44 @@ describe("texture film et fondus (profils cinematic)", () => {
     expect(black.violations).toEqual([]);
     const dups = await checkDuplicateFrames(ctx);
     expect(dups.violations).toEqual([]);
+  });
+
+  it("un flash négatif rend un plan presque blanc presque noir : voulu, pas compté", async () => {
+    const white = join(dir, "white.mp4");
+    await ffmpeg([
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      `color=white:s=${W}x${H}:r=30:d=4`,
+      "-f",
+      "lavfi",
+      "-i",
+      "anullsrc=r=48000:cl=stereo",
+      "-shortest",
+      "-y",
+      white,
+    ]);
+    const edl = edlOf({
+      ...input(),
+      version: "1.6.0",
+      sources: { w: { path: white, durationS: 4 } },
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "c1", source: "w", in: 0, out: 1, at: 0 },
+            { id: "c2", source: "w", in: 2, out: 3, at: 30 },
+          ],
+        },
+      ],
+      transitions: [{ id: "t1", atFrame: 30, preset: "flash-invert@1", durationFrames: 2 }],
+    });
+    const out = join(dir, "negative.mp4");
+    await render(edl, { baseDir: fx.dir, outPath: out });
+    const black = await checkBlackFrames({ video: out, edl, baseDir: fx.dir, profile, registry });
+    expect(black.measured?.blackFrames).toBe(2);
+    expect(black.violations).toEqual([]);
   });
 });

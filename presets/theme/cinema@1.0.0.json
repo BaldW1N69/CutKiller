@@ -1,0 +1,28 @@
+{
+  "name": "cinema",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Générique de film : grands titres Instrument Serif très serrés, appuis Inter Bold, blanc cassé et or, sans mouvement d'entrée.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/instrument-serif/InstrumentSerif-Regular.ttf",
+      "family": "Instrument Serif",
+      "weight": 400,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/inter/Inter-Bold.ttf",
+      "family": "Inter",
+      "weight": 700,
+      "italic": false
+    },
+    "text": "#F4ECD2",
+    "accent": "#F4C95D",
+    "ink": "#0B0B0D",
+    "background": "#0B0B0D",
+    "tracking": -0.04,
+    "leading": 0.9,
+    "marker": false,
+    "pace": "still"
+  }
+}

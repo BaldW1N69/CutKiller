@@ -28,6 +28,8 @@ export interface Rule {
   weight: number;
   phase: number;
   measuredOn: MeasuredOn;
+  /** About something most edits do not have: left out of the totals when not evaluated. */
+  optional?: boolean;
 }
 
 export const RULES: readonly Rule[] = [
@@ -113,6 +115,56 @@ export const RULES: readonly Rule[] = [
     measuredOn: "EDL",
   },
   {
+    id: "montage.music-cues",
+    category: "montage",
+    titleFr: "Montage en musique : coupes, cases et recouvrements sur le temps (±1 image)",
+    titleEn: "Edit cut on music: cuts, cells and landings on the beat (±1 frame)",
+    weight: 3,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.cell-faces",
+    category: "montage",
+    titleFr: "Montage en musique : aucun visage coupé par le bord d'une case",
+    titleEn: "Edit cut on music: no face cut by the edge of a cell",
+    weight: 3,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.no-repeat",
+    category: "montage",
+    titleFr: "Montage en musique : aucun instant montré deux fois",
+    titleEn: "Edit cut on music: no instant shown twice",
+    weight: 2,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.drop",
+    category: "montage",
+    titleFr: "Montage en musique : l'explosion du morceau se prépare et se voit",
+    titleEn: "Edit cut on music: the drop of the song is waited for and seen",
+    weight: 2,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "montage.variety",
+    category: "montage",
+    titleFr: "Montage en musique : jamais deux fois de suite le même effet",
+    titleEn: "Edit cut on music: never the same effect twice in a row",
+    weight: 1,
+    phase: 12,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
     id: "motion.no-linear",
     category: "motion",
     titleFr: "Aucune interpolation linéaire (position, échelle, opacité)",
@@ -124,8 +176,8 @@ export const RULES: readonly Rule[] = [
   {
     id: "motion.durations",
     category: "motion",
-    titleFr: "Micro-animations 150–300 ms, transitions 200–500 ms",
-    titleEn: "Micro-animations 150–300 ms, transitions 200–500 ms",
+    titleFr: "Micro-animations 150–300 ms, transitions 200–500 ms (flash négatif ≤ 200 ms)",
+    titleEn: "Micro-animations 150–300 ms, transitions 200–500 ms (negative flash ≤ 200 ms)",
     weight: 4,
     phase: 3,
     measuredOn: "presets + EDL",
@@ -158,6 +210,36 @@ export const RULES: readonly Rule[] = [
     measuredOn: "presets + EDL",
   },
   {
+    id: "motion.graphic-placement",
+    category: "motion",
+    titleFr: "Animations hors des visages, des sous-titres et de l'interface",
+    titleEn: "Animations clear of faces, captions and interface",
+    weight: 2,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "motion.graphic-reading",
+    category: "motion",
+    titleFr: "Animations lisibles : 3 mots/s au plus, 1,2 s au moins",
+    titleEn: "Animations readable: 3 words/s at most, 1.2 s at least",
+    weight: 2,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
+    id: "motion.graphic-rhythm",
+    category: "motion",
+    titleFr: "Animations au rythme du profil, jamais deux fois le même modèle",
+    titleEn: "Animations at the profile's rhythm, never the same model twice",
+    weight: 1,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
+  {
     id: "captions.sync",
     category: "captions",
     titleFr: "Sous-titres synchronisés au mot",
@@ -187,8 +269,8 @@ export const RULES: readonly Rule[] = [
   {
     id: "captions.safe-zones",
     category: "captions",
-    titleFr: "Safe zones des plateformes respectées",
-    titleEn: "Platform safe zones respected",
+    titleFr: "Sous-titres hors de l'interface des plateformes, des yeux et de la bouche",
+    titleEn: "Captions clear of the platforms' interface, the eyes and the mouth",
     weight: 4,
     phase: 4,
     measuredOn: "EDL",
@@ -427,6 +509,16 @@ export const RULES: readonly Rule[] = [
     phase: 10,
     measuredOn: "EDL",
   },
+  {
+    id: "editorial.motion-truth",
+    category: "editorial",
+    titleFr: "Aucun nombre, nom ou citation affiché qui n'a pas été dit",
+    titleEn: "No number, name or quote on screen that was not said",
+    weight: 3,
+    phase: 11,
+    measuredOn: "EDL",
+    optional: true,
+  },
 ];
 
 /** Rule title in the current locale. */
@@ -464,6 +556,22 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
         `free cut within ±${m.beatToleranceFrames} frame of a beat`,
         `coupe libre à ±${m.beatToleranceFrames} frame d'un beat`,
       );
+    case "montage.music-cues":
+      return tr("within ±1 frame of a beat or half beat", "à ±1 image d'un temps ou demi-temps");
+    case "montage.cell-faces":
+      return tr("each face whole, or out of the cell", "chaque visage entier, ou hors de la case");
+    case "montage.no-repeat":
+      return tr("each instant of a shot once", "chaque instant d'un plan une seule fois");
+    case "montage.drop":
+      return tr(
+        "2 s of wait, a picture on the drop, then no shot over 1.8 s on a heavy song",
+        "2 s d'attente, une image sur l'explosion, puis aucun plan de plus de 1,8 s sur un morceau violent",
+      );
+    case "montage.variety":
+      return tr(
+        "no recipe nor mosaic shape twice in a row (held shots may)",
+        "ni recette ni forme de mosaïque deux fois de suite (sauf plans posés)",
+      );
     case "montage.jl-cuts":
       return `${range(m.jlCutFrames, " frames")}`;
     case "montage.static-shots":
@@ -480,8 +588,8 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       );
     case "motion.durations":
       return tr(
-        `micro ${range(p.motion.microDurationMs, " ms")}; transitions ${range(p.motion.transitionDurationMs, " ms")}; dissolves ${range(p.motion.dissolveDurationMs, " ms")}`,
-        `micro ${range(p.motion.microDurationMs, " ms")} ; transitions ${range(p.motion.transitionDurationMs, " ms")} ; fondus ${range(p.motion.dissolveDurationMs, " ms")}`,
+        `micro ${range(p.motion.microDurationMs, " ms")}; transitions ${range(p.motion.transitionDurationMs, " ms")}; negative flash ≤ ${p.motion.transitionDurationMs[0]} ms; dissolves ${range(p.motion.dissolveDurationMs, " ms")}`,
+        `micro ${range(p.motion.microDurationMs, " ms")} ; transitions ${range(p.motion.transitionDurationMs, " ms")} ; flash négatif ≤ ${p.motion.transitionDurationMs[0]} ms ; fondus ${range(p.motion.dissolveDurationMs, " ms")}`,
       );
     case "motion.blur":
       return tr(
@@ -611,6 +719,28 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return tr("opening line ≥ 7/10", "première phrase ≥ 7/10");
     case "editorial.meta-talk":
       return tr("none", "aucun");
+    case "editorial.motion-truth":
+      return tr(
+        "shown = said (added by hand: reported only)",
+        "affiché = dit (ajout manuel : signalé seulement)",
+      );
+    case "motion.graphic-placement":
+      return tr(
+        "inside the frame and safe zones, off faces and visible captions",
+        "dans l'image et les zones sûres, hors des visages et des sous-titres visibles",
+      );
+    case "motion.graphic-reading":
+      return tr(
+        "≤ 3 words/s, ≥ 1.2 s on screen, last element ≥ 0.4 s, full frame never empty for more than 0.5 s",
+        "≤ 3 mots/s, ≥ 1,2 s à l'écran, dernier élément ≥ 0,4 s, plein cadre jamais vide plus de 0,5 s",
+      );
+    case "motion.graphic-rhythm": {
+      const { maxPerMin, minSpacingS } = p.graphics.motion;
+      return tr(
+        `≤ ${maxPerMin} a minute, ${minSpacingS} s apart, never the same model twice in a row (added by hand: not judged)`,
+        `≤ ${maxPerMin} par minute, ${minSpacingS} s d'écart, jamais deux fois de suite le même modèle (ajouts à la main non jugés)`,
+      );
+    }
     default:
       return "";
   }

@@ -1,6 +1,7 @@
 import type { AnalyzerResults } from "./analysis";
 import type { Edl } from "./edl";
 import { tr } from "./i18n";
+import type { MotionChoice } from "./motion-graphic";
 import type { StyleProfile } from "./profile";
 import type { Diagnostic } from "./validate";
 import { validateEdl } from "./validate";
@@ -24,6 +25,10 @@ export interface SourceProbe {
   /** Variable frame rate (typical of phone footage). */
   vfr?: boolean;
   still?: boolean;
+  /** Widest black line along an edge of the picture, as a fraction of its size there; absent: none. */
+  darkEdge?: number;
+  /** When it was shot, as written in the file (ISO 8601). */
+  createdAt?: string;
   /** B-roll (cutaways, montage material): not transcribed, never on the speech track. */
   role?: "broll";
 }
@@ -55,7 +60,18 @@ export interface Illustration {
   /** Words the edit keeps coming back to: near one of them, the picture belongs. */
   about?: string[];
   /** `file` is footage: the window to show, full frame, in place of the speaker. */
-  video?: { in: number; out: number; durationS: number; width: number; height: number; fps?: number };
+  video?: {
+    in: number;
+    out: number;
+    durationS: number;
+    width: number;
+    height: number;
+    fps?: number;
+    /** Where the thing is across the picture (0–1), when the frame is narrower than the clip. */
+    focus?: number;
+    /** See `SourceProbe.darkEdge`. */
+    darkEdge?: number;
+  };
 }
 
 export interface PassContext {
@@ -65,6 +81,13 @@ export interface PassContext {
   presets?: PresetResolver;
   /** Pictures of the keywords, for the graphics pass (`graphics.images`). */
   illustrations?: readonly Illustration[];
+  /**
+   * Animations asked for, by Claude or by hand (`graphics` pass). Their word indices are
+   * those of the captions' words, all captions together, in time order.
+   */
+  motionChoices?: readonly MotionChoice[];
+  /** No designed animation and no theme, whatever `graphics.motion` says (`--no-motion`). */
+  noMotion?: boolean;
 }
 
 export interface PassResult {
@@ -78,16 +101,19 @@ export interface Pass {
   run(edl: Edl, ctx: PassContext): PassResult;
 }
 
-/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), graphics after the captions (they read the spoken words), audio last (SFX follow transitions and graphics). */
+/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), caption-room once the captions are written (it raises the shots they would hide a mouth in), graphics after them (they read the spoken words), audio last (SFX follow transitions and graphics). */
 export const PASS_ORDER = [
   "cut",
   "broll",
+  "clean-edges",
   "reframe",
   "screen-zoom",
   "color",
   "motion",
   "captions",
+  "caption-room",
   "graphics",
+  "covered-transitions",
   "audio",
 ] as const;
 export type PassId = (typeof PASS_ORDER)[number];

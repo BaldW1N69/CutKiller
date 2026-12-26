@@ -27,13 +27,16 @@ export interface ShortsRun {
   ai: boolean;
   draft: boolean;
   language?: string;
+  /** false: stop at the EDLs, to choose their animations before rendering (default true). */
+  render?: boolean;
 }
 
 export interface ShortResult {
   rank: number;
   plan: ShortPlan;
-  video: string;
-  report: Report;
+  edl: string;
+  /** Absent when nothing was rendered. */
+  rendered?: { video: string; report: Report };
 }
 
 export async function makeShorts(
@@ -77,18 +80,25 @@ export async function makeShorts(
     console.error(`▶ ${i + 1}/${plans.length} « ${p.title} » (${p.durationS} s)`);
     const edlPath = join(dir, "edit.edl.json");
     const video = join(dir, "final.mp4");
-    const edl = await plan(inputs, profile, edlPath, true, [], run.language, p.ranges);
+    const edl = await plan(inputs, profile, edlPath, true, [], run.language, p.ranges, run.ai);
+    if (run.render === false) {
+      results.push({ rank: i + 1, plan: p, edl: edlPath });
+      continue;
+    }
     await doRender(edl, edlPath, video, run.draft, true);
     const report = await check(video, profile, edlPath, {
       json: join(dir, "quality.json"),
       md: join(dir, "quality.md"),
     });
-    results.push({ rank: i + 1, plan: p, video, report });
+    results.push({ rank: i + 1, plan: p, edl: edlPath, rendered: { video, report } });
   }
   await writeFile(
     join(run.dir, "shorts.json"),
     `${JSON.stringify(
-      results.map(({ report, ...r }) => ({ ...r, score: report.score })),
+      results.map(({ rendered, edl, ...r }) => ({
+        ...r,
+        ...(rendered ? { video: rendered.video, score: rendered.report.score } : { edl }),
+      })),
       null,
       2,
     )}\n`,
@@ -105,7 +115,7 @@ export function shortsMarkdown(results: readonly ShortResult[]): string {
     "|---|---|---|---|---|---|---|---|",
     ...results.map(
       (r) =>
-        `| ${r.rank} | ${r.plan.title.replaceAll("|", "/")} | ${r.plan.durationS} s | ${r.plan.scores.hook} | ${r.plan.scores.retention} | ${r.plan.scores.clarity} | ${r.report.score}/100 | \`${r.video}\` |`,
+        `| ${r.rank} | ${r.plan.title.replaceAll("|", "/")} | ${r.plan.durationS} s | ${r.plan.scores.hook} | ${r.plan.scores.retention} | ${r.plan.scores.clarity} | ${r.rendered ? `${r.rendered.report.score}/100` : "—"} | \`${r.rendered?.video ?? r.edl}\` |`,
     ),
     "",
     ...results.flatMap((r) => [

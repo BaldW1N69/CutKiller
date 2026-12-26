@@ -30,6 +30,12 @@ Un J/L cut exige un clip précédent contigu. Les sources doivent aussi contenir
 
 `transform: { scale, x, y }` sur un clip : `scale` > 1 resserre le cadre (punch-in / zoom-cut), `x` et `y` décalent le centre du cadrage d'une fraction de l'image (-0,5 à 0,5). Le recadrage est appliqué **au décodage** (crop dans la source puis mise à l'échelle), donc un punch-in à 110 % garde la pleine résolution de la source au lieu d'agrandir une image déjà réduite.
 
+## Cases et plans figés (EDL 1.7)
+
+- `box: { x, y, w, h }` sur un clip : le rectangle qu'il remplit, en fractions de l'image (absent : plein cadre). Les mosaïques empilent une piste vidéo par case. Les bords sont arrondis au pixel pair par la même fonction (`clipRect`) pour deux cases voisines : ni colonne ni ligne vide ou en double. `fit`, `transform`, `reframe` et le suréchantillonnage s'appliquent au rectangle, à **sa** forme, et la source est décodée à sa taille. Les images-clés `x`/`y` déplacent toujours en fraction de l'image entière ; `scale` agrandit dans la case, coupé à ses bords. Pas de transition sur la coupe d'un plan en case.
+- `freeze: true` : l'image de `in` reste à l'écran pendant toute la durée du plan (`out - in`), le son continue. Incompatible avec `audioSplitFrames`.
+- `meta.kind: "music-montage"` : montage coupé sur un morceau, sans parole.
+
 ## Recadrage dynamique (9:16)
 
 `reframe: { axis, keys: [{ frame, value, ease? }], why? }` sur un clip de la piste principale dont la source n'a pas le format de sortie (16:9 → 9:16 : `axis: "x"` ; 9:16 → 16:9 : `axis: "y"`).
@@ -96,6 +102,7 @@ Le moteur de rendu décode un clip qui zoome avec la marge nécessaire (jusqu'à
 | `push` (whip-pan) | à cheval sur la coupe | Les deux images se déplacent ensemble. Avant la coupe, le plan entrant montre sa première image figée ; après, le plan sortant garde sa dernière image figée. Le flou de mouvement masque ces images figées |
 | `slide` (smooth-slide) | à partir de la coupe | Le plan entrant glisse par-dessus la dernière image du plan sortant |
 | `glitch` (glitch-cut) | à cheval sur la coupe | Séparation RVB et bandes décalées, déterministes (graine fixe), au maximum sur la coupe |
+| `invert` (flash-invert) | à cheval sur la coupe | Toute l'image (graphismes et sous-titres compris) en négatif gris BT.709, sans mouvement ; jamais posé automatiquement |
 | `dissolve`, `via: direct` (cross-dissolve) | à cheval sur la coupe | Le plan entrant apparaît en fondu par-dessus le plan sortant, sans mouvement. Comme pour `push`, chaque plan montre une image figée de l'autre côté de la coupe |
 | `dissolve`, `via: black` (dip-to-black) | à cheval sur la coupe | Le plan sortant s'éteint sur la première moitié, le plan entrant s'allume sur la seconde, avec 15 % de la durée tenus au noir autour de la coupe. `image.black-frames` ne compte pas ce noir voulu |
 
@@ -140,6 +147,71 @@ Au rendu :
 
 `render` écrit aussi `<vidéo>.srt` avec les mêmes écrans.
 
+## Animations « motion » (EDL 1.6)
+
+Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée par le moteur de rendu, dans le thème du profil.
+
+`{ id, type: "motion", fromFrame, toFrame, content, cues, zone, box, background?, origin, hides, why? }`
+
+- `content` : le modèle (`model`) et ses textes, voir le tableau.
+- `cues` : images de la timeline, strictement croissantes, dans `[fromFrame, toFrame)` ; leur nombre dépend du modèle.
+- `zone` : `over` (sur l'image) ou `full` (à sa place). `box` : `{ x, y, w, h }`, en fractions de l'image depuis le coin haut gauche.
+- `background` : image de fond, chemin relatif à l'EDL. `origin` : `rules`, `claude` ou `manual`. `hides` : identifiants des sous-titres masqués.
+
+| `model` | Champs (longueurs maximales) | Repères |
+|---|---|---|
+| `swap` | `prefix?` 40, `options` 2 à 5 × 24, `suffix?` 40 | un par option |
+| `annotate` | `text` 120, `emphasis` 40 (contenu dans `text`), `note?` 60 | 1 |
+| `chart` | `kind` : `bars` ou `line`, `items` 2 à 6 `{ label 16, value }`, `unit?` 16, `emphasize?` (indice) | un par valeur |
+| `ring` | `percent` 0 à 100, `label?` 40 | 1 |
+| `checklist` | `title?` 40, `items` 2 à 5 × 40 | un par ligne |
+| `quote` | `quote` 200, `name` 40, `role?` 40, `emphasis?` 40 (contenu dans `quote`) | 0 |
+| `lower-third` | `name` 40, `role?` 50 | 0 |
+| `headline` | `lines` 1 à 2 `{ text 40, voice: "display" ou "accent" }`, `kicker?` 30, `caption?` 60, `align` : `center` ou `bottom-left` | un par ligne |
+
+Autres champs de l'EDL 1.6, tous facultatifs :
+- `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;
+- `output.palette` : les couleurs de ce montage, à la place de celles du thème : `text`, `accent`, `ink` (sur l'accent), `background` (cartes, tour d'une image réduite), `second?` (mot fort des titres seulement, quand les images ont une deuxième couleur, même un simple écusson) et `onLight` `{ text, accent }`, l'encre foncée que prennent, sans ombre, les titres écrits sur une image claire. `plan` la tire des images (la teinte la plus présente, peau exclue) ou des couleurs données (`--look "#RRGGBB"` ou `"#RRGGBB,#RRGGBB"`, ou `graphics.motion.palette` du profil : `picture`, `theme` ou `#RRGGBB`). Un graphisme qui a sa propre `color` ou `accent` la garde ;
+- `counter.label` (40) ;
+- `title` : `style: "over"` (sur l'image), `box` (défaut `{ x: 0.08, y: 0.55, w: 0.84, h: 0.25 }`), `mark` : `underline` (défaut, sauf dans un thème sans marqueur), `highlight` ou `circle`.
+
+### Place des sous-titres (EDL 1.7)
+
+Écrits par `plan` quand un sous-titre tomberait sur les yeux ou la bouche ; tous facultatifs.
+
+- `raise` (sur un plan, 0 à 0,25 de la hauteur) : l'image est montrée plus haut, pour que le sous-titre tienne sous la bouche d'un très gros plan. Le bas laissé vide, là où se trouve l'interface de la plateforme, reçoit le reflet de l'image, flou et sombre.
+- `y` (sur un sous-titre, 0 à 1) : milieu du bloc, à la place de `output.captions.placement`. Il reste dans la zone sûre.
+
+### Dans la profondeur du plan (EDL 1.7)
+
+Posés par `plan` quand le montage a un look de polices et que la personne se détoure bien ; tous facultatifs. Un détourage illisible au rendu donne la mise en page ordinaire.
+
+- `title.depth` : le titre passe derrière la personne. `aside` (sur `title` et `motion`) : le contenu d'un graphisme plein cadre est posé dans le plan, au-dessus de la tête ou à côté, au lieu de le remplacer.
+- Champs communs : `matte` (détourage, chemin relatif à l'EDL, dans `mattes/`), `shift` (la personne descend, -0,2 à 0,5 de la hauteur), `scale` (elle recule, 0,4 à 1,2), `leave?` (sortie dans le sens de la transition qui suit).
+- `aside` : `x` (elle se décale, -0,4 à 0,4 de la largeur), `box` (cadre du contenu), `enter` : `rise` (de derrière elle), `side` (par le côté) ou `depth` (de loin), ou `stroke` (`title` seulement : les mots sortent d'un trait dessiné à la main, qui les souligne ensuite). `depth.enter: "stroke"` fait la même chose derrière la personne. `window?` (`{ box, view }`) : pour un visage qui remplit une image verticale, l'image rétrécit jusqu'à `box` (fractions de l'image) et montre la partie `view` du rush (fractions de la source), plus large que le recadrage ; `shift` = 0, `scale` = 1 et `x` = 0. Un titre en `aside` garde une seule grande ligne, la dernière des lignes `accent` ; les autres sont petites autour.
+
+### En trois dimensions (EDL 1.7)
+
+Posé par `plan` aux moments forts : un par Short de moins de 38 s, deux jusqu'à une minute, puis un par minute. `graphics.motion.space: false` dans le profil pour s'en passer. Demande un OpenGL (sous Linux sans écran : `xvfb-run -a`) ; sinon les titres restent plats et le reste est laissé de côté, avec un avertissement.
+
+- `depth.space` : `volume` (lettres épaisses qui tournent en place) ou `camera` (la vue passe d'un côté à l'autre du titre et de la personne).
+- `type: "space"` : une scène autour de la personne. `stand` (`matte`, `shift`, `scale`, `x`, `leave?`, comme ci-dessus) la place dans le plan ; `scene` dit ce qui l'entoure :
+  - `{ "model": "screens", "panels": [...] }` : 1 à 4 écrans, chacun avec `src` (image ou film), `in?` (le film commence là, en secondes), `box` (fractions de l'image), `front` (devant la personne au lieu de derrière) et `credit?`. Posés à la place d'une illustration plein cadre dont on a au moins deux images.
+  - `{ "model": "object", "object": "earth", "box": {...} }` : un objet derrière la tête : `earth` (la Terre et son orbite), `rocket`, `coin` (`sign` : `€`, `$`…), `clock` ou `heart`. Posé quand le mot est dit au sens propre, une fois par montage.
+- Une scène n'a pas de calque transparent à l'export : elle entoure la personne, un avertissement le dit.
+
+### Animations Lottie
+
+Un graphisme `graphics[]` de `type: "lottie"` pose une animation toute faite (coche, flèche, icône, logo) par-dessus l'image, sur fond transparent. Aucune règle n'en pose : seulement Claude (choix `{ model: "lottie", src }`) ou toi.
+
+`{ id, type: "lottie", fromFrame, toFrame, src, box, speed?, loop?, credit?, why? }`
+
+- `src` : fichier Lottie **JSON** (pas `.lottie`), chemin relatif à l'EDL. `credit` : auteur et licence, à vérifier fichier par fichier.
+- `box` : `{ x, y, w, h }`, en fractions de l'image. L'animation y est centrée, sans déformation.
+- `speed` : 0,1 à 4 (défaut 1). `loop` : recommence à la fin ; par défaut (`false`), la dernière image reste. Elle s'efface sur les 0,25 dernières secondes.
+
+Rien n'est téléchargé au rendu. Un fichier est refusé, avec un avertissement et sans arrêter le rendu, s'il est illisible, hors de l'espace de travail, de plus de 5 Mo ou de 18 000 images, trop lourd ou trop long à dessiner, ou s'il contient une expression (du code), appelle une image ou une police externe, ou contient des images autres que PNG, JPEG ou WebP non animé, mal formées, ou de plus de 4096 × 4096 pixels en tout. Toutes les images que le montage montrera sont dessinées une fois avant le rendu, dans un fil séparé (celles d'une boucle, à chaque passage) : 1 s au plus pour une image, et en tout 5 s, ou 0,1 s par image si c'est plus. Un texte dont la police n'est pas dans le fichier est dessiné avec une autre, avec un avertissement.
+
 ## Audio
 
 Le mix est construit à partir de trois stems :
@@ -182,11 +254,17 @@ Chaque clip porte un champ `why: { kind, note?, wordIds? }` qui explique pourquo
 | `clip.empty` | `out ≤ in` ou clip plus court qu'une frame |
 | `track.overlap` / `track.gap` | Chevauchement sur une piste / trou sur la piste principale |
 | `split.orphan` / `split.range` | J/L cut sans clip précédent contigu / plus long que le clip |
+| `clip.box` / `clip.freeze` | Case hors de l'image ou sans pixel / plan figé avec un J/L cut |
+| `transition.box` | Transition sur la coupe d'un plan en case |
 | `keyframes.target` / `keyframes.order` | Cible inconnue / frames non croissantes |
 | `motion.linear` | Interpolation linéaire sur une propriété spatiale ou un recadrage |
 | `reframe.range` | Clé de recadrage hors du clip ou position hors de la source (0–1) |
 | `captions.range` / `captions.overlap` | Sous-titre vide / qui chevauche le précédent |
 | `captions.word-range` / `captions.word-order` | Mot hors de son sous-titre / mots dans le désordre |
 | `captions.lines` | Lignes qui ne commencent pas à 0 ou sautent une ligne |
+| `graphics.range` | Graphisme vide, au-delà de la timeline, ou mot hors du graphisme |
+| `graphics.cues` | Repères d'une animation : mauvais nombre, désordre ou hors de l'animation |
+| `graphics.box` / `graphics.emphasis` | Cadre hors de l'image / mot mis en valeur absent du texte, ou indice `emphasize` hors du graphique |
+| `graphics.hides` | Avertissement : sous-titre masqué inconnu |
 | `audio.source` | Clip audio sans source ni asset, ou avec les deux |
 | `audio.duck` | Zone de ducking à l'envers (`toFrame < fromFrame`) |

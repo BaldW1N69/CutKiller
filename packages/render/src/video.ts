@@ -6,16 +6,24 @@ import {
   clipEnd,
   clipFrames,
   clipFraming,
+  clipRect,
   clipUpscale,
   type Edl,
   edlDurationFrames,
   framesToSeconds,
   maxAnimatedScale,
+  rampOffsets,
   type VideoClip,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, filterPath, mediaInput, waitFor } from "@cutkiller/media";
-import { applyGlitch, type LayerPlan, MotionTimeline, resolveTransitions } from "@cutkiller/motion";
-import { loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
+import {
+  applyGlitch,
+  applyInvert,
+  type LayerPlan,
+  MotionTimeline,
+  resolveTransitions,
+} from "@cutkiller/motion";
+import { editTheme, loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
 import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
@@ -49,15 +57,21 @@ export function decoderChain(
   /** Extra frames decoded before the in point and after the out point (dissolve handles). */
   pad: { head: number; tail: number } = { head: 0, tail: 0 },
 ): { input: string[]; vf: string; duration: number; width: number; height: number } {
-  const { width: outW, height: outH, fps } = edl.output;
-  // Decoded k× larger than the output when the clip zooms in later, so the punch-in stays sharp.
-  let W = Math.round((outW * k) / 2) * 2;
-  let H = Math.round((outH * k) / 2) * 2;
+  const { fps } = edl.output;
+  // A clip in a box is decoded at the size and in the shape of its rectangle.
+  const { w: outW, h: outH } = clipRect(edl, clip);
+  // Decoded k× larger than shown when the clip zooms in later, so the punch-in stays sharp
+  // (rounded up in a box: its picture must reach the edges).
+  const even = clip.box ? Math.ceil : Math.round;
+  let W = even((outW * k) / 2) * 2;
+  let H = even((outH * k) / 2) * 2;
   const source = edl.sources[clip.source];
   if (!source) throw new Error(`source inconnue ${clip.source}`);
   const path = confinePath(resolve(baseDir, source.path));
-  const frames = clipFrames(clip, fps) + pad.head + pad.tail;
+  // A frozen clip needs the picture of its in point only.
+  const frames = pad.head + (clip.freeze ? 1 : clipFrames(clip, fps) + pad.tail);
   const start = Math.max(0, clip.in - pad.head / fps);
+  const ramp = clip.ramp && !clip.freeze && !source.still ? rampFilters(clip, fps, pad.head) : undefined;
   // Crop before scaling: resampling only the kept area is several times cheaper.
   const { scale, x, y } = clip.transform;
   const cw = `min(iw,ih*${outW}/${outH})`;
@@ -96,16 +110,63 @@ export function decoderChain(
         : W * H;
     fit = `crop=w='${cw}/${scale}':h='${ch}/${scale}':x='clip(iw/2+${x}*${cw}-ow/2,0,iw-ow)':y='clip(ih/2+${y}*${ch}-oh/2,0,ih-oh)'${grade(cropArea)},scale=${W}:${H}:flags=lanczos${sharpen}`;
   }
+  // Raised: under the picture, its own last rows upside down, out of focus and in the dark.
+  const r = clip.fit === "cover" && clip.raise ? Math.round((H * clip.raise) / 2) * 2 : 0;
+  // It darkens slowly at first: no line on a bright background.
+  const shade = Math.round((r + 0.22 * H) / 2) * 2;
+  const raised = r
+    ? [
+        `format=rgb24,split[up][low];[up]crop=iw:ih-${r}:0:${r}[top]`,
+        `[low]crop=iw:${r}:0:ih-${r},vflip,gblur=sigma=${Math.max(1, H / 70).toFixed(1)}[foot]`,
+        "[top][foot]vstack[whole]",
+        `color=c=black:s=${W}x${shade}:r=1:d=1,format=rgba,geq=r=5:g=7:b=10:a='238*st(0\\,min(1\\,1.4*Y/H))*ld(0)*(3-2*ld(0))'[shade]`,
+        `[whole][shade]overlay=0:H-h:format=rgb:eof_action=repeat`,
+      ].join(";")
+    : undefined;
   return {
     input: source.still
       ? ["-loop", "1", ...mediaInput(path)]
       : ["-ss", start.toFixed(6), ...mediaInput(path)],
     // start_time=0: output time 0 is the seek point; if the video stream starts
     // later than that (offset streams), its first frame is held, never shifted.
-    vf: [`fps=${fps}:start_time=0:round=near`, fit, ...(graded ? [] : filters)].join(","),
+    vf: [
+      ...(ramp ? [ramp.time] : [`fps=${fps}:start_time=0:round=near`]),
+      fit,
+      ...(graded ? [] : filters),
+      ...(raised ? [raised] : []),
+      ...(ramp ? [ramp.pace] : []),
+    ].join(","),
     duration: framesToSeconds(frames, fps) + 0.5 / fps,
     width: W,
     height: H,
+  };
+}
+
+/**
+ * A ramp as filters. `time`: each picture of the source at the instant it shows; `pace`: the
+ * output rate, the pictures passed over at speed mixed as a shutter would. The mix stays on all
+ * along (switched on and off, tmix shows old pictures); at normal speed it mixes one with itself.
+ */
+function rampFilters(clip: VideoClip, fps: number, head: number): { time: string; pace: string } {
+  const offsets = rampOffsets(clip, fps);
+  // Stretches of one speed: [source start, source length, output length], in seconds.
+  const runs: [number, number, number][] = head > 0 ? [[0, head / fps, head / fps]] : [];
+  for (let f = 1; f < offsets.length; f++) {
+    const from = head / fps + (offsets[f - 1] as number);
+    const step = (offsets[f] as number) - (offsets[f - 1] as number);
+    const last = runs.at(-1);
+    if (last && Math.abs(last[1] / last[2] - step * fps) < 0.02) {
+      last[1] += step;
+      last[2] += 1 / fps;
+    } else runs.push([from, step, 1 / fps]);
+  }
+  const shown = runs.map(([from, source, out], i) => {
+    const most = i + 1 < runs.length ? source.toFixed(6) : "1e6";
+    return `clip(T-${from.toFixed(6)}\\,0\\,${most})*${(out / source).toFixed(6)}`;
+  });
+  return {
+    time: `setpts=(${shown.join("+")})/TB`,
+    pace: `fps=${4 * fps}:start_time=0:round=near,tmix=frames=3,fps=${fps}:start_time=0:round=near`,
   };
 }
 
@@ -267,6 +328,50 @@ export function shutterSamples(f: number, n: number, shutterAngle: number): numb
   return Array.from({ length: n }, (_, i) => f - open / 2 + (open * (i + 0.5)) / n);
 }
 
+/** Lays the picture of a clip, decoded `k` times larger, where its layer has it at time t. */
+export function paintLayer(
+  target: CanvasRenderingContext2D,
+  edl: Edl,
+  layer: LayerPlan,
+  d: { canvas: Canvas; width: number; height: number; k: number },
+  t: number,
+  alpha = 1,
+): void {
+  const { width: W, height: H } = edl.output;
+  const s = layer.state(t);
+  const r = clipRect(edl, layer.clip);
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  if (layer.clip.box) {
+    // The window stays put: what zooms or moves inside is cut at its edges.
+    target.save();
+    target.beginPath();
+    target.rect(r.x, r.y, r.w, r.h);
+    target.clip();
+  }
+  target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
+  target.translate(r.x + r.w / 2 + s.x * W, r.y + r.h / 2 + s.y * H);
+  if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
+  const scale = s.scale / d.k;
+  target.scale(scale, scale);
+  target.drawImage(d.canvas, -d.width / 2, -d.height / 2);
+  if (layer.clip.box) target.restore();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = 1;
+}
+
+/** Instants a frame of a drawing set in the shot is the sum of, at most: each one costs a whole picture. */
+const SET_SAMPLES = 14;
+
+/** With a theme, whether a drawing takes the whole frame at `f`. */
+const coversFrame = (edl: Edl, f: number): boolean =>
+  edl.output.theme !== undefined &&
+  edl.graphics.some(
+    (g) =>
+      g.fromFrame <= f &&
+      f < g.toFrame &&
+      ((g.type === "title" && g.style === "full") || (g.type === "motion" && g.zone === "full")),
+  );
+
 /**
  * Frame loop: each visible clip is decoded by its own FFmpeg process (seek + fps
  * conform + static framing), animated and composited on a Cairo canvas, then piped
@@ -290,6 +395,7 @@ export async function renderVideo(
   const warnings: string[] = [];
   const timeline = new MotionTimeline(edl, resolveTransitions(edl, registry));
   const captions = new CaptionTimeline(edl, registry);
+  const theme = editTheme(registry, edl);
 
   const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath), {
     stdio: ["pipe", "ignore", "pipe"],
@@ -298,13 +404,25 @@ export async function renderVideo(
   const stdin = encoder.stdin;
   if (!stdin) throw new Error("encodeur sans stdin");
 
-  // Before any canvas: it registers the graphics font.
-  const graphics = new GraphicsPainter(edl, W, H);
-  await graphics.load(baseDir, (m) => console.error(`⚠ [graphics.image] ${m}`));
+  // Before any canvas: it registers the graphics fonts.
+  const graphics = new GraphicsPainter(edl, W, H, theme, captions, "shot");
+  await graphics.load(
+    baseDir,
+    (m, type) => console.error(`⚠ [graphics.${type}] ${m}`),
+    (span, { w, h }) => {
+      // The whole picture of the shot, graded: as if it were an edit of its size.
+      const { box: _, reframe: __, ...clip } = span.clip;
+      const length = { at: 0, in: span.start, out: span.start + span.frames / fps };
+      const whole = { ...edl, output: { ...edl.output, width: w, height: h } };
+      return decoderArgs(whole, { ...clip, ...length, fit: "contain" }, baseDir, 1, looks);
+    },
+  );
   const out = createCanvas(W, H);
   const ctx = out.getContext("2d") as CanvasRenderingContext2D;
   ctx.quality = "good";
   const sum = new Uint32Array(W * H * 4);
+  /** The shot alone, under drawings that move faster than it. */
+  let still: Canvas | undefined;
   const glitched = ctx.createImageData(W, H);
 
   const texture = edl.output.texture ? new TexturePainter(edl.output.texture, W, H) : undefined;
@@ -402,18 +520,8 @@ export async function renderVideo(
   const paint = (target: CanvasRenderingContext2D, layers: LayerPlan[], t: number, alpha = 1) => {
     for (const layer of layers) {
       const d = decoders.get(layer.clip.id);
-      if (!d) continue;
-      const s = layer.state(t);
-      target.setTransform(1, 0, 0, 1, 0, 0);
-      target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
-      target.translate(W / 2 + s.x * W, H / 2 + s.y * H);
-      if (s.rotation !== 0) target.rotate((s.rotation * Math.PI) / 180);
-      const scale = s.scale / d.k;
-      target.scale(scale, scale);
-      target.drawImage(d.canvas, -d.width / 2, -d.height / 2);
+      if (d) paintLayer(target, edl, layer, d, t, alpha);
     }
-    target.setTransform(1, 0, 0, 1, 0, 0);
-    target.globalAlpha = 1;
   };
 
   const clear = (target: CanvasRenderingContext2D) => {
@@ -430,6 +538,7 @@ export async function renderVideo(
     f: number,
     t: number,
     withCaptions: boolean,
+    withGraphics = true,
   ) => {
     clear(target);
     const shader = timeline.shaderAt(f);
@@ -471,7 +580,7 @@ export async function renderVideo(
       }
       texture.paint(target, seed);
     }
-    graphics.draw(target, t);
+    if (withGraphics) graphics.draw(target, t);
     if (withCaptions) captions.draw(target, f, t);
   };
 
@@ -487,10 +596,14 @@ export async function renderVideo(
       for (const d of [...decoders.values()])
         if (f >= clipEnd(d.clip, fps) && !layers.some((l) => l.clip.id === d.clip.id)) await close(d);
 
+      await graphics.prepare(f);
+
       const v = Math.max(timeline.velocityAt(f), captions.velocityAt(f));
       const glitch = timeline.glitchAt(f);
       // A glitch distorts the pictures, never the captions: they go on top afterwards.
       const captionsInDraw = !glitch;
+      // Nor, with a theme, the words of what takes the whole frame: its ground alone is distorted.
+      const graphicsInDraw = !glitch || !coversFrame(edl, f);
       let samples = 1;
       if (v > motionBlur.thresholdPxPerFrame && motionBlur.shutterAngle > 0)
         samples = Math.min(
@@ -499,7 +612,29 @@ export async function renderVideo(
         );
       let frame: Buffer;
       const caption = captions.at(f);
-      if (
+      // Of the graphics, the drawings set in the shot alone, when nothing else moves as fast.
+      const set = samples === 1 && !glitch ? graphics.speedAt(f) : 0;
+      if (set > motionBlur.thresholdPxPerFrame && motionBlur.shutterAngle > 0) {
+        samples = Math.min(
+          SET_SAMPLES,
+          Math.max(2, Math.ceil((set * motionBlur.shutterAngle) / 360 / motionBlur.stepPx)),
+        );
+        // The shot is drawn once: they alone are drawn at each instant of the shutter.
+        draw(ctx, layers, f, f, false, false);
+        still ??= createCanvas(W, H);
+        still.getContext("2d").drawImage(out, 0, 0);
+        sum.fill(0);
+        for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
+          ctx.drawImage(still, 0, 0);
+          graphics.draw(ctx, t);
+          captions.draw(ctx, f, t);
+          const px = out.toBuffer("raw");
+          for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
+        }
+        frame = Buffer.allocUnsafe(sum.length);
+        for (let i = 0; i < sum.length; i++) frame[i] = Math.round((sum[i] as number) / samples);
+        motion.blurredFrames++;
+      } else if (
         samples > 1 &&
         caption &&
         captionsInDraw &&
@@ -522,13 +657,13 @@ export async function renderVideo(
         frame = out.toBuffer("raw");
         motion.blurredFrames++;
       } else if (samples === 1) {
-        draw(ctx, layers, f, f, captionsInDraw);
+        draw(ctx, layers, f, f, captionsInDraw, graphicsInDraw);
         frame = out.toBuffer("raw");
       } else {
         // Exact average of the sub-frame samples, accumulated in 32 bits.
         sum.fill(0);
         for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
-          draw(ctx, layers, f, t, captionsInDraw);
+          draw(ctx, layers, f, t, captionsInDraw, graphicsInDraw);
           const px = out.toBuffer("raw");
           for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
         }
@@ -540,7 +675,7 @@ export async function renderVideo(
       if (glitch) {
         applyGlitch(frame, W, H, glitch.intensity, glitch.seed);
         motion.glitchFrames++;
-        if (caption) {
+        if (caption || !graphicsInDraw) {
           // Raw canvas pixels are BGRA (opaque here), ImageData is RGBA.
           const rgba = glitched.data;
           for (let i = 0; i < frame.length; i += 4) {
@@ -550,16 +685,20 @@ export async function renderVideo(
             rgba[i + 3] = 255;
           }
           ctx.putImageData(glitched, 0, 0);
-          captions.draw(ctx, f);
+          if (!graphicsInDraw) graphics.draw(ctx, f);
+          if (caption) captions.draw(ctx, f);
           frame = out.toBuffer("raw");
         }
       }
+      // Last of all: the negative takes the whole frame, graphics and captions included.
+      if (timeline.invertAt(f)) applyInvert(frame);
       if (caption) motion.captionFrames++;
       await write(stdin, frame);
       if (onProgress && f % fps === 0) onProgress(f, total);
     }
   } finally {
     gl?.mixer.dispose();
+    graphics.close();
     for (const d of [...decoders.values()]) await close(d);
     stdin.end();
   }

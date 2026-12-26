@@ -67,6 +67,41 @@ CutKiller splits the transcript into sentences, finds the passages that open on 
 
 With `--ai`, Claude chooses the clips instead (it can move the hook to the front and drop digressions). It needs Anthropic credentials where CutKiller runs (`ANTHROPIC_API_KEY`); without them, or if the request fails, CutKiller uses the offline planner and says so.
 
+## An edit cut on music
+
+```sh
+cutkiller montage beach.mp4 city.mp4 photo.jpg … --music song.mp3 --title "Lisbon | in june" -p cinematic -o lisbon.mp4
+```
+
+No speech needed: CutKiller finds the beats and the parts of the song, keeps the best moments of the shots (nothing blurred, dark or shaky, never the same instant twice) and follows the song: held shots when it is calm, mosaics that fill beat by beat as it builds, a burst when it hits. Ten shots or more give the best result.
+
+The pace comes from the song too: its drums, its bass, how many notes are played and how fast the beat is. Strings or a slow piano give long shots that melt into each other, one mosaic at most and no burst; an acoustic guitar, a cell or a shot on each beat; drums and bass, cells on the half beat and bursts. CutKiller measures how a song sounds, it does not recognise its genre: `--pace` corrects it. No sound effect is added: the song does it all.
+
+| Option | |
+|---|---|
+| `--music` | A file, or a search for a free song. Without it: held shots, in silence |
+| `--title "A \| B"` | One or two lines, 40 characters each. Without it there is no text |
+| `--duration 20` | 8 to 60 s; the edit ends on a beat, so it may differ by a second or two |
+| `--variant 1` | Another edit of the same files (0, 1, 2…) |
+| `--pace soft` | `soft`, `moderate` or `driving`, instead of what the song calls for |
+| `--keep-sound` | Keeps the sound of the shots, low, under the song |
+| `--look modern` | Fonts of the title, or an image style |
+
+`lisbon.storyboard.json` says what happens on which beats; `lisbon.edl.json` is the edit, ready for `render` and `export`.
+
+## Motion design
+
+The `short` and `long` profiles draw designed animations on the words they go with: key phrase, figure, ring, chart, checklist, quote… Every figure, name and quote shown is said in the video; faces and captions stay clear; two animations are never closer than 3 s (`short`) or 6 s (`long`).
+
+| You want | Do |
+|---|---|
+| Animations placed by the rules | Nothing: `cutkiller auto interview.mp4 -p short -o out` |
+| Claude to choose them, in a conversation | Connect the MCP server (see [agents](agents.md)) and ask: "add animations to this edit". No API key needed |
+| Claude to choose them, from the command line | `--ai` (needs `ANTHROPIC_API_KEY`; anything going wrong keeps those of the rules) |
+| None | `--no-motion` |
+| To change one | Edit `graphics` in `edit.edl.json` ([fields](EDL.md)), then `cutkiller render` |
+| To move them in DaVinci Resolve or Premiere | `cutkiller export`: each one is a transparent clip on its own track ([export](export.md)) |
+
 ## A short version of a long video
 
 ```sh

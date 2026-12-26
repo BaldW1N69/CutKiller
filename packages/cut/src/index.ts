@@ -16,7 +16,7 @@ import { stored } from "./stored";
 import { speechTokens } from "./words";
 
 export { type AssembleOptions, assembleEdl, outputFps } from "./assemble";
-export { timelineBeats } from "./beats";
+export { timelineBeats, timelineHits } from "./beats";
 export { brollPass, isBroll, type PieceScore, verticalFit } from "./broll";
 export { buildRuns, type PlannedClip, planClips, type Run, snapJumpCuts, zoomSplits } from "./plan";
 export { stored } from "./stored";

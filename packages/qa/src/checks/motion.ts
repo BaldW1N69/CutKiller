@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { CaptionTimeline, captionStyle } from "@cutkiller/captions";
+import { BRIGHT, contrast, READABLE } from "@cutkiller/color";
 import {
+  type Analysis,
+  cleanScale,
   type Ease,
   type Edl,
   easeOvershoot,
@@ -23,13 +26,15 @@ import {
   TransitionParamsSchema,
 } from "@cutkiller/motion";
 import type { MotionLog } from "@cutkiller/render";
-import type { Preset, PresetRegistry } from "@cutkiller/style";
+import { type Preset, type PresetRegistry, themeOf } from "@cutkiller/style";
 import { type CheckResult, graded, notEvaluated, type Violation } from "../report";
 
 /** Half a frame of tolerance on durations: animations live on whole frames. */
 const frameTolerance = (fps: number) => 500 / fps;
 /** Overshoot under this is numerical noise, not a bounce. */
 const NO_OVERSHOOT = 0.005;
+/** Font families one video writes with. */
+const MOST_FONTS = 2;
 
 interface Segment {
   durationS: number;
@@ -119,7 +124,7 @@ function checkPresetDefinition(preset: Preset, profile: StyleProfile, fps: numbe
           `${id} : ${params.durationMs} ms (attendu ${tLo}–${tHi} ms)`,
         ),
       );
-    if (params.type !== "glitch") {
+    if (params.type !== "glitch" && params.type !== "invert") {
       if (isLinearEase(params.ease)) problems.push(tr(`${id}: linear curve`, `${id} : courbe linéaire`));
       const o = easeOvershoot(params.ease, params.durationMs / 1000);
       if (o > NO_OVERSHOOT)
@@ -202,12 +207,59 @@ export function checkPresets(edl: Edl, registry: PresetRegistry, profile: StyleP
       violations.push({ message: `${ref} : ${(e as Error).message}` });
     }
   }
+  // The colours of the edit, written by hand maybe, read on each other.
+  const { palette } = edl.output;
+  if (palette) {
+    items++;
+    const pairs = [
+      ["text", palette.text, palette.background],
+      ["accent", palette.accent, palette.background],
+      ...(palette.second ? ([["second", palette.second, palette.background]] as const) : []),
+      ["ink", palette.ink, palette.accent],
+      ["onLight.text", palette.onLight.text, BRIGHT],
+      ["onLight.accent", palette.onLight.accent, BRIGHT],
+    ] as const;
+    for (const [name, on, under] of pairs) {
+      const ratio = contrast(on, under);
+      if (ratio < READABLE)
+        violations.push({
+          message: tr(
+            `output.palette.${name} ${on} on ${under}: contrast ${ratio.toFixed(1)}, ${READABLE} at least`,
+            `output.palette.${name} ${on} sur ${under} : contraste ${ratio.toFixed(1)}, ${READABLE} au moins`,
+          ),
+        });
+    }
+  }
+  // What is written on screen, captions included, speaks with two voices at most.
+  if (edl.output.theme && edl.graphics.some((g) => g.type === "motion" || g.type === "title")) {
+    items++;
+    try {
+      const theme = themeOf(registry, edl.output.theme);
+      const styles = [...new Set(edl.captions.map((c) => c.style))].map((ref) => captionStyle(registry, ref));
+      const fonts = [
+        ...[theme.display, theme.accentFont].map((f) => f.family),
+        ...styles.flatMap((s) => [s.font.family, ...(s.strong ? [s.strong.font.family] : [])]),
+      ];
+      const families = [...new Set(fonts)];
+      if (families.length > MOST_FONTS)
+        violations.push({
+          message: tr(
+            `${families.length} fonts in one video (${families.join(", ")}): two at most`,
+            `${families.length} polices dans une même vidéo (${families.join(", ")}) : deux au plus`,
+          ),
+        });
+    } catch (e) {
+      violations.push({ message: `${edl.output.theme} : ${(e as Error).message}` });
+    }
+  }
   if (items === 0) return notEvaluated("motion.presets", tr("no preset", "aucun preset"));
   return graded("motion.presets", items, violations, { presets: library.length });
 }
 
-/** Duration range of a transition: moves (push, slide, glitch) or dissolves. */
+/** Duration range of a transition: moves (push, slide, glitch), dissolves or flashes. */
 function transitionRange(params: TransitionParams, profile: StyleProfile): [number, number] {
+  // A negative flash is a few frames: shorter than any move.
+  if (params.type === "invert") return [0, profile.motion.transitionDurationMs[0]];
   return params.type === "dissolve" ? profile.motion.dissolveDurationMs : profile.motion.transitionDurationMs;
 }
 
@@ -264,7 +316,7 @@ export function checkOvershoot(edl: Edl, registry: PresetRegistry, profile: Styl
     }
   }
   for (const t of resolveTransitions(edl, registry)) {
-    if (t.params.type === "glitch") continue;
+    if (t.params.type === "glitch" || t.params.type === "invert") continue;
     items++;
     const o = easeOvershoot(t.params.ease, framesToSeconds(t.durationFrames, fps));
     if (o > NO_OVERSHOOT)
@@ -324,18 +376,27 @@ export function checkMotionBlur(
   return graded("motion.blur", fast, violations, { fastFrames: fast, thresholdPxPerFrame: threshold });
 }
 
+/** Whether a title with the person in front of it is on screen across this frame. */
+const inDepthAt = (edl: Edl, frame: number): boolean =>
+  edl.graphics.some((g) => "depth" in g && g.depth !== undefined && g.fromFrame < frame && frame < g.toFrame);
+
 /**
  * Punch-ins, static (zoom cuts) and animated (on emphasis words), in timeline
  * order: level within range, never twice the same in a row, animated ones
  * anchored on the word they underline.
  */
-export function checkPunchIns(edl: Edl, profile: StyleProfile): CheckResult {
+export function checkPunchIns(edl: Edl, profile: StyleProfile, analysis?: Analysis): CheckResult {
   const [lo, hi] = profile.montage.punchInScale;
   const clips = sortedClips(edl.video[0]?.clips ?? []);
   const byId = new Map(clips.map((c) => [c.id, c]));
   const events: { frame: number; level: number; label: string; track?: KeyframeTrack }[] = [];
-  for (const c of clips)
-    if (c.transform.scale > 1.0001) events.push({ frame: c.at, level: c.transform.scale, label: c.id });
+  clips.forEach((c, k) => {
+    // As wide as its rush allows, just inside the black line it keeps along an edge.
+    if (c.transform.scale <= cleanScale(analysis?.sources[c.source]?.darkEdge) + 1e-4) return;
+    // The framing holds under a title the person stands in front of: not another punch-in.
+    const held = clips[k - 1]?.transform.scale === c.transform.scale && inDepthAt(edl, c.at);
+    if (!held) events.push({ frame: c.at, level: c.transform.scale, label: c.id });
+  });
   for (const track of edl.keyframes) {
     // Punches (micro) and the slow push-ins of the cinematic profiles (move) alike.
     if (trackProperty(track) !== "scale" || (track.role !== "micro" && track.role !== "move")) continue;

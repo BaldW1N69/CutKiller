@@ -8,15 +8,19 @@ export {
   type Rect,
   safeRect,
 } from "./layout";
-export { captionsPass } from "./pass";
+export { captionsPass, restyleCaptions } from "./pass";
 export { toSrt } from "./srt";
+export { markStrong } from "./strong";
 export {
   type CaptionStyle,
   CaptionStyleSchema,
   captionStyle,
   displayText,
+  editCaptionStyle,
+  type FontFace,
   fontCss,
-  fontFamily,
+  fontFace,
+  fontPath,
   punctuationAfter,
 } from "./style";
 export { type CaptionState, CaptionTimeline, type PlacedCaption } from "./timeline";

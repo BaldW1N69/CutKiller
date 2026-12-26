@@ -57,10 +57,74 @@ export function truncatedEdges(vad: VoiceActivity | undefined): { start: boolean
  */
 export const TRUNCATED_ALIGN_SCORE = 0.5;
 
+export interface MusicSection {
+  /** Seconds, borders on a beat. */
+  start: number;
+  end: number;
+  /** Against the rest of the song. */
+  level: "calm" | "medium" | "strong";
+  trend: "up" | "flat" | "down";
+  loudnessDb: number;
+  /** Share of drums in the treble and of bass in the whole (0–1), attacks per second. */
+  drums?: number;
+  bass?: number;
+  attacks?: number;
+  /** Index of an earlier part that sounds the same: a chorus coming back. */
+  like?: number;
+}
+
 export interface BeatGrid {
   tempoBpm: number;
   beats: number[];
   durationS: number;
+  /** Beats of the rise before the first of `beats`, where the song can already be heard. */
+  lead?: number[];
+  /** Beats the song explodes on: its full level at once, `db` louder than what came before. */
+  drops?: { t: number; db: number }[];
+  /** First beat of each bar (four beats), a subset of `beats`. */
+  downbeats?: number[];
+  /** Parts covering the song; the quiet ends may hold borders outside `beats`. */
+  sections?: MusicSection[];
+  /** The whole song sits at one level. */
+  steady?: boolean;
+}
+
+/** What a song can feel like, and a picture too. */
+export const MOODS = ["dark", "sad", "dreamy", "calm", "happy", "epic", "intense"] as const;
+export type Moods = Record<(typeof MOODS)[number], number>;
+
+export interface SungWord {
+  text: string;
+  start: number;
+  end: number;
+  sure: number;
+  /** The thing it names, in English, when a picture could show it. */
+  shows?: string;
+}
+
+/** What was heard in a stretch of a song, its instruments taken apart. Seconds of the file. */
+export interface Heard {
+  in: number;
+  out: number;
+  /** Every kick and snare, on its attack; `force`: 1 for the hardest. */
+  hits: { t: number; kind: "kick" | "snare"; force: number }[];
+  /** The notes of each quick phrase of a guitar, a keyboard, between two held notes or rests. */
+  licks?: number[][];
+  /** Where the song stops for an instant. */
+  hushes: [number, number][];
+  /** Where someone sings or raps. */
+  sung: [number, number][];
+  /** Shares that add up to 1. */
+  mood: Moods;
+  /** The words sung, with how sure each is (0–1). */
+  words?: { language: string; words: SungWord[] };
+}
+
+/** What a picture feels like at an instant: 0 as any picture, 1 clearly; how much it looks like words. */
+export interface Feel {
+  t: number;
+  mood: Moods;
+  words?: Record<string, number>;
 }
 
 /** Per-word prosody, aligned with the transcript's words (same indices). */
@@ -99,12 +163,47 @@ export interface Activity {
   samples: { t: number; fraction: number; cx?: number; cy?: number; w?: number; h?: number }[];
 }
 
+/** What each instant of a shot is worth, for an edit cut on music. */
+export interface ShotQuality {
+  fps: number;
+  /**
+   * `sharp`: detail against the median of its shot (1 = typical); `luma` 0–1; `motion`: camera
+   * move and `shake`: its jolts over one second, both in frame widths per second;
+   * `focus`: what catches the eye apart from faces (fractions of the frame).
+   */
+  samples: {
+    t: number;
+    sharp: number;
+    luma: number;
+    /** Mean colour of the picture (gamma-encoded, 0–1), when measured. */
+    rgb?: [number, number, number];
+    motion: number;
+    shake: number;
+    focus: [number, number];
+  }[];
+  /** Cuts already in the file, seconds. */
+  cuts: number[];
+}
+
+/** Where the subject the frame follows is, at an instant of a shot (fractions of the picture; x, y: its centre). */
+export interface SubjectAt {
+  t: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** Per-source analyzer results, keyed by source id. */
 export interface AnalyzerResults {
   subjects?: Record<string, Subjects>;
   activity?: Record<string, Activity>;
+  shots?: Record<string, ShotQuality>;
   transcripts?: Record<string, Transcript>;
   prosody?: Record<string, Prosody>;
   vad?: Record<string, VoiceActivity>;
   beats?: Record<string, BeatGrid>;
+  heard?: Record<string, Heard>;
+  feel?: Record<string, Feel[]>;
+  follow?: Record<string, SubjectAt[]>;
 }

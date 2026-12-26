@@ -1,0 +1,12 @@
+{
+  "name": "paper-flip",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Feuille de papier",
+  "params": {
+    "type": "sample",
+    "file": "paper-flip.flac",
+    "durationMs": 280,
+    "hitMs": 82.79
+  }
+}

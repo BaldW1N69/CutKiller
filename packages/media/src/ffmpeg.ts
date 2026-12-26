@@ -83,11 +83,12 @@ export interface FfprobeStream {
   bit_rate?: string;
   sample_rate?: string;
   channels?: number;
+  disposition?: { attached_pic?: number };
 }
 
 export interface FfprobeResult {
   streams: FfprobeStream[];
-  format: { format_name: string; duration?: string; bit_rate?: string };
+  format: { format_name: string; duration?: string; bit_rate?: string; tags?: Record<string, string> };
 }
 
 export async function ffprobe(path: string): Promise<FfprobeResult> {
@@ -111,11 +112,18 @@ export function parseRate(rate: string | undefined): number | undefined {
   return num / den;
 }
 
+/** Phones write the local time of the shot (Apple) or its UTC time; an unset clock reads 1904 or 1970. */
+export function shootingDate(tags: Record<string, string> | undefined): string | undefined {
+  const date = new Date(tags?.["com.apple.quicktime.creationdate"] ?? tags?.creation_time ?? "");
+  return date.getTime() > Date.UTC(1990, 0) ? date.toISOString() : undefined;
+}
+
 const IMAGE_CODECS = new Set(["png", "mjpeg", "webp", "bmp", "tiff"]);
 
 export async function probeSource(path: string): Promise<SourceProbe> {
   const info = await ffprobe(path);
-  const video = info.streams.find((s) => s.codec_type === "video");
+  // The cover of a song is a picture, not a shot.
+  const video = info.streams.find((s) => s.codec_type === "video" && !s.disposition?.attached_pic);
   const audio = info.streams.find((s) => s.codec_type === "audio");
   const still =
     video !== undefined &&
@@ -132,6 +140,8 @@ export async function probeSource(path: string): Promise<SourceProbe> {
   };
   if (video?.width) probe.width = video.width;
   if (video?.height) probe.height = video.height;
+  const createdAt = shootingDate(info.format.tags);
+  if (createdAt) probe.createdAt = createdAt;
   if (still) probe.still = true;
   else if (avgFps ?? rFps) {
     probe.fps = avgFps ?? rFps;
@@ -170,6 +180,41 @@ export async function isVariableFrameRate(path: string, seconds = 10): Promise<b
   const sorted = [...deltas].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)] as number;
   return deltas.some((d) => Math.abs(d - median) > median * 0.1);
+}
+
+/** Wider than this, black at an edge is a format (cinema bars) rather than a leftover of the recording. */
+const EDGE_MAX = 0.03;
+
+/**
+ * Widest black line along an edge of a video that is there all along, as a fraction of its height
+ * (or width): a broadcast recording often keeps a few. 0 when there is none.
+ */
+export async function darkEdge(probe: SourceProbe): Promise<number> {
+  const { width: W, height: H } = probe;
+  if (!W || !H) return 0;
+  // Key frames only, over the whole length: what is black in all of them.
+  const { stderr } = await ffmpeg([
+    "-skip_frame",
+    "nokey",
+    ...mediaInput(probe.path),
+    "-map",
+    "0:v:0",
+    "-vf",
+    "cropdetect=limit=24:round=2:skip=0:reset=0",
+    "-fps_mode",
+    "passthrough",
+    "-frames:v",
+    "120",
+    "-an",
+    "-f",
+    "null",
+    "-",
+  ]);
+  const last = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].at(-1);
+  if (!last) return 0;
+  const [w, h, x, y] = last.slice(1).map(Number) as [number, number, number, number];
+  const edges = [y / H, (H - y - h) / H, x / W, (W - x - w) / W];
+  return Math.max(0, ...edges.filter((e) => e <= EDGE_MAX));
 }
 
 export async function ffmpegVersion(): Promise<{ major: number; raw: string }> {

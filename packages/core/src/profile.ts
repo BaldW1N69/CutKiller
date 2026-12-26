@@ -448,6 +448,27 @@ export const StyleProfileSchema = z.object({
           maxPerMin: z.number().positive().default(4),
         })
         .default({ enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 }),
+      /** Designed animations (`motion` graphics) and the theme every graphic is drawn in. */
+      motion: z
+        .object({
+          /** Placed without being asked for, from what is said. */
+          auto: z.boolean().default(false),
+          /** Theme preset (`presets/theme/`); without one, graphics keep their plain style. */
+          theme: z.string().optional(),
+          /** The user asked for this look (`--look`): its captions win over the profile's style. */
+          themeChosen: z.boolean().optional(),
+          /** Colours of the edit: `picture` (the default), those of its images; `theme`, the theme's; `#RRGGBB`, or two of them, the second for the strong words of the titles. */
+          palette: z
+            .union([z.enum(["picture", "theme"]), z.string().regex(/^#[0-9A-Fa-f]{6}(,#[0-9A-Fa-f]{6})?$/)])
+            .optional(),
+          /** One or two strong titles of a short in 3D, where the person can be cut out; `false`: none. */
+          space: z.boolean().optional(),
+          /** Most graphics per minute of edit, counters, titles and « A vs B » included. */
+          maxPerMin: z.number().positive().default(4),
+          /** No two of them closer than this. */
+          minSpacingS: z.number().nonnegative().default(6),
+        })
+        .default({ auto: false, maxPerMin: 4, minSpacingS: 6 }),
     })
     .default({
       enabled: false,
@@ -469,6 +490,7 @@ export const StyleProfileSchema = z.object({
       },
       versus: { enabled: false, minDurationS: 2.4, maxDurationS: 4, maxPerMin: 2 },
       titles: { enabled: false, style: "mix", minDurationS: 1.8, maxDurationS: 3.6, maxPerMin: 4 },
+      motion: { auto: false, maxPerMin: 4, minSpacingS: 6 },
     }),
   audio: z.object({
     integratedLufs: z.number().default(-14),
@@ -549,9 +571,23 @@ export const StyleProfileSchema = z.object({
          * all landing on the cut (a riser, then an impact).
          */
         sectionChange: z.array(z.string()).default([]),
+        /**
+         * `motion` graphics, per sound family: one sound as they come in, one on
+         * their strong moment, taking turns. No sound for an absent family.
+         */
+        motion: z
+          .partialRecord(z.enum(["text", "number", "list", "card"]), z.array(z.string()).min(1))
+          .optional(),
+        /**
+         * Only the strongest moments are heard: at most this many a minute, at least
+         * `minSpacingS` apart. Every event has its sound when absent.
+         */
+        maxPerMin: z.number().positive().optional(),
+        minSpacingS: z.number().nonnegative().default(3),
+        /** Level of every effect, for a dialogue at -20 LUFS (they follow the voice, louder or quieter). */
         gainDb: z.number().default(-10),
       })
-      .default({ transitions: {}, sectionChange: [], gainDb: -10 }),
+      .default({ transitions: {}, sectionChange: [], minSpacingS: 3, gainDb: -10 }),
   }),
 });
 

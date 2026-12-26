@@ -1,0 +1,37 @@
+{
+  "name": "look-editorial",
+  "version": "2.0.0",
+  "kind": "captions",
+  "description": "Look « editorial » à deux voix : 1 à 3 mots Instrument Sans blancs, chacun à son tour, le mot fort de la phrase en Instrument Serif italique jaune ; ombre douce, plus dense sur fond clair.",
+  "params": {
+    "font": {
+      "file": "assets/fonts/instrument-sans/InstrumentSans-Medium.ttf",
+      "family": "Instrument Sans",
+      "weight": "500"
+    },
+    "sizeRel": 0.043,
+    "lineHeight": 1.15,
+    "uppercase": false,
+    "stripPunctuation": true,
+    "fill": "#FFFFFF",
+    "activeFill": "#FFFFFF",
+    "stroke": {
+      "color": "#000000",
+      "widthRel": 0
+    },
+    "strong": {
+      "font": {
+        "file": "assets/fonts/instrument-serif/InstrumentSerif-Italic.ttf",
+        "family": "Instrument Serif",
+        "weight": "400",
+        "italic": true
+      },
+      "scale": 1.45,
+      "fill": "#FFE14D"
+    },
+    "reveal": "word",
+    "halo": {
+      "color": "#000000"
+    }
+  }
+}

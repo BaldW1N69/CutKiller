@@ -7,15 +7,11 @@
  * `.env` is git-ignored: keys never reach the repository.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { userConfigDir } from "@cutkiller/style";
 
 export function userEnvFiles(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string[] {
-  const config =
-    process.platform === "win32" && env.APPDATA
-      ? join(env.APPDATA, "cutkiller")
-      : join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "cutkiller");
-  return [join(cwd, ".env"), join(config, ".env")];
+  return [join(cwd, ".env"), join(userConfigDir(env), ".env")];
 }
 
 /** KEY=value lines; `#` comments, optional `export `, optional quotes. */

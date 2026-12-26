@@ -7,6 +7,17 @@ from typing import Any
 import numpy as np
 
 from .audio import load_mono
+from .music import (
+    add_traits,
+    border_on_drops,
+    downbeats,
+    drops,
+    lead_in,
+    mark_repeats,
+    on_beats,
+    sections,
+    through_drops,
+)
 
 RATE = 22_050
 HOP = 256  # 11.6 ms
@@ -22,16 +33,44 @@ def beats(request: dict[str, Any]) -> dict[str, Any]:
     # Snap each tracked beat to the strongest onset within ±60 ms: the tracker
     # smooths the tempo, the onset marks the actual hit.
     radius = round(0.06 * RATE / HOP)
-    refined = []
-    for f in frames:
-        near = onsets[np.abs(onsets - f) <= radius]
-        refined.append(int(near[np.argmax(onset_env[near])]) if len(near) else int(f))
-    times = librosa.frames_to_time(np.array(refined, dtype=int), sr=RATE, hop_length=HOP)
-    times = [_attack(y, t) for t in times]
+
+    def on_hits(tracked: np.ndarray) -> list[float]:
+        refined = []
+        for f in tracked:
+            near = onsets[np.abs(onsets - f) <= radius]
+            refined.append(int(near[np.argmax(onset_env[near])]) if len(near) else int(f))
+        times = librosa.frames_to_time(np.array(refined, dtype=int), sr=RATE, hop_length=HOP)
+        return [round(float(_attack(y, t)), 3) for t in times]
+
+    grid = on_hits(frames)
+    # The tracker drops the weak beats at both ends: a quiet intro or outro would
+    # vanish. The parts are read on the untrimmed grid; `beats` stays as before.
+    _, untrimmed = librosa.beat.beat_track(
+        onset_envelope=onset_env, sr=RATE, hop_length=HOP, units="frames", trim=False
+    )
+    every = on_hits(untrimmed)
+    parts = sections(y, every, RATE)
+    heard = [{**d, "t": round(_attack(y, d["t"] + 0.025, 0.06), 3)} for d in drops(y, RATE)]
+
+    def strength(t: float) -> float:
+        k = round(t * RATE / HOP)
+        return float(onset_env[max(0, k - 2) : k + 3].max(initial=0.0))
+
+    grid = through_drops(heard, grid, strength)
+    found, lead = on_beats(heard, lead_in(y, every, grid, RATE), grid)
+    border_on_drops(parts, found)
+    add_traits(y, parts, RATE)
+    mark_repeats(y, every, parts, RATE)
     return {
         "tempoBpm": round(float(np.atleast_1d(tempo)[0]), 2),
-        "beats": [round(float(t), 3) for t in times],
+        "beats": grid,
+        "lead": lead,
+        "drops": found,
         "durationS": round(len(y) / RATE, 3),
+        "downbeats": downbeats(y, grid, RATE),
+        "sections": parts,
+        # No contrast to edit against: the whole song sits at one level.
+        "steady": len({p["level"] for p in parts}) == 1,
     }
 
 

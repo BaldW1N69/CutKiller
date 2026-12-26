@@ -10,6 +10,44 @@
 import { saysNumber } from "./numbers";
 import type { StyleProfile } from "./profile";
 
+/** An auxiliary right before a participle, or a past tense that needs none. */
+export interface ChangeForm {
+  aux?: readonly string[];
+  verbs: readonly string[];
+  /** « monté de 20 à 30 % » may say by how much: the unit must go with each value. */
+  unitTwice?: boolean;
+}
+
+/**
+ * Words that announce a moment worth a graphic. A marker of several words is said in a
+ * row; one that ends with a comma counts only with that comma (« Second, … »).
+ */
+export interface MomentWords {
+  /** Opens, continues and ends a list said in order (« d'abord … ensuite … enfin »). */
+  first: readonly string[];
+  next: readonly string[];
+  last: readonly string[];
+  /** What an announced list is made of (« three things »). */
+  listed: readonly string[];
+  /** Accomplished forms of a change from one value to another (« est passé de 20 % à 65 % »). */
+  change: readonly ChangeForm[];
+  /** Said before a number of hours or minutes that is a duration, not a time (« pendant »). */
+  duration: readonly string[];
+  definition: readonly string[];
+  quotation: readonly string[];
+  /** The speaker moves to another subject. */
+  topic: readonly string[];
+  /** Things counted, on top of the units of the strong phrases (plural forms). */
+  counted: readonly string[];
+  /** What makes the figures of a clause untrue, wherever it stands (« ne », « never »). */
+  denial: readonly string[];
+  /** Said before a figure: it is a wish, a goal, a future or a supposition, not a fact. */
+  unreal: readonly string[];
+  /** Said of a figure that goes up, or down. */
+  rise: readonly string[];
+  fall: readonly string[];
+}
+
 export interface Lexicon {
   fillerWords: readonly string[];
   contextualFillers: readonly string[];
@@ -20,9 +58,89 @@ export interface Lexicon {
    * kept in an edit, and an edit must not end on it.
    */
   metaTalk?: readonly string[];
+  moments?: MomentWords;
 }
 
+const list = (words: string) => words.split(",").map((w) => w.trim());
+const ETRE = list("suis, es, est, sommes, êtes, sont, étais, était, étions, étiez, étaient");
+const AVOIR = list("ai, as, a, avons, avez, ont, avais, avait, avions, aviez, avaient");
+
 export const FRENCH: Lexicon = {
+  moments: {
+    first: ["tout d'abord", "d'abord", "premièrement", "en premier", "primo"],
+    next: ["ensuite", "puis", "deuxièmement", "troisièmement", "quatrièmement", "secundo", "tertio"],
+    last: ["enfin", "pour finir", "en dernier"],
+    listed: list(
+      `choses, étapes, raisons, points, façons, manières, conseils, règles, erreurs, idées, questions, mots,
+       options, critères, éléments, astuces, outils, types, facteurs, piliers, trucs, parties`,
+    ),
+    change: [
+      { aux: ETRE, verbs: list("passé, passée, passés, passées") },
+      {
+        aux: ETRE,
+        verbs: list(
+          `monté, montée, montés, montées, descendu, descendue, descendus, descendues, tombé, tombée, tombés,
+           tombées`,
+        ),
+        unitTwice: true,
+      },
+      { aux: AVOIR, verbs: list("grimpé, bondi, chuté, plongé") },
+      {
+        aux: AVOIR,
+        verbs: list("augmenté, baissé, diminué, progressé, reculé, évolué"),
+        unitTwice: true,
+      },
+    ],
+    duration: list("pendant, durant, en, faut, prend, prennent, pris, dure, durent, duré"),
+    definition: [
+      "ça veut dire",
+      "cela veut dire",
+      "veut dire",
+      "ça signifie",
+      "signifie",
+      "c'est-à-dire",
+      "on appelle",
+    ],
+    quotation: [
+      "comme disait",
+      "comme dit",
+      "comme on dit",
+      "il a dit",
+      "elle a dit",
+      "il m'a dit",
+      "elle m'a dit",
+      "je cite",
+    ],
+    topic: [
+      "passons à",
+      "passons au",
+      "passons aux",
+      "parlons de",
+      "parlons du",
+      "parlons des",
+      "autre sujet",
+    ],
+    counted: list(
+      `salariés, élèves, étudiants, livres, ventes, commandes, projets, films, photos, articles, villes, messages,
+       mails, appels, grammes, calories, pages, habitants, utilisateurs, utilisatrices, membres, lecteurs,
+       spectateurs, commentaires, formations, produits, marques, boutiques, magasins, recettes, places`,
+    ),
+    denial: ["ne", "pas", "jamais", "rien", "aucun", "aucune", "ni", "nul", "impossible"],
+    unreal: list(
+      `veux, veut, voulons, voulez, veulent, voulais, voulait, voulu, vouloir, vais, vas, va, allons, allez, vont,
+       peux, peut, pouvons, pouvez, peuvent, pourrait, pourrais, voudrais, voudrait, faudrait, devrait, devrais,
+       doit, doivent, objectif, objectifs, but, cible, rêve, rêves, espère, espérons, vise, visons, viser, prévu,
+       prévoit, imagine, imaginez, imaginons, suppose, supposons, bientôt, si, s'il, s'ils`,
+    ),
+    rise: list(
+      `hausse, augmentation, augmenté, augmente, augmenter, gagné, gagne, gagner, pris, progressé, progression,
+       croissance, monté, montée, montés, grimpé, bondi, plus`,
+    ),
+    fall: list(
+      `baisse, baissé, baisser, réduction, réduit, perdu, perdue, perdus, perd, perdre, chute, chuté, diminué,
+       diminution, recul, reculé, remise, rabais, tombé, descendu, moins`,
+    ),
+  },
   metaTalk: [
     "tu m'entends",
     "vous m'entendez",
@@ -172,6 +290,60 @@ export const FRENCH: Lexicon = {
 export const LEXICONS: Readonly<Record<string, Lexicon>> = {
   fr: FRENCH,
   en: {
+    moments: {
+      first: ["first of all", "firstly", "first"],
+      next: ["then", "second,", "secondly", "third,", "thirdly", "fourth,", "next,", "after that"],
+      last: ["finally", "lastly", "last,"],
+      listed: list(
+        `things, steps, reasons, points, ways, tips, rules, mistakes, ideas, questions, words, options, factors,
+         elements, tools, types, pillars, parts, lessons, tricks`,
+      ),
+      change: [
+        {
+          verbs: list(
+            `went, grew, jumped, rose, fell, dropped, climbed, increased, decreased, declined, improved, moved`,
+          ),
+        },
+        { aux: list("have, has, had, 've, 's"), verbs: list("gone, grown, risen, fallen") },
+      ],
+      duration: list("for, in, take, takes, took, taken, last, lasts, lasted"),
+      definition: [
+        "which means",
+        "it means",
+        "that means",
+        "is called",
+        "stands for",
+        "refers to",
+        "is defined as",
+      ],
+      quotation: [
+        "he said",
+        "she said",
+        "he told me",
+        "she told me",
+        "as they say",
+        "quote unquote",
+        "and i quote",
+      ],
+      topic: ["let's talk about", "let's move on", "moving on to", "next topic", "another topic"],
+      counted: list(
+        `users, students, books, sales, orders, projects, movies, films, photos, articles, cities, messages, emails,
+         calls, grams, calories, pages, members, readers, followers, likes, comments, products, brands, stores,
+         clients, guests, seats, kilograms, inches`,
+      ),
+      denial: ["not", "never", "nobody", "none", "nothing", "neither", "nor", "cannot", "impossible"],
+      unreal: list(
+        `want, wants, wanted, wanna, will, would, could, should, might, can, gonna, going, hope, hoping, plan,
+         planning, goal, goals, target, aim, aiming, need, if, imagine, suppose, soon, let's, dream`,
+      ),
+      rise: list(
+        `increase, increased, rise, rose, risen, grew, grown, growth, gained, gain, up, climbed, jumped, jump, more`,
+      ),
+      fall: list(
+        `decrease, decreased, drop, dropped, fall, fell, fallen, lost, lose, losing, loss, discount, cut, reduced,
+         reduction, down, declined, decline, less, off`,
+      ),
+    },
     metaTalk: [
       "can you hear",
       "hear me",

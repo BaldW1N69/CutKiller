@@ -59,6 +59,20 @@ import {
   checkPresets,
   checkPunchIns,
 } from "./checks/motion";
+import {
+  checkMotionPlacement,
+  checkMotionReading,
+  checkMotionRhythm,
+  checkMotionTruth,
+} from "./checks/motion-graphics";
+import {
+  checkCellFaces,
+  checkDrop,
+  checkMusicCues,
+  checkNoRepeat,
+  checkVariety,
+  SPEECH_RULES,
+} from "./checks/music";
 import { checkColor, checkReframe } from "./checks/subject";
 import { buildReport, type CheckResult, type Report } from "./report";
 import { checkCaptionSyncTruth, checkFillersTruth, type Label } from "./truth";
@@ -76,6 +90,21 @@ export { contrastRatio, luminance, parseColor } from "./checks/captions";
 export { spokenSentences, visualEvents } from "./checks/editorial";
 export { cellLuminances, flashBursts, luminanceChanges, MAX_FLASHES_PER_SECOND } from "./checks/flashes";
 export { checkSharpness, DUPLICATE_MAD, parseIdet } from "./checks/image";
+export {
+  checkMotionPlacement,
+  checkMotionReading,
+  checkMotionRhythm,
+  checkMotionTruth,
+} from "./checks/motion-graphics";
+export {
+  checkCellFaces,
+  checkDrop,
+  checkMusicCues,
+  checkNoRepeat,
+  checkVariety,
+  MUSIC_RULES,
+  SPEECH_RULES,
+} from "./checks/music";
 export { renderSubjects } from "./checks/subject";
 export {
   type Comparison,
@@ -144,34 +173,47 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     const { analysis, video } = input;
     const language = dominantLanguage(analysis?.transcripts) ?? "fr";
     const profile = localizeProfile(input.profile, language);
+    const montage = edl.meta.kind === "music-montage";
+    if (montage) {
+      await run(() => checkMusicCues(edl, analysis));
+      await run(() => checkCellFaces(edl, analysis));
+      await run(() => checkNoRepeat(edl));
+      await run(() => checkVariety(edl));
+      await run(() => checkDrop(edl, analysis));
+    }
     await run(() => checkNoLinear(edl));
     await run(() => checkJlCuts(edl, profile));
     await run(() => checkCutClicks(video, edl, profile));
     await run(() => checkLoudness(video, profile));
     await run(() => checkPhase(video, edl.output.fps));
-    await run(() => checkChannelBalance(video));
+    if (!montage) await run(() => checkChannelBalance(video));
     await run(() => checkClipping(video, edl.output.fps));
     await run(() => checkDropouts(video, edl.output.fps));
-    await run(() => checkLoudnessRange(video, profile));
+    // A song that goes from quiet to its explosion is meant to: only a voice has to stay level.
+    if (!montage) await run(() => checkLoudnessRange(video, profile));
     await run(() => checkSfxSync(video, edl, profile));
     const hasSpeech = Object.keys(analysis?.transcripts ?? {}).length > 0;
     if (hasSpeech) await run(() => checkDucking(video, edl, profile));
     if (hasSpeech) await run(() => checkDialogueBalance(video, edl, profile));
     await run(() => checkStaticShots(edl, profile));
     await run(() => checkVisualRhythm(edl, profile));
-    await run(() => checkIllustrations(edl, profile));
-    await run(() => checkPunchIns(edl, profile));
+    if (!montage) await run(() => checkIllustrations(edl, profile));
+    await run(() => checkPunchIns(edl, profile, analysis));
     await run(() => checkPresets(edl, registry, profile));
     await run(() => checkDurations(edl, profile, registry));
     await run(() => checkOvershoot(edl, registry, profile));
     await run(() => checkMotionBlur(video, edl, registry, profile));
-    await run(() => checkBeatCuts(edl, profile, analysis));
+    await run(() => checkMotionTruth(edl, profile, analysis));
+    await run(() => checkMotionPlacement(edl, profile, analysis, registry));
+    await run(() => checkMotionReading(edl, profile));
+    await run(() => checkMotionRhythm(edl, profile));
+    if (!montage) await run(() => checkBeatCuts(edl, profile, analysis));
     await run(() => checkReframe(video, edl, profile, analysis));
     await run(() => checkColor(video, edl, profile));
     await run(() => checkSharpness(edl, profile));
     await run(() => checkCaptionDensity(edl, profile));
     await run(() => checkCaptionReadingTime(edl, profile));
-    await run(() => checkSafeZones(edl, profile, registry));
+    await run(() => checkSafeZones(edl, profile, registry, analysis));
     await run(() => checkCaptionContrast(video, edl, profile, registry));
     const truth = input.truth;
     if (truth) await run(() => checkCaptionSyncTruth(edl, profile, truth));
@@ -200,6 +242,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
     {
       profile: input.profile,
       ...(input.edl ? { fps: input.edl.output.fps } : {}),
+      ...(input.edl?.meta.kind === "music-montage" ? { besides: SPEECH_RULES } : {}),
       seconds: (Date.now() - started) / 1000,
     },
   );

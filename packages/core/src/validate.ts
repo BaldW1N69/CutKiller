@@ -1,8 +1,10 @@
 import type { z } from "zod";
 import { isLinearEase } from "./ease";
 import { type Edl, EdlSchema, LIMITS, SPATIAL_PROPERTIES } from "./edl";
+import { clipRect } from "./framing";
 import { tr } from "./i18n";
-import { clipEnd, clipFrames, mainAudioSpans, sortedClips } from "./timeline";
+import { cueCount } from "./motion-graphic";
+import { clipEnd, clipFrames, mainAudioSpans, rampOffsets, sortedClips } from "./timeline";
 
 export interface Diagnostic {
   level: "error" | "warning" | "info";
@@ -87,7 +89,34 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       checkId(clip.id, path);
       if (clip.out <= clip.in) err("clip.empty", tr("out must be > in", "out doit être > in"), path);
       else if (clipFrames(clip, fps) < 1) err("clip.empty", "clip plus court qu'une frame", path);
-      checkSourceRange(clip.source, clip.in, clip.out, path);
+      // A frozen clip reads the picture of its in point only.
+      const read = clip.ramp ? clip.in + (rampOffsets(clip, fps).at(-1) as number) : clip.out;
+      checkSourceRange(clip.source, clip.in, clip.freeze ? clip.in + 1 / fps : read, path);
+      if (clip.box) {
+        const { x, y, w, h } = clip.box;
+        const rect = clipRect(edl, clip);
+        if (x + w > 1 + 1e-9 || y + h > 1 + 1e-9)
+          err(
+            "clip.box",
+            tr(`clip « ${clip.id} »: box outside the frame`, `plan « ${clip.id} » : case hors de l'image`),
+            path,
+          );
+        else if (rect.w < 2 || rect.h < 2)
+          err(
+            "clip.box",
+            tr(`clip « ${clip.id} »: box of no pixel`, `plan « ${clip.id} » : case sans aucun pixel`),
+            path,
+          );
+      }
+      if (clip.freeze && clip.audioSplitFrames !== 0)
+        err(
+          "clip.freeze",
+          tr(
+            `clip « ${clip.id} »: a frozen clip takes no J/L cut`,
+            `plan « ${clip.id} » : un plan figé n'admet pas de J/L cut`,
+          ),
+          path,
+        );
       const prev = clips[i - 1];
       if (prev && clipEnd(prev, fps) > clip.at)
         err(
@@ -122,6 +151,8 @@ export function validateEdl(edl: Edl): Diagnostic[] {
   for (const span of mainAudioSpans(edl)) {
     const path = `video.0.${span.clip.id}`;
     if (span.endFrame <= span.startFrame) err("split.range", "J/L cut plus long que le clip", path);
+    // Nothing is heard of a silent source, and a held picture may outlast the sound of its file.
+    if (edl.sources[span.clip.source]?.hasAudio === false || span.clip.freeze) continue;
     checkSourceRange(span.clip.source, span.sourceIn, span.sourceOut, `${path}.audio`);
   }
 
@@ -211,6 +242,16 @@ export function validateEdl(edl: Edl): Diagnostic[] {
       );
       continue;
     }
+    const boxed = prev.box ? prev : next.box ? next : undefined;
+    if (boxed)
+      err(
+        "transition.box",
+        tr(
+          `transition « ${t.id} »: clip « ${boxed.id} » fills a box, cut it without a transition`,
+          `transition « ${t.id} » : le plan « ${boxed.id} » est dans une case, à couper sans transition`,
+        ),
+        path,
+      );
     const half = Math.ceil(t.durationFrames / 2);
     if (half > clipFrames(prev, fps) || half > clipFrames(next, fps))
       err(
@@ -252,7 +293,9 @@ export function validateEdl(edl: Edl): Diagnostic[] {
             tr("reframe position outside the source (0–1)", "position de recadrage hors de la source (0–1)"),
             path,
           );
-        if (isLinearEase(k.ease) && k !== clip.reframe.keys[0])
+        // A path measured on the subject, key after key, is not a move drawn between two points.
+        const measured = clip.reframe.why?.kind === "montage-follow";
+        if (!measured && isLinearEase(k.ease) && k !== clip.reframe.keys[0])
           err(
             "motion.linear",
             tr(
@@ -300,6 +343,106 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `graphics.${k}.lines`,
       );
+  });
+
+  const captionIds = new Set(edl.captions.map((c) => c.id));
+  edl.graphics.forEach((g, k) => {
+    const path = `graphics.${k}`;
+    const box = g.type === "motion" || g.type === "title" || g.type === "lottie" ? g.box : undefined;
+    if (box && (box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9))
+      err(
+        "graphics.box",
+        tr(`graphic « ${g.id} »: box outside the frame`, `graphique « ${g.id} » : cadre hors de l'image`),
+        `${path}.box`,
+      );
+    if (g.type === "space")
+      for (const [i, { box: b }] of (g.scene.model === "screens" ? g.scene.panels : [g.scene]).entries())
+        if (b.x + b.w > 1 + 1e-9 || b.y + b.h > 1 + 1e-9)
+          err(
+            "graphics.box",
+            tr(
+              `graphic « ${g.id} »: ${g.scene.model === "screens" ? `screen ${i + 1}` : "its object is"} outside the frame`,
+              `graphique « ${g.id} » : ${g.scene.model === "screens" ? `écran ${i + 1}` : "objet"} hors de l'image`,
+            ),
+            g.scene.model === "screens" ? `${path}.scene.panels.${i}.box` : `${path}.scene.box`,
+          );
+    if (g.type === "decor")
+      for (const [i, gag] of g.gags.entries()) {
+        if (gag.fromFrame < g.fromFrame || gag.toFrame > g.toFrame || gag.toFrame <= gag.fromFrame)
+          err(
+            "graphics.range",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} is not inside its decor`,
+              `graphique « ${g.id} » : le gag ${i + 1} n'est pas pendant son décor`,
+            ),
+            `${path}.gags.${i}`,
+          );
+        if (gag.as === "words" ? !gag.text : !gag.src)
+          err(
+            "graphics.gag",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} has nothing to show`,
+              `graphique « ${g.id} » : le gag ${i + 1} n'a rien à montrer`,
+            ),
+            `${path}.gags.${i}`,
+          );
+        const { x, y, w, h } = gag.box;
+        if (x + w <= 0 || y + h <= 0)
+          err(
+            "graphics.box",
+            tr(
+              `graphic « ${g.id} »: gag ${i + 1} is outside the frame`,
+              `graphique « ${g.id} » : le gag ${i + 1} est hors de l'image`,
+            ),
+            `${path}.gags.${i}.box`,
+          );
+      }
+    if (g.type !== "motion") return;
+    const c = g.content;
+    const expected = cueCount(c);
+    if (
+      g.cues.length !== expected ||
+      g.cues.some((f, i) => f < g.fromFrame || f >= g.toFrame || f <= (g.cues[i - 1] ?? -1))
+    )
+      err(
+        "graphics.cues",
+        tr(
+          `graphic « ${g.id} »: ${expected} cue(s) expected, in order, inside the graphic`,
+          `graphique « ${g.id} » : ${expected} repère(s) attendu(s), dans l'ordre et pendant le graphique`,
+        ),
+        `${path}.cues`,
+      );
+    const said = c.model === "annotate" ? c.text : c.model === "quote" ? c.quote : undefined;
+    const emphasis = c.model === "annotate" || c.model === "quote" ? c.emphasis : undefined;
+    if (emphasis !== undefined && !said?.includes(emphasis))
+      err(
+        "graphics.emphasis",
+        tr(
+          `graphic « ${g.id} »: « ${emphasis} » is not in its text`,
+          `graphique « ${g.id} » : « ${emphasis} » absent de son texte`,
+        ),
+        `${path}.content.emphasis`,
+      );
+    if (c.model === "chart" && c.emphasize !== undefined && c.emphasize >= c.items.length)
+      err(
+        "graphics.emphasis",
+        tr(
+          `graphic « ${g.id} »: no item ${c.emphasize} to emphasize`,
+          `graphique « ${g.id} » : pas de valeur ${c.emphasize} à mettre en valeur`,
+        ),
+        `${path}.content.emphasize`,
+      );
+    for (const id of g.hides)
+      if (!captionIds.has(id))
+        out.push({
+          level: "warning",
+          code: "graphics.hides",
+          message: tr(
+            `graphic « ${g.id} » hides an unknown caption « ${id} »`,
+            `le graphique « ${g.id} » masque un sous-titre inconnu « ${id} »`,
+          ),
+          path: `${path}.hides`,
+        });
   });
 
   // Captions: in order, never overlapping, words inside their caption and in spoken order.

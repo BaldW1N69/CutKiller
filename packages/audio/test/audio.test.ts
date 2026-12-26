@@ -5,14 +5,17 @@ import { audioPass, envelopePeak, SFX_PREROLL_S, SfxParamsSchema, sfxTiming, syn
 
 let registry: PresetRegistry;
 let short: Awaited<ReturnType<typeof loadProfile>>;
+let sparse: typeof short;
 beforeAll(async () => {
   registry = await PresetRegistry.load();
-  short = await loadProfile("short");
+  sparse = await loadProfile("short");
+  // Every event has its sound here: what is tested is where each one lands.
+  short = { ...sparse, audio: { ...sparse.audio, sfx: { ...sparse.audio.sfx, maxPerMin: undefined } } };
 });
 
 describe("effets sonores procéduraux", () => {
   const rate = 48_000;
-  const sfx = () => registry.all().filter((p) => p.kind === "sfx");
+  const sfx = () => registry.all().filter((p) => p.kind === "sfx" && p.params.type !== "sample");
 
   it("chaque preset sonne au même endroit à chaque rendu, impact là où il est annoncé", () => {
     expect(
@@ -131,8 +134,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh@1.0.0", "transition:t1"],
-      ["punch-tick@1.0.0", "keyframes:B.scale"],
+      ["air-short@1.0.0", "transition:t1"],
+      ["soft-drop@1.0.0", "keyframes:B.scale"],
     ]);
     // The whoosh (0.5 s, ends on frame 97) overlaps the punch 2 frames after the cut: second track.
     expect(out.audio.filter((t) => t.id.startsWith("sfx")).map((t) => t.id)).toEqual(["sfx1", "sfx2"]);
@@ -163,8 +166,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["riser@1.0.0", "cut:s02-001"],
-      ["impact-boom@1.0.0", "cut:s02-001"],
+      ["rise-short@1.0.0", "cut:s02-001"],
+      ["deep-boom@1.0.0", "cut:s02-001"],
     ]);
     for (const c of fx) {
       const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c.asset as string).params));
@@ -231,12 +234,7 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     const sounds = [...fx].sort((x, y) => x.at - y.at).map((c) => c.asset);
-    expect(sounds).toEqual([
-      "whoosh-swipe@1.0.0",
-      "whoosh-soft@1.0.0",
-      "whoosh-deep@1.0.0",
-      "whoosh-swipe@1.0.0",
-    ]);
+    expect(sounds).toEqual(["air-short@1.0.0", "air-reverse@1.0.0", "air-quick@1.0.0", "air-short@1.0.0"]);
   });
 
   it("une vidéo posée sur un mot-clé entre avec un des mêmes sons, à son tour", () => {
@@ -257,8 +255,8 @@ describe("passe audio", () => {
     const out = audioPass.run(withFootage, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh-swipe@1.0.0", "graphic:i1"],
-      ["whoosh-soft@1.0.0", "cut:f1"],
+      ["air-short@1.0.0", "graphic:i1"],
+      ["air-reverse@1.0.0", "cut:f1"],
     ]);
   });
 
@@ -271,8 +269,8 @@ describe("passe audio", () => {
     const out = audioPass.run(edl, { analysis, profile: short, presets: registry }).edl;
     const fx = out.audio.filter((t) => t.id.startsWith("sfx")).flatMap((t) => t.clips);
     expect(fx.map((c) => [c.asset, c.syncTo])).toEqual([
-      ["whoosh-swipe@1.0.0", "graphic:vs"],
-      ["whoosh-swipe@1.0.0", "graphic:vs#right"],
+      ["air-short@1.0.0", "graphic:vs"],
+      ["air-short@1.0.0", "graphic:vs#right"],
     ]);
     for (const [c, frame] of [
       [fx[0], 30],
@@ -281,6 +279,217 @@ describe("passe audio", () => {
       const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c?.asset as string).params));
       expect((c?.at as number) + (hitS - (c?.in as number)) * 30).toBeCloseTo(frame, 3);
     }
+  });
+
+  describe("animations (graphismes motion)", () => {
+    const swap = (id: string, from: number, cues = [from, from + 45]) => ({
+      id,
+      type: "motion" as const,
+      fromFrame: from,
+      toFrame: from + 90,
+      content: { model: "swap" as const, options: ["un", "deux", "trois"].slice(0, cues.length) },
+      cues,
+      zone: "over" as const,
+      box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 },
+      origin: "rules" as const,
+      hides: [],
+    });
+    const run = (graphics: NonNullable<EdlInput["graphics"]>, profile = short) => {
+      const { edl, analysis } = edlWithSpeech([], { graphics });
+      return audioPass.run(edl, { analysis, profile, presets: registry }).edl;
+    };
+    const fxOf = (out: ReturnType<typeof run>) =>
+      out.audio
+        .filter((t) => t.id.startsWith("sfx"))
+        .flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+    const hitFrame = (c: ReturnType<typeof fxOf>[number]) => {
+      const { hitS } = sfxTiming(SfxParamsSchema.parse(registry.resolve(c.asset as string).params));
+      return c.at + (hitS - c.in) * 30;
+    };
+    const withMotionSfx = (motion: typeof short.audio.sfx.motion) => ({
+      ...short,
+      audio: { ...short.audio, sfx: { ...short.audio.sfx, motion } },
+    });
+
+    it("2 sons au plus par animation : à l'entrée puis au temps fort", () => {
+      const fx = fxOf(run([swap("m1", 30, [30, 50, 75])]));
+      expect(fx.map((c) => c.syncTo)).toEqual(["graphic:m1", "graphic:m1"]);
+      expect(fx.map((c) => Math.round(hitFrame(c)))).toEqual([30, 75]);
+    });
+
+    it("un seul son quand le temps fort est absent ou trop près de l'entrée", () => {
+      const quote = {
+        ...swap("m1", 30),
+        content: { model: "quote" as const, quote: "a", name: "b" },
+        cues: [],
+      };
+      for (const g of [quote, swap("m1", 30, [30, 33])])
+        expect(fxOf(run([g])).map((c) => Math.round(hitFrame(c)))).toEqual([30]);
+    });
+
+    it("les sons d'une famille alternent d'une animation à l'autre, dans l'ordre du montage", () => {
+      const graphics = [swap("m2", 150), swap("m1", 30)];
+      const out = run(graphics);
+      const sounds = (id: string) =>
+        fxOf(out)
+          .filter((c) => c.syncTo === `graphic:${id}`)
+          .map((c) => c.asset);
+      const family = short.audio.sfx.motion?.text ?? [];
+      expect(family.length).toBeGreaterThanOrEqual(2);
+      expect(sounds("m1")[0]).not.toBe(sounds("m2")[0]);
+      expect(sounds("m1")[1]).not.toBe(sounds("m2")[1]);
+      expect(run(graphics)).toEqual(out);
+    });
+
+    it("champ ou famille absents : aucun son, et les autres pistes restent celles d'aujourd'hui", () => {
+      const pic = { id: "i1", type: "image" as const, src: "p.jpg", fromFrame: 200, toFrame: 240 };
+      for (const motion of [undefined, { number: ["punch-tick@1"] }]) {
+        const profile = withMotionSfx(motion);
+        expect(fxOf(run([swap("m1", 30)], profile))).toEqual([]);
+        expect(run([swap("m1", 30), pic], profile).audio).toEqual(run([pic], profile).audio);
+      }
+      // Without a motion graphic, the field changes nothing.
+      expect(run([pic]).audio).toEqual(run([pic], withMotionSfx(undefined)).audio);
+    });
+
+    it("les animations ne décalent pas le tour des sons d'image", () => {
+      const pic = (id: string, from: number) => ({
+        id,
+        type: "image" as const,
+        src: "p.jpg",
+        fromFrame: from,
+        toFrame: from + 40,
+      });
+      const fx = fxOf(run([pic("i1", 10), swap("m1", 60), pic("i2", 200)]));
+      expect(fx.filter((c) => /^graphic:i/.test(c.syncTo ?? "")).map((c) => c.asset)).toEqual([
+        "air-short@1.0.0",
+        "air-reverse@1.0.0",
+      ]);
+    });
+  });
+
+  describe("moments forts seulement", () => {
+    /** 40 s: a cut with a transition every 2 s, and words popping in at these frames. */
+    const run = (pops: number[], profile = sparse) => {
+      const cuts = Array.from({ length: 20 }, (_, k) => k * 60);
+      const { edl, analysis } = edlWithSpeech([], {
+        sources: { a: { path: "a.mp4", durationS: 60 } },
+        audio: [],
+        video: [
+          {
+            id: "main",
+            clips: cuts.map((at, k) => ({ id: `c${k}`, source: "a", in: at / 30, out: at / 30 + 2, at })),
+          },
+        ],
+        transitions: cuts
+          .slice(1)
+          .map((atFrame, k) => ({ id: `t${k}`, preset: "glitch-cut@1", atFrame, durationFrames: 6 })),
+        graphics: pops.map((f, k) => ({
+          id: `g${k}`,
+          type: "pop",
+          text: "OUI",
+          fromFrame: f,
+          toFrame: f + 40,
+        })),
+      });
+      const out = audioPass.run(edl, { analysis, profile, presets: registry }).edl;
+      return out.audio
+        .filter((t) => t.id.startsWith("sfx"))
+        .flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+    };
+
+    it("5 ou 6 sons pour 40 s, à 4 s au moins les uns des autres, au lieu d'un par événement", () => {
+      expect(run([], short)).toHaveLength(19);
+      const fx = run([]);
+      expect(fx.length).toBeGreaterThanOrEqual(4);
+      expect(fx.length).toBeLessThanOrEqual(6);
+      // When it is heard (transition t<k>, at the (k + 1)th cut), not when its file starts.
+      const heard = fx.map((c) => {
+        const k = /^transition:t(\d+)$/.exec(c.syncTo ?? "")?.[1];
+        expect(k, c.syncTo).toBeDefined();
+        return (Number(k) + 1) * 60;
+      });
+      for (const [k, at] of heard.entries())
+        if (k > 0) expect(at - (heard[k - 1] ?? 0)).toBeGreaterThanOrEqual(4 * 30);
+    });
+
+    it("jamais deux fois de suite le même souffle, animations et images confondues", () => {
+      const image = (id: string, from: number) => ({
+        id,
+        type: "image" as const,
+        src: "i.png",
+        fromFrame: from,
+        toFrame: from + 45,
+      });
+      const quote = {
+        id: "q",
+        type: "motion" as const,
+        fromFrame: 200,
+        toFrame: 290,
+        content: { model: "quote" as const, quote: "Un mot", name: "Lui" },
+        cues: [],
+        zone: "full" as const,
+        box: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 },
+        origin: "rules" as const,
+        hides: [],
+      };
+      const { edl, analysis } = edlWithSpeech([], {
+        sources: { a: { path: "a.mp4", durationS: 20 } },
+        audio: [],
+        graphics: [image("i1", 0), quote],
+      });
+      const [first, second] = sparse.audio.sfx.image as string[];
+      const sfx = { ...sparse.audio.sfx, maxPerMin: 20, motion: { card: [first as string] } };
+      const profile = { ...sparse, audio: { ...sparse.audio, sfx } };
+      const clips = audioPass
+        .run(edl, { analysis, profile, presets: registry })
+        .edl.audio.flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at);
+      expect(clips.map((c) => c.asset?.split("@")[0])).toEqual([first, second].map((x) => x?.split("@")[0]));
+    });
+
+    it("deux titres séparés par un autre son n'ont pas le même", () => {
+      const quote = (id: string, from: number) => ({
+        id,
+        type: "motion" as const,
+        fromFrame: from,
+        toFrame: from + 60,
+        content: { model: "quote" as const, quote: "Un mot", name: "Lui" },
+        cues: [],
+        zone: "full" as const,
+        box: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 },
+        origin: "rules" as const,
+        hides: [],
+      });
+      const pop = { id: "g", type: "pop" as const, text: "OUI", fromFrame: 125, toFrame: 160 };
+      const { edl, analysis } = edlWithSpeech([], {
+        audio: [],
+        graphics: [quote("a", 0), pop, quote("b", 239)],
+      });
+      // A single card is left after the budget each time: its family starts over from its first sound.
+      const sfx = {
+        ...sparse.audio.sfx,
+        maxPerMin: 20,
+        minSpacingS: 3,
+        motion: { card: ["paper-flip@1", "soft-drop@1"] },
+      };
+      const refs = audioPass
+        .run(edl, { analysis, profile: { ...sparse, audio: { ...sparse.audio, sfx } }, presets: registry })
+        .edl.audio.flatMap((t) => t.clips)
+        .sort((x, y) => x.at - y.at)
+        .map((c) => c.asset?.split("@")[0]);
+      expect(refs).toHaveLength(3);
+      expect(refs[0]).not.toBe(refs[2]);
+    });
+
+    it("ce qui se lit passe avant les mouvements d'image", () => {
+      const heard = run([310, 610, 910]).map((c) => c.syncTo);
+      expect(heard).toEqual(expect.arrayContaining(["graphic:g0", "graphic:g1", "graphic:g2"]));
+      // Too close to another one: the first is heard.
+      expect(run([310, 370]).filter((c) => c.syncTo?.startsWith("graphic"))).toHaveLength(1);
+    });
   });
 
   it("refuse un clip audio sans source ni asset", () => {

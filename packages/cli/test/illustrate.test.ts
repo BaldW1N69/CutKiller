@@ -9,6 +9,7 @@ import {
   illustrate,
   namesTerm,
   relevance,
+  sayings,
 } from "../src/illustrate";
 
 const publicHost = async () => ["93.184.216.34"];
@@ -346,5 +347,57 @@ describe("keyword pictures", () => {
       },
     });
     expect(blind.map((f) => f.term).sort()).toEqual(["boeing", "shuttle"]);
+  });
+
+  it("reads what is said around a term, within its sentence", () => {
+    const text = ws(
+      "Last summer I sold my car. I drove a Tesla across the country, twice. Yes! The Tesla broke.",
+    );
+    expect(sayings(text, "tesla")).toEqual([
+      "I drove a Tesla across the country, twice.",
+      "The Tesla broke.",
+    ]);
+    expect(sayings(text, "crew dragon")).toEqual([]);
+  });
+
+  it("shows the thing the edit speaks of, not another of the same name", async () => {
+    const pages = ["Tesla by Sarony", "Tesla on the road", "Tesla bust"].map((title) => ({
+      title,
+      license: "Public domain",
+    }));
+    const base = {
+      fetchImpl: fakeFetch(pages),
+      resolveHost: publicHost,
+      providers: ["commons"] as const,
+      language: "en",
+    };
+    const heard: (readonly string[] | undefined)[] = [];
+    const seen = (contexts: number[], more: { place?: number; archive?: boolean } = {}) => ({
+      ...base,
+      look: async (images: readonly string[], terms: readonly string[], context?: readonly string[]) => {
+        heard.push(context);
+        return images.map((_, k) => ({
+          matches: terms.map(() => 0.32),
+          other: 0.2,
+          otherLabel: "a car",
+          context: contexts[k] ?? 0,
+          ...more,
+        }));
+      },
+    });
+    const text = "I drove a Tesla across the country. The Tesla was slow. I sold the Tesla.";
+    const run = async (say: string, look: ReturnType<typeof seen>) =>
+      (await illustrate(ws(say), await mkdtemp(join(tmpdir(), "ck-ill-")), look)).map(
+        (f) => f.credit?.match(/"([^"]+)"/)?.[1],
+      );
+    // The inventor and his bust have the right title and the right name, not the right sense.
+    expect(await run(text, seen([0.16, 0.22, 0.14]))).toEqual(["Tesla on the road"]);
+    // A bare name is judged on the rest of the sentence, a thing on the whole of it.
+    expect(heard[0]).toEqual(["I drove a across the country.", "The was slow.", "I sold the"]);
+    // A place has one meaning: it may have nothing to do with the rest of the edit.
+    expect(await run(text, seen([0.14, 0.12, 0.1], { place: 0.06 }))).toHaveLength(3);
+    // Black and white is for an edit about the past.
+    expect(await run(text, seen([0.28, 0.28, 0.28], { archive: true }))).toEqual([]);
+    expect(await run(`During the war, ${text}`, seen([0.28, 0.28, 0.28], { archive: true }))).toHaveLength(3);
   });
 });

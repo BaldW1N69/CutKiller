@@ -5,6 +5,7 @@ import {
   animStateAt,
   clipEnd,
   clipFraming,
+  clipRect,
   displacement,
   type Edl,
   easeProgress,
@@ -119,7 +120,7 @@ export class MotionTimeline {
 
   /** Eased progress (0 → 1) of a push/slide transition at fractional frame t. */
   private progress(tr: ResolvedTransition, t: number): number {
-    if (tr.params.type === "glitch") return 0;
+    if (tr.params.type === "glitch" || tr.params.type === "invert") return 0;
     const [a, b] = tr.window;
     return easeProgress(tr.params.ease, (t - a) / (b - a), framesToSeconds(b - a, this.fps));
   }
@@ -135,7 +136,8 @@ export class MotionTimeline {
     return {
       clip,
       track,
-      image,
+      // A frozen clip holds the picture of its in point.
+      image: clip.freeze ? "first" : image,
       ...(side ? { side } : {}),
       state: (t) => {
         const s = animStateAt(this.index, clip.id, t, this.fps);
@@ -162,7 +164,7 @@ export class MotionTimeline {
     const layers: LayerPlan[] = [];
     const i = this.mainClipAt(f);
     const tr = this.transitionAt(f);
-    if (tr && tr.params.type !== "glitch") {
+    if (tr && tr.params.type !== "glitch" && tr.params.type !== "invert") {
       const inIdx = this.main.findIndex((c) => c.at === tr.atFrame);
       const outgoing = this.main[inIdx - 1] as VideoClip;
       const incoming = this.main[inIdx] as VideoClip;
@@ -242,8 +244,15 @@ export class MotionTimeline {
   velocityAt(f: number): number {
     const { width: W, height: H } = this.edl.output;
     let v = 0;
-    for (const layer of this.layersAt(f))
-      v = Math.max(v, displacement(W, H, layer.state(f - 0.5), layer.state(f + 0.5)));
+    for (const layer of this.layersAt(f)) {
+      // A layer is as large as its rectangle; its moves stay fractions of the whole frame.
+      const { w, h } = clipRect(this.edl, layer.clip);
+      const state = (t: number) => {
+        const s = layer.state(t);
+        return { ...s, x: (s.x * W) / w, y: (s.y * H) / h };
+      };
+      v = Math.max(v, displacement(w, h, state(f - 0.5), state(f + 0.5)));
+    }
     return v;
   }
 
@@ -257,6 +266,11 @@ export class MotionTimeline {
     if (tr?.params.type !== "gl") return undefined;
     const { shader, uniforms } = tr.params;
     return { shader, uniforms, progress: (t) => Math.min(1, Math.max(0, this.progress(tr, t))) };
+  }
+
+  /** Whether frame f is shown as a negative (flash-invert around a cut). */
+  invertAt(f: number): boolean {
+    return this.transitionAt(f)?.params.type === "invert";
   }
 
   /** Glitch strength at frame f (peaks on the cut), with a per-frame seed. */

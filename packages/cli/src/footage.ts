@@ -11,7 +11,16 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Illustration, tr } from "@cutkiller/core";
-import { ffmpeg, ffmpegBin, ffprobeBin, MEDIA_FORMATS, mediaInput, probeSource, run } from "@cutkiller/media";
+import {
+  darkEdge,
+  ffmpeg,
+  ffmpegBin,
+  ffprobeBin,
+  MEDIA_FORMATS,
+  mediaInput,
+  probeSource,
+  run,
+} from "@cutkiller/media";
 import { fetchTimed, type HostResolver, publicHttpsUrl, REMOTE_INPUT_GUARD, USER_AGENT } from "./net";
 import { type StockClip, searchCommons, searchPexels, searchPixabay } from "./stock";
 
@@ -22,8 +31,25 @@ export interface Look {
   otherLabel: string;
   /** Black bars on a side: an old 4:3 tape, a scan. */
   bars?: boolean;
+  /** How much more it looks like a slate, a chart, a poster or a split screen than like a shot. */
+  flat?: number;
+  /** In black and white. */
+  archive?: boolean;
+  /** How much more it shows a place than a thing. */
+  place?: number;
+  /** Fine and sharp (above 0) or dark and blurred (below). */
+  beauty?: number;
+  /** How much it looks like the sentences the term is said in. */
+  context?: number;
+  /** Judged from `context`: false for the wrong « Tesla », the inventor in an edit about a car. */
+  fits?: boolean;
 }
-export type LookFn = (images: readonly string[], terms: readonly string[]) => Promise<(Look | null)[]>;
+/** `context`: the sentences the term is said in, in English. */
+export type LookFn = (
+  images: readonly string[],
+  terms: readonly string[],
+  context?: readonly string[],
+) => Promise<(Look | null)[]>;
 
 /** Under this, the picture does not show the term at all. */
 export const MIN_MATCH = 0.22;
@@ -35,13 +61,31 @@ export const MIN_MATCH = 0.22;
  * draws in whatever was filmed on the site.
  */
 const CONTEXT_MARGIN = 0.05;
+/** Beyond this it is laid out, not filmed; under this it is too dark or blurred to be shown (215 pictures sorted by eye). */
+const FLAT = 0.025;
+const UGLY = -0.055;
 export const margin = (l: Look | null | undefined): number =>
-  l && !l.bars
+  l && !l.bars && !l.archive && l.fits !== false && (l.flat ?? 0) < FLAT && (l.beauty ?? 0) > UGLY
     ? Math.max(
         ...l.matches.map((m, k) => (m < MIN_MATCH ? -1 : m - l.other - (k === 0 ? 0 : CONTEXT_MARGIN))),
       )
     : -1;
 export const shows = (l: Look | null | undefined): l is Look => margin(l) >= 0;
+/** Why a picture is left out, in words; undefined when it shows the thing. */
+export function whyNot(l: Look | null | undefined): string | undefined {
+  if (margin(l) >= 0) return undefined;
+  if (!l) return tr("could not be read", "illisible");
+  if (l.fits === false) return tr("another thing of the same name", "autre chose du même nom");
+  if (l.bars) return tr("black bars", "bandes noires");
+  if (l.archive) return tr("black and white", "noir et blanc");
+  if ((l.flat ?? 0) >= FLAT) return tr("a slate or a collage", "un carton ou un collage");
+  if ((l.beauty ?? 0) <= UGLY) return tr("dark or blurred", "sombre ou floue");
+  if (Math.max(...l.matches) < l.other) return tr(`rather ${l.otherLabel}`, `plutôt ${l.otherLabel}`);
+  return tr("the thing is hard to see", "on y voit mal la chose");
+}
+/** Which of the pictures that show it comes first: the clearest, the closest to what is said, the finest. */
+export const appeal = (l: Look | null | undefined): number =>
+  margin(l) + (l?.context ?? 0) + (l?.beauty ?? 0);
 
 export type FootageProvider = StockClip["provider"] | "nasa";
 export const VIDEO_PROVIDERS = ["pexels", "pixabay", "commons", "nasa"] as const;
@@ -62,6 +106,8 @@ export interface FootageOptions {
   videoProviders?: readonly FootageProvider[];
   /** The edit is wider than tall: a clip filmed upright would lose two thirds of its picture. */
   wide?: boolean;
+  /** Width / height of the edit: a wider clip is framed on the thing, not on its middle. */
+  aspect?: number;
   /** Longest window kept, in seconds. */
   seconds?: number;
 }
@@ -69,7 +115,7 @@ export interface FootageOptions {
 const UA = { "User-Agent": USER_AGENT };
 /** People talking about the thing, not the thing. */
 const TALK =
-  /\b(interview|conference|briefing|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
+  /\b(interview|conference|briefing|speaking|speaks|talking|talks|news|podcast|episode|coverage|update|this week|behind the|introducing|meet|panel|discussion|speech|remarks|q&a|360|vr|lecture|webinar|trailer|teaser|honou?r(ed|s)?|ceremony|tribute|anniversary|testimony|hearing|vlog|report|event|explained|explainer|tutorial|animation|animated|cartoon|simulation|promo|promotional|advert(isement)?)\b/i;
 const GENERATED =
   /\b(ai[- ]generated|(generated|made|created) (by|with|using) (an )?ai|dall[-· ]?e|midjourney|stable diffusion|génér[ée]e? par (une )?ia)\b/i;
 const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffusion)\b/i;
@@ -79,6 +125,9 @@ const GENERATOR = /\b(sora|openai|midjourney|runwayml|dall[-· ]?e|stable diffus
  */
 export const aiMade = (title: string, credit: string): boolean =>
   GENERATED.test(`${title} ${credit}`) || GENERATOR.test(credit.replace(title, ""));
+/** A film or a series: actors in costume, not the thing (« Captain Kidd (1945) […], colorized » for a pilot). */
+const FICTION =
+  /\b(colou?ri[sz]ed|(feature|full|silent|short) (film|movie)|movie|film noir|sitcom|tv series)\b/i;
 /** A news channel: its logo, its captions, and the news of the day instead of the thing. */
 const NEWS_CHANNEL =
   /\b(news|voa(news)?|isna|irna|tasnim|fars|mehr|press ?tv|anadolu|xinhua|cgtn|news agency|voice of america|euronews|reuters|afp|bbc|cnn|al jazeera|france 24)\b/i;
@@ -271,6 +320,48 @@ export function shotAround(
  * context), saved to `path`. `rank` judges a title (-1: out). Undefined when no
  * clip shows it: no footage is better than the wrong one.
  */
+/** Whether nothing moves for two seconds in a part of a clip: a slate with names and phone numbers, not a shot. */
+export async function standsStill(path: string, part: { in: number; out: number }): Promise<boolean> {
+  const { stderr } = await run(ffmpegBin(), [
+    "-hide_banner",
+    "-ss",
+    String(part.in),
+    "-t",
+    String(part.out - part.in),
+    ...mediaInput(path),
+    "-vf",
+    "scale=320:-2,freezedetect=n=0.002:d=2",
+    "-an",
+    "-f",
+    "null",
+    "-",
+  ]);
+  return stderr.includes("freeze_start");
+}
+
+/** Where a narrower frame may look across a wider clip: the middle first, then the sides. */
+export function framings(clip: number, frame: number): number[] {
+  const half = frame / clip / 2;
+  if (half > 0.45) return [];
+  return [0.5, 0.25, 0.75, 0, 1].map((p) => Math.round((half + p * (1 - 2 * half)) * 1000) / 1000);
+}
+
+/** The middle is left only for a framing that shows the thing clearly better. */
+const OFF_CENTRE = 0.05;
+/**
+ * The framing whose every frame shows the thing, the best first; undefined when none does:
+ * the thing is in the clip, but would not be on the screen. `looks`: per framing, per frame.
+ */
+export function bestFraming(looks: readonly (readonly (Look | null)[])[]): number | undefined {
+  const scores = looks.map((l, k) =>
+    l.length > 0 && l.every(shows)
+      ? l.reduce((sum, x) => sum + appeal(x), 0) / l.length - (k === 0 ? 0 : OFF_CENTRE)
+      : -Infinity,
+  );
+  const top = Math.max(...scores);
+  return Number.isFinite(top) ? scores.indexOf(top) : undefined;
+}
+
 export async function findFootage(
   query: string,
   terms: readonly string[],
@@ -293,6 +384,7 @@ export async function findFootage(
       .filter(
         (c) =>
           !TALK.test(c.title) &&
+          !FICTION.test(c.title) &&
           !NEWS_CHANNEL.test(c.credit) &&
           !aiMade(c.title, c.credit) &&
           c.durationS <= MAX_CLIP_S,
@@ -348,7 +440,7 @@ export async function findFootage(
     const best = taken
       .map((m, i) => ({ ...m, look: looks[i] }))
       .filter((m) => shows(m.look))
-      .sort((a, b) => margin(b.look) - margin(a.look))
+      .sort((a, b) => appeal(b.look) - appeal(a.look))
       .slice(0, 3);
     const seconds = opts.seconds ?? 4;
     for (const m of best) {
@@ -380,7 +472,7 @@ export async function findFootage(
         );
         const probe = await probeSource(path);
         const shot = shotAround(m.t - start, await changeTimes(path), probe.durationS, seconds);
-        if (!shot || !probe.width || !probe.height) continue;
+        if (!shot || !probe.width || !probe.height || (await standsStill(path, shot))) continue;
         // The whole window must show it, not only the frame that was looked at.
         const checks = await Promise.all(
           [0.1, 0.5, 0.9].map((p, k) =>
@@ -388,6 +480,32 @@ export async function findFootage(
           ),
         );
         if (!(await look(checks, terms)).every(shows)) continue;
+        const aspect = opts.aspect ?? probe.width / probe.height;
+        const views = framings(probe.width / probe.height, aspect);
+        let focus: number | undefined;
+        if (views.length > 0) {
+          const files = await pool(
+            views.flatMap((v, i) =>
+              checks.map((from, k) => ({ v, from, to: join(dir, `view-${i}-${k}.jpg`) })),
+            ),
+            4,
+            async ({ v, from, to }) => {
+              const crop = `crop=ih*${aspect}:ih:iw*${v}-ow/2:0`;
+              await ffmpeg(["-v", "error", "-i", from, "-vf", crop, "-y", to]);
+              return to;
+            },
+          );
+          const seen = await look(
+            files.filter((f) => f !== undefined),
+            terms,
+          );
+          if (seen.length < files.length) continue;
+          const n = checks.length;
+          const best = bestFraming(views.map((_, i) => seen.slice(i * n, (i + 1) * n)));
+          if (best === undefined) continue;
+          focus = views[best];
+        }
+        const edge = await darkEdge(probe);
         return {
           clip: m.clip,
           video: {
@@ -396,6 +514,8 @@ export async function findFootage(
             width: probe.width,
             height: probe.height,
             ...(probe.fps ? { fps: probe.fps } : {}),
+            ...(focus !== undefined && focus !== 0.5 ? { focus } : {}),
+            ...(edge > 0 ? { darkEdge: edge } : {}),
           },
         };
       } catch (e) {

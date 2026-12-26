@@ -14,6 +14,15 @@ const say = (text: string, at = 0) =>
 const shown = (text: string, language = "en") =>
   strongPhrases(say(text), language, FPS).map((p) => p.words.map((w) => w.text).join(" "));
 
+/** The profile as it is without a theme: no designed animation, and none of their rhythm. */
+const unthemed = async (id: string) => {
+  const profile = await loadProfile(id);
+  return {
+    ...profile,
+    graphics: { ...profile.graphics, motion: { ...profile.graphics.motion, theme: undefined } },
+  };
+};
+
 describe("phrases worth a title", () => {
   it("reads durations said in words, with what qualifies them", () => {
     const [p] = strongPhrases(say("and eight and a half years ago to now, it's fine."), "en", FPS);
@@ -26,6 +35,9 @@ describe("phrases worth a title", () => {
       [false, 2],
     ]);
     expect(shown("We waited about 5 years for this.")).toContain("about 5 years");
+    expect(shown("Il y a vingt et un ans, tout a changé.", "fr")).toContain("Il y a 21 ans");
+    expect(shown("Il y a quatre vingt dix ans, tout a changé.", "fr")).toContain("Il y a 90 ans");
+    expect(shown("We waited twenty one years for this.").join()).not.toContain("20");
     expect(shown("Il y a huit ans et demi, tout a changé.", "fr")).toContain("Il y a 8.5 ans");
   });
 
@@ -42,6 +54,19 @@ describe("phrases worth a title", () => {
     expect(
       shown("It's a little surreal based on everything that's going on in the world right now,"),
     ).toContain("It's a little surreal");
+  });
+
+  it("does not end on a word that waits for the next one, whatever the pause", () => {
+    const cut = "Alors ça, c'est un changement majeur chez nous d'avoir, euh, augmenté la largeur.";
+    expect(shown(cut, "fr")).toContain("c'est un changement majeur chez nous");
+    expect(shown("Le capitaine est toujours au courant de ce qui se passe.", "fr")).toEqual([
+      "Le capitaine est toujours au courant",
+    ]);
+    // Said for something else, it does not stand alone.
+    expect(
+      shown("On explique pour que le capitaine soit toujours au courant de ce qui se passe", "fr"),
+    ).toEqual([]);
+    expect(shown("Je suis fier d'avoir gagné.", "fr")).toEqual(["Je suis fier d'avoir gagné"]);
   });
 
   it("never shows words that add nothing, a scrap of a sentence or a misheard word", () => {
@@ -218,7 +243,7 @@ describe("titles in the gaps", () => {
   });
 
   it("sits on the side the speaker leaves free, and takes the frame when there is none", async () => {
-    const long = await loadProfile("long");
+    const long = await unthemed("long");
     const profile = {
       ...long,
       graphics: { ...long.graphics, titles: { ...long.graphics.titles, maxPerMin: 8 } },
@@ -297,8 +322,11 @@ describe("titles of a Short", () => {
     return { edl: parsed.edl, analysis: { sources: {}, transcripts } };
   };
 
-  it("opens on what is said, not on a picture of something said later", async () => {
-    const profile = await loadProfile("short");
+  it.each([
+    ["without a theme", unthemed],
+    ["with a theme", loadProfile],
+  ])("opens on what is said, not on a picture of something said later, %s", async (_, load) => {
+    const profile = await load("short");
     const { edl, analysis } = build(
       [
         { at: 1, text: "On voit les mêmes 20-25 personnes." },
@@ -318,8 +346,11 @@ describe("titles of a Short", () => {
     expect(run(bare.analysis, bare.edl).map((g) => [g.type, g.fromFrame])).toEqual([["image", 18]]);
   });
 
-  it("shows the punch line, even right after a picture and in a short last stretch", async () => {
-    const profile = await loadProfile("short");
+  it.each([
+    ["without a theme", unthemed],
+    ["with a theme", loadProfile],
+  ])("shows the punch line, even right after a picture and in a short last stretch, %s", async (_, load) => {
+    const profile = await load("short");
     const pop = { id: "p", type: "pop", text: "MATELAS", fromFrame: 60, toFrame: 126 };
     const { edl, analysis } = build([{ at: 4.1, text: "On l'a payé deux fois." }], 8, [pop]);
     const titles = graphicsPass

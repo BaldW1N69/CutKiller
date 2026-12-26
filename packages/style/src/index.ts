@@ -1,14 +1,38 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type StyleProfile, StyleProfileSchema } from "@cutkiller/core";
+import {
+  type Edl,
+  FONT_LOOKS,
+  fontLookTheme,
+  inPalette,
+  isFontLook,
+  type StyleProfile,
+  StyleProfileSchema,
+  type ThemeParams,
+  ThemeParamsSchema,
+  tr,
+} from "@cutkiller/core";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const PROFILES_DIR = join(REPO_ROOT, "profiles");
 export const PRESETS_DIR = join(REPO_ROOT, "presets");
+
+/** What belongs to the user, outside the repository: keys (`.env`), their own sounds (`sons/`). */
+export function userConfigDir(env: NodeJS.ProcessEnv = process.env): string {
+  return process.platform === "win32" && env.APPDATA
+    ? join(env.APPDATA, "cutkiller")
+    : join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "cutkiller");
+}
+
+/** The user's own sounds made ready for an edit, as presets (written by the command line). */
+export function userPresetsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(userConfigDir(env), "sons", ".presets");
+}
 
 /** Loads a profile by id (`short`, `long`) or by path to a YAML/JSON file. */
 export async function loadProfile(idOrPath: string): Promise<StyleProfile> {
@@ -35,7 +59,7 @@ const SemVer = z.string().regex(/^\d+\.\d+\.\d+$/);
 export const PresetSchema = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   version: SemVer,
-  kind: z.enum(["motion", "transition", "captions", "sfx", "look"]),
+  kind: z.enum(["motion", "transition", "captions", "sfx", "look", "theme"]),
   description: z.string().optional(),
   params: z.record(z.string(), z.unknown()).default({}),
 });
@@ -67,6 +91,13 @@ export class PresetRegistry {
     if (!existsSync(dir)) return registry;
     const glPath = join(dir, GL_CATALOG_FILE);
     if (existsSync(glPath)) for (const preset of glPresets(await loadGlCatalog(glPath))) registry.add(preset);
+    await registry.addDir(dir);
+    // An edit made with the user's own sounds renders and is checked like any other.
+    if (dir === PRESETS_DIR && existsSync(userPresetsDir())) await registry.addDir(userPresetsDir());
+    return registry;
+  }
+
+  private async addDir(dir: string): Promise<void> {
     for (const kind of await readdir(dir, { withFileTypes: true })) {
       if (!kind.isDirectory()) continue;
       for (const file of await readdir(join(dir, kind.name))) {
@@ -76,10 +107,12 @@ export class PresetRegistry {
         if (preset.name !== match[1] || preset.version !== match[2] || preset.kind !== kind.name) {
           throw new Error(`preset ${kind.name}/${file} : nom, version ou type incohérent avec le fichier`);
         }
-        registry.add(preset);
+        // A recorded sound names the file next to its preset.
+        if (preset.kind === "sfx" && typeof preset.params.file === "string")
+          preset.params.file = resolve(dir, kind.name, preset.params.file);
+        this.add(preset);
       }
     }
-    return registry;
   }
 
   add(preset: Preset): void {
@@ -184,6 +217,64 @@ export function withLook(profile: StyleProfile, registry: PresetRegistry, ref: s
     color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}` },
     texture: { ...profile.texture, ...texture },
   };
+}
+
+/**
+ * The profile with what `--look` names, several separated by commas: a pair of fonts
+ * (`FONT_LOOKS`), an image style (`presets/look/`), or both when a name is both.
+ */
+export function applyLooks(
+  profile: StyleProfile,
+  registry: PresetRegistry,
+  names: string | readonly string[],
+): StyleProfile {
+  const images = listLooks(registry).map((l) => l.ref.replace(/@.*/, ""));
+  let out = profile;
+  let colour: string | undefined;
+  for (const ref of [names].flat().flatMap((n) => n.split(","))) {
+    const name = ref.trim().replace(/@.*/, "");
+    if (/^#[0-9a-f]{6}$/i.test(name)) {
+      const { graphics } = out;
+      // A second one is for the strong words of the titles.
+      const palette = colour ? `${colour},${name}` : name;
+      colour ??= name;
+      out = { ...out, graphics: { ...graphics, motion: { ...graphics.motion, palette } } };
+      continue;
+    }
+    if (!isFontLook(name) && !images.includes(name))
+      throw new Error(
+        tr(
+          `unknown look « ${name} ». Fonts: ${FONT_LOOKS.map((l) => l.name).join(", ")}. Colour: #RRGGBB. Image: ${images.join(", ")}`,
+          `look inconnu « ${name} ». Polices : ${FONT_LOOKS.map((l) => l.name).join(", ")}. Couleur : #RRGGBB. Image : ${images.join(", ")}`,
+        ),
+      );
+    if (images.includes(name)) out = withLook(out, registry, ref.trim());
+    if (isFontLook(name)) out = withFontLook(out, name);
+  }
+  return out;
+}
+
+/** The profile in one of the `FONT_LOOKS`, asked for by name. */
+export function withFontLook(profile: StyleProfile, name: string): StyleProfile {
+  const g = profile.graphics;
+  return {
+    ...profile,
+    graphics: { ...g, motion: { ...g.motion, theme: fontLookTheme(name) as string, themeChosen: true } },
+  };
+}
+
+/** The theme of an edit, in its own colours when it has some. */
+export const editTheme = (registry: PresetRegistry, edl: Edl): ThemeParams | undefined =>
+  edl.output.theme ? inPalette(themeOf(registry, edl.output.theme), edl.output.palette) : undefined;
+
+/** The theme a reference (`output.theme`, `graphics.motion.theme`) names. */
+export function themeOf(registry: PresetRegistry, ref: string): ThemeParams {
+  const preset = registry.resolve(ref);
+  if (preset.kind !== "theme")
+    throw new Error(
+      tr(`${ref} is not a theme (presets/theme/)`, `${ref} n'est pas un thème (presets/theme/)`),
+    );
+  return ThemeParamsSchema.parse(preset.params);
 }
 
 /** Image styles shipped (look presets), with their description. */

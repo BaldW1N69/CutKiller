@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-22.
+> Dernière mise à jour : 2026-12-23.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -14,33 +14,40 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 44 règles** (score /100 :
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 52 règles** (score /100 :
 **moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
 |---|---|
 | Tout d'un coup | `pnpm cutkiller auto rush.mp4 [musique.mp3] -p short -o out [--draft] [--look neon-80s] [--broll-search "…"] [--music "…"]` |
 | Vidéo longue → N Shorts classés | `pnpm cutkiller shorts long.mp4 -p short -o out --count 5 [--ai]` |
+| Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
-| Images et vidéos des mots-clés | auto (profils short/long) : mots-clés concrets → **vidéo libre plein cadre à la place de l'orateur** (NASA, Commons ; Pexels/Pixabay si clé ; piste `footage`), sinon image (plein cadre ou carte) ; **chaque image est regardée par CLIP** (tâche worker `look`, ~600 Mo au 1er usage, recherche ≈ 2 min) ; le sujet du montage revient dans les trous ; 3 sons d'entrée qui alternent ; `--no-images` pour couper |
+| Titres et animations dans le plan (EDL 1.7) | auto dès qu'il y a un look : `depth` (mot fort derrière la personne, 1 sur 3) et `aside` (contenu au-dessus de la tête, ou à côté en large). `packages/cli/src/depth.ts` (placement), `packages/render/src/motion/depth.ts` (dessin), worker `matte`, cache `mattes/` |
+| Motion design (EDL 1.6) | auto (`short`, `long`) ; `--no-motion` pour s'en passer ; `--ai` ou MCP `motion_brief` → `place_motion` : Claude choisit. 8 modèles `motion` (`swap, annotate, chart, ring, checklist, quote, lower-third, headline`) + phrase et nombre, fichiers `lottie`, thèmes `presets/theme/` (`magazine, minimal, cinema, cinema-bold`), transition `flash-invert`. Moments : `packages/motion/src/moments.ts` ; placement : `choreograph.ts` ; dessins : `packages/render/src/motion/`. **Un faux graphique est pire que rien** : rien qui ne soit dit |
+| Animations dans DaVinci / Premiere | `export` écrit chaque graphisme en clip transparent (ProRes 4444) dans `<sortie>-calques/`, pistes « Motion » ; `--no-layers` pour s'en passer |
+| Images et vidéos des mots-clés | auto (profils short/long) : mots-clés concrets → **vidéo libre plein cadre à la place de l'orateur** (NASA, Commons ; Pexels/Pixabay si clé ; piste `footage`), sinon image (plein cadre ou carte) ; **chaque image est regardée par CLIP** (tâche worker `look`, ~600 Mo au 1er usage, recherche ≈ 2 min), qui la compare aussi **aux phrases où le mot est dit** (Tesla la voiture, pas l'inventeur) et refuse cartons, graphiques, écrans partagés, noir et blanc, images sombres ou floues ; rien de bon → l'orateur reste ; le sujet du montage revient dans les trous ; 3 sons d'entrée qui alternent ; `--no-images` pour couper |
 | Ménage d'un montage complet | auto (profil `long`, `montage.cleanup`) : pannes de son coupées en entier, politesses d'ouverture sautées, faux départ de la 1re phrase coupé (« After all of this time, I mean, »), fin sur la conclusion ; `ℹ [editorial.cleanup]` liste chaque coupe |
-| Titres animés (typo cinétique) | auto (profils `long` et `short`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. En vertical : toujours plein cadre, hors des boutons des plateformes, ouvre le Short si un chiffre est dit dans les 4 premières secondes, et la chute a son titre. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
+| Titres animés (typo cinétique) | auto (profils `long` et `short`, `graphics.titles`) : là où aucune image ne convient, une phrase forte s'écrit au mot près (durée qui défile avec des blocs, date, affirmation), en plein cadre à la place de l'orateur ou à côté de lui ; type `title` dans l'EDL ; sous-titres masqués pendant le titre ; en, fr. En vertical : plein cadre, ou avec un thème par-dessus le plan (`over`) s'il y a la place hors du visage ; hors des boutons des plateformes ; ouvre le Short si un chiffre est dit dans les 4 premières secondes, et la chute a son titre. Phrases choisies par `packages/motion/src/phrases.ts` (**ne pas baisser `MIN_SCORE` pour satisfaire la QA** : cela ressort des phrases creuses) |
 | Cold open (vidéo longue ≥ 60 s) | auto (profil `long`, `montage.coldOpen`) : meilleure phrase (> 20 s, note ≥ 7/10) en ouverture, glitch, retour au début ; `ℹ [editorial.cold-open]` dans le journal |
+| Couleurs de l'edit | auto (`output.palette`) : la teinte la plus présente dans les images, peau exclue ; claire pour les mots forts et les traits, profonde pour les fonds, encre foncée **sans ombre** pour un titre sur image claire ; 2e couleur vive de l'image pour le mot fort des titres seulement ; contraste 4,5:1 garanti. Imposable : `--look "#RRGGBB"` ou `"#RRGGBB,#RRGGBB"` (`packages/color/src/palette.ts`, `packages/cli/src/palette.ts`) |
+| Animations 3D | auto aux moments forts (1 ou 2 par Short), matière satinée : titre en volume ou caméra autour (`depth.space`), écrans flottants à la place d'une illustration qui a ≥ 2 images, objet dit au sens propre (Terre, fusée, pièce, horloge, cœur) derrière la tête (`type: "space"`). Three.js 0.162 : `packages/render/src/{space,objects}.ts`, `motion/around.ts` ; choix `packages/cli/src/{depth,around,things}.ts` ; sans : `graphics.motion.space: false` |
 | Écran « A vs B » | auto (profils short/long, `graphics.versus`) : « not X. It's Y », « X instead of Y », « X vs Y », « pas X, c'est Y », « X plutôt que Y » → deux moitiés + badge VS, gagnant en couleur d'accent, perdant barré ; type `versus` dans l'EDL |
+| Montage en musique, sans parole | `pnpm cutkiller montage plans… --music morceau.mp3 [--title "A \| B"] [--duration 20] [--variant 1] [--pace soft\|moderate\|driving] [--action] -p cinematic -o film.mp4` : mosaïques, rafales, plans posés sur les temps ; **rythme choisi selon la batterie, les basses, les notes et le tempo** (`driveOf`, `packages/montage/src/music.ts`) ; **le morceau est écouté** (coups de batterie, silences, explosion, refrain, ambiance, paroles : `heard.ts`, tâches `listen` et `feel` ; `CUTKILLER_NO_LISTEN=1` s'en passe) ; déroulé lisible dans `film.storyboard.json` ; en conversation : MCP `plan_montage` → `edit_montage` ; `export` garde les cases (`.xml`), pas les accélérations. **`--action`** (voitures, sport ; seulement si on le demande) : le cadre suit le sujet (tâche `follow`), les plans accélèrent vers les coupes (`ramp`), chacun garde sa lumière, un plan par temps après l'explosion (`packages/montage/src/action.ts`) |
 | Diagnostic | `pnpm cutkiller doctor` |
-| Piloté par Claude | `pnpm cutkiller mcp` (11 outils, dont `find_sound`) |
+| Piloté par Claude | `pnpm cutkiller mcp` (15 outils, dont `find_sound`, `motion_brief`, `place_motion`, `plan_montage`, `edit_montage`) |
 
 Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, noir, clean.
 Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/BSD) rendue par headless-gl (`packages/render/src/gl.ts`).
 Sous Linux sans écran : `xvfb-run -a` (sinon repli en fondu enchaîné, signalé). `gl` doit être chargé avant `canvas` (`render/preload`).
 Docker : affichage lancé par `docker/with-display.sh` (**jamais `xvfb-run` en PID 1 : il bloque**). Sources GLSL passées en ASCII.
 Graphismes : dessin Cairo `packages/render/src/graphics.ts` (sous les sous-titres, dans le flou de mouvement), passe `graphics`
-`packages/motion/src/graphics.ts` (après `captions`, SFX `audio.sfx.graphic` à l'atterrissage du compteur, `audio.sfx.image` à l'entrée d'une image).
+`packages/motion/src/graphics.ts` (après `captions`, SFX aux moments forts, `docs/SONS.md` ; `audio.sfx.graphic` à l'atterrissage du compteur, `audio.sfx.image` à l'entrée d'une image).
 Images : mots-clés `packages/editorial/src/keywords.ts`, recherche/téléchargement `packages/cli/src/illustrate.ts` et `footage.ts` (vidéos ; avant les passes, `PassContext.illustrations`),
 placement `placeImages` (motion), dessin `image` (render). QA éditoriale : `packages/qa/src/checks/editorial.ts`. Fin des Shorts : `payoffScore` + `metaTalk` du lexique (en, fr).
 Français : mots-clés traduits en anglais sur la machine (tâche worker `translate`, opus-mt-fr-en, ~300 Mo au 1er usage). Images déjà trouvées reprises (`illustrations/found.json`, à supprimer pour chercher de nouveau).
@@ -84,6 +91,24 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 | « Quantum Computers, explained with MKBHD » (17 min, 16:9, Huge If True) | Explainer-aventure, **26 coupes/min**, plan médian 1,3 s, 38 % < 1 s. **Cold open** sur le moment fort (« this is a quantum computer ») puis montage de titres d'actualité. **Une analogie animée qui revient** tout le long (carte de jeu vidéo : marche → cheval → voiture → bateau → sous-marin) et sert de chute. Schémas animés simples (0/1, ondes constructive/destructive, écran partagé **BITS vs QUBITS**), archives, **objets détourés** sur fond uni, plans voiture. Pas de sous-titres incrustés, « SUBSCRIBE! » final | Cold open (meilleure phrase d'abord) : oui. Écran « A vs B » quand l'orateur oppose deux termes : oui. Analogie récurrente : avec Claude (`--ai`). Objets détourés : avec le détourage |
 | « Welcome to MKBHQ! Studio Tour » (30 min, 2:1) | Visite en marchant (gimbal, grand-angle), **3,5 coupes/min**, plan médian 10 s, -19,4 LUFS, aucun graphisme : le **mouvement de caméra** renouvelle l'image | Leçon pour la QA : le rythme dépend du genre ; un plan long qui bouge n'est pas un plan mort |
 
+### Références analysées le 2026-12-22 (ne pas ré-analyser) : ambiance cinéma, sans parole
+| Réf. | Ce qu'elle fait | Suite |
+|---|---|---|
+| minhmigoi « The art of Color Grading » (17,5 s, 5:3, 24 i/s) | Titre serif + gras en bas à gauche, 2e ligne sur le temps ; image plate → tracés de masques → **étalonnage par zones** (feuilles orange, néons cyan et rose, ciel chaud), coupes surtout sur le temps | Titre : chantier 1 (`title`). Étalonnage : chantier 5 |
+| shotbysob « 5 Cinematic Fonts » (11,8 s, 16:9, 24 i/s) | **Titre immobile centré** crème `#F4ECD2`, lettres très serrées, petite légende en bas ; plan toutes les 1,4 s environ ; coupe en **négatif noir et blanc de 2 images**, texte compris ; franges de couleur sur les bords ; fin « Save this for later » | Thème `cinema`, `title`, `flash-invert` (chantier 1, à valider) ; franges : chantier 5 |
+
+### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
+Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
+la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : coupes/min, mouvements et graphismes non mesurés.**
+- **Deux mondes de couleur** : plateau blanc froid (saturation ~10 %) contre décors chauds ou sombres (~40 %), noirs profonds partout : on sait où on est sans texte.
+- **L'épreuve et la réaction** : les autres regardent et commentent ; écran partagé à **séparation oblique** (un visage à gauche, la scène à droite).
+- **Variété d'angles** : plongée verticale, grand-angle embarqué, large en hauteur, gros plan, amorce floue ; teinte rouge sur tout un plan.
+- **Son** : -11,8 LUFS, écart 4,6 LU (serré), parole détectée 85 % du temps, 37 trous de plus de 3 s ; hors parole, le niveau reste le même (-12) :
+  musique, rires ou effets occupent le vide. Environ **75 creux brefs** (0,1 à 2,6 s sous -30 LUFS), ex. 35:54, 48:09 : cause à vérifier à l'image.
+- **Récit** : règles en moins d'une minute, enjeu compté (4 vies par porte), essais ratés puis revanche, boucles laissées ouvertes, réussite finale.
+- **Manque à CutKiller** : caler plusieurs caméras sur le son et choisir l'angle, repérer rires et réactions, écran partagé scène + réaction,
+  silence gardé avant une chute. C'est le chantier 8 (§ 6).
+
 ## 4. Outils disponibles
 - **Skills du dépôt** (`.claude/skills/`, chargés automatiquement) : `yt-script` (accroches notées), `yt-retention` (courbe de rétention),
   `yt-shorts`, `ig-reel` (beat sheet minuté). Fournis par l'utilisateur, MIT. Les autres skills de ses packs (DM, commentaires, SEO…) n'ont pas été gardés.
@@ -96,18 +121,20 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
   |---|---|---|
   | **Motion Canvas** | MIT | **Retenu** pour les scènes animées complexes (explainers, schémas, code, maths) rendues avec transparence puis posées en calque. À préférer à Remotion, dont la licence est payante pour les entreprises de plus de 3 personnes. |
   | **pyannote-audio** | MIT (code) ; modèle `community-1` sur Hugging Face à conditions à accepter | **Retenu** : diarisation (qui parle quand) pour podcasts et interviews : recadrage sur la personne qui parle, sous-titres par locuteur. Demande un `HF_TOKEN` (pas encore fourni) et torch ≥ 2.11. |
-  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non copié dans le dépôt (en discussion via HyperFrames, voir plus bas) : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
+  | **GSAP** | Licence propriétaire « no charge » (pas open source) | Non copié dans le dépôt : licence incompatible avec un dépôt Apache, et notre moteur d'animation (ressorts, courbes) fait déjà le travail. Ses idées de courbes (back, elastic, bounce) sont réimplémentables. |
   | **onetake** | PolyForm Noncommercial | Non intégré (interdit en usage commercial sans licence Pro à 79 $). Méthodes réutilisables en les réécrivant : continuité entre plans, caméra qui « chasse » le sujet, contrôle de lisibilité, carte de la musique. |
   | **openui** | MIT | Non intégré : framework d'interface générative pour chat, sans usage vidéo direct. |
   | **PySceneDetect** | BSD-3 | **Retenu (paquet pip `scenedetect`, pas de copie du code)** : découpe des rushs en plans (aujourd'hui seul le filtre `scene` de FFmpeg sert, en QA de référence) pour choisir des B-roll sans couper en plein plan et caler les coupes sur le beat. |
   | **OpenCV 5** | Apache-2.0 | Déjà dépendance des workers (`opencv-python-headless`, visages YuNet). À exploiter : suivi d'objet et suivi plan (homographie) pour accrocher texte ou écran à un objet filmé (style khan.ayan9). Pas besoin du code source. |
   | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
   | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
+  | **Theatre.js** (reçu le 2026-12-22) | cœur Apache-2.0, éditeur visuel **AGPL-3.0** | Écarté : son intérêt est l'éditeur ; le cœur double nos courbes et ressorts. |
+  | **awesome-motion-animation** (reçu le 2026-12-22) | liste CC BY 4.0 | 47 liens, pas de code. En ressort **Lottie** via `@lottiefiles/dotlottie-web` (MIT, 5,7 Mo) : essayé dans Node, transparent, mêmes images à chaque rendu, 2,7 ms/image en 600×600, sans navigateur. **Retenu** (tâche 11) ; licence de chaque animation à vérifier. |
 
 - **Briques open source évaluées le 2026-12-22** (licences lues à la source ; rien n'est encore installé ni mesuré) :
   | Besoin | À utiliser | Écarté |
   |---|---|---|
-  | Motion design | **HyperFrames** (Apache-2.0, `npx hyperframes`, Node 22.19+) : 452 blocs et composants HTML, rendu transparent (`webm`, `mov` ProRes 4444). **415 des 452 utilisent GSAP** : gratuit, usage commercial compris, mais pas open source et interdit dans un éditeur visuel d'animations sans code concurrent de Webflow. Donc ne jamais copier GSAP ni ces blocs dans le dépôt. Télémétrie active par défaut : la couper (`DO_NOT_TRACK`) | Remotion (payant au-delà de 3 personnes), `lottie` Python (AGPL) |
+  | Motion design | **Notre moteur (décidé, § 6).** Abandonné : HyperFrames (Apache-2.0, `npx hyperframes`, Node 22.19+) : 452 blocs et composants HTML, dont **142 seulement** à contenu modifiable en format libre ou vertical, rendu transparent (`webm`, `mov` ProRes 4444). **415 des 452 utilisent GSAP** : gratuit, usage commercial compris, mais pas open source et interdit dans un éditeur visuel d'animations sans code concurrent de Webflow. Donc ne jamais copier GSAP ni ces blocs dans le dépôt. Télémétrie active par défaut : la couper (`DO_NOT_TRACK`) | Remotion (payant au-delà de 3 personnes), `lottie` Python (AGPL) |
   | Détourage | **BiRefNet_lite** (MIT, 178 Mo), **BEN2** base (MIT, 381 Mo), **SAM 2** (Apache-2.0) pour suivre le même sujet d'une image à l'autre | MatAnyone (licence S-Lab), SAM 3 (licence Meta), CorridorKey (CC BY-NC-SA + conditions) |
   | Suivi de points | OpenCV (déjà là), puis **TAPIR / TAPNext** (Apache-2.0, poids compris) | CoTracker (CC BY-NC) |
   | Ralenti fluide | **Practical-RIFE** ou `rife-ncnn-vulkan` (MIT) | — |
@@ -131,23 +158,132 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Demande du 2026-12-22, en discussion (rien de validé, ne pas coder avant l'accord de l'utilisateur)** : mettre à niveau chaque catégorie
-> en retard sur DaVinci et améliorer les correctes, avec le plus d'open source possible (§ 4). Ordre proposé : (1) motion design et Claude
-> directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation, fond vert ; (5) étalonnage ; (6) recadrage sur la personne
-> qui parle ; (7) suivi et 3D. Question ouverte : HyperFrames comme moteur d'animation. L'utilisateur enverra des vidéos de référence.
+> **Demande du 2026-12-22** : mettre à niveau chaque catégorie en retard sur DaVinci et améliorer les correctes, avec le plus d'open source
+> possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
+> fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
+> (8) émission et réactions.
+> **Chantier 1, motion design : FAIT le 2026-12-23** (« tout en maison », sans moteur externe). Avant/après du Short Hurley jugé par
+> l'utilisateur : « **Après est mieux** », avec les animations choisies par Claude (`place_motion`). Mesures : `docs/BENCHMARK.md` ; restes :
+> `docs/review/MOTION-RESTE.md` (les illustrations sont triées depuis le 24/12). Design et plan : `docs/superpowers/`.
+> **Exécution économe demandée par lui** : règles dans `docs/review/BILANS.md`, elles priment sur les skills.
+> **Polices et sons, demandé le 2026-12-23** (« edits les plus smooth et engageants possible, sans friction ») ; questions posées avant de coder.
+> - Module de choix des polices. Texte : Geist, Satoshi, Manrope, IBM Plex Sans ; titres : Bricolage Grotesque, Clash Display, Instrument Serif,
+>   DM Serif Display. Licences lues à la source : six sont sous OFL, copiables dans le dépôt ; **Satoshi et Clash Display non** (licence ITF 2.0 du
+>   2026-08-17 : ni dépôt public, ni police proposée au choix dans un outil) ; seule voie : une police que l'utilisateur installe lui-même.
+> - Bruitages : « pas 50 à la seconde », pas répétitifs, s'inspirer de ses vidéos. Mesure (Short Hurley, 42 s) : 12 à 15 bruitages, soit 17 à 21 par
+>   minute, tirés de 8 sons synthétisés. Banque reçue le 2026-12-23 (voir plus bas).
+> - **Ses réponses (2026-12-23)** : paire A par défaut (titres Instrument Serif, sous-titres Geist, remplacé le 24/12 par Instrument Sans) ; une paire par vidéo, **choisie selon le ton**,
+>   qu'il peut imposer ; bruitages aux **moments forts seulement** (5 ou 6 pour 40 s) ; sons libres **et** les siens ; lui faire écouter avant d'adopter.
+> - Sa banque : 4 archives (« Ultimate », « Random », « My favorite », voix d'anime ; 1 607 fichiers), sans licence, avec des sons Epidemic Sound,
+>   Zapsplat et Mixkit, des extraits d'anime et des chansons. **Jamais dans le dépôt** ; lues dans la session cloud, à garder sur son PC.
+> - **Bruitages FAITS le 2026-12-23** (`docs/SONS.md`) : `audio.sfx.maxPerMin` + `minSpacingS` (6 sons au lieu de 15 sur Hurley), 12 vrais sons CC0,
+>   dossier personnel `%APPDATA%\cutkiller\sons\{passage,titre,detail,montee,chute}`, volume qui suit la voix. Il a demandé de **tout passer au crible,
+>   même le hors sujet** (sabres, voix, ambiances : « des choses qui nous différencient ») : écoutes 1 à 71 envoyées, puis trois versions du Short
+>   (anciens sons, libres, les siens). « Choisis pour moi » : sons libres par défaut.
+> - **Son verdict (2026-12-23)** : préfère **la version avec ses sons**, plus quelques sons libres doux ; **ni métal, ni robot, ni glitch : « juste un
+>   woosh »**. Fait : souffles et tissu aux passages et aux titres, clic doux aux listes, son « glitch » retiré des profils.
+> - **Polices FAITES le 2026-12-23** : quatre paires (`--look editorial|modern|classic|clean`), éditoriale par défaut, choisie selon le ton, sous-titres de la
+>   même famille. Un sous-titre qui répète une animation à moitié ou plus disparaît (il a montré « Selected to fly » + « FLIGHT ABOUT TWO » : « c'est pas beau »).
+> **« Est-ce qu'on est au niveau pro ou des noobs ? » (2026-12-23)** : jugé sur planches, exécution propre mais mise en scène débutante (le plan caché
+> par un fond flou, comme une diapositive ; aucune profondeur). Plan en 8 tâches, maquette envoyée ; il a choisi « **Musique d'abord** », ce plan vient donc après :
+> `docs/superpowers/plans/2026-12-23-motion-design-pro.md`. MODNet (Apache-2.0, 25 Mo) essayé : 0,53 s par image, sans carte graphique.
+> **« Lancer le motion design » (2026-12-24)** : tâches 1 à 4 FAITES : détourage (MODNet), titre en profondeur, sous-titres à deux voix, listes et mots
+> posés dans le plan au lieu d'une diapositive. Refus connu : contre-jour très serré.
+> **« Continuer le motion » (2026-12-24)** : tâches 5 à 7 FAITES : flou de vitesse et dérive lente (rien ne reste figé), titre qui sort d'un trait dessiné (`enter: "stroke"`),
+> un mot énorme et le reste petit à côté de la personne, contrôles (même entrée deux fois, ligne trop petite, plus de deux polices). **Écarté après essai : le mot rempli
+> par une image**, illisible avec nos polices fines (chez ses modèles, « ICELAND » est en lettres très épaisses). Tâche 8 FAITE : trois Shorts, une version large, planche et notes (dans le plan) ;
+> **son avis attendu**. Bon : calage, polices, mouvement, profondeur. Moyen : taille, variété. Faible : couleurs (jaune sur fond clair). Très gros plan : aucun titre n'y entrait.
+> **« Corriger les gros plans » (2026-12-24)**, tâche 8 bis FAITE d'après sa maquette : en vertical, l'image glisse dans une fenêtre plus petite qui montre plus
+> du rush (`aside.window`), visage entier, titre au-dessus sur fond sombre ; titres en minuscules, ligne forte en italique ; fins de titre pendantes coupées ;
+> un sous-titre ne redit pas les mots du titre qui vient de partir ; zoom réduit quand il pousse un sous-titre sur le front. Ne sert pas à un rush déjà vertical (rien de plus large à montrer).
+> **« Passer aux couleurs » (2026-12-24)**, tâche 9 FAITE. **Ses réponses** : teinte **prise dans l'image** ; sur fond clair **texte foncé**, image inchangée ;
+> même teinte sur **les mots et les fonds**, jamais sur l'image filmée ; pas de couleurs de marque, **l'outil choisit** (une palette par vidéo). Essais : bleu pour les rushs
+> français et anglais, bleu-violet pour le plan au fond violet, or, olive ou rose sur ses modèles. « Seulement 4 couleurs ? » : planche de 4 versions, il a choisi
+> « **D · Deux teintes vives** » et la 2e aux « **moments forts seulement** » : `second` = mot fort des titres, jamais sous-titres ni listes ; prise dans l'image, même un écusson ;
+> un orangé devient or (trop proche de la peau) ; pas de 2e couleur dans l'image (rush français) → une seule teinte vive. Sur fond clair, encre de la 1re teinte. Restes : sous-titres blancs avec ombre
+> même sur une fenêtre claire (à cheval sur la veste). Les calques exportés pour DaVinci prennent la même encre que le rendu depuis le 26/12.
+> **3D (2026-12-24)**, tâche 10 FAITE. **Ses réponses, sur maquettes** : **les quatre** (écrans, titre en volume, objet, caméra dans le plan), matière « **1 · Satiné** »
+> (ni verre ni métal), « **Moments forts** » (1 ou 2 par Short). Extraits envoyés : « **Valider la 3D** ». Restes : gros plans serrés sans objet ni volume (pas de place) ; trois
+> écrans, version large et objets autres que la Terre vus sur planche ou en test, pas dans un vrai montage ; environ 2 images/s pendant une scène. Depuis le 26/12, `in3d` (volume, camera, none) dans `place_motion` : une demande prend la place d'un choix automatique, toujours 1 ou 2 par Short.
+> Le liseré noir du rush Hurley (6 px en haut) est corrigé : `darkEdge` à l'analyse, cadre juste à l'intérieur (`clean-edges`), vidéos d'illustration comprises.
+> **« Trier les illustrations » (2026-12-24)** : FAIT. Chaque image est comparée à la phrase où le mot est dit ; un nom d'un seul mot (Boeing, Tesla, Apple) est jugé sur
+> la phrase **sans le nom** ; seuils réglés sur 215 images triées à l'œil. Une image fausse vaut moins que l'orateur : mieux vaut rien. En vertical, chaque vidéo est cadrée sur son sujet (5 cadrages jugés). Reste : un métier dont l'extrait
+> ne dit pas le domaine (« pilote » de bateau montré en avion) ; un nom dont la phrase ne dit rien n'a pas d'image.
+> **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
+> « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et
+> aux contraintes des réseaux sociaux** » : FAIT (passe `caption-room`) : très gros plan → image du plan remontée (`raise`), bas fondu dans le noir sous
+> l'interface ; sinon le sous-titre bouge (`y`), sous la bouche puis au-dessus des yeux ; contrôlé par `captions.safe-zones`. Rush français : 38 sous-titres
+> sur la bouche → 0 ; les trois autres rushs inchangés ; (b) « un module pour le choix
+> des **couleurs** […] pour le thème de ton edit » : FAIT ; (c) « un module pour des **animations 3D** » : FAIT.
+> **7 modèles reçus le 2026-12-23, « ce que je voudrais atteindre »** : montages de voyage **en musique, sans parole** (mosaïques, sujet détouré sur
+> décors changeants, titres révélés, rafales calées sur le son). Analyse, mesures et manques par impact : `docs/research/references-montage-musical.md`.
+> C'est un format que CutKiller traite à peine : **chantier « montage en musique », placé en 2e par l'utilisateur
+> le 2026-12-23**, juste après le motion design ; les autres suivent dans l'ordre ci-dessus. Approche « recettes musicales » choisie par lui ;
+> design **validé par lui le 2026-12-23** : `docs/superpowers/specs/2026-12-23-montage-musical-design.md`. Plan en 13 tâches, **validé par lui le 2026-12-23**, par sous-agents :
+> `docs/superpowers/plans/2026-12-23-montage-musical.md`. **FAIT le 2026-12-23**, avec sa demande du même jour : « adapte-toi au type de musique »
+> (§ 1 bis du design). Essais sur trois musiques envoyés : « **Rythme validé** ».
+> **Aucun bruitage dans un montage en musique** (« c'est la musique qui fait tout », 2026-12-23) : souffles retirés, ne pas en remettre.
+> **Mieux juger la musique : FAIT le 2026-12-25** (§ 1 ter du design). Ses choix : ambiance, coups, structure et paroles ; plans qui vont le mieux + une ligne
+> d'avertissement ; coups exacts aux moments forts seulement. Limites : ambiance et paroles pas vérifiées à l'oreille ; aucune parole n'a encore amené un plan
+> sur ses deux essais ; retour du refrain utile surtout sur les montages longs ; environ 1 Go de modèles téléchargés une fois.
+> **Son avis (2026-12-25)** : « Loser » « **c'est top** », le morceau sombre « **je ne ressens rien** » (l'extrait sautait le calme et partait sur l'explosion) : refait, « **Morceau sombre validé** ». Ne plus changer ces deux montages : les rejouer après chaque réglage.
+> **« Quand la guitare fait son petit accord, ça accélère : mets plein d'images »**, à la fin aussi, « une petite mosaïque » : FAIT (phrases rapides, § 1 ter). S'inspirer de ses modèles
+> (clonage et autres effets sur ces accords) sans cloner là où ça n'a pas d'intérêt. Ensuite : sur une dizaine de ses 37 morceaux, l'explosion tombe à un demi-temps de la
+> grille et n'est pas utilisée. **FAIT** : la grille avait un demi-temps d'écart ; elle repart de l'explosion (`through_drops`), 11 morceaux sur 36 retrouvés, « Loser » et le sombre identiques.
+> **« Fais-moi un edit de voiture de course » (2026-12-25)** : morceau 36 de sa playlist, 28 photos Unsplash (licence libre) animées par la caméra + un compte-tours Mixkit (« Free »).
+> Un morceau sans ambiance nette mais qui explose d'au moins 10 dB est traité comme violent ; l'attente prend les plans sombres et calmes. À corriger : l'accord de lumière entre plans
+> assombrit les flammes et éclaircit la nuit, neutralisé à la main ici. Plans libres accessibles en session cloud : Unsplash et Mixkit ; pas DVIDS (compte), ni Commons (429).
+> Son avis : « **un peu bâclé** », il veut « des vidéos et **pas juste des images** ». **Refait** avec 35 plans vidéo Pexels, morceau 14 (explosion à 4,51 s), sans effet : avis attendu. **Un edit = de vraies vidéos par défaut.**
+> Pexels marche **sans clé** en session cloud : `https://www.pexels.com/download/video/<id>/` ; les identifiants se lisent dans les liens des pages de recherche (Firecrawl).
+> Ce qui marchait à la main est passé dans l'outil : mode `--action` (§ 1).
+> **Vidéo envoyée le 2026-12-25, « t'es capable de faire ce genre de choses ? »** (sponsor CarVertical d'un vidéaste auto, 1 min 58, 16:9) : personne filmée puis incrustée dans des décors
+> qui changent (garage de Noël, cockpit, plage), un gag dessiné par phrase, costumes, fausses fenêtres, séquence du sponsor en motion design (36 à 53 s), secousses et très gros plans.
+> Réponse donnée : motion design, détourage, titres, zooms, sons = oui ; décor remplacé, objets ajoutés derrière et devant la personne = à construire ; idées de gags = proposées, à valider par lui.
+> **Commencé le 2026-12-25, utilisé dans une vidéo seulement s'il le demande.** Essai de 10 s envoyé, sans fond vert (détourage MODNet, bord net sur 12 s) : A décor filmé (garage flouté, teinte et
+> lumière rapprochées, changement calé sur un geste), B collage (contour blanc, trame, voitures découpées, 8 images/s), C fenêtres vidéo derrière et devant. « A décor filmé » dit-il.
+> Module écrit (`docs/decors.md` : `place_decor`, `find_object`, objets 3D libres), puis **refusé sur le premier rendu : « ce n'est pas du tout ce que j'attends. Je veux des animations de haut niveau »**, et
+> « je ne parlerai pas du même thème mais je veux avoir les mêmes animations et rendus 3D ». Le défaut : des objets posés autour d'une personne fixe, alors que chez son modèle toute la scène est animée.
+> **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
+> (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent).
+> Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **« Oui, fais les autres » (2026-12-26) : niveau validé pour ces deux passages.**
+> Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Scènes pilotées par les mots** : essai envoyé le 2026-12-26 (`cues.py`, calendrier de 11,5 s, voix de synthèse, deux images d'écart au plus), avis attendu ; pour ses vraies vidéos, 20 à 30 s de lui sur son thème.
+> **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
+> Windows (pas encore essayé sur une vraie carte). Son PC « MSI » (RTX 4060 portable, 8 Go, 16 cœurs) est **accessible depuis le 2026-12-26**, dossier « CutKiller » ;
+> chaque commande y affiche une demande d'autorisation : ne pas l'utiliser quand il veut être tranquille. Une autre session y a son dossier `rendus-3d` : ne pas y toucher.
+> Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
+> Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
+> **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
+> le mot fort d'un titre (le zoom d'une coupe la jetait dessus : le cadre reste fixe sous un titre), ligne du bas placée quand le menton est le plus bas (l'alerte « sur un visage » était à moitié vraie),
+> vraie raison d'une image refusée, plage de volume non jugée dans un montage en musique.
+> **Relances demandées par lui** : terminées le samedi 26/12 (dernière à 7 h 15, Paris).
+> **Titres** : « about 2 years ago reste même pas une seconde » (2026-12-25) : tout titre reste entier au moins 0,7 s avant de partir ; « le reste est vraiment bien ».
+> Ses musiques (« Loser », puis 36 extraits d'une playlist d'« edit audios », hors dépôt) ont montré que l'extrait ratait la montée : il part maintenant
+> avant la plus grosse explosion, et garde les temps de la montée.
+> Montage **Starship** demandé par lui : photos et vidéos NASA animées (vol 2 filmé par l'avion WB-57 : nasa.gov, bibliothèque FOIA ; Wikimedia bloque
+> les téléchargements automatiques). Vidéos : NASA seule. Une partie des images fixes,
+> publiées par la NASA, est créditée SpaceX : à citer, droits à vérifier avant publication commerciale. **Ensuite** : faire valider le plan
+> `2026-12-23-motion-design-pro.md`. Limites connues : genre non reconnu, seulement mesuré ; une personne de dos au premier plan n'est pas vue ;
+> bords noirs de certaines vidéos visibles dans les cases (§ 6.3) ; lecture des cases dans DaVinci non essayée ; rendu 2,1 fois plus long qu'un `auto` (objectif 1,5 :
+> copies réduites des plans pour les cases, à essayer).
+> **Chantier 8 « émission et réactions » : ajouté par l'utilisateur le 2026-12-22, après les 7 autres** (§ 3, référence Squeezie). Périmètre :
+> caler plusieurs caméras sur le son et choisir l'angle ; repérer rires et réactions ; écran partagé oblique scène + réaction ; garder le silence
+> avant une chute. S'appuie sur « qui parle quand » (chantier 6). Reste : chercher l'open source, puis design à valider avant tout code.
+> Extrait vidéo de 1 à 2 min demandé pour mesurer le rythme et les graphismes.
+> **Chantier 5, cible donnée par sa référence minhmigoi** : feuillage vert → orange sans toucher au sujet, masques (ellipse, dégradé, contour,
+> personne), avant/après calé sur le temps ; aujourd'hui CutKiller n'a que des looks globaux. Dépend en partie du détourage (2).
 
 0. **La note QA ne suffit pas : regarder la vidéo.** (Vallée n°10 : 93,9 avec un magasin plein écran et un titre qui changeait le sens ; écarté à l'œil.)
    Prochaine référence = l'avis de l'utilisateur sur les n°9 et n°10, noté dans CORRECTIONS.
    Restes des Shorts : trous de 12 s quand rien de concret n'est dit. Sous-titres descendus sous la bouche (0,66 → 0,715, le plus bas permis par la zone sûre) ; ils la touchent encore quand la personne se penche.
    Restes du n°10 (français) : trous de 22 à 24,5 s quand rien de concret n'est dit, 23,976 → 30 i/s (saccade), pas de carte ni de photo d'archive du lieu.
    Restes du n°9 : bégaiements que la transcription n'entend pas (« it's been, it's been »), « you know » collés au mot suivant.
-1. **Images, suite** : image détourée qui sort du cadre (avec le détourage) ; petites bandes noires des vidéos (< 4 %) à rogner.
+1. **Images, suite** : image détourée qui sort du cadre (avec le détourage).
 2. **Détourage IA du sujet** (BiRefNet MIT — archive envoyée le 2026-12-12 : code MIT (468 Ko, sans poids) ; utiliser le paquet/poids Hugging Face `ZhengPeng7/BiRefNet` (MIT) via `transformers`, épinglé en `revision=`, plutôt que copier le code ;
    ou MediaPipe Apache ; **pas** RobustVideoMatting, GPL) : texte derrière le sujet, sujet détouré, découpes animées.
-3. **Bandes noires des sources** : `cropdetect` à l'analyse (Hurley : 6 px en haut) puis `crop` en tête de `decoderChain` (render/video.ts).
+3. ~~Bandes noires des sources~~ : fait le 2026-12-25 pour les lignes de 3 % au plus (pas dans les montages en musique : ceux validés ne bougent pas).
    « you know » en milieu de phrase encore gardés (8 dans l'entraînement n°1).
 4. **Graphismes, suite** : placement qui évite le visage, mots-clés en `pop`, CTA de fin, nombres en toutes lettres, barre de progression.
-5. **SFX enregistrés** (Freesound) à la place des SFX synthétisés, calés sur chaque animation.
+5. ~~SFX enregistrés à la place des SFX synthétisés~~ : fait le 2026-12-23.
 6. **Courbe de tension** avant le montage (accroche, relances 3–5 s, fausse résolution, payoff) ; zooms motivés seulement (`emphasis.ts`).
 7. **Qualité de sortie** : source ≥ 1080p (Hurley = 720p agrandi ×2,7), agrandissement IA en option.
 8. **Leçons des 3 références du 2026-12-12** (§ 3), par impact : (a) cold open et (b) écran « A vs B » **faits** (PR #15) ;
@@ -158,12 +294,21 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante envoyée, à juger par lui. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse envoyé, à juger. **Conversation close à sa demande** : reste son avis sur l'imprimante, cet essai et les deux edits voiture ; calcul en 1080p sur son PC s'il le veut (il faut lui envoyer les images, puis ses autorisations). | PR #20 |
+| 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
+| 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
+| 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
+| 2026-12-25 | **Mieux juger la musique** : le montage suit coups, silences, explosion attendue, phrases de guitare, ambiance et paroles ; mêmes plans Starship, deux musiques, deux montages. **Titres** : le temps d'être lus. Tri des illustrations validé (« le reste est vraiment bien »). | PR #20 |
+| 2026-12-24 | **Motion design dans le plan filmé** (tâches 1 à 8 bis) : personne détourée, titres derrière elle, listes et mots au-dessus ou à côté, sous-titres mot à mot à deux voix ; flou de vitesse, trait dessiné d'où sort le titre, un mot énorme ; très gros plans : image dans une fenêtre, titre au-dessus ; sous-titres qui s'adaptent au visage. Couleurs de l'edit tirées des images. **Animations 3D** : titre en volume, caméra, écrans flottants, objets. | PR #20 |
+| 2026-12-23 | **Montage en musique livré** : commande `montage`, MCP `plan_montage`/`edit_montage`, 4 contrôles, export des cases, et rythme choisi selon la musique (« adapte-toi au type de musique ») : cordes 9 changements de plan (dont 3 fondus), guitare folk 20, batterie 40, sur les mêmes 19 plans NASA. QA 98,5 à 100. | PR #20 |
+| 2026-12-23 | **Motion design « maison » livré** : 8 animations, 4 thèmes, choix par Claude (MCP ou `--ai`), Lottie, sons, contrôles de vérité et de lisibilité, export en calques. Avant/après du Short Hurley : 97,6 → 98,3, « Après est mieux ». Références et plan du montage en musique validés ; bilan à chaque réalisation (`CLAUDE.md`). | PR #20 |
 | 2026-12-23 | Sous-titres des Shorts descendus sous la bouche (0,66 → 0,715), réglage choisi sur 10 images des Shorts n°11. | PR #24 |
 | 2026-12-23 | **« Teste sur un Short »** : titres animés en 9:16 (hors des boutons ; un chiffre ouvre le Short ; la chute a son titre), compteurs au-dessus des yeux, images toujours plein cadre en vertical (la carte du bas était sous l'interface), mouvement brusque cadré en entier. Entraînement n°11 (Vallée, 2 Shorts de 41 et 20 s) : QA 96 et 97,9, regardés ; la première version avait les mêmes notes avec les compteurs sur les yeux. | PR #23 |
 | 2026-12-23 | **« Un autre rush libre »** : interview française à contre-jour (Pierre Vallée, pilote de bateau, Global Lives Project, CC BY 3.0). Corrigé : mots-clés français traduits, images jugées par le récit (ni violence, ni agence, ni magasin, ni régate), sujet mieux illustré et posé là où l'orateur en parle, visage à contre-jour relevé (+1,2 EV), citations entières, « 780 $ », compteurs à côté du visage, images reprises d'un passage à l'autre, en-tête neutre vers l'extérieur (le dépôt y figurait). Entraînement n°10 (long, 3 min 53) : 9 images + 3 vidéos + 6 titres, tous regardés ; plus long trou 46 → 24,5 s ; QA **95,1** (technique 99,5, éditorial 91,1). | PR #22 |
+| 2026-12-22 (2) | Design du motion design mixte validé ; 3 références analysées (§ 3) ; plan de construction du chantier 1 écrit et validé avec ses 3 ajouts, exécution par sous-agents ; tâche 1 (preuve HyperFrames) mesurée, relue ; « tout en maison » choisi, design et plan révisés ; Theatre.js et liste de 47 outils évalués. Fusion de `main` : les acquis des Shorts et du français (« 780 $ », chiffre d'ouverture, chute, zones) tiennent aussi avec un thème, dans son rythme. | voir la PR de `claude/charming-feynman-fy2440` |
 | 2026-12-22 | **« Comble les trous »** : titres animés, ouverture sans faux départ, « you know » entre virgules coupés, « STS-135 » reconnu comme un nom (vidéo du vrai décollage). Entraînement n°9 (Hurley, long, 2 min 28) : 8 titres + 6 vidéos + 6 images, tous regardés ; plus long trou 16,9 → **8,6 s** ; QA **99,8** (n°8 : 95,3). Réserve : environ 2,7 points viennent de la règle d'accroche corrigée (les nombres en lettres et « you've » comptent) ; à règle égale ≈ 97. 333 tests TS. | PR #21 |
 | 2026-12-22 | **Retour utilisateur sur le n°7** : images sans rapport, mini-légendes inutiles, même bruitage partout, remplacer l'orateur. Fait : vidéos libres plein cadre, contrôle visuel CLIP (mon « toutes dans le sujet » du n°7 était faux : jugé au titre), légende seulement pour un nom, 3 whooshs qui alternent, le sujet comble les trous. Entraînement n°8 (Hurley, long, 2 min 31) : 5 vidéos + 7 images, toutes regardées et dans le sujet ; QA **95,3** (technique 99,7, éditorial 91,3 ; n°7 : 93,8 / 88,3). 316 tests TS, 42 Python. | PR #19 |
-| 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé (§ 6). Aucun code. | PR #18 |
+| 2026-12-22 | Point CutKiller / DaVinci 21 et évaluation des briques open source par catégorie (§ 4), ordre des chantiers proposé, moteur mixte choisi. CI réparée (`semver`, `transformers`, macOS 15). Aucun code produit. | PR #18 |
 | 2026-12-12 (5) | **Images dans le sujet** : `topicWords` (noms dits ≥ 2 fois, choses ≥ 3 fois) ; un mot courant n'a d'image que si le titre nomme aussi le sujet (« vehicle » → véhicule SpaceX) ; pas d'image pour le nom de l'animateur (`vocatives` : « Hey, Kristen, »), ni pour les expressions figées et mots génériques ; un nom complet n'est plus coupé. Entraînement n°7 (Hurley, long) : 12 images, toutes SpaceX/NASA (avant : bus de Hong Kong, Gavin Newsom, monolithe, F-86) ; QA 93,8 (technique 99,8, éditorial 88,3 ; reste les trous visuels, § 6.0). 305 tests. | PR #17 |
 | 2026-12-12 (4) | **Ménage du profil long** (`montage.cleanup`) : pannes de son coupées en entier (« can you hear me » + « louder », « testing », « mic check » autour), politesses d'ouverture sautées jusqu'à la 1re phrase qui accroche, fin sur la conclusion ; passages `tNN` raccordés sans SFX de section. Entraînement n°6 (Hurley, long) : éditorial **58,5 → 89**, QA 94,1 ; reste les images hors sujet (§ 6 point 0). | PR #16 |
 | 2026-12-12 (3) | **Cold open** (profil long : meilleure phrase ≥ 7/10 en tête, glitch, retour au début) et **écran « A vs B »** (type `versus` : oppositions en/fr, deux moitiés + badge VS, gagnant en accent, perdant barré, whoosh par moitié). Planche de rendu vérifiée (16:9 et 9:16, corrigé : encre du gagnant floue, libellé qui touchait le badge). Entraînement n°5 (long, Hurley) : ni l'un ni l'autre ne se déclenche, à raison (pas d'opposition, meilleure phrase trop tôt) ; technique 99,5, éditorial 58,5 → § 6 point 0. 296 tests. | PR #15 |

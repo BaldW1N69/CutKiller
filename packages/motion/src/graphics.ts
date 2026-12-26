@@ -1,4 +1,6 @@
 import {
+  type Box,
+  cleanScale,
   clipEnd,
   type Diagnostic,
   dominantLanguage,
@@ -8,14 +10,38 @@ import {
   edlDurationFrames,
   type Graphic,
   type Illustration,
+  type Moment,
   type Pass,
   type PassContext,
+  type PassResult,
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
-import { type FreeSide, freeSideOf, hidesEyes } from "./free-side";
-import { type Phrase, strongPhrases, titleLines } from "./phrases";
-import { oppositions, type SpokenWord } from "./versus";
+import { choreograph, counterSpot, inOrder, titleRoom, upperCase, withoutChoices } from "./choreograph";
+import { counterPlace, type FreeSide, framedSideOf, freeSideOf } from "./free-side";
+import { findMoments, isMoney, SCORES } from "./moments";
+import { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
+import {
+  AHEAD_S,
+  busySpans,
+  crowded,
+  cutHold,
+  isAuto,
+  LAST_WORD_S,
+  modelOf,
+  motionOn,
+  offBeat,
+  overlap,
+  passesBehind,
+  readableFrom,
+  readingS,
+  type Span,
+  sentenceLimit,
+  themed,
+} from "./rhythm";
+import { readable as covered, numbersOfNames } from "./spoken-numbers";
+import { type CaptionWord, oppositions, type SpokenWord, spokenWords } from "./versus";
+import { faceBoxes } from "./zone";
 
 /** A number said aloud, ready to count up on screen. */
 export interface SpokenNumber {
@@ -27,6 +53,9 @@ export interface SpokenNumber {
   frame: number;
   /** The words it was read from, for the EDL's `why`. */
   text: string;
+  /** Their range, `wordTo` excluded. */
+  wordFrom: number;
+  wordTo: number;
 }
 
 const MULTIPLIERS: Record<string, number> = {
@@ -86,15 +115,7 @@ export function spokenNumbers(
   said: readonly { text: string }[] = words,
   language?: string,
 ): SpokenNumber[] {
-  // A text all in capitals tells nothing about names.
-  const cased = said.some((w) => /\p{Ll}/u.test(w.text));
-  const named = (i: number) => {
-    const prev = said[i - 1]?.text ?? "";
-    if (!cased || !/^\p{L}[\p{L}\p{N}-]*$/u.test(prev)) return false;
-    if (/^[bcdfghjklmnpqrstvwxz]{2,}$/i.test(prev)) return true;
-    const opens = i < 2 || /[.!?…]["»”)]?$/.test(said[i - 2]?.text ?? "");
-    return !opens && /^\p{Lu}/u.test(prev) && prev !== "I";
-  };
+  const named = numbersOfNames(said);
   const out: SpokenNumber[] = [];
   for (let i = 0; i < words.length; i++) {
     const raw = clean(words[i]?.text ?? "");
@@ -156,6 +177,8 @@ export function spokenNumbers(
         .slice(i, i + used)
         .map((w) => w.text)
         .join(" "),
+      wordFrom: i,
+      wordTo: i + used,
     });
     i += used - 1;
   }
@@ -167,139 +190,262 @@ const LEAD_FRAMES = 3;
 /** Least time between a figure and an amount of money after it (s). */
 const MONEY_AFTER_S = 0.7;
 
+/** Time on screen of the counter of a spoken number; undefined when the edit ends too soon. */
+function counterSpan(edl: Edl, num: SpokenNumber, durationS: number): Span | undefined {
+  const fps = edl.output.fps;
+  const fromFrame = Math.max(0, num.frame - LEAD_FRAMES);
+  const toFrame = Math.min(edlDurationFrames(edl), fromFrame + Math.round(durationS * fps));
+  return toFrame - fromFrame < Math.round(0.8 * fps) ? undefined : { fromFrame, toFrame };
+}
+
+const counterOf = (
+  num: SpokenNumber,
+  n: number,
+  span: Span,
+  place: { x: number; y: number; sizeRel: number },
+  g: StyleProfile["graphics"],
+): Graphic => ({
+  id: `auto-counter-${String(n).padStart(3, "0")}`,
+  type: "counter",
+  ...span,
+  x: place.x,
+  y: place.y,
+  color: g.color,
+  accent: g.accent,
+  sizeRel: place.sizeRel,
+  from: 0,
+  to: num.value,
+  decimals: num.decimals,
+  prefix: num.prefix,
+  suffix: num.suffix,
+  why: { kind: "spoken-number", note: num.text },
+});
+
+/** A counter on each spoken number, `minSpacingS` apart. */
+function placeCounters(edl: Edl, ctx: PassContext, numbers: readonly SpokenNumber[]): Graphic[] {
+  const g = ctx.profile.graphics;
+  const fps = edl.output.fps;
+  const place = counterPlace(edl, ctx.analysis.subjects, g);
+  const out: Graphic[] = [];
+  let lastEnd = Number.NEGATIVE_INFINITY;
+  for (const num of numbers) {
+    const span = counterSpan(edl, num, g.durationS);
+    // An amount of money is the point of the story: it may follow another figure closely.
+    const near = Math.round((isMoney(num) ? MONEY_AFTER_S : g.minSpacingS) * fps);
+    if (!span || span.fromFrame < lastEnd + near) continue;
+    const at = { ...place(span.fromFrame, span.toFrame), sizeRel: g.sizeRel };
+    out.push(counterOf(num, out.length + 1, span, at, g));
+    lastEnd = span.toFrame;
+  }
+  return out;
+}
+
+/** The same with a theme: in its rhythm among `taken`, the amounts of money first, off the faces. */
+function countersInRhythm(
+  edl: Edl,
+  ctx: PassContext,
+  numbers: readonly SpokenNumber[],
+  taken: readonly Graphic[],
+): Graphic[] {
+  const g = themed(edl, ctx);
+  const busy = [...busySpans(edl, ctx), ...taken];
+  const out: Graphic[] = [];
+  for (const num of [...numbers].sort((a, b) => Number(isMoney(b)) - Number(isMoney(a)))) {
+    const span = counterSpan(edl, num, g.durationS);
+    if (!span || busy.some((b) => overlap(b, span)) || crowded(edl, ctx, span, [...taken, ...out])) continue;
+    const spot = counterSpot(edl, ctx, span, num);
+    if (spot) out.push(counterOf(num, 0, span, spot, g));
+  }
+  return out
+    .sort((a, b) => a.fromFrame - b.fromFrame)
+    .map((c, i) => ({ ...c, id: `auto-counter-${String(i + 1).padStart(3, "0")}` }));
+}
+
 /**
  * Passe « graphics » : chaque nombre prononcé avec du poids (montant, pourcentage,
  * 10 et plus) devient un compteur qui monte et se pose dans la couleur d'accent,
  * entre le visage et les sous-titres. Espacés de `minSpacingS`, jamais au-delà de la fin.
+ * Avec un thème (`graphics.motion`), voir `planWithMotion`.
  */
 export const graphicsPass: Pass = {
   id: "graphics",
   run(edl: Edl, ctx: PassContext) {
+    if (motionOn(ctx)) return planWithMotion(edl, ctx);
     const g = ctx.profile.graphics;
-    const diagnostics: Diagnostic[] = [];
-    if (!g.enabled) return { edl, diagnostics };
-    const fps = edl.output.fps;
-    const total = edlDurationFrames(edl);
-    const span = Math.round(g.durationS * fps);
-    const spacing = Math.round(g.minSpacingS * fps);
-    const words = edl.captions.flatMap((c) => c.words).sort((a, b) => a.fromFrame - b.fromFrame);
-    const graphics: Graphic[] = edl.graphics.filter((x) => !x.id.startsWith("auto-"));
-    let lastEnd = Number.NEGATIVE_INFINITY;
-    let n = 0;
-    const said = spokenWords(words, ctx);
+    if (!g.enabled) return { edl, diagnostics: [] };
+    const { words, said, language } = heard(edl, ctx);
     const freeSide = freeSideOf(edl, ctx.analysis.subjects);
-    // Beside the speaker in a wide frame, when a face was seen on one side: never on the hair.
-    const wide = edl.output.width > edl.output.height;
-    const seen = Object.values(ctx.analysis.subjects ?? {}).some((x) =>
-      x.samples.some((y) => y.faces.length),
-    );
-    const counterX = (from: number, to: number) => {
-      const side = wide && seen ? freeSide(from, to) : undefined;
-      return side === "left" ? 0.27 : side === "right" ? 0.73 : 0.5;
-    };
-    // In a tall frame the face fills the middle: a counter that would cover the eyes goes above them.
-    const counterY = (from: number, to: number) =>
-      !wide && hidesEyes(edl, ctx.analysis.subjects, from, to, g.y, g.sizeRel / 2)
-        ? edl.output.captions.safeArea.top + g.sizeRel * 0.8
-        : g.y;
-    if (g.numbers)
-      for (const num of spokenNumbers(words, said, dominantLanguage(ctx.analysis.transcripts))) {
-        const from = Math.max(0, num.frame - LEAD_FRAMES);
-        const to = Math.min(total, from + span);
-        // An amount of money is the point of the story: it may follow another figure closely.
-        const near = /[$€£]/.test(num.prefix + num.suffix) ? Math.round(MONEY_AFTER_S * fps) : spacing;
-        if (from < lastEnd + near || to - from < Math.round(0.8 * fps)) continue;
-        graphics.push({
-          id: `auto-counter-${String(++n).padStart(3, "0")}`,
-          type: "counter",
-          fromFrame: from,
-          toFrame: to,
-          x: counterX(from, to),
-          y: counterY(from, to),
-          color: g.color,
-          accent: g.accent,
-          sizeRel: g.sizeRel,
-          from: 0,
-          to: num.value,
-          decimals: num.decimals,
-          prefix: num.prefix,
-          suffix: num.suffix,
-          why: { kind: "spoken-number", note: num.text },
-        });
-        lastEnd = to;
-      }
-    const versus = g.versus.enabled ? placeVersus(edl, ctx, words, graphics, g) : [];
-    graphics.push(...versus);
-    const language = dominantLanguage(ctx.analysis.transcripts);
-    const opens = g.titles.enabled && titleOpens(said, graphics, language, g, fps);
-    const placed = g.images.enabled
-      ? placeImages(
-          edl,
-          words,
-          graphics,
-          ctx.illustrations ?? [],
-          g,
-          ctx.profile.montage.maxVisualGapS,
-          freeSide,
-          opens,
-        )
-      : { pictures: [], footage: [], sources: {} };
+    const graphics: Graphic[] = edl.graphics.filter((x) => !isAuto(x));
+    if (g.numbers) graphics.push(...placeCounters(edl, ctx, spokenNumbers(words, said, language)));
+    if (g.versus.enabled) graphics.push(...placeVersus(edl, ctx, words, graphics, g));
+    const opens = g.titles.enabled && titleOpens(said, graphics, language, g, edl.output.fps) !== undefined;
+    const placed = pictures(edl, ctx, words, graphics, g, freeSide, opens);
     graphics.push(...placed.pictures);
-    const titles = g.titles.enabled
-      ? placeTitles(
-          edl,
-          said,
-          [...graphics, ...placed.footage.map((c) => ({ fromFrame: c.at, toFrame: clipFrames(c, fps) }))],
-          language,
-          g,
-          ctx.profile.montage.maxVisualGapS,
-          freeSide,
-        )
-      : [];
-    graphics.push(...titles);
-    diagnostics.push({
-      level: "info",
-      code: "graphics.summary",
-      message: tr(
-        `${n} counter(s) on spoken numbers, ${versus.length} A-vs-B screen(s), ${placed.pictures.length} picture(s) and ${placed.footage.length} piece(s) of footage on keywords, ${titles.length} animated title(s)`,
-        `${n} compteur(s) sur des nombres prononcés, ${versus.length} écran(s) A vs B, ${placed.pictures.length} image(s) et ${placed.footage.length} vidéo(s) sur des mots-clés, ${titles.length} titre(s) animé(s)`,
-      ),
-    });
-    const video =
-      placed.footage.length > 0
-        ? [...edl.video.filter((t) => t.id !== FOOTAGE_TRACK), { id: FOOTAGE_TRACK, clips: placed.footage }]
-        : edl.video;
-    return {
-      edl: EdlSchema.parse({ ...edl, sources: { ...edl.sources, ...placed.sources }, video, graphics }),
-      diagnostics,
-    };
+    if (g.titles.enabled) {
+      const taken = [...graphics, ...footageSpans(edl, placed)];
+      const gap = ctx.profile.montage.maxVisualGapS;
+      graphics.push(...placeTitles(edl, said, taken, language, g, gap, freeSide));
+    }
+    return finish(edl, graphics, placed, []);
   },
 };
 
-/** Overlay track of the footage placed on keywords. */
-const FOOTAGE_TRACK = "footage";
+/** The words of the edit, as shown and as said, in time order. */
+function heard(edl: Edl, ctx: PassContext) {
+  const words = edl.captions.flatMap((c) => c.words).sort((a, b) => a.fromFrame - b.fromFrame);
+  return {
+    words,
+    said: spokenWords(words, ctx),
+    language: dominantLanguage(ctx.analysis.transcripts),
+  };
+}
 
-type CaptionWord = Edl["captions"][number]["words"][number];
+const pictures = (
+  edl: Edl,
+  ctx: PassContext,
+  words: readonly CaptionWord[],
+  taken: readonly Span[],
+  g: StyleProfile["graphics"],
+  freeSide: FreeSide,
+  /** A title opens the edit. */
+  opens: boolean,
+): PlacedImages =>
+  g.images.enabled
+    ? placeImages(
+        edl,
+        words,
+        taken,
+        ctx.illustrations ?? [],
+        g,
+        ctx.profile.montage.maxVisualGapS,
+        freeSide,
+        opens,
+      )
+    : { pictures: [], footage: [], sources: {} };
+
+const footageSpans = (edl: Edl, placed: PlacedImages): Span[] =>
+  placed.footage.map((c) => ({ fromFrame: c.at, toFrame: clipFrames(c, edl.output.fps) }));
+
+function finish(edl: Edl, graphics: Graphic[], placed: PlacedImages, diagnostics: Diagnostic[]): PassResult {
+  const n = (type: Graphic["type"]) => graphics.filter((x) => isAuto(x) && x.type === type).length;
+  const motions = graphics.filter((x) => x.type === "motion" || x.type === "lottie").length;
+  const footage = placed.footage.length;
+  diagnostics.push({
+    level: "info",
+    code: "graphics.summary",
+    message: tr(
+      `${n("counter")} counter(s) on spoken numbers, ${n("versus")} A-vs-B screen(s), ${n("image")} picture(s) and ${footage} piece(s) of footage on keywords, ${n("title")} animated title(s)${motions ? `, ${motions} animation(s)` : ""}`,
+      `${n("counter")} compteur(s) sur des nombres prononcés, ${n("versus")} écran(s) A vs B, ${n("image")} image(s) et ${footage} vidéo(s) sur des mots-clés, ${n("title")} titre(s) animé(s)${motions ? `, ${motions} animation(s)` : ""}`,
+    ),
+  });
+  const video =
+    footage > 0
+      ? [...edl.video.filter((t) => t.id !== FOOTAGE_TRACK), { id: FOOTAGE_TRACK, clips: placed.footage }]
+      : edl.video;
+  return {
+    edl: EdlSchema.parse({ ...edl, sources: { ...edl.sources, ...placed.sources }, video, graphics }),
+    diagnostics,
+  };
+}
 
 /**
- * The transcript words behind the captions: captions are styled for display (no
- * punctuation, capitals), so what was said is read back from the transcript when
- * the caption says where from.
+ * The pass with a theme: « A vs B » screens, then the animations asked for, then those of what
+ * is said (`choreograph`), then pictures, then phrases in what is left. All of them keep to the
+ * rhythm of `graphics.motion`. With `auto` off, only what is asked for is new.
  */
-function spokenWords(words: readonly CaptionWord[], ctx: PassContext): (SpokenWord & { prob?: number })[] {
-  return words.map((w) => {
-    const t =
-      w.source !== undefined && w.wordId !== undefined
-        ? ctx.analysis.transcripts?.[w.source]?.words[w.wordId]
-        : undefined;
-    return {
-      text: t?.text ?? w.text,
-      fromFrame: w.fromFrame,
-      toFrame: w.toFrame,
-      ...(t?.prob !== undefined ? { prob: t.prob } : {}),
-    };
-  });
+function planWithMotion(edl: Edl, ctx: PassContext): PassResult {
+  const g = themed(edl, ctx);
+  const theme = edl.output.theme ?? g.motion.theme;
+  if (!g.enabled && !ctx.motionChoices?.length)
+    return { edl: { ...edl, output: { ...edl.output, theme } }, diagnostics: [] };
+  const { words, said, language } = heard(edl, ctx);
+  // The edit without what this pass placed the last time.
+  const clean: Edl = {
+    ...edl,
+    output: { ...edl.output, theme },
+    video: edl.video.filter((t) => t.id !== FOOTAGE_TRACK),
+  };
+  const taken = withoutChoices(
+    clean,
+    ctx,
+    edl.graphics.filter((x) => !isAuto(x)),
+  );
+  const auto = g.enabled && g.motion.auto;
+  if (g.enabled && g.versus.enabled)
+    for (const v of placeVersus(clean, ctx, words, [...taken, ...busySpans(clean, ctx)], g))
+      if (!crowded(clean, ctx, v, taken)) taken.push(v);
+  const readable = auto && language !== undefined && covered(language).length > 0;
+  const moments = readable
+    ? // The phrases come last, in the stretches the pictures leave.
+      findMoments(said, language, edl.output.fps).filter(
+        (m) => m.kind !== "strong-line" && (g.numbers || m.suggestion?.model !== "number"),
+      )
+    : g.enabled && g.numbers && language !== undefined
+      ? spokenNumbers(words, said, language).map(numberMoment)
+      : [];
+  const { graphics, diagnostics } = choreograph(clean, ctx, moments, taken);
+  // Two « A vs B » screens with nothing else between them: the first one stays.
+  const counted = graphics.filter((x) => modelOf(x)).sort((a, b) => a.fromFrame - b.fromFrame);
+  const twice = new Set<Graphic>();
+  let last: Graphic | undefined;
+  for (const x of counted) {
+    if (x.type === "versus" && last?.type === "versus" && isAuto(x)) twice.add(x);
+    else last = x;
+  }
+  const kept = graphics.filter((x) => !twice.has(x));
+  if (!g.enabled) return finish(clean, kept, { pictures: [], footage: [], sources: {} }, diagnostics);
+
+  // Captions without a transcript: no sentences to go by, only the numbers, in the same rhythm.
+  if (g.numbers && language === undefined)
+    kept.push(...countersInRhythm(clean, ctx, spokenNumbers(words, said), kept));
+  // Phrases in a profile without titles: only where they are known to cover nobody.
+  const seen = (clean.video[0]?.clips ?? []).every((c) => ctx.analysis.subjects?.[c.source]);
+  const titled = g.titles.enabled || (auto && seen);
+  const freeSide = framedSideOf(clean, ctx.analysis);
+  const { fps } = clean.output;
+  /** The pictures, then the titles; `opening`: what the pictures leave to the title of the start. */
+  const illustrate = (opening?: Span) => {
+    const taken = opening ? [...kept, opening] : kept;
+    const placed = pictures(clean, ctx, words, taken, g, freeSide, opening !== undefined);
+    const graphics = [...kept, ...placed.pictures];
+    const spans = [...graphics, ...footageSpans(clean, placed)];
+    const gap = ctx.profile.montage.maxVisualGapS;
+    const titles = titled
+      ? placeTitles(clean, said, spans, language, g, gap, freeSide, { ctx, graphics })
+      : [];
+    return { placed, titles };
+  };
+  const opens = titled ? titleOpens(said, [...kept, ...busySpans(clean, ctx)], language, g, fps) : undefined;
+  // It may come in sooner, and the face is seen between it and a picture.
+  const around = Math.round(2 * TITLE_MARGIN_S * fps);
+  let shown = illustrate(
+    opens && { fromFrame: Math.max(0, opens.fromFrame - around), toFrame: opens.toFrame + around },
+  );
+  // The rhythm kept that title out: the picture opens after all.
+  if (opens && !shown.titles.some((t) => t.fromFrame <= HOOK_LATE_S * fps)) shown = illustrate();
+  const { placed, titles } = shown;
+  kept.push(...placed.pictures, ...titles);
+  return finish(clean, inOrder(kept), placed, diagnostics);
 }
+
+/** A number, where the words around are not read for more: another language, or `auto` off. */
+const numberMoment = (n: SpokenNumber, i: number): Moment => ({
+  id: `number-${i + 1}`,
+  kind: "number",
+  wordFrom: n.wordFrom,
+  wordTo: n.wordTo,
+  score: isMoney(n) ? SCORES.money : SCORES.number,
+  suggestion: {
+    model: "number",
+    value: n.value,
+    decimals: n.decimals,
+    prefix: n.prefix,
+    suffix: n.suffix,
+  },
+});
+
+/** Overlay track of the footage placed on keywords. */
+const FOOTAGE_TRACK = "footage";
 
 /** Frame after a footage clip (`at` + its length). */
 const clipFrames = (c: PlacedImages["footage"][number], fps: number) =>
@@ -317,28 +463,45 @@ const TITLE_OVER_S = 0.3;
 const TITLE_MARGIN_S = 0.7;
 /** At this score a phrase is worth its place even in a stretch that is not too long. */
 const TITLE_WORTH = 4;
+/** Words written ahead of the voice come at least this far apart. */
+const WORD_APART_S = 0.1;
 /** Most titles tried together in one stretch, and phrases looked at. */
 const TITLES_PER_GAP = 5;
 const PHRASES_PER_GAP = 16;
 
-/** Whether a figure or a date said in the first seconds can open the edit as a title. */
+/** Where a figure or a date said in the first seconds can open the edit as a title, if any can. */
 function titleOpens(
   words: readonly (SpokenWord & { prob?: number })[],
-  taken: readonly { fromFrame: number; toFrame: number }[],
+  taken: readonly Span[],
   language: string | undefined,
   g: StyleProfile["graphics"],
   fps: number,
-): boolean {
-  return strongPhrases(words, language, fps).some((p) => {
-    const from = p.fromFrame - Math.round(TITLE_LEAD_S * fps);
-    const to = p.endFrame + Math.round(TITLE_HOLD_S * fps);
-    return (
-      p.score > TITLE_WORTH &&
-      p.fromFrame <= HOOK_LATE_S * fps &&
-      to - from <= g.titles.maxDurationS * fps &&
-      !taken.some((t) => from < t.toFrame + TITLE_MARGIN_S * fps && t.fromFrame < to + TITLE_MARGIN_S * fps)
+): Span | undefined {
+  const margin = TITLE_MARGIN_S * fps;
+  return strongPhrases(words, language, fps)
+    .filter((p) => p.score > TITLE_WORTH && p.fromFrame <= HOOK_LATE_S * fps)
+    .map((p) => ({
+      fromFrame: p.fromFrame - Math.round(TITLE_LEAD_S * fps),
+      toFrame: p.endFrame + Math.round(TITLE_HOLD_S * fps),
+    }))
+    .find(
+      ({ fromFrame, toFrame }) =>
+        toFrame - fromFrame <= g.titles.maxDurationS * fps &&
+        !taken.some((t) => fromFrame < t.toFrame + margin && t.fromFrame < toFrame + margin),
     );
-  });
+}
+
+/** Lines whose last word is written `by` frames sooner, and the others before it, a beat apart. */
+function writtenAhead(lines: readonly TitleLine[], by: number, from: number, fps: number): TitleLine[] {
+  if (by === 0) return [...lines];
+  const apart = Math.round(WORD_APART_S * fps);
+  const words = lines.flatMap((l) => l.words);
+  let left = words.length - 1;
+  const last = Math.max(from + left * apart, (words.at(-1)?.fromFrame ?? 0) - by);
+  return lines.map((l) => ({
+    ...l,
+    words: l.words.map((w) => ({ ...w, fromFrame: Math.min(w.fromFrame, last - apart * left--) })),
+  }));
 }
 
 /**
@@ -356,6 +519,8 @@ export function placeTitles(
   g: StyleProfile["graphics"],
   maxGapS: number,
   freeSide: FreeSide = () => "right",
+  /** With a theme: the rhythm of the profile, among these graphics, and never over a face. */
+  motion?: { ctx: PassContext; graphics: readonly Graphic[] },
 ): Graphic[] {
   const fps = edl.output.fps;
   const total = edlDurationFrames(edl);
@@ -363,6 +528,7 @@ export function placeTitles(
   const max = Math.ceil((t.maxPerMin * total) / fps / 60);
   const maxGap = maxGapS * fps;
   const margin = Math.round(TITLE_MARGIN_S * fps);
+  const apart = motion ? Math.max(margin, Math.round(g.motion.minSpacingS * fps)) : margin;
   const minSpan = Math.round(t.minDurationS * fps);
   const maxSpan = Math.round(t.maxDurationS * fps);
   interface Slot {
@@ -370,24 +536,13 @@ export function placeTitles(
     fromFrame: number;
     toFrame: number;
     key: string;
-    /** It covers the end of the picture before it: full frame. */
+    /** Least time on screen, in frames. */
+    least: number;
+    /** It is gone by then. */
+    limit: number;
+    /** It comes in on the end of the picture before it: no face to keep between them. */
     over?: boolean;
   }
-  const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
-    let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
-    const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);
-    const toFrame = Math.min(total, Math.max(fromFrame + minSpan, wanted));
-    // On the last words, the panel comes in a little earlier to have its time on screen.
-    if (toFrame === total && toFrame - fromFrame < minSpan)
-      fromFrame = Math.max(0, fromFrame - Math.round(TITLE_EARLY_S * fps), total - minSpan);
-    // A phrase said too slowly for a title would be cut before its last word.
-    if (toFrame - fromFrame > maxSpan) return [];
-    const key = phrase.words
-      .slice(...phrase.key)
-      .map((w) => bare(w.text))
-      .join(" ");
-    return [{ phrase, fromFrame, toFrame, key }];
-  });
   // Footage and pictures already there, those of the EDL's own overlay tracks included.
   const busy = [
     ...taken,
@@ -396,6 +551,53 @@ export function placeTitles(
       .filter((x) => x.id !== FOOTAGE_TRACK)
       .flatMap((x) => x.clips.map((c) => ({ fromFrame: c.at, toFrame: clipEnd(c, fps) }))),
   ].sort((x, y) => x.fromFrame - y.fromFrame);
+  const blocked = motion ? busySpans(edl, motion.ctx) : [];
+  const next = [
+    ...blocked.filter((b) => b.what !== "footage"),
+    ...busy.map((b) => ({ fromFrame: b.fromFrame - margin })),
+  ];
+  const refused = (s: Span) =>
+    motion &&
+    (blocked.some((b) => overlap(b, s) && !passesBehind(edl, b, s)) ||
+      crowded(edl, motion.ctx, s, motion.graphics) !== undefined);
+  // How long before it is said the last word has to be written for the title to be seen whole.
+  const ahead = (phrase: Phrase, toFrame: number) =>
+    motion ? Math.max(0, (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps) - toFrame) : 0;
+  const most = Math.round(AHEAD_S * fps);
+  const slots: Slot[] = strongPhrases(words, language, fps).flatMap((phrase) => {
+    let fromFrame = Math.max(0, phrase.fromFrame - Math.round(TITLE_LEAD_S * fps));
+    const wanted = phrase.endFrame + Math.round(TITLE_HOLD_S * fps);
+    let toFrame = Math.min(total, Math.max(fromFrame + minSpan, wanted));
+    let least = minSpan;
+    let limit = total;
+    if (motion) {
+      const last = words.findLastIndex((w) => w.toFrame <= phrase.endFrame);
+      const seen = (phrase.words.at(-1)?.fromFrame ?? 0) + Math.round(LAST_WORD_S * fps);
+      limit = Math.min(total, Math.max(seen, sentenceLimit(words, last, fps)));
+      toFrame = Math.min(Math.max(toFrame, seen), limit);
+      // On the last words, it stays to the end: no flash of the speaker after it.
+      if (toFrame > total - margin) toFrame = total;
+      const held = cutHold(toFrame, { said: phrase.endFrame, seen }, next, fps);
+      // What comes next cannot wait: gone before it, its last words written a little ahead of the voice.
+      const near = busy.some((b) => b.fromFrame > fromFrame && b.fromFrame - margin < held);
+      toFrame =
+        near || refused({ fromFrame, toFrame: held })
+          ? cutHold(toFrame, { said: phrase.endFrame, seen: seen - most }, next, fps)
+          : held;
+      least = Math.ceil(readingS(phrase.words.map((w) => w.text)) * fps);
+      fromFrame = readableFrom(fromFrame, toFrame, least, fps);
+    } else if (toFrame === total && toFrame - fromFrame < minSpan)
+      // On the last words, the panel comes in a little earlier to have its time on screen.
+      fromFrame = Math.max(0, fromFrame - Math.round(TITLE_EARLY_S * fps), total - minSpan);
+    // A phrase said too slowly for a title would be cut before its last word.
+    if (toFrame - fromFrame > maxSpan || (motion && toFrame - fromFrame < least)) return [];
+    if (refused({ fromFrame, toFrame })) return [];
+    const key = phrase.words
+      .slice(...phrase.key)
+      .map((w) => bare(w.text))
+      .join(" ");
+    return [{ phrase, fromFrame, toFrame, key, least, limit }];
+  });
   const gaps: { from: number; to: number }[] = [];
   let end = 0;
   for (const b of [...busy, { fromFrame: total, toFrame: total }]) {
@@ -419,6 +621,12 @@ export function placeTitles(
           const overFrom = gap.from - Math.round(TITLE_OVER_S * fps);
           const near = gap.from > 0 && s.phrase.fromFrame >= overFrom && s.fromFrame < gap.from + margin;
           if (!near) return s;
+          // With a theme, never over the picture; the punch line may come in as it leaves.
+          if (motion) {
+            const toFrame = Math.max(s.toFrame, Math.min(s.limit, gap.from + s.least));
+            const after = { ...s, fromFrame: gap.from, toFrame, over: true };
+            return gap.to === total && !refused(after) ? after : s;
+          }
           return {
             ...s,
             over: true,
@@ -430,11 +638,20 @@ export function placeTitles(
         .map((s): Slot => (s.toFrame > total - margin ? { ...s, toFrame: total } : s))
         .filter(
           (s) =>
-            (s.over || s.fromFrame >= gap.from + margin) &&
+            // Nothing comes before the first frame of the edit: no face to keep there.
+            (s.over || (motion && gap.from === 0) || s.fromFrame >= gap.from + margin) &&
             s.toFrame - s.fromFrame <= maxSpan &&
-            s.toFrame - s.fromFrame >= minSpan &&
+            s.toFrame - s.fromFrame >= s.least &&
+            // On the last words nothing can be added after it: written ahead, whatever it takes.
+            (s.toFrame === total || ahead(s.phrase, s.toFrame) <= most) &&
             (s.toFrame === total || s.toFrame <= gap.to - margin) &&
-            !used.has(s.key),
+            !used.has(s.key) &&
+            // In another stretch, a picture away: maybe still too close.
+            !(
+              motion &&
+              (s.toFrame > gap.to ||
+                chosen.some((c) => s.fromFrame < c.toFrame + apart && c.fromFrame < s.toFrame + apart))
+            ),
         )
         .sort((x, y) => y.phrase.score - x.phrase.score)
         .slice(0, PHRASES_PER_GAP)
@@ -453,7 +670,7 @@ export function placeTitles(
         const last = picked.at(-1);
         for (let k = from; k < inside.length; k++) {
           const s = inside[k] as Slot;
-          if (last && s.fromFrame < last.toFrame + margin) continue;
+          if (last && s.fromFrame < last.toFrame + apart) continue;
           if (picked.some((p) => p.key === s.key)) continue;
           search(k + 1, [...picked, s]);
         }
@@ -473,38 +690,47 @@ export function placeTitles(
   const { chosen } = other.value > one.value ? other : one;
   const wide = edl.output.width > edl.output.height;
   let lastSide = true;
-  return chosen
-    .sort((x, y) => x.fromFrame - y.fromFrame)
-    .map((s, n): Graphic => {
-      // Full frame and beside the speaker in turn; what counts up gets the frame.
-      const full = s.over || s.phrase.kind === "quantity" || t.style === "full";
-      const free =
-        wide && !full && (t.style === "side" || !lastSide) ? freeSide(s.fromFrame, s.toFrame) : undefined;
-      const side = free !== undefined;
-      lastSide = side;
-      return {
-        id: `auto-title-${String(n + 1).padStart(3, "0")}`,
-        type: "title",
-        style: side ? "side" : "full",
-        fromFrame: s.fromFrame,
-        toFrame: s.toFrame,
-        x: free === "left" ? 0.24 : side ? 0.76 : 0.5,
-        y: side ? 0.45 : 0.5,
-        color: g.color,
-        accent: g.accent,
-        sizeRel: g.sizeRel,
-        enter: free ?? (n % 4 < 2 ? "right" : "left"),
-        lines: titleLines(s.phrase, language).map((l) => ({
-          accent: l.accent,
-          words: l.words.map((w) => ({
-            ...w,
-            text: w.text.toUpperCase(),
-            fromFrame: Math.max(s.fromFrame, w.fromFrame),
-          })),
-        })),
-        why: { kind: `title-${s.phrase.kind}`, note: s.phrase.words.map((w) => w.text).join(" ") },
-      };
+  const out: Graphic[] = [];
+  for (const s of chosen.sort((x, y) => x.fromFrame - y.fromFrame)) {
+    const lines = writtenAhead(titleLines(s.phrase, language), ahead(s.phrase, s.toFrame), s.fromFrame, fps);
+    // Full frame and beside the speaker in turn; what counts up gets the frame.
+    const full = (s.over && !motion) || s.phrase.kind === "quantity" || t.style === "full";
+    const free = wide ? freeSide(s.fromFrame, s.toFrame) : undefined;
+    const side = free !== undefined && !full && (t.style === "side" || !lastSide);
+    const title = (style: "full" | "side" | "over", box?: Box): Graphic => ({
+      id: `auto-title-${String(out.length + 1).padStart(3, "0")}`,
+      type: "title",
+      style,
+      ...(box ? { box } : {}),
+      fromFrame: s.fromFrame,
+      toFrame: s.toFrame,
+      x: style !== "side" ? 0.5 : free === "left" ? 0.24 : 0.76,
+      y: style === "side" ? 0.45 : 0.5,
+      color: g.color,
+      accent: g.accent,
+      sizeRel: g.sizeRel,
+      enter: (style === "side" ? free : undefined) ?? (out.length % 4 < 2 ? "right" : "left"),
+      lines: upperCase(lines, s.fromFrame),
+      why: { kind: `title-${s.phrase.kind}`, note: s.phrase.words.map((w) => w.text).join(" ") },
     });
+    let best: Graphic | undefined = title(side ? "side" : "full");
+    if (motion) {
+      const { ctx, graphics } = motion;
+      const box = titleRoom(edl, ctx, s, lines.length);
+      // Beside the speaker, but on which side: only while nobody can tell.
+      const either = wide && !faceBoxes(edl, ctx.analysis, s.fromFrame, s.toFrame);
+      const ways: Graphic[] = box
+        ? [title("over", box), title("full")]
+        : either
+          ? [best, title(side ? "full" : "side")]
+          : [title("full")];
+      best = ways.find((w) => !offBeat(edl, ctx, w, [...graphics, ...out]));
+    }
+    if (!best) continue;
+    lastSide = best.type === "title" && best.style === "side";
+    out.push(best);
+  }
+  return out;
 }
 
 /**
@@ -518,7 +744,7 @@ export function placeVersus(
   edl: Edl,
   ctx: PassContext,
   words: readonly CaptionWord[],
-  taken: readonly Graphic[],
+  taken: readonly Span[],
   g: StyleProfile["graphics"],
 ): Graphic[] {
   const fps = edl.output.fps;
@@ -602,7 +828,7 @@ export interface PlacedImages {
 export function placeImages(
   edl: Edl,
   words: readonly { text: string; fromFrame: number; toFrame: number }[],
-  taken: readonly Graphic[],
+  taken: readonly Span[],
   illustrations: readonly Illustration[],
   g: StyleProfile["graphics"],
   maxGapS = Number.POSITIVE_INFINITY,
@@ -758,7 +984,7 @@ export function placeImages(
     if (pic.video) {
       lastFull = true;
       const id = `footage-${String(out.footage.length + 1).padStart(3, "0")}`;
-      const { in: start, durationS, width, height, fps: rate } = pic.video;
+      const { in: start, durationS, width, height, fps: rate, focus, darkEdge } = pic.video;
       out.sources[id] = {
         path: pic.file,
         durationS,
@@ -774,6 +1000,9 @@ export function placeImages(
         in: start,
         out: Math.round((start + (toFrame - fromFrame) / fps) * 1e6) / 1e6,
         at: fromFrame,
+        // Framed on the thing, which is not in the middle of the clip.
+        ...(focus !== undefined && { reframe: { axis: "x", keys: [{ frame: fromFrame, value: focus }] } }),
+        ...(darkEdge && { transform: { scale: cleanScale(darkEdge) } }),
         why: { kind: "broll", note },
       });
       continue;

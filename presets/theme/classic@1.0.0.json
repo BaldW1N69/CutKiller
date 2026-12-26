@@ -1,0 +1,29 @@
+{
+  "name": "classic",
+  "version": "1.0.0",
+  "kind": "theme",
+  "description": "Classique : titres DM Serif Display, sous-titres IBM Plex Sans Bold, jaune, mouvement calme.",
+  "params": {
+    "display": {
+      "file": "assets/fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
+      "family": "DM Serif Display",
+      "weight": 400,
+      "italic": false
+    },
+    "accentFont": {
+      "file": "assets/fonts/ibm-plex-sans/IBMPlexSans-Bold.ttf",
+      "family": "IBM Plex Sans",
+      "weight": 700,
+      "italic": false
+    },
+    "text": "#FFFFFF",
+    "accent": "#FFE14D",
+    "ink": "#111111",
+    "background": "#111111",
+    "tracking": 0,
+    "leading": 1.05,
+    "marker": false,
+    "pace": "calm",
+    "captions": "look-classic@2"
+  }
+}

@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { numberInWords, openingStrength, saysNumber } from "../src";
+import { describe, expect, it, test } from "vitest";
+import { exactNumberInWords, openingStrength, saysNumber } from "../src";
 
-const of = (text: string, language: string) => numberInWords(text.split(" "), 0, language);
+const of = (text: string, language: string) => {
+  const n = exactNumberInWords(text.split(" "), 0, language);
+  return n && { value: n.value, used: n.used };
+};
 
 describe("numbers said in words", () => {
   it("reads English and French", () => {
@@ -15,7 +18,7 @@ describe("numbers said in words", () => {
   });
 
   it("does not join separate numbers, nor invent one", () => {
-    expect(of("five six", "en")).toEqual({ value: 5, used: 1 });
+    expect(of("five six", "en")).toEqual({ value: undefined, used: 2 });
     expect(of("two, hundred", "en")).toEqual({ value: 2, used: 1 });
     expect(of("one day", "en")).toBeUndefined();
     expect(of("constructor", "en")).toBeUndefined();
@@ -32,5 +35,40 @@ describe("numbers said in words", () => {
     expect(score("After this time, I mean, you've had nine years.")).toBeLessThan(
       score("After this time you've had nine years."),
     );
+  });
+});
+
+describe("exact numbers", () => {
+  const exact = (text: string, language: string) => exactNumberInWords(text.split(" "), 0, language);
+  test.each([
+    ["fr", "vingt et un ans", 21, 3],
+    ["fr", "vingt-et-un ans", 21, 1],
+    ["fr", "soixante-dix-sept", 77, 1],
+    ["fr", "quatre vingt dix neuf", 99, 4],
+    ["fr", "quatre-vingts pour cent", 80, 1],
+    ["fr", "mille deux cents", 1200, 3],
+    ["fr", "deux cent mille", 2e5, 3],
+    ["fr", "un million deux cent mille", 1.2e6, 5],
+    ["fr", "trois virgule zéro cinq", 3.05, 4],
+    ["fr", "deux et trois", 2, 1],
+    ["fr", "septante cinq", 75, 2],
+    ["en", "two thousand five hundred and ten", 2510, 6],
+    ["en", "a hundred people", 100, 2],
+    ["en", "twenty five hundred", 2500, 3],
+    ["en", "twenty twenty five", 2025, 3],
+    ["en", "two and a half million", 2.5e6, 5],
+    ["en", "three point one four", 3.14, 4],
+    ["en", "zero", 0, 1],
+  ])("%s: %s", (language, text, value, used) => {
+    expect(exact(text, language)).toMatchObject({ value, used });
+  });
+
+  it("owns up to what it cannot read, and takes no article for a number", () => {
+    for (const t of ["five six", "twenty third video", "two thirds", "five hundred six hundred"])
+      expect(exact(t, "en")).toMatchObject({ value: undefined });
+    expect(exact("one day", "en")).toBeUndefined();
+    expect(exact("a day", "en")).toBeUndefined();
+    expect(exact("un jour", "fr")).toBeUndefined();
+    expect(exact("neun Jahre", "de")).toBeUndefined();
   });
 });

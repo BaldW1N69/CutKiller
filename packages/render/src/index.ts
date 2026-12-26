@@ -2,11 +2,11 @@ import "./preload";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gradeCube, gradeKey, LookParamsSchema, sceneLook } from "@cutkiller/color";
 import type { Edl } from "@cutkiller/core";
 import { ffmpeg, measureLoudness } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
+import { gradeFiles } from "./shot";
 import { type MotionLog, renderVideo, type VideoLog } from "./video";
 
 export {
@@ -17,8 +17,15 @@ export {
   duckEnvelope,
   type StemKind,
 } from "./audio";
+export { contactSheet, pictureShape } from "./contact-sheet";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
-export { counterValue, formatCount, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
+export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
+export { type LayerOptions, renderGraphicLayers } from "./layers";
+export { LottieFile } from "./lottie";
+export { modelShape, objectViews } from "./model";
+export { inkOfLine, PERSON_DRIFT } from "./motion/depth";
+export { formatCount, formatNumber } from "./motion/kit";
+
 export { letterboxBar, TexturePainter } from "./texture";
 export {
   type ClipLog,
@@ -66,26 +73,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
       opts.keepStems ? opts.outPath : undefined,
     );
     const voice = `${opts.outPath}.voice.wav`;
-    // Grades (exposure × balance, then the look) baked into one LUT per distinct grade.
-    const looks = new Map<string, string>();
-    for (const clip of edl.video.flatMap((t) => t.clips)) {
-      const c = clip.color;
-      if (!c) continue;
-      const key = gradeKey(c);
-      if (looks.has(key)) continue;
-      const preset = c.look ? registry.resolve(c.look) : undefined;
-      const gains = c.balance.map((b) => 2 ** c.exposureEv * b) as [number, number, number];
-      const cube = join(work, `grade-${looks.size}.cube`);
-      await writeFile(
-        cube,
-        gradeCube(
-          preset ? sceneLook(LookParamsSchema.parse(preset.params), c.contrast) : undefined,
-          gains,
-          preset?.name ?? "grade",
-        ),
-      );
-      looks.set(key, cube);
-    }
+    const looks = await gradeFiles(edl, registry, work);
     const video = await renderVideo(edl, opts.baseDir, mix, opts.outPath, registry, opts.onProgress, looks);
     // Delivered true peak: the AAC encode may overshoot the mix's. Over the delivery
     // margin (mix target + 0.5 dB), the audio alone is encoded again at a higher

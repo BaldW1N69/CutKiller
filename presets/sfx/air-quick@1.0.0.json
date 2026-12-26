@@ -1,0 +1,12 @@
+{
+  "name": "air-quick",
+  "version": "1.0.0",
+  "kind": "sfx",
+  "description": "Souffle court, plus rapide",
+  "params": {
+    "type": "sample",
+    "file": "air-quick.flac",
+    "durationMs": 310,
+    "hitMs": 140.35
+  }
+}

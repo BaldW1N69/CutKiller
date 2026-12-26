@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { PresetResolver } from "@cutkiller/core";
+import { type Edl, type PresetResolver, tr } from "@cutkiller/core";
 import { registerFont } from "canvas";
 import { z } from "zod";
 
@@ -9,13 +9,22 @@ export const ASSETS_ROOT = resolve(import.meta.dirname, "../../..");
 
 const Color = z.string().min(1);
 
+const CaptionFont = z.object({
+  /** OFL font file, relative to the repository root. */
+  file: z.string(),
+  family: z.string(),
+  weight: z.string().default("400"),
+  italic: z.boolean().default(false),
+});
+
 export const CaptionStyleSchema = z.object({
-  font: z.object({
-    /** OFL font file, relative to the repository root. */
-    file: z.string(),
-    family: z.string(),
-    weight: z.string().default("400"),
-  }),
+  font: CaptionFont,
+  /** Second voice, that of the titles, for the word the sentence leans on. */
+  strong: z.object({ font: CaptionFont, scale: z.number().positive().max(2), fill: Color }).optional(),
+  /** `word`: each word comes when it is said, and stays; else the whole screen at once. */
+  reveal: z.enum(["screen", "word"]).default("screen"),
+  /** Soft shade under the letters in place of an outline, as dark as the picture behind asks for. */
+  halo: z.object({ color: Color }).optional(),
   /** Font size as a fraction of the output height. */
   sizeRel: z.number().positive().max(0.2),
   lineHeight: z.number().positive().default(1.2),
@@ -45,23 +54,61 @@ export function captionStyle(presets: PresetResolver, ref: string): CaptionStyle
   return CaptionStyleSchema.parse(preset.params);
 }
 
-const registered = new Set<string>();
-
-/** Family name the canvas knows the style's font by (registered once per file). */
-export function fontFamily(style: CaptionStyle): string {
-  const family = `CK ${style.font.family} ${style.font.weight}`;
-  if (!registered.has(family)) {
-    const path = resolve(ASSETS_ROOT, style.font.file);
-    if (!existsSync(path)) throw new Error(`police introuvable : ${style.font.file}`);
-    registerFont(path, { family, weight: style.font.weight });
-    registered.add(family);
-  }
-  return family;
+/**
+ * The caption style of an edit. The one its theme brings takes the colours of the edit, when it
+ * has some: what is white and what stands out; a style the user chose keeps its own.
+ */
+export function editCaptionStyle(presets: PresetResolver, ref: string, output: Edl["output"]): CaptionStyle {
+  const style = captionStyle(presets, ref);
+  const { theme, palette } = output;
+  const own = theme && palette && (presets.resolve(theme).params as { captions?: string }).captions;
+  if (!own || presets.resolve(own).name !== presets.resolve(ref).name) return style;
+  const { text: fill, accent } = palette;
+  return {
+    ...style,
+    fill,
+    activeFill: style.activeFill === style.fill ? fill : accent,
+    ...(style.strong && { strong: { ...style.strong, fill: accent } }),
+  };
 }
 
-/** CSS font shorthand for a size in pixels. */
-export const fontCss = (style: CaptionStyle, px: number) =>
-  `${style.font.weight} ${px.toFixed(2)}px "${fontFamily(style)}"`;
+/** How the canvas knows a font file. */
+export interface FontFace {
+  family: string;
+  weight: string;
+  style: "normal" | "italic";
+}
+const faces = new Map<string, FontFace>();
+
+/** Where a font of the program is on this computer. */
+export const fontPath = (file: string): string => resolve(ASSETS_ROOT, file);
+
+/**
+ * Makes a font file known to the canvas, once for captions, titles and animations alike:
+ * a second name for the same file moves the text drawn with the first. The first caller
+ * names it.
+ */
+export function fontFace(file: string, wanted: FontFace): FontFace {
+  const path = fontPath(file);
+  const known = faces.get(path);
+  if (known) return known;
+  if (!existsSync(path)) throw new Error(tr(`font not found: ${file}`, `police introuvable : ${file}`));
+  registerFont(path, { ...wanted });
+  faces.set(path, wanted);
+  return wanted;
+}
+
+/** CSS font shorthand for a size in pixels, in the first voice of the style or its second. */
+export function fontCss(style: CaptionStyle, px: number, font = style.font): string {
+  const { file, family, weight, italic } = font;
+  const name = `CK ${family} ${weight}${italic ? " italic" : ""}`;
+  const face = fontFace(file, {
+    family: name,
+    weight: String(weight),
+    style: italic ? "italic" : "normal",
+  });
+  return `${face.style} ${face.weight} ${px.toFixed(2)}px "${face.family}"`;
+}
 
 const STRONG = /[.?!…]["»”)]*$/;
 const WEAK = /[,;:]["»”)]*$/;
