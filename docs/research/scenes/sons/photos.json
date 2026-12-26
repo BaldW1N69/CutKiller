@@ -1,0 +1,10 @@
+[
+  { "on": "m", "plus": -3, "use": "glisse-4", "db": -11, "pan": [-0.6, -0.6] },
+  { "on": "m", "use": "carton", "db": -7, "rate": 1, "pan": [-0.6, -0.6] },
+  { "on": "o", "plus": -3, "use": "glisse-4", "db": -11, "pan": [0, 0] },
+  { "on": "o", "use": "carton", "db": -7, "rate": 0.9, "pan": [0, 0] },
+  { "on": "p", "plus": -3, "use": "glisse-4", "db": -11, "pan": [0.6, 0.6] },
+  { "on": "p", "use": "carton", "db": -7, "rate": 1.1, "pan": [0.6, 0.6] },
+  { "on": "l", "use": "air-short", "db": -12, "rate": 0.8, "pan": [-0.7, -0.5] },
+  { "on": "b", "use": "tissu-1", "db": -9, "pan": [-0.4, 0.1] }
+]

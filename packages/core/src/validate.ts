@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { isLinearEase } from "./ease";
-import { type Edl, EdlSchema, LIMITS, SPATIAL_PROPERTIES } from "./edl";
+import { type Edl, EdlSchema, LIMITS, needsPerson, SPATIAL_PROPERTIES } from "./edl";
 import { clipRect } from "./framing";
 import { tr } from "./i18n";
 import { cueCount } from "./motion-graphic";
@@ -366,6 +366,15 @@ export function validateEdl(edl: Edl): Diagnostic[] {
             ),
             g.scene.model === "screens" ? `${path}.scene.panels.${i}.box` : `${path}.scene.box`,
           );
+    if (g.type === "filter" && needsPerson(g.filter, g.on) && !g.stand)
+      err(
+        "graphics.filter",
+        tr(
+          `graphic « ${g.id} »: this filter needs the person cut out (place it with « cutkiller filter »)`,
+          `graphique « ${g.id} » : ce filtre a besoin du détourage de la personne (le poser avec « cutkiller filter »)`,
+        ),
+        path,
+      );
     if (g.type === "decor")
       for (const [i, gag] of g.gags.entries()) {
         if (gag.fromFrame < g.fromFrame || gag.toFrame > g.toFrame || gag.toFrame <= gag.fromFrame)

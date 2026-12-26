@@ -52,6 +52,7 @@ describe("MCP server (stdio, real client)", () => {
         "make_shorts",
         "motion_brief",
         "place_decor",
+        "place_filters",
         "place_motion",
         "plan_edit",
         "plan_montage",

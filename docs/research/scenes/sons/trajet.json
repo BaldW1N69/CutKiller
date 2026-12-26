@@ -1,0 +1,15 @@
+[
+  { "on": "car", "use": "pose-1", "db": -7, "rate": 1.1, "pan": [-0.7, -0.7] },
+  { "on": "go", "use": "air-short", "db": -12, "rate": 0.6, "pan": [-0.7, -0.2] },
+  { "on": "pluto", "use": "pop", "db": -6, "pan": [0.7, 0.7] },
+  { "on": "count", "plus": 0, "use": "soft-click", "db": -12, "rate": 0.8 },
+  { "on": "count", "plus": 3, "use": "soft-click", "db": -12, "rate": 0.8600000000000001 },
+  { "on": "count", "plus": 6, "use": "soft-click", "db": -12, "rate": 0.92 },
+  { "on": "count", "plus": 9, "use": "soft-click", "db": -12, "rate": 0.98 },
+  { "on": "count", "plus": 12, "use": "soft-click", "db": -12, "rate": 1.04 },
+  { "on": "count", "plus": 15, "use": "soft-click", "db": -12, "rate": 1.1 },
+  { "on": "hit", "use": "choc-sourd", "db": -4 },
+  { "on": "years", "use": "pose-3", "db": -7 },
+  { "on": "there", "use": "plop", "db": -5, "pan": [0.6, 0.6] },
+  { "on": "there", "use": "paper-flip", "db": -12, "pan": [0.3, 0.7] }
+]

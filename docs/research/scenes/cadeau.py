@@ -1,12 +1,19 @@
 """A gift falls, shakes, opens, the person springs out of it, a word jumps on its spring.
 
 How to run it: see `stage.py`. Here: `word=SURPRISE`, 133 frames, 90 pictures of the person.
+`beats=beats.json` (made by `beats.py`): the box lands, shakes, opens, the word comes out on the words spoken;
+the pictures of the person are then those `beats.py` asks for, in one take. `face=.62`: height of the middle of
+the face in its picture, `mid=.5` how far from its left edge; `tall` such that tall*(face-.37) is near .51 puts it where the camera looks.
 """
 # ruff: noqa
 from stage import *
 
-HIT=15; OPEN=50; WHIP=90; END=133      # frames of the beats
-LOW=57                                   # cut to the low close shot
+HIT,SHAKE,OPEN,WHIP,END=15,34,50,90,133      # frames of the beats
+if 'beats' in A:
+    B=json.load(open(A['beats'],encoding='utf-8')); HIT,SHAKE,OPEN,WHIP=(B['beats'][k] for k in('hit','shake','open','word')); END=B['end']
+    WHIP-=3                              # the camera swings first, the word is out when it is said
+LOW=OPEN+7                               # cut to the low close shot
+S.frame_end=max(250,END+5); FACE=float(A.get('face',.62)); MID=(.5-float(A.get('mid',.5)))*PW; CLEAR,BEHIND=(.32,.15) if 'beats' in A else (.20,0)    # someone who speaks moves their head; a paper as near as that behind goes through them
 random.seed(4); rnd=np.random.default_rng(4)
 
 def paper(nt,out,color='#9A0815',rough=.34,crease=.9):
@@ -41,7 +48,22 @@ def box(name,size,at,material,parent,bevel=.018):
     return o
 
 # ---------------------------------------------------------------- the gift
-BX,BY,BZ,T=1.62,1.16,.92,.035
+BX,BY,BZ,T=1.90 if 'beats' in A else 1.62,1.16,.92,.035
+ASIDE,COIL=.43,-.50
+if 'beats' in A:
+    # they stay between the sides of the box, shoulders and hands: how far they go at the height of its edge tells how far they may step aside for the word
+    far=[0,0]; take=sorted(os.listdir(IN+'/person')); h=(BZ-(BZ-.37*PH))/PH
+    for i in range(0,len(take),2):
+        im=bpy.data.images.load(IN+'/person/'+take[i]); im.scale(192,108); a=np.array(im.pixels[:],np.float32).reshape(108,192,4)[int(108*h)-1:int(108*h)+3,:,3].max(0); bpy.data.images.remove(im); x=np.where(a>.4)[0]
+        if len(x): e=((x[0]/192-.5)*PW+MID,((x[-1]+1)/192-.5)*PW+MID); far[0]=min(far[0],e[0]); far[1]=max(far[1],e[1]*(i>=WHIP-OPEN-4)); far.append(e[1])
+    room=BX/2-T-.03; ASIDE=max(0,min(.43,room-far[1])); COIL=-BX/2+.30
+    print('at the edge of the box they go from %.2f to %.2f m, its sides are at %.2f, they step aside by %.2f'%(far[0],max(far[1:]),room,ASIDE),'' if max(-far[0],max(far[2:]))<=room else ': THE BOX CUTS THEM, a smaller `tall`',flush=True)
+if 'beats' in A:
+    # they stand in the box: an arm that hangs beside it, below its edge, is not seen
+    nt=bpy.data.materials['person'].node_tree; mx=next(n for n in nt.nodes if n.type=='MIX_SHADER' and n.inputs[0].links and n.inputs[0].links[0].from_node.type=='TEX_IMAGE'); alpha=mx.inputs[0].links[0].from_socket
+    g=N(nt,'ShaderNodeNewGeometry'); x=N(nt,'ShaderNodeSeparateXYZ'); L(nt,g.outputs['Position'],x.inputs[0]); a=N(nt,'ShaderNodeMath',operation='ABSOLUTE'); L(nt,x.outputs[0],a.inputs[0])
+    inside=N(nt,'ShaderNodeMath',operation='LESS_THAN'); inside.inputs[1].default_value=BX/2-T; L(nt,a.outputs[0],inside.inputs[0]); above=N(nt,'ShaderNodeMath',operation='GREATER_THAN'); above.inputs[1].default_value=BZ; L(nt,x.outputs[2],above.inputs[0])
+    either=N(nt,'ShaderNodeMath',operation='MAXIMUM'); L(nt,inside.outputs[0],either.inputs[0]); L(nt,above.outputs[0],either.inputs[1]); m=N(nt,'ShaderNodeMath',operation='MULTIPLY'); L(nt,alpha,m.inputs[0]); L(nt,either.outputs[0],m.inputs[1]); L(nt,m.outputs[0],mx.inputs[0])
 rig=empty('rig'); body=empty('body',rig)
 box('front',(BX,T,BZ),(0,-BY/2+T/2,BZ/2),BLUE,body); box('back',(BX,T,BZ),(0,BY/2-T/2,BZ/2),BLUE,body)
 for s in(-1,1): box('side',(T,BY,BZ),(s*(BX/2-T/2),0,BZ/2),BLUE,body)
@@ -124,7 +146,7 @@ for f in range(1,S.frame_end+1):
     q=-.38*exp(-6.5*s)*cos(2*pi*3.1*s) if s>=0 else .16*cl(f/6)
     key(rig,'location',f,(0,0,z)); 
     # -- something inside wants out
-    r=smooth((f-34)/9)*(f<OPEN); jig=r*sin(f*1.75)*.115; hop=r*abs(sin(f*1.3))*.07
+    r=smooth((f-SHAKE)/9)*(f<OPEN); jig=r*sin(f*1.75)*.115; hop=r*abs(sin(f*1.3))*.07
     sq=q+r*.07*sin(f*2.2)-(.24*smooth((f-OPEN+5)/4) if f<OPEN else 0)+(.13*exp(-10*(f-OPEN)/30)*cos(2*pi*3.2*(f-OPEN)/30) if f>=OPEN else 0)
     rig.location.z+=hop; rig.keyframe_insert('location',frame=f)
     key(rig,'rotation_euler',f,(.3*jig,jig,.35*jig)); key(rig,'scale',f,(1-.45*sq,1-.45*sq,1+sq))
@@ -136,7 +158,7 @@ for f in range(1,S.frame_end+1):
     u=(f-OPEN+1)/30; up=back(u/.30,2.4) if u>0 else 0; side=smooth((f-WHIP+3)/6)
     base=BZ-.37*PH
     st=1+(.22*exp(-7*u)*cos(2*pi*2.6*u) if u>0 else 0)
-    key(person,'location',f,(.43*side,.05,base-1.5*(1-up)+.006*sin(f*.21))); key(person,'scale',f,((2-st)*.97 if u>0 else 1,1,st)); key(person,'rotation_euler',f,(0,.03*wob(max(0,u),1.6,3)+.02*side,0))
+    key(person,'location',f,(MID+ASIDE*side,.05,base-1.5*(1-up)+.006*sin(f*.21))); key(person,'scale',f,((2-st)*.97 if u>0 else 1,1,st)); key(person,'rotation_euler',f,(0,.03*wob(max(0,u),1.6,3)+.02*side,0))
     person.hide_render=f<OPEN-1; person.keyframe_insert('hide_render',frame=f)
     # -- rays
     g=back((f-OPEN)/9,1.2) if f>=OPEN else 0
@@ -147,7 +169,7 @@ for f in range(1,S.frame_end+1):
     glow.energy=0 if f<OPEN-3 else 70*smooth((f-OPEN+3)/3)*(1+.5*exp(-(f-OPEN)/4) if f>=OPEN else 1); glow.keyframe_insert('energy',frame=f)
     # -- the word jumps out on its spring
     w=(f-WHIP-1)/30; h=(1.34*(1-exp(-7.5*w)*cos(2*pi*2.5*w)) if w>0 else 0); lean=.30*wob(w,1.9,2.6)-.05
-    bx=(-.50,-.10,.30); hh=max(.02,.95*h)
+    bx=(COIL,-.10,.30); hh=max(.02,.95*h)
     key(spring,'location',f,bx); key(spring,'scale',f,(1,1,hh)); key(spring,'rotation_euler',f,(0,lean*.8,0))
     tip=Vector(bx)+Euler((0,lean*.8,0)).to_matrix()@Vector((0,0,hh)); key(top,'location',f,tip); key(top,'rotation_euler',f,(.10*wob(w,2.3,2.2),lean*1.25,-.22+.45*wob(w,1.3,1.9)))
     for o in(spring,word): o.hide_render=w<=0; o.keyframe_insert('hide_render',frame=f)
@@ -168,19 +190,19 @@ def shot(f):
         p=(f-WHIP+3)/(END-WHIP+3); k=smooth((f-WHIP+3)/7)
         A1=(Vector((-.40,-2.42,1.16)),Vector((.03,.05,1.46)),-4.3,41); B1=(Vector((-.72+.12*p,-3.02+.12*p,1.62)),Vector((-.02,.0,1.37)),5-1.2*p,33)
         at=A1[0].lerp(B1[0],k); to=A1[1].lerp(B1[1],k); roll=A1[2]+(B1[2]-A1[2])*k; lens=A1[3]+(B1[3]-A1[3])*k
-        z=cl((f-END+4)/6); lens*=1+2.6*z*z; to=to.lerp(Vector((.43,.05,1.56)),smooth(2*z)); focus=(at-Vector((0,0,1.2))).length
+        z=cl((f-END+4)/6); lens*=1+2.6*z*z; to=to.lerp(Vector((ASIDE,.05,1.56)),smooth(2*z)); focus=(at-Vector((0,0,1.2))).length
     at+=Vector((sh*sin(f*2.7),0,sh*cos(f*3.1))); to+=Vector((sh*.6*sin(f*3.3),0,sh*.8*cos(f*2.2)))
     return at,to,roll,lens,focus
 
 def hides(path):
     """Whether a piece of paper goes before the face once it can be read."""
     for f,p in path:
-        if f<LOW or p[1]>0: continue
+        if f<LOW or p[1]>BEHIND: continue
         at=shot(f)[0]; d=.05-at.y; near=p[1]-at.y
         if near<=.05: continue
-        k=d/near; side=smooth((f-WHIP+3)/6); x=at.x+(p[0]-at.x)*k-.43*side; z=at.z+(p[2]-at.z)*k-(BZ-.37*PH+.62*PH)
+        k=d/near; side=smooth((f-WHIP+3)/6); x=at.x+(p[0]-at.x)*k-.43*side; z=at.z+(p[2]-at.z)*k-(BZ-.37*PH+FACE*PH)
         wide=.05*k+.10*max(0,k-1.6)
-        if (x/(.20+wide))**2+(z/(.30+wide))**2<1: return True
+        if (x/(CLEAR+wide))**2+(z/(CLEAR+.10+wide))**2<1: return True
         if f>WHIP+4 and p[1]<-.05:
             k=(-.15-at.y)/near; x=at.x+(p[0]-at.x)*k+.50; z=at.z+(p[2]-at.z)*k-1.68
             if abs(x)<1.0 and abs(z)<.28: return True
@@ -212,11 +234,11 @@ for i in range(170):
     if -.95<sin(2*pi*i/170)*1 and sin(2*pi*i/170)<-.35 and abs(cos(2*pi*i/170))<.80: continue
     if sin(2*pi*i/170)<=-.95: continue
     o=link(bpy.data.objects.new('puff',pm)); a=2*pi*i/170+rnd.uniform(-.05,.05); ex,ey=BX/2*np.sign(cos(a))*min(1,abs(cos(a))*1.5),BY/2*np.sign(sin(a))*min(1,abs(sin(a))*1.5); far=rnd.uniform(.25,1.9)*(.5+.5*abs(cos(a))); big=rnd.uniform(.20,.42); o.visible_shadow=False
-    for f in range(HIT-1,OPEN+12):
+    for f in range(HIT-1,HIT+40):
         t=max(0,(f-HIT)/30); g=1-exp(-4.2*t); key(o,'location',f,(ex+cos(a)*far*g,ey+sin(a)*far*g*.8,.05+big*.55+.30*t*far+.10*abs(sin(i))*g)); k=big*(.6+1.0*g); key(o,'scale',f,(k,k,k*.8)); key(o,'rotation_euler',f,(0,i+.5*t,0))
         o.color=(1,1,1,.34*(1-cl(t/1.25))**1.2*(f>=HIT)); o.keyframe_insert('color',frame=f)
         o.hide_render=f<HIT or t>1.25; o.keyframe_insert('hide_render',frame=f)
     linear(o)
 
-film(shot,138,cuts=(LOW,),fstop=lambda f:1.5 if f<LOW else .62)
-draw(END,lambda f:max(1,min(90,f-OPEN+4)))
+film(shot,END+5,cuts=(LOW,),fstop=lambda f:1.5 if f<LOW else .62)
+TAKE=len(os.listdir(IN+'/person')); draw(END,lambda f:max(1,min(TAKE,f-OPEN+4)))

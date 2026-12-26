@@ -1,7 +1,7 @@
 """What the scenes share: the place and its light, the person set in it, the camera, the rendering.
 
 Blender is an outside tool: `uv venv -p 3.13 v && uv pip install -p v bpy numpy`, then
-`v/bin/python <scene>.py in=inputs out=frames w=1280 spp=7 [f=30,60] [from=1 step=2] [again=1]`.
+`v/bin/python <scene>.py in=inputs out=frames w=1280 [h=720] spp=7 [f=30,60] [from=1 step=2] [again=1]`.
 A graphics card is used when there is one (NVIDIA, AMD, Intel, Apple). `pc.py` packs a scene to run on another computer.
 In `in=`: `place.hdr` (a panorama of the place, for instance small_hangar_01 of Poly Haven, CC0) and
 `person/0001.png`... (the person cut out, straight alpha, 30 pictures a second); `tall=2.05`: height
@@ -90,9 +90,28 @@ me=bpy.data.meshes.new('person'); me.from_pydata([(-PW/2,0,0),(PW/2,0,0),(PW/2,0
 for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[i].uv=c
 def skin(nt,out):
     t=N(nt,'ShaderNodeTexImage'); t.image=_p; t.extension='CLIP'
-    em=N(nt,'ShaderNodeEmission'); g=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g.inputs[0].default_value=1; g.inputs[7].default_value=(1.10,1.0,.90,1); L(nt,t.outputs[0],g.inputs[6]); L(nt,g.outputs[2],em.inputs[0]); em.inputs[1].default_value=float(A.get('skin',1.25))
-    d=N(nt,'ShaderNodeBsdfDiffuse'); L(nt,g.outputs[2],d.inputs[0]); ad=N(nt,'ShaderNodeMixShader'); ad.inputs[0].default_value=.22; L(nt,em.outputs[0],ad.inputs[1]); L(nt,d.outputs[0],ad.inputs[2])
-    tr=N(nt,'ShaderNodeBsdfTransparent'); mx=N(nt,'ShaderNodeMixShader'); L(nt,t.outputs[1],mx.inputs[0]); L(nt,tr.outputs[0],mx.inputs[1]); L(nt,ad.outputs[0],mx.inputs[2]); L(nt,mx.outputs[0],out.inputs[0])
+    em=N(nt,'ShaderNodeEmission'); g=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g.inputs[0].default_value=1; g.inputs[7].default_value=(*[float(v) for v in A.get('tint','1.10,1,.90').split(',')],1); L(nt,t.outputs[0],g.inputs[6]); face=g.outputs[2]
+    if 'shade' in A:
+        # one side of them toward the light, the other in the shade: `shade=.4,35`: how much, where the light comes from (degrees)
+        k,side=(A['shade']+',90').split(',')[:2]; k=float(k); side=math.radians(float(side)); tc=N(nt,'ShaderNodeTexCoord'); dt=N(nt,'ShaderNodeVectorMath',operation='DOT_PRODUCT'); dt.inputs[1].default_value=(cos(side)*_p.size[0]/_p.size[1],sin(side),0); L(nt,tc.outputs['UV'],dt.inputs[0])
+        mid=.5*cos(side)*_p.size[0]/_p.size[1]+.55*sin(side); mr=N(nt,'ShaderNodeMapRange',interpolation_type='SMOOTHSTEP'); mr.inputs['From Min'].default_value=mid-.42; mr.inputs['From Max'].default_value=mid+.42; L(nt,dt.outputs['Value'],mr.inputs[0])
+        lm=N(nt,'ShaderNodeMix',data_type='RGBA'); lm.inputs[6].default_value=(1-k,1-.92*k,1-.78*k,1); lm.inputs[7].default_value=(1+.22*k,1+.16*k,1+.05*k,1); L(nt,mr.outputs[0],lm.inputs[0]); g2=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g2.inputs[0].default_value=1; L(nt,face,g2.inputs[6]); L(nt,lm.outputs[2],g2.inputs[7]); face=g2.outputs[2]
+    L(nt,face,em.inputs[0]); em.inputs[1].default_value=float(A.get('skin',1.25))
+    d=N(nt,'ShaderNodeBsdfDiffuse'); L(nt,face,d.inputs[0]); ad=N(nt,'ShaderNodeMixShader'); ad.inputs[0].default_value=.22; L(nt,em.outputs[0],ad.inputs[1]); L(nt,d.outputs[0],ad.inputs[2])
+    lit=ad.outputs[0]
+    if 'edge' in A:
+        # the light of the place on the outline: where the picture, moved a little, is no longer the person. `edge=#FFB060,1,.04,60`: colour, strength, how deep, where it comes from (degrees, 90 is above)
+        c,k,w,side=(A['edge'].split(',')+['1','.04','90'][len(A['edge'].split(','))-1:])[:4]; side=math.radians(float(side)); tc=N(nt,'ShaderNodeTexCoord'); tot=None; w=float(w)
+        for i in range(12):
+            r=w*(.25,.5,.75,1)[i%4]; an=side+math.radians((-42,0,42)[i//4]); mp=N(nt,'ShaderNodeVectorMath',operation='ADD'); mp.inputs[1].default_value=(r*cos(an)*_p.size[1]/_p.size[0],r*sin(an),0); L(nt,tc.outputs['UV'],mp.inputs[0]); q=N(nt,'ShaderNodeTexImage'); q.image=_p; q.extension='EXTEND'; L(nt,mp.outputs[0],q.inputs[0])
+            if tot is None: tot=q.outputs[1]
+            else: ma=N(nt,'ShaderNodeMath',operation='ADD'); L(nt,tot,ma.inputs[0]); L(nt,q.outputs[1],ma.inputs[1]); tot=ma.outputs[0]
+        mr=N(nt,'ShaderNodeMapRange',interpolation_type='SMOOTHSTEP'); mr.inputs['From Min'].default_value=12; mr.inputs['From Max'].default_value=1; L(nt,tot,mr.inputs[0])
+        # hair and cloth take it by their own colour, a little of it stays its own
+        mc=N(nt,'ShaderNodeMix',data_type='RGBA'); mc.inputs[0].default_value=.12; L(nt,t.outputs[0],mc.inputs[6]); mc.inputs[7].default_value=(.5,.5,.5,1); mu=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); mu.inputs[0].default_value=1; L(nt,mc.outputs[2],mu.inputs[6]); mu.inputs[7].default_value=rgb(c)
+        oi=N(nt,'ShaderNodeObjectInfo'); st=N(nt,'ShaderNodeMath',operation='MULTIPLY'); st.inputs[1].default_value=6*float(k); L(nt,mr.outputs[0],st.inputs[0]); s2=N(nt,'ShaderNodeMath',operation='MULTIPLY'); L(nt,st.outputs[0],s2.inputs[0]); L(nt,oi.outputs['Alpha'],s2.inputs[1])
+        ge=N(nt,'ShaderNodeEmission'); L(nt,mu.outputs[2],ge.inputs[0]); L(nt,s2.outputs[0],ge.inputs[1]); ag=N(nt,'ShaderNodeAddShader'); L(nt,lit,ag.inputs[0]); L(nt,ge.outputs[0],ag.inputs[1]); lit=ag.outputs[0]
+    tr=N(nt,'ShaderNodeBsdfTransparent'); mx=N(nt,'ShaderNodeMixShader'); L(nt,t.outputs[1],mx.inputs[0]); L(nt,tr.outputs[0],mx.inputs[1]); L(nt,lit,mx.inputs[2]); L(nt,mx.outputs[0],out.inputs[0])
 me.materials.append(mat('person',skin)); person=link(bpy.data.objects.new('person',me)); 
 
 # ---------------------------------------------------------------- dust
@@ -158,7 +177,7 @@ def draw(end,picture):
     """Every frame up to `end`; `picture(f)`: number of the picture of the person there."""
     R=S.render; R.engine='CYCLES'; cy=S.cycles; print('drawn by',fastest(cy),flush=True); cy.samples=int(A.get('spp',16)); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.04; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
     cy.max_bounces=5; cy.diffuse_bounces=2; cy.glossy_bounces=2; cy.transparent_max_bounces=96; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=4
-    R.resolution_x=int(A.get('w',640)); R.resolution_y=R.resolution_x*9//16; R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
+    R.resolution_x=int(A.get('w',640)); R.resolution_y=int(A.get('h',R.resolution_x*9//16)); R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
     S.view_settings.view_transform='Khronos PBR Neutral'; S.view_settings.exposure=float(A.get('exp',0)); R.image_settings.file_format='PNG'
     o=A.get('out','t'); os.makedirs(o,exist_ok=True)
     fr=[int(x) for x in A['f'].split(',')] if 'f' in A else range(int(A.get('from',1)),end+1,int(A.get('step',1)))

@@ -507,7 +507,11 @@ const registry = await PresetRegistry.load();
 const params = (theme: Theme) => themeOf(registry, `${theme}@1`);
 // The colours of these older graphics are stated by the edit: here, those of the theme.
 const inTheme = (g: GraphicInput, theme: Theme): GraphicInput =>
-  g.type === "motion" || g.type === "lottie" || g.type === "space" || g.type === "decor"
+  g.type === "motion" ||
+  g.type === "lottie" ||
+  g.type === "space" ||
+  g.type === "decor" ||
+  g.type === "filter"
     ? g
     : { ...g, color: params(theme).text, accent: params(theme).accent };
 

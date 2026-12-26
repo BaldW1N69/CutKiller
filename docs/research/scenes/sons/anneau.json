@@ -1,0 +1,6 @@
+[
+  { "on": "open", "use": "air-short", "db": -10, "rate": 0.7 },
+  { "on": "draw", "use": "air-short", "db": -7, "rate": 0.35, "low": 900 },
+  { "on": "draw", "use": "choc-sourd", "db": -12, "rate": 0.6 },
+  { "on": "all", "use": "plop", "db": -12, "rate": 0.8, "pan": [-0.4, -0.4] }
+]

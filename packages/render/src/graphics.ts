@@ -22,8 +22,9 @@ import {
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import { asideLines, isDepthGraphic } from "@cutkiller/motion";
-import { type CanvasRenderingContext2D, type Image, loadImage } from "canvas";
+import { type CanvasRenderingContext2D, createCanvas, type Image, loadImage } from "canvas";
 import magazine from "../../../presets/theme/magazine@1.0.0.json" with { type: "json" };
+import { FilterPainter } from "./filters";
 import { LottieFile, type LottieLayer, lottiePicture, lottiePictures } from "./lottie";
 import { drawMotion } from "./motion";
 import { drawScene, SceneParts, sceneSpeed } from "./motion/around";
@@ -175,7 +176,7 @@ export class GraphicsPainter {
   private readonly language: string | undefined;
   /** Whether things spring and breathe: always in the plain style, only « lively » in a theme. */
   private readonly springy: boolean;
-  private warn: (m: string, type: "image" | "lottie" | "depth") => void = () => {};
+  private warn: (m: string, type: "image" | "lottie" | "depth" | "filter") => void = () => {};
   /** The people cut out of the shots titles stand behind of, and what these are drawn with. */
   private films: DepthFilms | undefined;
   private behind: Behind | undefined;
@@ -184,6 +185,7 @@ export class GraphicsPainter {
   private readonly screens = new Map<Graphic, SceneParts>();
   /** The other places people are set in. */
   private readonly decors = new Map<Graphic, DecorParts>();
+  private filters: FilterPainter | undefined;
   /** The titles set beside their person or on a bright picture, as they are drawn there. */
   private readonly asides = new Map<TitleGraphic, TitleGraphic>();
   /** The graphic being drawn, which what is kept in the cache belongs to. */
@@ -203,8 +205,9 @@ export class GraphicsPainter {
     /** What it is drawn over: « shot » the running shot, « veil » nothing, for a layer; else a plain panel. */
     private readonly under?: Under,
   ) {
-    // Another place stands in for the shot: all the rest goes over it.
-    this.graphics = [...edl.graphics].sort((a, b) => Number(b.type === "decor") - Number(a.type === "decor"));
+    // The shot first, in another place or through a filter: all the rest goes over it.
+    const order = (g: Graphic) => (g.type === "decor" ? 2 : g.type === "filter" ? 1 : 0);
+    this.graphics = [...edl.graphics].sort((a, b) => order(b) - order(a));
     this.language = edl.output.language;
     this.springy = !theme || theme.pace === "lively";
     this.fps = edl.output.fps;
@@ -242,7 +245,10 @@ export class GraphicsPainter {
     pictures?: Decode,
   ): Promise<void> {
     this.warn = warn;
-    if (pictures && (this.theme || this.graphics.some((g) => g.type === "decor")))
+    if (
+      pictures &&
+      (this.theme || this.graphics.some((g) => g.type === "decor" || (g.type === "filter" && g.stand)))
+    )
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
     const solid = (g: Graphic) =>
       g.type === "space" ||
@@ -257,6 +263,17 @@ export class GraphicsPainter {
             "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les titres en 3D restent plats, le reste de la 3D est laissé de côté",
           ),
           "depth",
+        );
+    }
+    if (this.graphics.some((g) => g.type === "filter")) {
+      this.filters = FilterPainter.open(this.W, this.H);
+      if (!this.filters)
+        warn(
+          tr(
+            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): filters are left out",
+            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les filtres sont laissés de côté",
+          ),
+          "filter",
         );
     }
     if (this.space)
@@ -370,6 +387,28 @@ export class GraphicsPainter {
     return true;
   }
 
+  /** The shot already drawn, through its filter. */
+  private filter(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "filter" }>, t: number): void {
+    const { W, H } = this;
+    const person = this.films?.of(g);
+    if (!this.filters || (g.stand && (!person || this.away(g, t)))) return;
+    const shot = ctx.getImageData(0, 0, W, H);
+    let mask: Uint8Array | undefined;
+    if (g.stand && person) {
+      const cut = createCanvas(W, H).getContext("2d");
+      person(cut, t);
+      mask = new Uint8Array(cut.getImageData(0, 0, W, H).data.buffer);
+    }
+    shot.data.set(
+      this.filters.paint(
+        new Uint8Array(shot.data.buffer),
+        { filter: g.filter, on: g.on, amount: g.amount, time: t / this.fps, colours: g.colours },
+        mask,
+      ),
+    );
+    ctx.putImageData(shot, 0, 0);
+  }
+
   /** Whether a cutaway is in place of the shot: the place around the person is not seen then. */
   private away(g: Graphic, t: number): boolean {
     const f = Math.min(g.toFrame - 1, Math.max(g.fromFrame, Math.floor(t)));
@@ -442,6 +481,8 @@ export class GraphicsPainter {
     this.films?.close();
     for (const s of this.screens.values()) s.close();
     for (const d of this.decors.values()) d.close();
+    this.filters?.close();
+    this.filters = undefined;
     this.space?.dispose();
     this.space = undefined;
     for (const layer of this.lotties.values()) layer.destroy();
@@ -466,6 +507,7 @@ export class GraphicsPainter {
     // Among people cut out of the shot only: on its own, a layer has none.
     if (g.type === "space") return this.screens.has(g);
     if (g.type === "decor") return this.decors.has(g);
+    if (g.type === "filter") return !!this.filters;
     return g.type !== "lottie" || this.lotties.has(g);
   }
 
@@ -492,6 +534,9 @@ export class GraphicsPainter {
       try {
         if (this.depth(ctx, g, t)) continue;
         switch (g.type) {
+          case "filter":
+            this.filter(ctx, g, t);
+            break;
           case "counter":
             this.counter(ctx, g, ph);
             break;

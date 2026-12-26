@@ -1,0 +1,14 @@
+[
+  { "on": "sheet", "use": "paper-flip", "db": -5, "rate": 0.7 },
+  { "on": "land", "use": "tissu-3", "db": -8 },
+  { "on": "road", "use": "glisse-2", "db": -10 },
+  { "on": "cloud", "use": "plop", "db": -9, "rate": 0.8, "pan": [-0.5, -0.5] },
+  { "on": "plane", "use": "air-short", "db": -8, "pan": [-0.4, 0.6] },
+  { "on": "plane", "use": "paper-flip", "db": -12 },
+  { "on": "car", "use": "pose-1", "db": -7, "pan": [-0.1, -0.1] },
+  { "on": "ship", "use": "pose-3", "db": -7, "pan": [0.6, 0.6], "rate": 0.8 },
+  { "on": "moon", "use": "choc-sourd", "db": -1, "rate": 0.9 },
+  { "on": "moon", "use": "pose-3", "db": -8, "rate": 0.6 },
+  { "on": "no", "use": "tissu-1", "db": -6, "pan": [-0.3, 0.3] },
+  { "on": "no2", "use": "tissu-1", "db": -11, "pan": [0.3, -0.3] }
+]

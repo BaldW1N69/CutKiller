@@ -177,6 +177,13 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
               `graphisme « ${g.id} » laissé de côté : son image est illisible (${g.src})`,
             ),
           );
+        if (g.type === "filter")
+          warn(
+            tr(
+              `filter « ${g.id} » left out: it changes the shot, it has no layer of its own`,
+              `filtre « ${g.id} » laissé de côté : il change le plan, il n'a pas de calque à lui`,
+            ),
+          );
         if (g.type === "space" || g.type === "decor")
           warn(
             tr(

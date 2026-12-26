@@ -5,6 +5,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **18 filters over the picture or the person, only on request** (`filter`, `place_filters`, `docs/filtres.md`): cartoon, paint, sketch, print, pixels, tape, neon…, on all of the picture, the person alone or what is around them; sticker, outline, aura, clones, silhouette… made with their outline. On a file, or on some seconds of an edit, under its captions. Without a filter named: a board of them all on one's own picture.
+- **Five models more** (prototype, `docs/research/scenes`): things that turn around the person (`anneau.py`), a ribbon that turns one notch a word (`ruban.py`), a motorway gantry whose signs swing down on their words (`portique.py`), and two screens that need no 3D: a sum in pictures (`ecran.cjs`), a giant number (`chiffre.cjs`).
+- **Four 3D scenes set on the words spoken** (prototype, `docs/research/scenes/beats.py`): the gift, the flying object, the calendar and the ticket printer strike on the chosen words, the person in one take in step with the voice; a sentence too short is refused with the reason. `h=` draws them upright.
 - **Two more 3D passages** (prototype, `docs/research/scenes`): the calendar whose boxes open and the ticket printer that jams. A scene is drawn by the graphics card when there is one, and `pc.py` packs it for a Windows computer. `cues.py` sets the calendar's events on the words of a voice.
 - **A title in 3D on request** (`in3d` of a choice in `place_motion`: `volume`, `camera` or `none`): it goes before those the tool chooses and takes the place of one, still one or two in a Short; the answer says what became of it. A second pass counts the 3D already there.
 - **Another place around the speaker, with gags in it, only when asked for** (`decor`, `place_decor`; provisional look, see `docs/decors.md`): the person is cut out and stands in a filmed place; objects in 3D, slabs and thick words come in on the chosen words, never on the face or the captions. `object` and `find_object` look for free 3D objects (Objaverse, CC BY and CC0 only) and keep their credits.
@@ -90,6 +93,7 @@ Audit of the whole code for a shared-service use ([report](docs/security/AUDIT-2
 - **Final renders 21 % faster** (54 s Short: 155 s → 122 s): delivery encodes use x264 `faster` instead of `medium`. At the delivery bitrate they measured the same: PSNR 37.04 vs 37.01 dB and SSIM 0.896 vs 0.893 on dense film grain (the hardest case), transparent on screen text, -0.9 dB at 54 dB on a soft interview. `veryfast` was rejected (-0.9 dB on grain). The upscale sharpening was kept: it multiplies fine detail by 5.4 (Laplacian variance), a visible effect, though it costs most of the decoding time.
 
 ### Fixed
+- **Words keep their beginning over music**: on a recording with music under the voice, the last step of the alignment cut the soft syllables off (« microgravity » started 0.6 s late, 10 words of 25 were out by more than 80 ms, now none): captions, cuts and scenes set on a word came late.
 - Line charts: the line no longer runs across the numbers; long labels keep apart.
 - Titles read numbers said in several words as a whole, or not at all: « mille deux cents » gave 100200, « quatre vingt dix » 4, « twenty one » 20, and « vingt et un ans » cut the sentence in two. One reader is left (`exactNumberInWords`).
 - A figure in a title keeps the mark of its language once it has counted up (« 8,5 », not « 8.5 »).

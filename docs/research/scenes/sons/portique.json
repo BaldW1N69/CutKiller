@@ -1,0 +1,9 @@
+[
+  { "on": "gantry", "use": "air-quick", "db": -14, "plus": -4 },
+  { "on": "gantry", "use": "choc-sourd", "db": -5 },
+  { "on": "gantry", "use": "cuir", "db": -11 },
+  { "on": "s2", "use": "pose-1", "db": -10, "pan": [-0.2, -0.2] },
+  { "on": "s3", "use": "pose-3", "db": -10, "pan": [0.2, 0.2] },
+  { "on": "b1", "use": "soft-toggle", "db": -16, "low": 3000 },
+  { "on": "view", "use": "air-short", "db": -9, "rate": 0.8, "pan": [0.5, -0.5] }
+]

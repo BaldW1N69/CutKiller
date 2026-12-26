@@ -3788,6 +3788,152 @@
               },
               "type": {
                 "type": "string",
+                "const": "filter"
+              },
+              "filter": {
+                "type": "string",
+                "enum": [
+                  "comic",
+                  "paint",
+                  "sketch",
+                  "print",
+                  "pixel",
+                  "vhs",
+                  "neon",
+                  "duotone",
+                  "thermal",
+                  "prism",
+                  "dream",
+                  "sticker",
+                  "outline",
+                  "aura",
+                  "color-pop",
+                  "portrait",
+                  "clones",
+                  "silhouette"
+                ]
+              },
+              "on": {
+                "default": "all",
+                "type": "string",
+                "enum": [
+                  "all",
+                  "person",
+                  "background"
+                ]
+              },
+              "amount": {
+                "default": 1,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "colours": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "stand": {
+                "type": "object",
+                "properties": {
+                  "matte": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "shift": {
+                    "type": "number",
+                    "minimum": -0.2,
+                    "maximum": 0.5
+                  },
+                  "scale": {
+                    "type": "number",
+                    "minimum": 0.4,
+                    "maximum": 1.2
+                  },
+                  "leave": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "up",
+                      "down"
+                    ]
+                  },
+                  "x": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": -0.4,
+                    "maximum": 0.4
+                  }
+                },
+                "required": [
+                  "matte",
+                  "shift",
+                  "scale"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "fromFrame",
+              "toFrame",
+              "type",
+              "filter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$"
+              },
+              "fromFrame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "toFrame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "why": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "wordIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "type": {
+                "type": "string",
                 "const": "lottie"
               },
               "src": {

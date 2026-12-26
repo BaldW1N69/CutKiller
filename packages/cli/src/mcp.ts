@@ -32,6 +32,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { DecorAskSchema, decorText } from "./decor";
 import { doctor, doctorReport } from "./doctor";
+import { FilterAskSchema, filterText, placeFilters } from "./filter";
 import {
   checkOptions,
   editMontage,
@@ -527,6 +528,23 @@ export function createServer(): McpServer {
       edlPath = confineEdl(edlPath);
       const result = await placeDecor(edlPath, profile ? await profileOf(profile) : undefined, decors);
       return text(decorText(result, decors.length, edlPath));
+    },
+  );
+
+  server.registerTool(
+    "place_filters",
+    {
+      title: "Put a filter on the picture or on the person",
+      description: [
+        "Filters the shot of an edit for some seconds: the whole picture, the person alone, or what is around them (cartoon, sketch, neon, tape, sticker, aura…). Captions and graphics stay as they are. Then render_edl.",
+        "ONLY when the user asked for a filter. One or two strong moments in a short video; the seconds should start on a word that calls for it.",
+        "Give ALL the filters of the edit: each call replaces those of the call before, an empty list removes them. Two filters never overlap. One with the person takes some 0.5 s per picture the first time.",
+      ].join("\n"),
+      inputSchema: { edlPath: z.string(), filters: z.array(FilterAskSchema).max(50) },
+    },
+    async ({ edlPath, filters }) => {
+      edlPath = confineEdl(edlPath);
+      return text(filterText(await placeFilters(edlPath, filters), edlPath));
     },
   );
 
