@@ -47,6 +47,7 @@ Une personne filmée est détourée puis replacée dans un autre lieu, avec des 
 Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumière, personne, caméra, calcul) en tête de `stage.py`.
 
 - `cadeau.py` : 4,4 s, une boîte tombe, tremble, s'ouvre, la personne en jaillit, la caméra plonge puis recule, un mot sort sur un ressort.
+  Avec `beats=`, la personne reste entre les parois de la boîte : la scène mesure ses épaules et limite son pas de côté, ou dit que la boîte la coupe.
   **Les chocs peuvent tomber sur les mots prononcés** (`beats=`, voir plus bas).
 - `voiture.py` : 3,6 s, un objet traverse le lieu, cogne les bords de l'image (étincelles, secousse), passe derrière la tête et retombe dans la poussière.
   L'objet est au choix (`thing=`, un modèle 3D trouvé par `find_object`). Filmer la personne **en largeur, bras entiers**, avec un geste à chaque choc.

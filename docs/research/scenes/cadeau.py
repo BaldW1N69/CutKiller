@@ -48,7 +48,16 @@ def box(name,size,at,material,parent,bevel=.018):
     return o
 
 # ---------------------------------------------------------------- the gift
-BX,BY,BZ,T=1.62,1.16,.92,.035
+BX,BY,BZ,T=1.90 if 'beats' in A else 1.62,1.16,.92,.035
+ASIDE,COIL=.43,-.50
+if 'beats' in A:
+    # they stay between the sides of the box, shoulders and hands: how far they go at the height of its edge tells how far they may step aside for the word
+    far=[0,0]; take=sorted(os.listdir(IN+'/person')); h=(BZ-(BZ-.37*PH))/PH
+    for i in range(0,len(take),2):
+        im=bpy.data.images.load(IN+'/person/'+take[i]); im.scale(192,108); a=np.array(im.pixels[:],np.float32).reshape(108,192,4)[int(108*h)-1:int(108*h)+3,:,3].max(0); bpy.data.images.remove(im); x=np.where(a>.4)[0]
+        if len(x): e=((x[0]/192-.5)*PW+MID,((x[-1]+1)/192-.5)*PW+MID); far[0]=min(far[0],e[0]); far[1]=max(far[1],e[1]*(i>=WHIP-OPEN-4)); far.append(e[1])
+    room=BX/2-T-.03; ASIDE=max(0,min(.43,room-far[1])); COIL=-BX/2+.30
+    print('at the edge of the box they go from %.2f to %.2f m, its sides are at %.2f, they step aside by %.2f'%(far[0],max(far[1:]),room,ASIDE),'' if max(-far[0],max(far[2:]))<=room else ': THE BOX CUTS THEM, a smaller `tall`',flush=True)
 if 'beats' in A:
     # they stand in the box: an arm that hangs beside it, below its edge, is not seen
     nt=bpy.data.materials['person'].node_tree; mx=next(n for n in nt.nodes if n.type=='MIX_SHADER' and n.inputs[0].links and n.inputs[0].links[0].from_node.type=='TEX_IMAGE'); alpha=mx.inputs[0].links[0].from_socket
@@ -149,7 +158,7 @@ for f in range(1,S.frame_end+1):
     u=(f-OPEN+1)/30; up=back(u/.30,2.4) if u>0 else 0; side=smooth((f-WHIP+3)/6)
     base=BZ-.37*PH
     st=1+(.22*exp(-7*u)*cos(2*pi*2.6*u) if u>0 else 0)
-    key(person,'location',f,(MID+.43*side,.05,base-1.5*(1-up)+.006*sin(f*.21))); key(person,'scale',f,((2-st)*.97 if u>0 else 1,1,st)); key(person,'rotation_euler',f,(0,.03*wob(max(0,u),1.6,3)+.02*side,0))
+    key(person,'location',f,(MID+ASIDE*side,.05,base-1.5*(1-up)+.006*sin(f*.21))); key(person,'scale',f,((2-st)*.97 if u>0 else 1,1,st)); key(person,'rotation_euler',f,(0,.03*wob(max(0,u),1.6,3)+.02*side,0))
     person.hide_render=f<OPEN-1; person.keyframe_insert('hide_render',frame=f)
     # -- rays
     g=back((f-OPEN)/9,1.2) if f>=OPEN else 0
@@ -160,7 +169,7 @@ for f in range(1,S.frame_end+1):
     glow.energy=0 if f<OPEN-3 else 70*smooth((f-OPEN+3)/3)*(1+.5*exp(-(f-OPEN)/4) if f>=OPEN else 1); glow.keyframe_insert('energy',frame=f)
     # -- the word jumps out on its spring
     w=(f-WHIP-1)/30; h=(1.34*(1-exp(-7.5*w)*cos(2*pi*2.5*w)) if w>0 else 0); lean=.30*wob(w,1.9,2.6)-.05
-    bx=(-.50,-.10,.30); hh=max(.02,.95*h)
+    bx=(COIL,-.10,.30); hh=max(.02,.95*h)
     key(spring,'location',f,bx); key(spring,'scale',f,(1,1,hh)); key(spring,'rotation_euler',f,(0,lean*.8,0))
     tip=Vector(bx)+Euler((0,lean*.8,0)).to_matrix()@Vector((0,0,hh)); key(top,'location',f,tip); key(top,'rotation_euler',f,(.10*wob(w,2.3,2.2),lean*1.25,-.22+.45*wob(w,1.3,1.9)))
     for o in(spring,word): o.hide_render=w<=0; o.keyframe_insert('hide_render',frame=f)
@@ -181,7 +190,7 @@ def shot(f):
         p=(f-WHIP+3)/(END-WHIP+3); k=smooth((f-WHIP+3)/7)
         A1=(Vector((-.40,-2.42,1.16)),Vector((.03,.05,1.46)),-4.3,41); B1=(Vector((-.72+.12*p,-3.02+.12*p,1.62)),Vector((-.02,.0,1.37)),5-1.2*p,33)
         at=A1[0].lerp(B1[0],k); to=A1[1].lerp(B1[1],k); roll=A1[2]+(B1[2]-A1[2])*k; lens=A1[3]+(B1[3]-A1[3])*k
-        z=cl((f-END+4)/6); lens*=1+2.6*z*z; to=to.lerp(Vector((.43,.05,1.56)),smooth(2*z)); focus=(at-Vector((0,0,1.2))).length
+        z=cl((f-END+4)/6); lens*=1+2.6*z*z; to=to.lerp(Vector((ASIDE,.05,1.56)),smooth(2*z)); focus=(at-Vector((0,0,1.2))).length
     at+=Vector((sh*sin(f*2.7),0,sh*cos(f*3.1))); to+=Vector((sh*.6*sin(f*3.3),0,sh*.8*cos(f*2.2)))
     return at,to,roll,lens,focus
 
