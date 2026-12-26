@@ -36,6 +36,8 @@ def one(f,o,wall,a):
         h=a.shape[0]; wall=np.median(np.concatenate([rgb[:h//2,:200].reshape(-1,3),rgb[:h//2,-200:].reshape(-1,3)]),0)
         d=cv2.GaussianBlur(np.max(wall-rgb,-1),(0,0),1.2); key=np.clip((d-.06)/.26,0,1)
         near=cv2.dilate((a<.5).astype(np.uint8),np.ones((111,111)))>0; near[:int(.52*h)]=False
+        # only along the outline: deeper than that, what is as light as the wall is a shine on the skin
+        near&=~(cv2.erode(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(19,19)))>.9); key=np.maximum(key,cv2.morphologyEx(key,cv2.MORPH_CLOSE,np.ones((13,13)))*(a>.9))
         a=np.where(near,np.minimum(a,key),a)
     core=(cv2.erode(a,np.ones((7,7)))>.97).astype(np.float32); fill=rgb*core[...,None]; known=core.copy(); acc=fill.copy()
     for r in(3,6,12,30):
@@ -70,9 +72,9 @@ if __name__=='__main__':
             if kept: cv2.imwrite(k,(seen[i]*255).round().astype(np.uint8)); seen[i]=cv2.imread(k,0).astype(np.float32)/255
         first=sorted({*range(0,len(files),step),len(files)-1}); small=lambda i:cv2.resize(seen[i],(480,270),interpolation=cv2.INTER_AREA)
         for i in first: look(i)
-        # a hand that moves fast is not where its neighbours say: the model sees every picture there
+        # a hand that moves is not where its neighbours say: the model sees every picture there
         for i,j in zip(first,first[1:]):
-            if j>i+1 and cv2.erode((np.abs(small(i)-small(j))>.5).astype(np.uint8),np.ones((3,3))).sum()>200:
+            if j>i+1 and cv2.erode((np.abs(small(i)-small(j))>.5).astype(np.uint8),np.ones((3,3))).sum()>40:
                 for m in range(i+1,j): look(m)
         if chair: some=files[::max(1,len(files)//20)]; still=cv2.dilate((np.mean([black(cv2.imread(f)) for f in some],0)>.3).astype(np.uint8),np.ones((25,25)))>0
         def jobs():
