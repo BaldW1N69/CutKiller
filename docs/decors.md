@@ -92,7 +92,13 @@ Une scène sur une phrase, dans l'ordre :
 4. `cadeau.py … beats=beats.json word=GRAVITY tall=1.5 face=.71 mid=.43`, en petit d'abord (`w=640 spp=5`) ;
 5. la voix à partir du `start` de `beats.json`, un woosh sur les moments forts, puis le calcul final.
 
-Lumière du décor sur le bord de la personne : `edge=#FFA850,1.6,.06,90` (couleur, force, profondeur, d'où elle vient en degrés, 90 = au-dessus). Doux dans un lieu réel (force 0,5), fort devant un soleil.
+Lumière du décor sur la personne, dans les scènes 3D :
+
+- `shade=.45,35` : un côté éclairé, l'autre dans l'ombre (force ; d'où vient la lumière en degrés : 0 = droite, 90 = au-dessus, 180 = gauche). C'est le réglage qui fait entrer la personne dans le lieu.
+- `edge=#FFD9A0,.5,.022,40` : un filet de lumière sur son contour, du même côté (couleur, force, profondeur, direction). Devant un soleil : `edge=#FFA850,1.6,.06,90`.
+- `tint=.96,1,.96` : la couleur de la peau (rouge, vert, bleu) ; par défaut `1.10,1,.90`, trop rouge pour un visage déjà rose.
+
+Détourage : `person.py … room` quand la caméra ne bouge pas. La pièce vide est reconstruite d'après le plan, et tout ce qui en diffère est la personne : doigts retrouvés, trous bouchés, main rapide transparente juste ce qu'il faut. Marche avec `quick`.
 
 La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
 Bras qui sortent de l'image : `voiture.py at=0,.02 tall=2.3 land=1.55`, aussi large que l'écran ; l'objet retombe du côté libre.

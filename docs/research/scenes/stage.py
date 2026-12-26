@@ -90,8 +90,14 @@ me=bpy.data.meshes.new('person'); me.from_pydata([(-PW/2,0,0),(PW/2,0,0),(PW/2,0
 for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[i].uv=c
 def skin(nt,out):
     t=N(nt,'ShaderNodeTexImage'); t.image=_p; t.extension='CLIP'
-    em=N(nt,'ShaderNodeEmission'); g=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g.inputs[0].default_value=1; g.inputs[7].default_value=(1.10,1.0,.90,1); L(nt,t.outputs[0],g.inputs[6]); L(nt,g.outputs[2],em.inputs[0]); em.inputs[1].default_value=float(A.get('skin',1.25))
-    d=N(nt,'ShaderNodeBsdfDiffuse'); L(nt,g.outputs[2],d.inputs[0]); ad=N(nt,'ShaderNodeMixShader'); ad.inputs[0].default_value=.22; L(nt,em.outputs[0],ad.inputs[1]); L(nt,d.outputs[0],ad.inputs[2])
+    em=N(nt,'ShaderNodeEmission'); g=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g.inputs[0].default_value=1; g.inputs[7].default_value=(*[float(v) for v in A.get('tint','1.10,1,.90').split(',')],1); L(nt,t.outputs[0],g.inputs[6]); face=g.outputs[2]
+    if 'shade' in A:
+        # one side of them toward the light, the other in the shade: `shade=.4,35`: how much, where the light comes from (degrees)
+        k,side=(A['shade']+',90').split(',')[:2]; k=float(k); side=math.radians(float(side)); tc=N(nt,'ShaderNodeTexCoord'); dt=N(nt,'ShaderNodeVectorMath',operation='DOT_PRODUCT'); dt.inputs[1].default_value=(cos(side)*_p.size[0]/_p.size[1],sin(side),0); L(nt,tc.outputs['UV'],dt.inputs[0])
+        mid=.5*cos(side)*_p.size[0]/_p.size[1]+.55*sin(side); mr=N(nt,'ShaderNodeMapRange',interpolation_type='SMOOTHSTEP'); mr.inputs['From Min'].default_value=mid-.42; mr.inputs['From Max'].default_value=mid+.42; L(nt,dt.outputs['Value'],mr.inputs[0])
+        lm=N(nt,'ShaderNodeMix',data_type='RGBA'); lm.inputs[6].default_value=(1-k,1-.92*k,1-.78*k,1); lm.inputs[7].default_value=(1+.22*k,1+.16*k,1+.05*k,1); L(nt,mr.outputs[0],lm.inputs[0]); g2=N(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); g2.inputs[0].default_value=1; L(nt,face,g2.inputs[6]); L(nt,lm.outputs[2],g2.inputs[7]); face=g2.outputs[2]
+    L(nt,face,em.inputs[0]); em.inputs[1].default_value=float(A.get('skin',1.25))
+    d=N(nt,'ShaderNodeBsdfDiffuse'); L(nt,face,d.inputs[0]); ad=N(nt,'ShaderNodeMixShader'); ad.inputs[0].default_value=.22; L(nt,em.outputs[0],ad.inputs[1]); L(nt,d.outputs[0],ad.inputs[2])
     lit=ad.outputs[0]
     if 'edge' in A:
         # the light of the place on the outline: where the picture, moved a little, is no longer the person. `edge=#FFB060,1,.04,60`: colour, strength, how deep, where it comes from (degrees, 90 is above)
