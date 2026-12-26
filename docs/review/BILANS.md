@@ -21,7 +21,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 | Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
 |---|---|---|---|---|---|---|---|---|
 | Chiffre géant | 18 | 16 | 16 | 15 | 14 | 8 | **87** | Partir du plan filmé au lieu d'un fond vide |
-| Ruban (2e version : pièce vide et lumière d'un côté) | 18 | 17 | 18 | 14 | 12 | 8 | **87** (84 avant) | Éclat de mur près de la joue vers 1,5 s ; calcul final plus grand |
+| Ruban (3e version : l'anneau ne traverse plus les bras) | 18 | 18 | 18 | 14 | 12 | 8 | **88** (la 2e, notée 87, valait 83 : bras coupés, vus par lui et pas par moi) | Bord du tee-shirt un peu dentelé ; calcul final plus grand |
 | Équation | 19 | 15 | 16 | 13 | 13 | 8 | **84** | Étiquettes plus grandes ; le titre n'est pas dit dans la phrase |
 | Portique | 17 | 13 | 18 | 14 | 11 | 7 | **80** | Peau trop rouge ; lumière du décor sur la personne |
 | Calendrier | 18 | 15 | 16 | 12 | 12 | 7 | **80** | Titre coupé pendant le gros plan |
@@ -36,6 +36,7 @@ Partout : un seul woosh pour tout, même hangar, brouillons en 960 px. Calage me
 
 | Date | Réalisation | Conforme à la demande ? | Mieux ou plus vite | Avec moins | Structure retenue |
 |---|---|---|---|---|---|
+| 2026-12-26 (9) | Ruban qui ne traverse plus le corps | Oui sur la vidéo entière en planche et quatre images en grand ; contrôle calculé sur chaque image. Le défaut était visible sur mes planches et je l'avais laissé passer | Pour tout objet qui entoure ou touche la personne, suivre des yeux où il passe devant puis derrière, bras compris | Neuf images d'essai en 20 s, un seul calcul de 13 min | Contrôle écrit dans la scène, lancé avant le calcul |
 | 2026-12-26 (8) | Détourage et lumière sur la personne (« Détourage et lumière ») | Oui sur images fixes et sur la planche du ruban : mains rapides et tee-shirt entiers, un côté éclairé ; un petit éclat de mur reste 0,3 s. Essayé sur une seule prise | Mesurer les couleurs au point qui cloche dès le premier défaut : deux erreurs trouvées ainsi en 1 min, après plusieurs essais au jugé | Neuf images d'essai en 30 s au lieu de la prise entière ; un calcul de 13 min refait, faute d'avoir regardé toute la prise sur fond vert avant | Images les plus dures choisies par un script, correction, prise entière sur fond vert, puis seulement la scène |
 | 2026-12-26 (7) | Cinq modèles tirés de sa vidéo de 29 techniques | Oui sur planches ; avis attendu. Deux défauts vus sur planche avant tout long calcul : 2 s sans rien à l'écran pendant « squeezes it in », un buste coupé qui flottait quand la caméra descendait | Choisir la phrase qui raconte déjà l'action (« where does space begin », « gravity squeezes ») : l'animation s'écrit toute seule | Écran sans 3D : 30 s de calcul contre 10 min ; 7 à 9 images d'essai par scène | Regrouper les 29 par famille et refaire un modèle par famille, pas les 29 |
 | 2026-12-26 (6) | Module de filtres, image ou personne | Oui sur la planche et sur un vrai montage vertical ; avis attendu. Quatre styles étaient trop faibles au premier essai | Montrer la planche des styles avant d'écrire la documentation | Détourage existant, un seul passage par image | Une planche de tous les choix, puis lui choisit |
