@@ -55,9 +55,9 @@ with tempfile.TemporaryDirectory() as t:
         seen[i]=cv2.imread(k,0).astype(np.float32)/255
     first=sorted({*range(0,len(files),step),len(files)-1}); small=lambda i:cv2.resize(seen[i],(480,270),interpolation=cv2.INTER_AREA)
     for i in first: look(i)
-    # a hand that moves fast is not where its neighbours say: the model sees every picture there
+    # a hand that moves is not where its neighbours say: the model sees every picture there
     for i,j in zip(first,first[1:]):
-        if cv2.erode((np.abs(small(i)-small(j))>.5).astype(np.uint8),np.ones((3,3))).sum()>200:
+        if cv2.erode((np.abs(small(i)-small(j))>.5).astype(np.uint8),np.ones((3,3))).sum()>40:
             for m in range(i+1,j): look(m)
     for i,f in enumerate(files):
         a=seen.get(i)
