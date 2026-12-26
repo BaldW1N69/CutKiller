@@ -91,7 +91,7 @@ for f in range(1,END+1):
     last=max((b for b in opens if opens[b]<=f),key=lambda b:opens[b],default=FIRST); h,o,x,z=doors[last]; key(fl,'location',f,(x,-.16,z)); flash.energy=26*exp(-(f-opens[last])/2.6) if f>=opens[last] else 0; flash.keyframe_insert('energy',frame=f)
     # the person: it shakes them when it lands
     j=(exp(-6*t)*sin(2*pi*3*t) if t>=0 else 0); q=(.60,-.12) if CLOSE<=f<WIDE else (PX,-.05)
-    key(person,'location',f,(q[0]+.02*sin(f*.05)+.02*j,q[1],.13-.03*abs(j))); key(person,'rotation_euler',f,(0,-.03*j,0)); key(person,'scale',f,(1+.02*j,1,1-.03*j))
+    key(person,'location',f,(q[0]+.02*sin(f*.05)+.02*j,q[1],.07-.03*abs(j))); key(person,'rotation_euler',f,(0,-.03*j,0)); key(person,'scale',f,(1+.02*j,1,1-.03*j))
 for o in [fall,person,flash,fl]+[h for h,*_ in doors.values()]: linear(o)
 if person.animation_data:
     for c in [c for l in person.animation_data.action.layers for st in l.strips for b in st.channelbags for c in b.fcurves]:
