@@ -33,7 +33,7 @@ for x in(X0,X1):
 
 def picture(path,glow):
     def f(nt,out):
-        t=N(nt,'ShaderNodeTexImage'); t.image=bpy.data.images.load(path); t.extension='EXTEND'; p=N(nt,'ShaderNodeBsdfPrincipled'); p.inputs['Roughness'].default_value=.32; p.inputs['Coat Weight'].default_value=.25; L(nt,t.outputs[0],p.inputs['Base Color']); L(nt,t.outputs[0],p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=glow; L(nt,p.outputs[0],out.inputs[0])
+        t=N(nt,'ShaderNodeTexImage'); t.image=bpy.data.images.load(path); t.extension='EXTEND'; p=N(nt,'ShaderNodeBsdfPrincipled'); p.inputs['Roughness'].default_value=.62; p.inputs['Specular IOR Level'].default_value=.18; L(nt,t.outputs[0],p.inputs['Base Color']); L(nt,t.outputs[0],p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=glow; L(nt,p.outputs[0],out.inputs[0])
     return f
 def board(name,path,w,glow,parent):
     """A plate with this picture on its front, hanging from its top edge; its height follows from the picture."""
