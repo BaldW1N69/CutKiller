@@ -23,7 +23,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 | Chiffre géant | 18 | 16 | 16 | 15 | 14 | 8 | **87** | Partir du plan filmé au lieu d'un fond vide |
 | Ruban (3e version : l'anneau ne traverse plus les bras) | 18 | 18 | 18 | 14 | 12 | 8 | **88** (la 2e, notée 87, valait 83 : bras coupés, vus par lui et pas par moi) | Bord du tee-shirt un peu dentelé ; calcul final plus grand |
 | Équation | 19 | 15 | 16 | 13 | 13 | 8 | **84** | Étiquettes plus grandes ; le titre n'est pas dit dans la phrase |
-| Portique | 17 | 13 | 18 | 14 | 11 | 7 | **80** | Peau trop rouge ; lumière du décor sur la personne |
+| Portique (2e version : lumière de la fenêtre sur la personne) | 17 | 15 | 18 | 14 | 11 | 7 | **82** (80 avant) | Peau encore trop rouge ; panneau lumineux vide pendant 2 s |
 | Calendrier | 18 | 15 | 16 | 12 | 12 | 7 | **80** | Titre coupé pendant le gros plan |
 | Imprimante | 19 | 15 | 17 | 9 | 11 | 7 | **78** | Tickets illisibles en mouvement : les tenir face à nous 0,5 s |
 | Anneau de planètes (2e version : le soleil éclaire la personne) | 17 | 14 | 17 | 14 | 11 | 7 | **80** (77 avant) | Visage encore éclairé de face alors que le soleil est derrière ; halo quadrillé |
