@@ -266,7 +266,9 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **« Détourage et lumière » (2026-12-26)**, son choix parmi les points faibles notés : `person.py … room` (compare à la pièce vide, caméra fixe) et `shade=`/`edge=`/`tint=` (`docs/decors.md`). Ruban, anneau, portique et cadeau refaits et envoyés (notes 88, 80, 82, 89), **son avis attendu**. Microscope, calendrier et imprimante pilotés par les mots gardent l'ancien détourage.
 > **Sa règle (2026-12-26) : « fais en sorte que l'anneau ne traverse aucune partie du corps »** : ce qui entoure une personne passe devant ou derrière elle, jamais au travers, bras tendus compris. Le ruban est élargi en ovale ; l'orbite des planètes la respectait déjà ; la boîte du cadeau coupait l'épaule, corrigé.
 > **Test principal de GitHub : 17 min, chaque envoi annule celui en cours** : regrouper les envois, et lire sa conclusion (`cancelled` n'est pas une réussite, la notification ne le dit pas).
-> Reste à faire : la même idée dans les filtres, et des sons plus variés (second point faible).
+> **« Sons plus variés » (2026-12-26), son avis attendu** : `docs/research/scenes/son.py` donne à chaque chose son bruit (carton, papier, souffle grave, objet posé), calé sur les mêmes mots, sans refaire les images ;
+> il dit si un son est caché par la voix. Woosh gardé pour les grands mouvements, ni métal ni ressort. 12 sons CC0 dans `sons/`. Fait sur cadeau, ruban, anneau, portique ; les autres scènes après son verdict.
+> Reste à faire : la même idée de détourage dans les filtres.
 > Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
 > Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
 > Microscope : Objaverse 9562226299a045bab13c3d66f8593208, Eugen Vahrushin, CC BY 4.0, crédit à garder avec la vidéo.

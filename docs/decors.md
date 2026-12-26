@@ -100,6 +100,9 @@ Lumière du décor sur la personne, dans les scènes 3D :
 - `edge=#FFD9A0,.5,.022,40` : un filet de lumière sur son contour, du même côté (couleur, force, profondeur, direction). Devant un soleil : `edge=#FFA850,1.6,.06,90`.
 - `tint=.96,1,.96` : la couleur de la peau (rouge, vert, bleu) ; par défaut `1.10,1,.90`, trop rouge pour un visage déjà rose.
 
+Sons : `son.py film.mp4 rush.mp4 <s> beats.json sons.json sortie.mp4` refait la bande son sans toucher aux images. Un bruit par chose (carton, papier, souffle), au mot près ;
+il signale tout son que la voix couvre. Exemples et licences (CC0) : `sons/`.
+
 Détourage : `person.py … room` quand la caméra ne bouge pas. La pièce vide est reconstruite d'après le plan, et tout ce qui en diffère est la personne : doigts retrouvés, trous bouchés, main rapide transparente juste ce qu'il faut. Marche avec `quick`.
 
 La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
