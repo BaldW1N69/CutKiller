@@ -2,7 +2,7 @@
 
 `workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall|quick] [chair=.45]`:
 one picture of the clip per frame of the scene, 30 a second, in step with the voice. `quick`: for a draft, a light model and a rougher outline. `chair`: below this
-height (0 at the top), something black that touches the outline is the back of a chair, not them. `wall`: filmed before a white wall, which then tells where the person
+height (0 at the top), something black that touches the outline and never moves is the back of a chair, not them. `wall`: filmed before a white wall, which then tells where the person
 ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four.
 """
 # ruff: noqa
@@ -43,9 +43,10 @@ def one(f,o,wall,a):
     b=cv2.GaussianBlur(np.pad(s,((0,40),(0,0)),mode='edge'),(0,0),5)[:s.shape[0]]; e=np.clip((1-b)*1.9,0,1)**1.5*np.clip(1.3-np.linspace(0,1,s.shape[0]),0,1)[:,None]
     c=1-(1-c)*(1-e[...,None]*np.array([.5,.82,1])*.5)
     cv2.imwrite(o,(np.dstack([c,s])*255).clip(0,255).astype(np.uint8))
-def unseat(im,a,top):
-    """The outline without the black back of a chair behind the shoulders."""
-    dark=(cv2.GaussianBlur(im,(0,0),2).max(-1)<62)&(a>.1); dark[:int(top*a.shape[0])]=False
+def black(im): return cv2.GaussianBlur(im,(0,0),2).max(-1)<62
+def unseat(im,a,top,still):
+    """The outline without the black back of a chair behind the shoulders. `still`: where it is black in much of the take; the strap of a watch moves."""
+    dark=black(im)&(a>.1)&still; dark[:int(top*a.shape[0])]=False
     dark=cv2.morphologyEx(dark.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9))); out=cv2.dilate((a<.1).astype(np.uint8),np.ones((15,15)))>0
     n,lab,st,_=cv2.connectedComponentsWithStats(dark); gone=np.isin(lab,[i for i in range(1,n) if st[i,cv2.CC_STAT_AREA]>600 and out[lab==i].any()]).astype(np.float32)
     return a*(1-np.clip(cv2.GaussianBlur(cv2.dilate(gone,np.ones((13,13))),(0,0),1.5),0,1))
@@ -64,11 +65,12 @@ if __name__=='__main__':
             if kept and os.path.exists(k): seen[i]=cv2.imread(k,0).astype(np.float32)/255; continue
             seen[i]=alpha(cv2.imread(files[i]))
             if kept: cv2.imwrite(k,(seen[i]*255).round().astype(np.uint8))
+        if chair: some=files[::max(1,len(files)//20)]; still=cv2.dilate((np.mean([black(cv2.imread(f)) for f in some],0)>.3).astype(np.uint8),np.ones((25,25)))>0
         def jobs():
             for i,f in enumerate(files):
                 a=seen.get(i)
                 if a is None: k=i-i%step; a=between(cv2.imread(f),seen[k],seen[min(k+step,len(files)-1)])
-                if chair: a=unseat(cv2.imread(f),a,chair)
+                if chair: a=unseat(cv2.imread(f),a,chair,still)
                 yield f,os.path.join(out,os.path.basename(f)),wall,a
         with get_context("spawn").Pool(min(4,os.cpu_count() or 1)) as pool:   # a fork would hang on the threads of the model
             for _ in pool.imap_unordered(finish,jobs()): pass

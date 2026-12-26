@@ -56,6 +56,26 @@ def test_the_person_is_one_take_in_step_with_the_voice():
     assert r["person"]["count"] == r["end"] - r["beats"]["open"] + 4
 
 
+@pytest.mark.parametrize("scene", beats.SCENES)
+def test_every_scene_strikes_on_its_words_and_refuses_a_short_sentence(scene):
+    plan = beats.SCENES[scene]
+    names = [name for name, _, _ in plan["beats"]]
+    at = [2.0]
+    for _, room, _ in plan["beats"][1:]:
+        at.append(at[-1] + (room + 3) / beats.FPS)
+    picks = {name: i for i, name in enumerate(names)}
+    r = beats.place(scene, said(*at), picks)
+    for name, t in zip(names, at, strict=True):
+        shown = r["start"] + (r["beats"][name] - 1) / beats.FPS
+        assert shown == pytest.approx(t, abs=0.5 / beats.FPS + 1e-3)
+    beat, before = plan["person"]
+    assert r["person"]["count"] == r["end"] - r["beats"][beat] + before + 1
+    for i, (_, room, what) in enumerate(plan["beats"][1:], 1):
+        tight = [*at[:i], at[i - 1] + (room - 2) / beats.FPS, *[t + 1 for t in at[i + 1 :]]]
+        with pytest.raises(beats.NoRoom, match=what):
+            beats.place(scene, said(*tight), picks)
+
+
 @pytest.mark.parametrize(
     ("words", "picks", "why"),
     [

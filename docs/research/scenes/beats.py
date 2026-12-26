@@ -25,7 +25,40 @@ SCENES = {
         # The person: pictures from this many frames before this beat, up to the end, in one take
         "person": ("open", 3),
         "wait": 120,
-    }
+    },
+    "voiture": {
+        "beats": [
+            ("right", 15, "l'objet cogne le bord droit"),
+            ("left", 22, "il cogne le bord gauche"),
+            ("top", 18, "il cogne le haut"),
+            ("land", 18, "il retombe"),
+        ],
+        "tail": 26,
+        "person": ("right", 15),
+        "wait": 90,
+    },
+    "calendrier": {
+        "beats": [
+            ("land", 19, "le calendrier touche le sol"),
+            ("door", 34, "une case s'ouvre en gros plan"),
+            ("all", 26, "toutes les cases s'ouvrent"),
+        ],
+        "tail": 32,
+        "person": ("land", 19),
+        "wait": 100,
+    },
+    "imprimante": {
+        "beats": [
+            ("land", 11, "l'imprimante touche le sol"),
+            ("fire", 10, "elle crache des tickets"),
+            ("roll", 16, "le long ticket sort"),
+            ("total", 45, "le total est imprimé"),
+            ("jam", 15, "elle se bloque"),
+        ],
+        "tail": 40,
+        "person": ("land", 11),
+        "wait": 100,
+    },
 }
 
 
