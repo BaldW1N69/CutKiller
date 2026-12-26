@@ -17,7 +17,7 @@ SCENES = {
     "cadeau": {
         "beats": [
             ("hit", 14, "la boîte touche le sol"),
-            ("shake", 9, "elle tremble"),
+            ("shake", 7, "elle tremble"),
             ("open", 10, "elle s'ouvre"),
             ("word", 30, "le mot sort"),
         ],
@@ -46,6 +46,11 @@ def place(scene: str, words: list[dict], picks: dict[str, int], until: int | Non
     for i in [*picks.values(), *([] if until is None else [until])]:
         if not 0 <= i < len(words):
             raise NoRoom(f"pas de mot n° {i} : la phrase en a {len(words)}")
+    for i in picks.values():
+        # a word badly heard takes the time of its neighbour: seen once, the blow fell 5 frames early
+        for w in words[max(0, i - 1) : i + 1]:
+            if w.get("prob", 1) < 0.2:
+                raise NoRoom(f"« {w['text']} » est mal entendu : transcrire de nouveau, en coupant ailleurs")
     at = {n: words[picks[n]]["start"] for n in names}
     lead = plan["beats"][0][1]
     start = at[names[0]] - lead / FPS

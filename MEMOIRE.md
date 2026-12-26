@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-23.
+> Dernière mise à jour : 2026-12-26.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -246,9 +246,15 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
 > (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent).
 > Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **« Oui, fais les autres » (2026-12-26) : niveau validé pour ces deux passages.**
-> Puis `calendrier.py` (6 s) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Suite** : scènes pilotées par les mots.
+> Puis `calendrier.py` (6 s) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA).
+> **Scènes pilotées par les mots, « Valide le plan » (2026-12-26)** : `docs/superpowers/specs/2026-12-26-scenes-par-les-mots-design.md`. Quatre scènes réglables ; Claude propose phrase, scène et mots, rien
+> sans son accord ; horizontal d'abord. **Cadeau FAIT** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillon de 7 s envoyé : « A third issue is convection. So on Earth, GRAVITY… ». **Son avis attendu**,
+> puis calcul final, voiture, calendrier, imprimante, puis vertical. Rush d'essai : NASA « How Do We Do Research in Zero Gravity », 66,8 à 73,8 s (série « We Asked a NASA Expert » : personnes qui parlent,
+> téléchargement libre par images-api.nasa.gov ; plans face caméra de 5 s au plus ; la musique de fond n'est pas forcément libre, ne pas publier).
 > **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
-> Windows (pas encore essayé sur une vraie carte). Son PC « MSI » apparaît dans la liste, mais n'est **pas prêté aux sessions cloud** : mettre à jour l'application Claude là-bas, ou y ouvrir la session.
+> Windows (pas encore essayé sous Windows ni sur une vraie carte). **Il a déjà Blender sur son PC** (version inconnue) : `pc.py` s'en sert s'il est en 5.0 ou plus, essayé avec de vrais Blender 5.0 et 5.3 sous Linux.
+> Son PC « MSI » est ouvert aux sessions cloud depuis le 2026-12-26, avec quatre dossiers étrangers au projet (Projet fusee, Downloads, Jeu, SkyNet). **Sa règle : ne rien regarder ni toucher hors du projet.**
+> Ne s'attacher à aucun de ces quatre dossiers ; attendre un dossier réservé à CutKiller. Aucun connecteur Blender ici.
 > Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
@@ -293,6 +299,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 (2) | **Scène cadeau pilotée par les mots** : chute, tremblement, ouverture et mot final sur quatre mots d'une phrase, personne en une prise calée sur la voix ; dossier PC qui se sert du Blender installé. Brouillon envoyé. | à créer, bâtie sur #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |

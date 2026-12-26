@@ -52,6 +52,8 @@ pause
 '''
 scene,to,sound,grade,*args=sys.argv[1:]
 os.makedirs(to); out=[]
+if '/poppins/' in open(os.path.join(HERE,scene),encoding='utf-8').read() and not any(a.startswith('font=') for a in args):
+    args.append('font='+os.path.join(HERE,'../../../assets/fonts/poppins/Poppins-SemiBold.ttf'))   # the folder leaves without the repository
 for a in args:
     k,v=a.split('=',1)
     if os.path.isdir(v): shutil.copytree(v,os.path.join(to,k)); v=k

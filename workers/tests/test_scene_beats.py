@@ -31,6 +31,12 @@ def test_the_fall_keeps_its_speed_whatever_the_waits():
         assert beats.place("cadeau", words, PICKS)["beats"]["hit"] == 15
 
 
+def test_a_word_badly_heard_beside_a_blow_is_refused():
+    words = [{"text": "A", "start": 1.7, "end": 1.8, "prob": 0.006}, *said(3, 4, 5, 6)]
+    with pytest.raises(beats.NoRoom, match="mal entendu"):
+        beats.place("cadeau", words, {k: i + 1 for k, i in PICKS.items()})
+
+
 def test_the_last_word_stays_to_be_read():
     r = beats.place("cadeau", said(3, 4, 5, 6), PICKS)
     assert r["end"] - r["beats"]["word"] >= 0.7 * beats.FPS
