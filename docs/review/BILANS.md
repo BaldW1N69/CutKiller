@@ -26,7 +26,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 | Portique | 17 | 13 | 18 | 14 | 11 | 7 | **80** | Peau trop rouge ; lumière du décor sur la personne |
 | Calendrier | 18 | 15 | 16 | 12 | 12 | 7 | **80** | Titre coupé pendant le gros plan |
 | Imprimante | 19 | 15 | 17 | 9 | 11 | 7 | **78** | Tickets illisibles en mouvement : les tenir face à nous 0,5 s |
-| Anneau de planètes | 17 | 11 | 17 | 14 | 11 | 7 | **77** | Pas de lumière du soleil sur la personne (corrigé ensuite) ; halo quadrillé |
+| Anneau de planètes (2e version : le soleil éclaire la personne) | 17 | 14 | 17 | 14 | 11 | 7 | **80** (77 avant) | Visage encore éclairé de face alors que le soleil est derrière ; halo quadrillé |
 | Filtres | 17 | 12 | 17 | 14 | 12 | 5 | **77** | Mains rapides trouées ; son de la démonstration trop bas ; 80 s de calcul pour 5 s |
 | Microscope qui vole | 19 | 14 | 13 | 10 | 11 | 7 | **74** | Objet petit, flou, au bord ; la personne ne réagit pas aux chocs |
 
