@@ -176,6 +176,7 @@ def fastest(cy):
 def draw(end,picture):
     """Every frame up to `end`; `picture(f)`: number of the picture of the person there."""
     R=S.render; R.engine='CYCLES'; cy=S.cycles; print('drawn by',fastest(cy),flush=True); cy.samples=int(A.get('spp',16)); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.04; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
+    cy.denoising_input_passes='RGB_ALBEDO_NORMAL'; cy.denoising_prefilter=A.get('prefilter','FAST')   # ACCURATE keeps the drawing of the textures: for the final
     cy.max_bounces=5; cy.diffuse_bounces=2; cy.glossy_bounces=2; cy.transparent_max_bounces=96; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=4
     R.resolution_x=int(A.get('w',640)); R.resolution_y=int(A.get('h',R.resolution_x*9//16)); R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
     S.view_settings.view_transform='Khronos PBR Neutral'; S.view_settings.exposure=float(A.get('exp',0)); R.image_settings.file_format='PNG'

@@ -18,7 +18,7 @@ photos.forEach((p, i) => {
   p.from = s.shots.length + i;
 });
 s.pictures = Object.fromEntries(Object.entries(s.pictures ?? {}).map(([k, v]) => [k, near(list)(v)]));
-const clean = plates(s, near(list)(s.clip), [...s.shots, ...photos], 30, 1280);
+const clean = plates(s, near(list)(s.clip), [...s.shots, ...photos], 30, 1280 * (s.sharp ?? 1));
 const js = `
 function build(){}
 const box=(x,y,w,h,r)=>{X.beginPath();X.roundRect(x,y,w,h,r)};

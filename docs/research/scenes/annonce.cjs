@@ -8,7 +8,7 @@ const path = require("node:path");
 const { canvas, draw, near, plates } = require("./carte.cjs");
 const [list, out, only] = process.argv.slice(2);
 const s = JSON.parse(fs.readFileSync(list, "utf8"));
-const clean = plates(s, near(list)(s.clip), s.cards);
+const clean = plates(s, near(list)(s.clip), s.cards, 15, 960 * (s.sharp ?? 1));
 const js = `
 const BAR=92;let smoke,film;
 function build(){

@@ -45,6 +45,7 @@ ${js}
 </script>`;
 }
 
+/** `sharp`: 1.5 for a film of 1920 by 1080, everything drawn again finer, nothing enlarged. */
 /** A bare picture to paint on, for what is not a card: `X` is its brush, `S.pictures` its images by name; `fonts`: `{ T: "a.ttf" }`. */
 function canvas(s, fonts, js) {
   const [W, H] = [s.width ?? 1280, s.height ?? 720];
@@ -55,13 +56,14 @@ function canvas(s, fonts, js) {
         `@font-face{font-family:${k};src:url("data:font/ttf;base64,${fs.readFileSync(v).toString("base64")}")}`,
     )
     .join("")}
-*{margin:0}body{width:${W}px;height:${H}px;overflow:hidden}img{display:none}</style><canvas id=c width=${W} height=${H}></canvas>${pictures.join("")}${Object.keys(
+*{margin:0}body{width:${W}px;height:${H}px;overflow:hidden}img{display:none}</style><canvas id=c width=${W * (s.sharp ?? 1)} height=${H * (s.sharp ?? 1)} style="width:${W}px;height:${H}px"></canvas>${pictures.join("")}${Object.keys(
     fonts,
   )
     .map((k) => `<i style="font-family:${k}">.</i>`)
     .join("")}
 <script>
 const S=${JSON.stringify({ ...s, pictures: undefined })},W=${W},H=${H},X=document.getElementById("c").getContext("2d"),pic=(k)=>document.getElementById("p-"+k);
+{const k=S.sharp??1,set=X.setTransform.bind(X);X.setTransform=(a,b,c,d,e,f)=>set(a*k,b*k,c*k,d*k,e*k,f*k);X.setTransform(1,0,0,1,0,0)}   // the brush always works on a picture of W by H
 const cl=(x)=>Math.max(0,Math.min(1,x)),ease=(x)=>{x=cl(x);return x*x*(3-2*x)},pop=(x)=>x<=0?0:1-Math.exp(-6.5*x)*Math.cos(9.5*x),mix=(a,b,k)=>a+(b-a)*k;
 const rnd=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 const own=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);return c};
@@ -104,7 +106,10 @@ async function draw(s, html, out, only) {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const open = async () => {
-    const p = await browser.newPage({ viewport: { width: s.width ?? 1280, height: s.height ?? 720 } });
+    const p = await browser.newPage({
+      viewport: { width: s.width ?? 1280, height: s.height ?? 720 },
+      deviceScaleFactor: s.sharp ?? 1,
+    });
     await p.setContent(html);
     await p.evaluate(async () => {
       await Promise.all([...document.fonts].map((f) => f.load()));
