@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Two more 3D passages** (prototype, `docs/research/scenes`): the calendar whose boxes open and the ticket printer that jams. A scene is drawn by the graphics card when there is one, and `pc.py` packs it for a Windows computer.
 - **A title in 3D on request** (`in3d` of a choice in `place_motion`: `volume`, `camera` or `none`): it goes before those the tool chooses and takes the place of one, still one or two in a Short; the answer says what became of it. A second pass counts the 3D already there.
 - **Another place around the speaker, with gags in it, only when asked for** (`decor`, `place_decor`; provisional look, see `docs/decors.md`): the person is cut out and stands in a filmed place; objects in 3D, slabs and thick words come in on the chosen words, never on the face or the captions. `object` and `find_object` look for free 3D objects (Objaverse, CC BY and CC0 only) and keep their credits.
 - **A title behind the speaker stays readable**: the zoom that hides a jump cut no longer throws their head over its words, the framing holds under the title; the line in front of them is placed for when it arrives, where their chin is the lowest.

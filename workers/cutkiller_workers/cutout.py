@@ -33,7 +33,11 @@ def _session():
     digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     if digest != SHA256:
         raise RuntimeError(f"modèle BiRefNet corrompu (sha256 {digest})")
-    return onnxruntime.InferenceSession(path, providers=["CPUExecutionProvider"])
+    # Keeping the memory of one picture for the next doubles what it takes (13 GB) and wins no time.
+    options = onnxruntime.SessionOptions()
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    return onnxruntime.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
 
 def object_alpha(picture: np.ndarray) -> np.ndarray:

@@ -1,16 +1,27 @@
 """Cuts the person out of a clip for a 3D scene: a clean outline, a thin warm light along it.
 
 `workers/.venv/bin/python docs/research/scenes/person.py clip.mp4 inputs/person start count [wall]`:
-one picture of the clip per frame of the scene, about 7 s each. `wall`: filmed before a white wall,
-which then tells how transparent a hand moving fast is.
+one picture of the clip per frame of the scene. `wall`: filmed before a white wall, which then tells where the person
+ends and how transparent a hand moving fast is; the model, 10 s and 12 GB a picture, then looks at one picture in four.
 """
 # ruff: noqa
 import sys,os,glob,subprocess,tempfile
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../workers'))
 import cv2,numpy as np
 from cutkiller_workers.cutout import object_alpha
-def one(f,o,wall):
-    im=cv2.imread(f); a=object_alpha(im); rgb=im.astype(np.float32)/255
+def between(im,a,b):
+    """The outline of a picture that comes between two whose outlines are known: sure inside both, nothing far from both, the wall tells the rest."""
+    x=im.astype(np.float32)/255; disc=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); far=cv2.dilate(np.maximum(a,b),disc(91))
+    # the wall as it is around here: lighter behind the head, darker in the corners
+    q=lambda v:cv2.resize(v,None,fx=.125,fy=.125,interpolation=cv2.INTER_AREA); o=(q(far)<.05).astype(np.float32); g=lambda v:cv2.GaussianBlur(v,(0,0),14); wall=cv2.resize(g(q(x)*o[...,None])/np.maximum(g(o),1e-4)[...,None],x.shape[1::-1])
+    c=np.clip((cv2.GaussianBlur(np.max(wall-x,-1),(0,0),.8)-.07)/.22,0,1)
+    c=np.maximum(c,cv2.morphologyEx((c>.6).astype(np.float32),cv2.MORPH_CLOSE,disc(9))*(c>.25))
+    c[cv2.erode(np.minimum(a,b),disc(45))>.9]=1; c[far<.1]=0
+    # a shine on the skin is as white as the wall: small holes are shut
+    n,lab,st,_=cv2.connectedComponentsWithStats((c<.75).astype(np.uint8)); c[np.isin(lab,[i for i in range(1,n) if st[i,cv2.CC_STAT_AREA]<900])]=1
+    return c
+def one(f,o,wall,a):
+    im=cv2.imread(f); rgb=im.astype(np.float32)/255
     # what moves fast lets the white wall through: below the face, near the outline, the wall says how much
     if wall:
         h=a.shape[0]; wall=np.median(np.concatenate([rgb[:h//2,:200].reshape(-1,3),rgb[:h//2,-200:].reshape(-1,3)]),0)
@@ -28,5 +39,10 @@ def one(f,o,wall):
     cv2.imwrite(o,(np.dstack([c,s])*255).clip(0,255).astype(np.uint8))
 clip,out,start,count=sys.argv[1:5]; os.makedirs(out,exist_ok=True)
 with tempfile.TemporaryDirectory() as t:
-    subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-frames:v',count,t+'/%04d.png'],check=True)
-    for f in sorted(glob.glob(t+'/*.png')): one(f,os.path.join(out,os.path.basename(f)),'wall' in sys.argv[5:])
+    subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',clip,'-vf',"scale='min(1920,iw)':-2",'-frames:v',count,t+'/%04d.png'],check=True)
+    files=sorted(glob.glob(t+'/*.png')); wall='wall' in sys.argv[5:]; step=4 if wall else 1
+    seen={i:object_alpha(cv2.imread(files[i])) for i in sorted({*range(0,len(files),step),len(files)-1})}
+    for i,f in enumerate(files):
+        a=seen.get(i)
+        if a is None: k=i-i%step; a=between(cv2.imread(f),seen[k],seen[min(k+step,len(files)-1)])
+        one(f,os.path.join(out,os.path.basename(f)),wall,a)

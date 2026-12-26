@@ -2,6 +2,7 @@
 
 Blender is an outside tool: `uv venv -p 3.13 v && uv pip install -p v bpy numpy`, then
 `v/bin/python <scene>.py in=inputs out=frames w=1280 spp=7 [f=30,60] [from=1 step=2] [again=1]`.
+A graphics card is used when there is one (NVIDIA, AMD, Intel, Apple). `pc.py` packs a scene to run on another computer.
 In `in=`: `place.hdr` (a panorama of the place, for instance small_hangar_01 of Poly Haven, CC0) and
 `person/0001.png`... (the person cut out, straight alpha, 30 pictures a second); `tall=2.05`: height
 of that picture in the scene, in metres. `person.py` makes them.
@@ -140,9 +141,22 @@ def film(shot,last,cuts=(),fstop=lambda f:.62):
                 if int(k.co.x)+1 in cuts: k.interpolation='CONSTANT'
 
 # ---------------------------------------------------------------- rendering
+def fastest(cy):
+    """The graphics card when there is one ; `device=cpu` does without, `device=gpu` stops if there is none."""
+    if A.get('device')=='cpu': cy.device='CPU'; return 'cpu'
+    p=bpy.context.preferences.addons['cycles'].preferences
+    for kind in('OPTIX','CUDA','HIP','ONEAPI','METAL'):
+        try: p.compute_device_type=kind
+        except TypeError: continue
+        p.refresh_devices(); cards=[d for d in p.devices if d.type==kind]
+        if cards:
+            for d in p.devices: d.use=d in cards
+            cy.device='GPU'; cy.denoising_use_gpu=True; return f'{kind}: '+', '.join(d.name for d in cards)
+    if A.get('device')=='gpu': sys.exit('no graphics card that Cycles can use')
+    cy.device='CPU'; return 'cpu'
 def draw(end,picture):
     """Every frame up to `end`; `picture(f)`: number of the picture of the person there."""
-    R=S.render; R.engine='CYCLES'; cy=S.cycles; cy.device='CPU'; cy.samples=int(A.get('spp',16)); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.04; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
+    R=S.render; R.engine='CYCLES'; cy=S.cycles; print('drawn by',fastest(cy),flush=True); cy.samples=int(A.get('spp',16)); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.04; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
     cy.max_bounces=5; cy.diffuse_bounces=2; cy.glossy_bounces=2; cy.transparent_max_bounces=96; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=4
     R.resolution_x=int(A.get('w',640)); R.resolution_y=R.resolution_x*9//16; R.use_motion_blur=True; R.motion_blur_shutter=.55; R.motion_blur_position='START'; R.use_persistent_data=True
     S.view_settings.view_transform='Khronos PBR Neutral'; S.view_settings.exposure=float(A.get('exp',0)); R.image_settings.file_format='PNG'

@@ -50,5 +50,12 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
 - `voiture.py` : 3,6 s, un objet traverse le lieu, cogne les bords de l'image (étincelles, secousse), passe derrière la tête et retombe dans la poussière.
   L'objet est au choix (`thing=`, un modèle 3D trouvé par `find_object`). Filmer la personne **en largeur, bras entiers**, avec un geste à chaque choc.
 
+- `calendrier.py` : 6 s, un calendrier tombe à côté de la personne et rebondit, une case s'ouvre en gros plan, une image sort de sa case vers nous,
+  puis toutes les cases s'ouvrent en vague. Au choix : le fond (`face=`), les images des cases (`pics=`), le titre (`title=`).
+- `imprimante.py` : 6,5 s, une imprimante à tickets tombe, crache des tickets, imprime le long jusqu'au total, se bloque et noie la scène sous le papier.
+  Au choix : le long ticket (`ticket=`) et les petits (`slips=`). Rien ne passe devant le visage.
+- `person.py` détoure la personne : devant un mur blanc, une image sur quatre passe par le modèle, le mur donne le contour des autres.
+- `pc.py` range une scène dans un dossier à **double-cliquer sur un PC Windows** (`DESSINER.bat`) : la carte graphique calcule, la vidéo sort montée avec ses sons.
+
 Tout est dans une seule scène 3D (lumière, ombres, reflets, flou de vitesse et de profondeur). Blender est un outil externe (GPL),
 installé à part et jamais livré avec CutKiller.
