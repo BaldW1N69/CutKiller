@@ -4,13 +4,21 @@
 //   "board": { "title": "WHERE DOES THE|ATMOSPHERE END?", "at": 15.8, "out": "DOESN'T STOP", "rows": [{ "text": "THE PLANES", "shot": 3, "at": 19.7, "gone": 20.56 }, ...], "last": { "text": "ALL THE WAY UP", "at": 21.93, "hit": 22.32 } }
 //   "tags": { "list": [{ "text": "CHEMISTS", "at": 53.23, "x": 300, "y": 200, "r": -6 }, ...], "table": 58.31 }
 //   "word": { "text": "WEIRD", "at": 77.91, "until": 80.9 }, "ticker": { "text": "WE DON'T KNOW", "at": 78.7 }, "big": [{ "text": "FINITE", "at": 81.16 }, ...] }
+//   "notes": [{ "text": "Super hot", "icon": "fire", "at": 49.8 }, ...]   messages of a telephone, each pushes the ones before down; icons in "pictures": { "fire": "fire.png" }
+//   "stack": [{ "at": 58.9, "x": 70, "y": 200, "lines": [["HALFWAY", 120], ["THROUGH", 96, 59.74]] }, ...]   lines one on the other (text, size, moment), each with its echo of colour
+//   "photos": { "list": [{ "text": "MARS", "plate": [75.2, 75.9], "at": 75.08, "x": 270, "y": 330, "r": -7 }, ...], "lens": { "at": 80.6, "until": 82 } }
 // `plate`: seconds of the clip without any drawing of the source; `live`: played at its own speed (someone talks). Everything written is said. Nothing goes on a face.
 const fs = require("node:fs");
 const path = require("node:path");
 const { canvas, draw, near, plates } = require("./carte.cjs");
 const [list, out, only] = process.argv.slice(2);
 const s = JSON.parse(fs.readFileSync(list, "utf8"));
-const clean = plates(s, near(list)(s.clip), s.shots, 30, 1280);
+const photos = s.photos?.list ?? [];
+photos.forEach((p, i) => {
+  p.from = s.shots.length + i;
+});
+s.pictures = Object.fromEntries(Object.entries(s.pictures ?? {}).map(([k, v]) => [k, near(list)(v)]));
+const clean = plates(s, near(list)(s.clip), [...s.shots, ...photos], 30, 1280);
 const js = `
 function build(){}
 const box=(x,y,w,h,r)=>{X.beginPath();X.roundRect(x,y,w,h,r)};
@@ -53,12 +61,32 @@ function word(t){const O=S.word,T=t-O.at,off=ease((t-O.until)/.18);if(T<-.12||of
 function ticker(t){const K=S.ticker,k=ease((t-K.at+.1)/.25);if(k<=0)return;const h=74,y=H-54-h*k;X.save();X.translate(0,(1-k)*140);X.fillStyle="#e3122f";X.fillRect(0,H-54-h,W,h);X.fillStyle="#fff";X.fillRect(0,H-54-h-5,W,5);X.fillRect(0,H-54,W,5);X.font="52px B";X.textAlign="left";X.textBaseline="middle";X.fillStyle="#fff";const one=K.text+"   \\u2605   ",w=X.measureText(one).width;let x=K.lead??60;x-=((t-K.at)*(K.speed??330));while(x<W){if(x>-w)X.fillText(one,x,H-54-h/2+3);x+=w}X.restore()}
 // whole-screen words, one after the other; the last one stretches past the edges
 function big(t){let n=-1;S.big.forEach((b,i)=>{if(t>=b.at-.05)n=i});if(n<0)return;const b=S.big[n],T=t-b.at+.05,far=n===S.big.length-1,k=pop(T/.35);X.fillStyle=far?"rgba(8,4,30,.35)":"rgba(8,4,30,.62)";X.fillRect(0,0,W,H-128);const size=fit(b.text,"B",380,far?W*.86:W*.6);X.save();X.translate(W/2,(H-128)/2+size*.05);const st=far?1+.55*ease((T-.25)/1.0):1;X.scale(k*st,k);X.font=size+"px B";X.textAlign="center";X.textBaseline="middle";X.shadowColor=far?"#ff4fd8":"#5ce1ff";X.shadowBlur=60;X.fillStyle="#fff";X.fillText(b.text,0,0);X.shadowBlur=24;X.fillText(b.text,0,0);X.restore()}
-function draw(t){X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;shots(t);if(S.board)board(t);if(S.tags)tags(t);if(S.word)word(t);if(S.big)big(t);if(S.ticker)ticker(t);
+// the messages of a telephone: the new one falls on top of the pile and pushes the others down
+function notes(t){const w=S.noteWidth??590,h=128,gap=18,x0=S.noteX??70,y0=S.noteY??120;const L=S.notes.filter((n)=>t>=n.at-.06);L.forEach((n,i)=>{let y=y0,push=0;L.slice(i+1).forEach((m)=>{const k=pop((t-m.at+.06)/.45);y+=(h+gap)*k;push+=Math.exp(-Math.max(0,t-m.at)*9)});const k=pop((t-n.at+.06)/.45),q=Math.min(1,k);
+    X.save();X.translate(x0+w/2,y+h/2-(1-k)*260);X.rotate((1-q)*-.09+.006*Math.sin(t*1.6+i));X.scale(.8+.2*k,.8+.2*k);X.globalAlpha=cl(q*2);X.shadowColor="#000a";X.shadowBlur=40;X.shadowOffsetY=16;X.fillStyle="#f7f8fcf2";box(-w/2,-h/2,w,h,30);X.fill();X.shadowColor="transparent";X.strokeStyle="#fff";X.lineWidth=2;box(-w/2+1,-h/2+1,w-2,h-2,29);X.stroke();
+    const j=1+.16*Math.exp(-Math.max(0,t-n.at-.12)*7)*Math.sin((t-n.at)*24);X.save();X.translate(-w/2+70,0);X.scale(j,j);X.fillStyle=n.tint??"#e7ebff";box(-44,-44,88,88,22);X.fill();if(n.icon)X.drawImage(pic(n.icon),-34,-34,68,68);X.restore();
+    X.fillStyle="#10131f";X.textAlign="left";X.textBaseline="middle";X.font=fit(n.text,"I",50,w-170)+"px I";X.fillText(n.text,-w/2+136,2);X.restore()})}
+// lines of thick type one on the other; the echo of colour runs behind them, then sits
+function stack(t){let n=-1;S.stack.forEach((b,i)=>{if(t>=b.at-.06)n=i});if(n<0)return;const B=S.stack[n],out=S.stack[n+1]?ease((t-S.stack[n+1].at+.2)/.12):0;let y=B.y;const hues=B.hues??["#5b4bff","#ff5fb0"];
+  B.lines.forEach(([text,size,at=B.at],i)=>{const T=t-at+.06,k=pop(T/.42),run=.35+1.3*Math.exp(-Math.max(0,T-.1)*4);y+=size*.5;if(T>0){X.save();X.translate(B.x,y);X.transform(1,-.03,0,1,0,0);X.scale(1,Math.max(.001,k*(1-out)));X.font=size+"px P";X.textAlign="left";X.textBaseline="middle";X.lineJoin="round";
+      hues.forEach((c,j)=>{X.fillStyle=c;X.strokeStyle=c;X.lineWidth=size*.10;const d=(2-j)*size*.085*run;X.strokeText(text,d*(i%2?-1:1),d*.75);X.fillText(text,d*(i%2?-1:1),d*.75)});
+      X.strokeStyle="#0d0a24";X.lineWidth=size*.13;X.strokeText(text,0,0);X.fillStyle="#fff";X.fillText(text,0,0);X.restore()}y+=size*.5+6})}
+// photos thrown on the table, one on the other, each still moving; then a lens goes over them
+const photo=(p,t,z)=>{const T=t-p.at,k=ease((T+.14)/.16),wob=Math.exp(-Math.max(0,T)*7)*.10*Math.sin(T*26),w=430,h=400;if(k<=0)return;X.save();X.translate(p.x+(1-k)*(p.x<W/2?-500:500),p.y+(1-k)*340);X.rotate(p.r/57.3+wob+(1-k)*.7);const s=(1+(1-k)*.9)*z;X.scale(s,s);X.shadowColor="#000b";X.shadowBlur=20+60*(1-k);X.shadowOffsetY=12+50*(1-k);X.fillStyle="#fbf8f0";box(-w/2,-h/2,w,h,6);X.fill();X.shadowColor="transparent";
+  X.save();X.beginPath();X.rect(-w/2+20,-h/2+20,w-40,290);X.clip();const f=Math.max(0,T*18),c=p.count-1,m=Math.floor(f)%(2*c||1),im=pic(p.from+"-"+(m>c?2*c-m:m)),q=p.zoom??1.0;X.drawImage(im,-290*q+(p.dx??0),-h/2+20+145-163*q,580*q,326*q);X.restore();X.fillStyle="#1a1a22";X.textAlign="center";X.textBaseline="middle";X.font=fit(p.text,"B",58,w-50)+"px B";X.fillText(p.text,0,h/2-44);X.restore()};
+function table(t){const P=S.photos,l=P.lens;P.list.forEach((p)=>photo(p,t,1));if(l&&t>l.at-.2){const T=t-l.at,k=pop((T+.2)/.4)*(1-ease((t-l.until)/.2)),p=cl(T/(l.until-l.at)),A=P.list.filter((e)=>e.at<l.at),f=Math.min(A.length-1.001,p*A.length*1.02),i=Math.max(0,Math.floor(f)),g=ease((f-i-.35)/.5),a=A[i],b=A[Math.min(A.length-1,i+1)],x=mix(a.x,b.x,g)+26*Math.sin(t*4),y=mix(a.y,b.y,g)-46+18*Math.cos(t*5),r=128;if(k>.01){
+    X.save();X.translate(x,y);X.scale(k,k);X.save();X.rotate(.75);X.shadowColor="#000a";X.shadowBlur=30;X.shadowOffsetY=20;X.fillStyle="#7a3f1d";box(r+4,-19,190,38,16);X.fill();X.fillStyle="#c9ccd6";X.fillRect(r-2,-14,34,28);X.restore();
+    X.save();X.beginPath();X.arc(0,0,r,0,7);X.clip();X.scale(1.75,1.75);X.translate(-x,-y);X.fillStyle="#111";X.fillRect(0,0,W,H);P.list.forEach((e)=>photo(e,t,1));X.restore();const gl=X.createLinearGradient(-r,-r,r,r);gl.addColorStop(0,"#ffffff66");gl.addColorStop(.35,"#fff0");gl.addColorStop(1,"#ffffff22");X.fillStyle=gl;X.beginPath();X.arc(0,0,r,0,7);X.fill();X.strokeStyle="#d9dce6";X.lineWidth=16;X.stroke();X.strokeStyle="#6d7180";X.lineWidth=3;X.beginPath();X.arc(0,0,r-8,0,7);X.stroke();X.restore()}}}
+function draw(t){X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;shots(t);if(S.board)board(t);if(S.photos)table(t);if(S.tags)tags(t);if(S.notes)notes(t);if(S.stack)stack(t);if(S.word)word(t);if(S.big)big(t);if(S.ticker)ticker(t);
   const v=X.createRadialGradient(W/2,H/2,H*.55,W/2,H/2,H*1.1);v.addColorStop(0,"#0000");v.addColorStop(1,"#0007");X.fillStyle=v;X.fillRect(0,0,W,H)}`;
 const fonts = path.join(__dirname, "../../../assets/fonts");
 const html = canvas(
   s,
-  { B: `${fonts}/bebas-neue/BebasNeue-Regular.ttf`, I: `${fonts}/instrument-sans/InstrumentSans-Medium.ttf` },
+  {
+    B: `${fonts}/bebas-neue/BebasNeue-Regular.ttf`,
+    I: `${fonts}/instrument-sans/InstrumentSans-Medium.ttf`,
+    P: `${fonts}/poppins/Poppins-ExtraBold.ttf`,
+  },
   js,
 );
 draw(s, html, out, only).finally(clean);

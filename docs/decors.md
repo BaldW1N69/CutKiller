@@ -77,7 +77,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   `trajet.cjs` carte de vieux jeu : une petite voiture suit une route pointillée d'un monde à l'autre, sans en toucher un, pendant que les années défilent.
   Le mode d'emploi et le fichier à écrire sont en tête de chacun.
 - `incruste.cjs` : ce qui se pose sur les images du rush : `board` tableau de course dont les lignes sont éliminées une à une, `tags` étiquettes cochées qui tombent puis se rangent,
-  `word` mot géant qui se déforme, `ticker` bandeau défilant, `big` mots plein écran. Les plans du rush (`plate`) se choisissent sans aucun habillage.
+  `word` mot géant qui se déforme, `ticker` bandeau défilant, `big` mots plein écran,
+  `notes` notifications de téléphone, `stack` typographie empilée à échos de couleur, `photos` photos jetées sur la table et loupe. Les plans du rush (`plate`) se choisissent sans aucun habillage.
 - `beats.py` calcule les temps d'une scène d'après les mots. L'objet part avant le mot et frappe dessus ; seules les attentes s'allongent.
   Phrase trop courte : refus, avec la raison. Les temps à donner, un mot chacun :
 
