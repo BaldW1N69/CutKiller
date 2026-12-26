@@ -1,15 +1,25 @@
 """Makes the eight 3D scenes of the demo in true 1080p on a Windows computer with a graphics card, from public files only.
 
-`uv run --no-project --python 3.13 --with ... python pc_tout.py <commit> [try] [only=cadeau,ruban] [spp=32]`, inside the folder that will hold everything (`rendus-3d`).
+`uv run --no-project --python 3.13 --with ... python pc_tout.py <commit> [try] [film] [only=cadeau,ruban] [spp=32]`, inside the folder that will hold everything (`rendus-3d`).
 It never leaves that folder: the code comes from the public repository at that commit, the clips from NASA, places from Poly Haven, planets from Solar System Scope,
-the microscope from Objaverse; the people are cut out again there. `try`: one small picture and one large per scene, with the time each takes. Stopped, it goes on where it was.
+the microscope from Objaverse; the people are cut out again there. `try`: one small picture and one large per scene, with the time each takes, before the films. Stopped, it goes on where it was; `journal.txt` says where it is.
 Films: `videos/`. Needs `ffmpeg`, and Blender 5 (the newest installed, or the one named in `BLENDER`).
 """
 # ruff: noqa
 import glob,json,os,re,shutil,subprocess,sys,time,urllib.parse,urllib.request
 os.chdir(os.path.dirname(os.path.abspath(__file__))); sha=sys.argv[1]; TRY='try' in sys.argv[2:]; O=dict(a.split('=',1) for a in sys.argv[2:] if '=' in a)
-LOW=getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0); T0=time.time(); say=lambda *a:print(f'[{(time.time()-T0)/60:5.1f} min]',*a,flush=True)
-def run(*a,**k): subprocess.run([str(x) for x in a],check=True,creationflags=LOW,**k)
+open('journal.txt','w').close(); LOW=getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0); T0=time.time(); 
+def say(*a):
+    """In the window, and in `journal.txt`."""
+    t=f'[{(time.time()-T0)/60:5.1f} min] '+' '.join(map(str,a)); print(t,flush=True)
+    with open('journal.txt','a',encoding='utf-8') as f: f.write(t+'\n')
+def failed(kind,e,where):
+    import traceback; say('ARRET',''.join(traceback.format_exception(kind,e,where))[-1800:])
+sys.excepthook=failed
+def stop(t): say('ARRET',t); sys.exit(1)
+def run(*a,low=LOW):
+    p=subprocess.run([str(x) for x in a],creationflags=low,stderr=subprocess.PIPE,text=True,errors='replace')
+    if p.returncode: stop(f'{a[0]} {a[1]}\n'+p.stderr[-1500:])
 def get(url,to):
     """One file, whole or not at all."""
     if os.path.exists(to): return to
@@ -22,7 +32,7 @@ def get(url,to):
             os.replace(to+'.part',to); return to
         except OSError as e:
             say('nouvel essai',url.rsplit('/',1)[-1],e); time.sleep(3*(n+1))
-    sys.exit('telechargement impossible : '+url)
+    stop('telechargement impossible : '+url)
 # ---------------------------------------------------------------- what the scenes are made of
 CODE=f'code-{sha[:8]}/'; SC=CODE+'docs/research/scenes/'; RAW=f'https://raw.githubusercontent.com/BaldW1N69/CutKiller/{sha}/'
 NASA=lambda n:'https://images-assets.nasa.gov/video/'+urllib.parse.quote(n)+'/'+urllib.parse.quote(n)+'~orig.mp4'
@@ -67,17 +77,17 @@ def person(k):
     """The pictures of the person, cut out of the clip; done once for the scenes that share them."""
     c,at,n,how,high=PEOPLE[k]; to=f'personnes/{k}'
     if len(glob.glob(to+'/*.png'))==n: return to
-    shutil.rmtree(to,ignore_errors=True); src,start=clip(c),at; say('decoupe de la personne',k)
+    shutil.rmtree(to,ignore_errors=True); src,start=clip(c),at; say('decoupe de la personne',k,f'({n} images, plusieurs minutes)')
     if high: src=f'sources/{c}-haut.mp4'; start=.45; os.path.exists(src) or run('ffmpeg','-v','error','-y','-ss',at-.45,'-t',n/30+1,'-i',clip(c),'-vf',f'crop=1920:{high}:0:0','-an','-c:v','libx264','-crf','10',src)
-    run(sys.executable,SC+'person.py',src,to,start,n,*how)
-    if (m:=len(glob.glob(to+'/*.png')))!=n: sys.exit(f'{k}: {m} images de la personne au lieu de {n}')
+    run(sys.executable,SC+'person.py',src,to,start,n,*how,low=0)
+    if (m:=len(glob.glob(to+'/*.png')))!=n: stop(f'{k}: {m} images de la personne au lieu de {n}')
     return to
 def blender():
     found=[os.environ['BLENDER']] if os.environ.get('BLENDER') else glob.glob(os.path.join(os.environ.get('ProgramFiles','/nowhere'),'Blender Foundation','*','blender.exe')); known=[]
     for p in found:
         m=re.search(r'Blender (\d+)\.(\d+)',subprocess.run([p,'--version'],capture_output=True,text=True,errors='replace').stdout); known+=[((int(m[1]),int(m[2])),p)] if m else []
     best=max(known,default=None)
-    if not best or best[0]<(5,0): sys.exit('Blender 5 introuvable')
+    if not best or best[0]<(5,0): stop('Blender 5 introuvable')
     return best[1]
 def folder(s):
     """Everything one scene reads, side by side, as it expects it."""
@@ -103,7 +113,7 @@ def draw(s,out,**more):
     log=f'{d}/{os.path.basename(out)}.log'
     with open(log,'w',encoding='utf-8') as l: r=subprocess.run([EXE,'-b','--factory-startup','--python-exit-code','1','-P',LAUNCH,'--',os.path.abspath(SC+f),f'in={d}',f'beats={d}/beats.json',f'out={out}',*map(here,args),*(f'{k}={v}' for k,v in more.items())],stdout=l,stderr=subprocess.STDOUT,creationflags=LOW)
     t=open(log,encoding='utf-8',errors='replace').read()
-    if r.returncode: sys.exit(f'{s}: le dessin s est arrete\n'+t[-1500:])
+    if r.returncode: stop(f'{s}: le dessin s est arrete\n'+t[-1500:])
     return re.findall(r'^drawn by.*|^frame.*',t,re.M)
 def whole(p):
     with open(p,'rb') as f: f.seek(max(0,os.path.getsize(p)-12)); return b'IEND' in f.read()
@@ -113,8 +123,8 @@ def film(s):
     end,(_,_,_,beats,_,look,voice,off,keep,mute,sounds,_)=SCENES[s][3]['end'],SCENES[s]; im=f'scenes/{s}/images'
     for p in glob.glob(im+'/*.png'):
         if not whole(p): os.remove(p)   # stopped while it was being written
-    say(s,'dessin'); draw(s,im,w=1920,spp=O.get('spp',32),prefilter='ACCURATE')
-    if (n:=len(glob.glob(im+'/*.png')))!=end: sys.exit(f'{s}: {n} images au lieu de {end}')
+    say(s,'dessin, '+str(end)+' images'); draw(s,im,w=1920,spp=O.get('spp',32),prefilter='ACCURATE')
+    if (n:=len(glob.glob(im+'/*.png')))!=end: stop(f'{s}: {n} images au lieu de {end}')
     os.makedirs('videos',exist_ok=True); mute_=f'scenes/{s}/muet.mp4'
     run('ffmpeg','-v','error','-y','-framerate','30','-i',im+'/%04d.png','-frames:v',keep,'-vf',look+',setsar=1,format=yuv420p','-c:v','libx264','-preset','slow','-crf','15',mute_)
     run(sys.executable,SC+'son.py',mute_,clip(voice),off,f'scenes/{s}/beats.json',SC+f'sons/{sounds}.json',f'scenes/{s}/fini.mp4',*([f'mute={mute}'] if mute else []))
@@ -127,6 +137,6 @@ if TRY:
         f=SCENES[s][11]; small=draw(s,f'scenes/{s}/petit',w=640,spp=4,f=f,again=1); big=draw(s,f'scenes/{s}/grand',w=1920,spp=O.get('spp',32),prefilter='ACCURATE',f=f'{f},{f+1}',again=1)
         shutil.copyfile(f'scenes/{s}/grand/{f:04d}.png',f'essais/{s}.png'); say(s,small[-1],'|',*big)
     names=[f'essais/{s}.png' for s in only]; run('ffmpeg','-v','error','-y',*(x for p in names for x in('-i',p)),'-filter_complex',''.join(f'[{i}]scale=640:360[v{i}];' for i in range(len(names)))+''.join(f'[v{i}]' for i in range(len(names)))+(f'xstack=inputs={len(names)}:fill=black:layout='+'|'.join(f'{i%3*640}_{i//3*360}' for i in range(len(names))) if len(names)>1 else 'null'),'-frames:v','1','-update','1','essais/planche.jpg'); say('ESSAI FINI')
-else:
+if 'film' in sys.argv[2:] or not TRY:
     for s in only: film(s)
     say('TOUT EST FINI : dossier videos')
