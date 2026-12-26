@@ -20,6 +20,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 
 | Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
 |---|---|---|---|---|---|---|---|---|
+| Publicité « Lunorbe », six modèles en un film (25 s, 1080p) | 18 | 17 | 17 | 14 | 14 | 7 | **87** | La ligne « Mars » reste seule deux secondes ; voix de synthèse un peu plate ; « Le ciel entier » trop petit sur la boîte |
 | Monde en papier | 18 | 18 | 18 | 15 | 13 | 8 | **90** | Voitures vues de côté alors qu'elles s'éloignent ; une demi-seconde de paysage vide |
 | Site de l'an 2000 | 18 | 18 | 18 | 14 | 14 | 7 | **89** | Rien ne réagit à la personne ; elle n'entre qu'à 1,4 s (cachée avant par l'habillage du rush) |
 | Écran-titre de jeu | 18 | 18 | 17 | 14 | 14 | 7 | **88** | Le soleil reste seul plus d'une seconde avant « SUPER » |
@@ -44,12 +45,16 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 | Filtres | 17 | 12 | 17 | 14 | 12 | 5 | **77** | Mains rapides trouées ; son de la démonstration trop bas ; 80 s de calcul pour 5 s |
 | Microscope qui vole | 19 | 14 | 13 | 10 | 11 | 7 | **74** | Objet petit, flou, au bord ; la personne ne réagit pas aux chocs |
 
+Refait en vrai 1080p (26/12, « peux tu augmenter la qualité du rendu ») : les onze scènes dessinées, même image, même son ; finition + 1 à chacune, soit un point de plus que ci-dessus.
+
 Partout : un seul woosh pour tout (nouveaux sons sur cadeau, ruban, anneau et portique, à juger par lui), même hangar, brouillons en 960 px. Calage mesuré sur l'équation, le microscope et l'imprimante (48 ms au plus) ; calculé seulement ailleurs.
 
 ## Bilans (le plus récent en haut)
 
 | Date | Réalisation | Conforme à la demande ? | Mieux ou plus vite | Avec moins | Structure retenue |
 |---|---|---|---|---|---|
+| 2026-12-26 (13) | Qualité du rendu : vrai 1080p (« peux tu augmenter la qualité du rendu ») | Oui sur images côte à côte pour onze scènes dessinées ; les scènes 3D restent à recalculer. Le brouillon était montré en plein écran sans que je le dise assez | Mesurer d'abord : 14 passes bien débruitées valent 48 et vont trois fois plus vite | Dessin redessiné plus fin au lieu d'être agrandi : une option, aucune scène à réécrire | Comparer automatiquement durée et nombre d'images avec le brouillon : un film était sorti quatre fois trop court |
+| 2026-12-26 (12) | Publicité pour un produit espace inventé, six modèles (« Produit espace inventé ») | Oui sur le film entier en planche, mots calés par alignement ; avis attendu. Trois défauts trouvés seulement en balayant tout le film : un plantage au bout de la rotation, la Terre à l'envers, des taches dans les O | Balayer tout le film en petit (80 images, 12 s) avant de lancer le calcul net | Un produit et six scènes dans un seul fichier, au lieu de six films | Produit calculé une fois en 3D sur fond transparent, tout le reste dessiné |
 | 2026-12-26 | Correction des planètes et des fins de vidéo, puis treize modèles de sa vidéo (texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant, notifications, typographie empilée, photos) | Oui d'après les planches regardées de bout en bout ; son avis attendu. Les sons sont mesurés contre la voix, pas écoutés | Trier les phrases des rushs avant de dessiner : quatre phrases disaient déjà le modèle (« clouds and planes and cars and ships », « drive to Pluto ») | Onze scènes sur treize sans Blender : moins d'une minute de calcul, contre 15 min ; trois calculs lancés ensemble ont tout ralenti par 3, un seul à la fois | Relevé du modèle, phrase qui le dit, 9 images d'essai, correction, film, planche entière |
 | 2026-12-26 (11) | Sons plus variés sur quatre scènes | Mesuré, pas entendu : voix à la même place (5 ms), même volume, chaque son au-dessus de la voix. Le goût reste à juger par lui ; note du son inchangée jusque-là | Choisir d'après ce qu'on voit à l'image, une planche par scène, avant de chercher les sons | Aucune image recalculée ; quatre bandes son en quelques secondes | Un fichier de sons par scène, relu par `son.py` ; faire écouter quatre scènes avant de toucher aux autres |
 | 2026-12-26 (10) | Cadeau refait avec détourage et lumière | Oui sur la vidéo entière en planche ; avis attendu. Sa remarque sur l'anneau valait ici aussi : la boîte coupait l'épaule, vu sur les images d'essai, corrigé avant le calcul | Appliquer toute remarque aux autres scènes le jour même | Neuf images d'essai, un seul calcul de 17 min | Contrôle dans la scène (largeur de la personne contre la boîte) ; regrouper les envois : chaque envoi annule le test de 17 min en cours |

@@ -19,7 +19,7 @@ const box=(x,y,w,h,r)=>{X.beginPath();X.roundRect(x,y,w,h,r)};
 const sprite=(k,i,x,y,z,r=0)=>{X.save();X.translate(x,y);X.rotate(r);X.drawImage(pic("s-"+k+"-"+two(Math.max(0,Math.round(i)))),-z/2,-z/2,z,z);X.restore()};
 const turn=(t,n=24)=>{const v=(t*9)%(2*n-2);return v<n-1?v:2*n-2-v};       // the ball turns one way, then the other
 const lamp=(k,x,foot,z,t,r=0)=>{X.save();X.translate(x,foot);X.rotate(r);const v=turn(t),f=v%1;sprite(k,Math.floor(v),0,-z*.40,z);if(f>.02){X.globalAlpha*=f;sprite(k,Math.floor(v)+1,0,-z*.40,z)}X.restore()};   // stands on its foot
-const fat=(text,x,y,size,fill="#fff",edge="#120a3c",font="P",k=.20)=>{X.font=size+"px "+font;X.textAlign="center";X.textBaseline="middle";X.lineJoin="round";for(let d=6;d>0;d--){X.fillStyle=X.strokeStyle=edge;X.lineWidth=size*k;X.strokeText(text,x+d*.6,y+d*size*.012)}X.fillStyle=fill;X.fillText(text,x,y)};
+const fat=(text,x,y,size,fill="#fff",edge="#120a3c",font="P",k=.25)=>{X.font=size+"px "+font;X.textAlign="center";X.textBaseline="middle";X.lineJoin="round";for(let d=6;d>0;d--){X.fillStyle=X.strokeStyle=edge;X.lineWidth=size*k;X.strokeText(text,x+d*.6,y+d*size*.012)}X.fillStyle=fill;X.fillText(text,x,y)};
 const wide=(t,size,font="P")=>{X.font=size+"px "+font;return X.measureText(t).width};
 const star=(x,y,r,a=0)=>{X.save();X.translate(x,y);X.rotate(a);X.beginPath();for(let i=0;i<8;i++){const q=i%2?r*.30:r,b=i*TAU/8;X.lineTo(q*Math.cos(b),q*Math.sin(b))}X.closePath();X.fill();X.restore()};
 let BALL={},TILE,SLEEP;
