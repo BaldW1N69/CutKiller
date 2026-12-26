@@ -58,7 +58,8 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
 - `anneau.py` : 4,7 s, un trait de lumière fait le tour de la personne, des objets en sortent et tournent autour d'elle, devant puis derrière.
   Les objets sont une liste (`things.json`) : boules avec leur peau (planètes) ou images détourées ; soleil derrière au choix (`sun=`).
 - `ruban.py` : 5,4 s, un ruban de papier monte autour de la personne et avance d'un cran sec à chaque mot (liste, dates, étapes).
-  Le ruban se fabrique avec `ribbon.cjs` à partir d'une liste de mots et d'images.
+  Le ruban se fabrique avec `ribbon.cjs` à partir d'une liste de mots et d'images (11 panneaux). **Il ne traverse jamais le corps** : il est plus large que l'image de la personne,
+  ses côtés restent hors du cadre, et la scène dit au départ si une image fait exception.
 - `portique.py` : 4,2 s, un portique d'autoroute tombe derrière la personne, chaque panneau bascule sur son mot, le bandeau lumineux change sur les suivants,
   puis la caméra passe au ras du sol et regarde vers les panneaux. `gantry.cjs` dessine les panneaux à partir des mots ; un globe au choix (`globe=`).
 - `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),

@@ -1,5 +1,5 @@
 // The way round of `ruban.py`: node ribbon.cjs ribbon.json ribbon.png (Playwright, its browser installed)
-// ribbon.json: { "font": "x.ttf", "blue": "#2F5BFF", "ink": "#0B1540", "small": "icon.webp", "panels": 6,
+// ribbon.json: { "font": "x.ttf", "blue": "#2F5BFF", "ink": "#0B1540", "small": "icon.webp", "panels": 11,
 //   "words": [{ "text": "ON THE GROUND", "picture": "icon.webp", "turn": 0, "bend": false }] }
 const { chromium } = require("playwright");
 const fs = require("node:fs");
@@ -16,7 +16,7 @@ const said = r.words.map(
     `<div class=p><img src="${img(x.picture)}" style="transform:rotate(${x.turn ?? 0}deg)"><b>${text(x.text).replace("\n", "<br>")}</b></div>`,
 );
 const filler = `<div class="p f">${`<img src="${img(r.small)}">`.repeat(4)}</div>`;
-const panels = [...said, ...Array(Math.max(0, (r.panels ?? 6) - said.length)).fill(filler)];
+const panels = [...said, ...Array(Math.max(0, (r.panels ?? 11) - said.length)).fill(filler)];
 const html = `<style>@font-face{font-family:T;src:url("${url(r.font)}")}*{margin:0;box-sizing:border-box}
 body{display:flex;width:${w * panels.length}px;height:${h}px;background:#fff;border-top:26px solid ${r.blue};border-bottom:26px solid ${r.blue};box-shadow:inset 0 0 0 6px #fff}
 .p{width:${w}px;height:100%;display:flex;align-items:center;justify-content:center;gap:52px;border-left:5px dashed ${r.blue}44}

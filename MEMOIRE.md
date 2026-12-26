@@ -264,6 +264,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > brouillons envoyés, **son avis attendu**. Ensuite, dans l'ordre d'utilité pour une vidéo parlée : fiche aux lignes surlignées et horloge (18), texte géant (27), puis les pastiches.
 > **Filtres (« un module pour des filtres d'images ou de personnes », 2026-12-26) : FAITS**, planche et deux vidéos envoyées ; il doit choisir ses préférés. Limite : mains très rapides trouées sur les filtres de personne.
 > **« Détourage et lumière » (2026-12-26)**, son choix parmi les points faibles notés : `person.py … room` (compare à la pièce vide, caméra fixe) et `shade=`/`edge=`/`tint=` (`docs/decors.md`). Ruban refait ; ensuite anneau et portique, puis le cadeau à relancer.
+> **Sa règle (2026-12-26) : « fais en sorte que l'anneau ne traverse aucune partie du corps »** : ce qui entoure une personne passe devant ou derrière elle, jamais au travers, bras tendus compris. Le ruban est élargi en ovale ; l'orbite des planètes la respectait déjà.
 > Reste à faire : la même idée dans les filtres, et des sons plus variés (second point faible).
 > Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
 > Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
