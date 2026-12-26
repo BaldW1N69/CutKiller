@@ -293,6 +293,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier envoyé, à juger par lui ; imprimante en cours de calcul. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur son PC. | PR #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |
 | 2026-12-25 (2) | **Edit voiture refait en vraies vidéos**, puis mode **action** dans l'outil : cadre qui suit la voiture, accélérations, lumière gardée, un plan par temps ; explosions retrouvées sur 11 morceaux. | PR #20 |
