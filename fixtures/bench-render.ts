@@ -2,8 +2,9 @@
  * Render bench: how many pictures a second an edit is drawn at, on an edit made here (no download):
  * eight shots, a dissolve, a fast transition, captions and a title, with the film look or without.
  *
- *   pnpm bench:render [--look cinematic|plain] [--height 1080|1440|2160] [--seconds 20] [--jobs n]
+ *   pnpm bench:render [--look cinematic|plain] [--height 1080|1440|2160] [--seconds 20] [--shots 8] [--jobs n]
  *
+ * With many processes, take a longer film with more shots (96 s, 32 shots): it is divided at the shots.
  * One line comes out, to paste in docs/BENCHMARK.md. Close other programs first.
  */
 import { spawnSync } from "node:child_process";
@@ -21,12 +22,13 @@ const { values } = parseArgs({
     look: { type: "string", default: "cinematic" },
     height: { type: "string", default: "1080" },
     seconds: { type: "string", default: "20" },
+    shots: { type: "string", default: "8" },
     jobs: { type: "string" },
   },
 });
 
 const FPS = 30;
-const SHOTS = 8;
+const SHOTS = Number(values.shots);
 const height = Number(values.height);
 const width = Math.round((height * 16) / 9 / 2) * 2;
 const each = Math.round((Number(values.seconds) * FPS) / SHOTS);
@@ -81,8 +83,8 @@ const parsed = parseEdl({
       clips: Array.from({ length: SHOTS }, (_, i) => ({
         id: `c${i}`,
         source: i % 2 ? "b" : "a",
-        in: 1 + i * 0.5,
-        out: 1 + i * 0.5 + each / FPS,
+        in: 1 + (i % 8) * 0.5,
+        out: 1 + (i % 8) * 0.5 + each / FPS,
         at: i * each,
         color: { look: "film-print@1.0.0", why: { kind: "look-only" } },
       })),
