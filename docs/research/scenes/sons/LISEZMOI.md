@@ -5,7 +5,7 @@ Doux et sans métal. Tous en **CC0** (libres, sans crédit obligatoire), pris su
 | Sons | Banque |
 |---|---|
 | `carton` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) |
-| `choc-sourd` | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `choc-sourd`, `verre` (adouci) | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) |
 | `plop` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) |
 | `cuir`, `pose-*`, `tissu-*` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects), Kenney |
 | `ouverture`, `glisse-*` | [54 casino sound effects](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips), Kenney |

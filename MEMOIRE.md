@@ -102,11 +102,11 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 Sa vidéo est un usage privé : **ne jamais republier ni réutiliser ses images, logos ou sons**. Cinq familles ; ✔ = refait comme modèle (`docs/decors.md`).
 - **Autour de la personne** (03, 05, 08, 09, 13 ✔, 14, 18, 20, 21, 23) : un trait de lumière part et fait le tour du torse, une douzaine d'icônes en sortent en 0,4 s
   puis tournent lentement, grandes et floues devant, cachées par la personne derrière ; juste avant, très gros plan puis recul d'un coup. 18 ✔ : fiche à lignes surlignées, tampon, horloge.
-  05 ✔ photos empilées (et loupe) ; 09 ✔ notifications ; 20 ✔ typographie empilée. Reste 03, 08, 14, 21, 23.
+  05 ✔ photos empilées (et loupe) ; 09 ✔ notifications ; 20 ✔ typographie empilée. 03 ✔ icônes rangées, 14 ✔ néon et téléphone, 08, 21, 23 ✔ (« Lunorbe »).
 - **Écran animé** (07, 17, 19, 22, 24, 25, 26 ✔, 28) : carte arrondie penchée qui oscille, fond vif, motif répété pâle, rayons, voiles de lumière, titres épais lettre par lettre,
   couleurs qui clignotent entre deux teintes (19 ✔ : chiffre géant à côté d'un téléphone qui pivote).
 - **Grandes scènes 3D** : 06 ✔ ruban qui avance d'un cran par étape ; 04 ✔ portique routier, bandeau qui change à chaque information ; 27 ✔ texte géant.
-- **Pastiches** ✔ : 01 carte de jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 écran-titre de jeu. **Incrustations** ✔ : 02 étiquettes et mot plein écran, 16 classement, 29 mot géant et bandeau (le téléphone du 02 reste à faire).
+- **Pastiches** ✔ : 01 carte de jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 écran-titre de jeu. **Incrustations** ✔ : 02 étiquettes et mot plein écran, 16 classement, 29 mot géant et bandeau (téléphone du 02 ✔ avec le 14).
 
 ### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
 Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
@@ -268,8 +268,10 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Sa règle (2026-12-26) : « fais en sorte que l'anneau ne traverse aucune partie du corps »** : ce qui entoure une personne passe devant ou derrière elle, jamais au travers, bras tendus compris. Le ruban est élargi en ovale ; l'orbite des planètes la respectait déjà ; la boîte du cadeau coupait l'épaule, corrigé.
 > **Test principal de GitHub : 17 min, chaque envoi annule celui en cours** : regrouper les envois, et lire sa conclusion (`cancelled` n'est pas une réussite, la notification ne le dit pas).
 > **« Tu fais la correction et ensuite tu fais ton boulot », « avance un maximum sans autorisation » (2026-12-26)** : planètes corrigées, puis treize modèles de sa vidéo refaits et envoyés, **son avis attendu** :
-> texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant et bandeau, notifications, typographie empilée, photos (`docs/decors.md`, notes dans `BILANS.md`). Suite, sans redemander : 03, 14, 17, 22, 24 et le téléphone du 02.
+> texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant et bandeau, notifications, typographie empilée, photos (`docs/decors.md`, notes dans `BILANS.md`). Les derniers (03, 14, 17, 22, 24, téléphone du 02) : ligne « Faire les 5 modèles » plus bas.
 > **« Produit espace inventé » (2026-12-26)** : 07, 08, 21, 23, 25, 28 faits en un film de 25 s, veilleuse « Lunorbe » (`produit.py`, `boite.cjs`, `pub.cjs`), voix Kokoro ; aucune personne filmée n'y paraît (on croirait qu'elle recommande le produit). **« C'est top » (2026-12-27)**, sauf le son des prix, « horrible » : `soft-toggle` (bip aigu) remplacé par un « plop » grave (**« Garder le plop »**), cartes en glissé de tissu ; portique corrigé aussi. Ne plus mettre `soft-toggle` ni `slide-pop` étiré dans ses vidéos. 24 modèles sur 29 faits.
+> **« Faire les 5 modèles » (2026-12-27) : les 29 modèles de sa vidéo sont faits.** `appli.cjs` (17, 22, 24 : « Lunorbe, l'appli », 22 s), `icones.py` (03, 8 s), `telephone.py` (14 et téléphone du 02, 7 s), en 1080p avec sons,
+> **son avis attendu**. Contours des personnes lissés (`lisse.py`), à passer aussi sur cadeau, ruban et texte géant s'il veut les refaire. Suite : microscope (74) et imprimante (78), les plus faibles, puis versions verticales.
 > **« Peux tu augmenter la qualité du rendu » (2026-12-26)** : tout sort désormais en **vrai 1080p** (réglages dans `docs/decors.md`). Onze scènes dessinées envoyées ; calendrier envoyé aussi. Cadeau, microscope, imprimante, anneau, ruban, portique, texte géant et fiche : **« Utiliser mon PC »** ; `rendus-3d/LANCER.bat` les fait dans une fenêtre visible (`pc_tout.py`), films dans `rendus-3d/videos` (1 h 45 pour les huit : 45 min de découpes, puis 3 à 17 min par film). **Finis et regardés le 2026-12-27.**
 > **Ses défauts relevés (2026-12-26)** : « ça rentre dans le soleil, c'est pas normal » → **rien ne traverse rien**, objets entre eux compris ; « une transition moche à souhait » → c'était l'habillage de la vidéo NASA :
 > **la vidéo finit avec la scène**, et le rush se vérifie image par image à ses deux bouts (cercles, volets, carrés de couleur).
@@ -328,6 +330,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-27 | **Les 29 modèles de sa vidéo sont faits** : film de l'appli « Lunorbe », icônes qui se rangent, téléphone et néon. Huit scènes 3D en 1080p sur son PC. Son « horrible » des prix remplacé. Contours des personnes lissés. | PR #26, bâtie sur #20 |
 | 2026-12-26 (6) | **Publicité pour un produit inventé** (« Lunorbe ») : les six derniers modèles à produit de sa vidéo, en un film de 25 s. **Vrai 1080p** pour les scènes dessinées, réglage trois fois plus rapide pour la 3D. | PR #26, bâtie sur #20 |
 | 2026-12-26 (5) | **Planètes et fins de vidéo corrigées** d'après ses deux captures. **Treize autres modèles de sa vidéo refaits** : texte géant, fiche tamponnée, écran-titre de jeu, monde en papier, bande-annonce, site de l'an 2000, carte de jeu, classement, étiquettes, mot géant, notifications, typographie empilée, photos, tous sonorisés et calés sur les mots. | PR #26, bâtie sur #20 |
 | 2026-12-26 (4) | **Filtres** d'image et de personne (18 styles, commande `filter`, posés aussi dans un montage). **Cinq modèles tirés de sa vidéo de 29 techniques** : objets qui tournent autour de la personne, ruban, portique routier, équation en images, chiffre géant ; tous calés sur les mots, à juger par lui. | PR #26, bâtie sur #20 |

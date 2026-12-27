@@ -64,6 +64,11 @@ Dans `docs/research/scenes/` ; mode d'emploi et réglages communs (lieu, lumièr
   ses côtés restent hors du cadre, et la scène dit au départ si une image fait exception.
 - `portique.py` : 4,2 s, un portique d'autoroute tombe derrière la personne, chaque panneau bascule sur son mot, le bandeau lumineux change sur les suivants,
   puis la caméra passe au ras du sol et regarde vers les panneaux. `gantry.cjs` dessine les panneaux à partir des mots ; un globe au choix (`globe=`).
+- `icones.py` : 8 s, une question s'ouvre dans une fenêtre et la flèche clique la réponse, puis des icônes arrivent une à une, puis toutes ensemble, et partent se ranger dans un casier éclairé ;
+  une dernière en ressort (`hero=`). La scène cherche seule des vols où aucune icône n'en touche une autre, ni la personne, et le dit avant de calculer.
+- `telephone.py` : 7 s, un écran s'allume derrière la personne, un mot en néon tombe et bascule, un téléphone tombe et se penche ; la caméra plonge sur son écran, qui défile puis s'arrête sur le mot,
+  et des pastilles en sortent une à une. La personne peut disparaître de l'image pendant la plongée : une prise de 3 s suffit.
+  `ecrans.cjs` dessine pour les deux la fenêtre, la flèche, les pastilles et l'écran image par image.
 - `ecran.cjs` : sans personne ni Blender, 8 s calculées en 30 s ; une équation en images se construit sur les mots (« hydrogène + gravité = énergie »),
   puis tout se rassemble en une seule grande image. Rien n'y est écrit qui ne soit dit.
 - `chiffre.cjs` : sans 3D non plus, 4,6 s ; une chose arrive sur son nom, un chiffre géant défile et s'arrête sur son dernier mot, son unité, puis une flèche qui le mesure.
@@ -125,12 +130,15 @@ Produit inventé (« Lunorbe », veilleuse et sa boîte), pour les modèles qui 
 
 - `boite.cjs` dessine les faces de la boîte, `produit.py` calcule la boîte qui tourne et s'ouvre et les trois veilleuses, sur fond transparent ;
 - `pub.cjs` en fait six scènes : boîte (08), choix (21), prix (23), coches (25), catalogue (28), carte de fin (07). `cuts` coupe les phrases, `at` donne l'instant de chaque chose ;
+- `appli.cjs` en montre l'application (22 s) : verre brisé, recherche et chiffres (17), carte du monde (22), ordinateur et téléphone, sans et avec, titres épais (24) ; `espace.cjs` : ce que les deux films partagent ;
 - voix d'essai : Kokoro (Apache 2.0, voix `ff_siwis`), installée à part. Le QR code ne mène nulle part, il dit « produit inventé, démo ».
 
 Sons : `son.py film.mp4 rush.mp4 <s> beats.json sons.json sortie.mp4` refait la bande son sans toucher aux images. Un bruit par chose (carton, papier, souffle), au mot près ;
 il signale tout son que la voix couvre. Exemples et licences (CC0) : `sons/`.
 
 Détourage : `person.py … room` quand la caméra ne bouge pas. La pièce vide est reconstruite d'après le plan, et tout ce qui en diffère est la personne : doigts retrouvés, trous bouchés, main rapide transparente juste ce qu'il faut. Marche avec `quick`.
+
+Contour dentelé ou miettes grises le long d'une joue : `lisse.py person person-lisse 4 .10`, une minute. Pas pour de longs cheveux, il enlève les mèches.
 
 La personne doit rester à l'écran sans coupe ni volet animé pendant toute la scène (pour le cadeau : de l'ouverture à la fin).
 Bras qui sortent de l'image : `voiture.py at=0,.02 tall=2.3 land=1.55`, aussi large que l'écran ; l'objet retombe du côté libre.
