@@ -56,6 +56,7 @@ const USAGE_FR = `cutkiller <commande> [options]
 Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), tutorial (captures d’écran 16:9), ou chemin vers un .yaml.
 --music : « <recherche> » ajoute une musique libre trouvée sur Openverse (CC0 / CC BY), crédit dans credits.txt.
 --draft : encodage rapide (preset veryfast) pour itérer.
+--jobs n : processus de rendu en parallèle (par défaut : selon le processeur et la mémoire ; 1 = un seul).
 --lang  : langue parlée (fr, en, es, de, it, pt, nl…) ; par défaut détectée automatiquement.
 --target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue).
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
@@ -111,6 +112,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --ai    : Claude picks the clips (shorts, --target) and the animations (auto, plan, shorts); needs Anthropic credentials.
 --music : "<query>" adds free music found on Openverse (CC0 / CC BY), credit in credits.txt.
 --draft : fast encode (veryfast preset) to iterate.
+--jobs n : processes that render at once (default: from the processor and the memory; 1 = only one).
 --fast  : no speech or beat analysis (raw assembly).
 --look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
@@ -180,6 +182,7 @@ async function main(argv: string[]): Promise<void> {
       "no-motion": { type: "boolean" },
       "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
+      jobs: { type: "string" },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
       "keep-stems": { type: "boolean", default: true },
@@ -237,6 +240,7 @@ async function main(argv: string[]): Promise<void> {
     return v;
   };
 
+  if (values.jobs) process.env.CUTKILLER_JOBS = values.jobs;
   if (values["no-images"]) process.env.CUTKILLER_NO_IMAGES = "1";
   if (values["no-motion"]) process.env.CUTKILLER_NO_MOTION = "1";
   switch (command) {
