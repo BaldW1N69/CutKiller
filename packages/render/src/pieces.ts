@@ -10,9 +10,10 @@ import { createRequire } from "node:module";
 import { availableParallelism, freemem } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { type Edl, edlDurationFrames, sortedClips } from "@cutkiller/core";
+import { type Edl, edlDurationFrames, type Graphic, sortedClips } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import type { Preset, PresetRegistry } from "@cutkiller/style";
+import { standOf } from "./motion/depth";
 import { audioArgs, type MotionLog, type VideoLog } from "./video";
 
 export interface Piece {
@@ -28,22 +29,37 @@ const LONGEST_S = 20;
 const ONE_IN = 3;
 
 /**
+ * A drawing made for the first picture it is on, and kept so: the light of one set in the shot, the ink
+ * of one written over it in the colours of the edit. Entered later, it would be made for another.
+ */
+const looksOnce = (edl: Edl, g: Graphic): boolean =>
+  standOf(g) !== undefined ||
+  (!!edl.output.palette &&
+    ((g.type === "title" && g.style === "over") || (g.type === "motion" && g.zone === "over")));
+
+/**
  * Where an edit is divided: at the start of a shot, chosen by what the shot shows rather than by its
  * place, so that a change near the beginning leaves the pieces that follow as they were; in the middle
- * of a shot that is too long.
+ * of a shot that is too long, never inside a drawing that looks at its first picture.
  */
 export function planPieces(edl: Edl): Piece[] {
   const { fps } = edl.output;
   const total = edlDurationFrames(edl);
   if (total < WHOLE_S * fps) return [{ from: 0, to: total }];
   const pieces: Piece[] = [];
+  const whole = edl.graphics.filter((g) => looksOnce(edl, g));
   let from = 0;
   const end = (to: number) => {
     pieces.push({ from, to });
     from = to;
   };
+  /** `f`, or the end of the drawings it is inside of. */
+  const clear = (f: number): number => {
+    const g = whole.find((g) => g.fromFrame < f && f < g.toFrame);
+    return g ? clear(g.toFrame) : f;
+  };
   for (const clip of [...sortedClips(edl.video[0]?.clips ?? []), { at: total, source: "", in: 0 }]) {
-    while (clip.at - from > LONGEST_S * fps) end(from + LONGEST_S * fps);
+    for (let f = clear(from + LONGEST_S * fps); f < clip.at; f = clear(from + LONGEST_S * fps)) end(f);
     const last = clip.at >= total;
     const chosen =
       createHash("sha1")
@@ -52,7 +68,8 @@ export function planPieces(edl: Edl): Piece[] {
         .readUInt32BE(0) %
         ONE_IN ===
       0;
-    if (last ? total > from : chosen && clip.at - from >= SHORTEST_S * fps) end(last ? total : clip.at);
+    const free = clear(clip.at) === clip.at;
+    if (last ? total > from : chosen && free && clip.at - from >= SHORTEST_S * fps) end(clip.at);
     if (last) break;
   }
   return pieces;

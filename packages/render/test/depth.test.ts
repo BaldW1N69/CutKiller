@@ -110,6 +110,37 @@ describe("a title in the depth of the shot", () => {
     expect(data.length).toBe(3 * W * H);
   });
 
+  it("is the same when the edit is drawn from the title on, in the middle of a shot, the person moving", async () => {
+    const make = (...args: string[]) => ffmpeg(["-v", "error", "-y", "-f", "lavfi", "-i", ...args]);
+    await make(
+      `testsrc2=s=${W}x${H}:r=30`,
+      ...["-t", "2", "-pix_fmt", "yuv420p", "-qp", "0", join(dir, "moving.mp4")],
+    );
+    const edl = edit("x.mkv");
+    edl.sources = { s: { ...edl.sources.s, path: "moving.mp4" } } as Edl["sources"];
+    const [g] = edl.graphics;
+    if (g?.type !== "motion" || !g.depth) throw new Error("no title");
+    g.fromFrame = 12;
+    const named = matteName(edl, 12, 40) as string;
+    await make(
+      `color=black:s=${W}x${H}:r=30,geq=lum='255*between(X,20+2*N,80+2*N)*gt(Y,128)'`,
+      ...["-frames:v", "40", "-pix_fmt", "gray", "-c:v", "ffv1", join(dir, "mattes", named)],
+    );
+    g.depth.matte = `mattes/${named}`;
+    const drawn = async (from: number, to: number) => {
+      const frames: Buffer[] = [];
+      const onFrame = (_: number, f: Buffer) => frames.push(Buffer.from(f));
+      const part = { from, to, onFrame };
+      await renderVideo(edl, dir, undefined, join(dir, "part.mp4"), registry, undefined, undefined, part);
+      return frames;
+    };
+    const whole = await drawn(0, 45);
+    const parts = [...(await drawn(0, 12)), ...(await drawn(12, 40)), ...(await drawn(40, 45))];
+    expect(parts.map((f, i) => f.equals(whole[i] as Buffer))).toEqual(whole.map(() => true));
+    // The person does move, and is seen in front of the word.
+    expect((whole[20] as Buffer).equals(whole[30] as Buffer)).toBe(false);
+  });
+
   it("draws a line by hand first: the words come out of it, and it stays under them", async () => {
     const named = matteName(edit("x.mkv"), 0, 40) as string;
     const made = edit(`mattes/${named}`);

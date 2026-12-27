@@ -135,6 +135,30 @@ describe("planPieces", () => {
     expect(planPieces(short)).toEqual([{ from: 0, to: 6 * FPS }]);
   });
 
+  it("ne coupe jamais dans un titre posé derrière quelqu'un, même en chaîne", () => {
+    const title = (id: string, fromFrame: number, toFrame: number) =>
+      ({
+        id,
+        type: "motion",
+        fromFrame,
+        toFrame,
+        depth: { matte: "m.mkv" },
+      }) as unknown as Edl["graphics"][0];
+    const behind = { ...edl, graphics: [title("d1", 580, 640), title("d2", 620, 700)] };
+    expect(planPieces(edl).map((p) => p.from)).toContain(600);
+    expect(planPieces(behind).map((p) => p.from)).toContain(700);
+    for (const { from } of planPieces(behind)) expect(from > 580 && from < 700).toBe(false);
+    // In the colours of the edit, a title over the shot picks its ink on its first picture.
+    const over = { ...title("o", 580, 640), type: "title", style: "over", depth: undefined };
+    const inked = { ...edl, graphics: [over] } as unknown as Edl;
+    const coloured = { ...inked, output: { ...edl.output, palette: {} } } as unknown as Edl;
+    expect(planPieces(inked).map((p) => p.from)).toContain(600);
+    expect(planPieces(coloured).map((p) => p.from)).toContain(640);
+    // One that lasts the whole edit leaves it in one piece.
+    const total = edlDurationFrames(edl);
+    expect(planPieces({ ...edl, graphics: [title("d", 0, total)] })).toEqual([{ from: 0, to: total }]);
+  });
+
   it("raccourcir le premier plan ne déplace pas les coupures des plans suivants", () => {
     const clips = Array.from({ length: 40 }, (_, i) => ({ source: "a", in: i * 1.37, out: i * 1.37 + 3 }));
     const film = (first: number) => {

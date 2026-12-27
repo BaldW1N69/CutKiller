@@ -34,30 +34,30 @@
 **Fichiers :** créer `fixtures/bench-render.ts`, script `bench:render` dans `package.json`.
 **Fournit :** `pnpm bench:render [--profile cinematic|long] [--height 1080|1440|2160] [--seconds 20] [--jobs N]` → une ligne : images/s, temps, mémoire maximale, processeur, version.
 
-- [ ] Monter un film de 20 s tiré des fixtures : 8 plans, 1 fondu, 1 balayage rapide, 3 sous-titres, 1 titre.
-- [ ] Le lancer ici, noter le résultat dans `docs/BENCHMARK.md` (« avant »).
+- [x] Monter un film de 20 s tiré des fixtures : 8 plans, 1 fondu, 1 balayage rapide, 3 sous-titres, 1 titre.
+- [x] Le lancer ici, noter le résultat dans `docs/BENCHMARK.md` (« avant »).
 - [ ] Le lancer sur le PC (une seule demande), noter « avant, PC ». **Toutes les cibles suivantes partent de ce chiffre.**
 
 ### Tâche 2 : écoute de la musique avec une carte NVIDIA
 **Fichiers :** `workers/cutkiller_workers/device.py`, `listen.py`, `align.py` ; test `workers/tests/test_device.py`.
 **Fournit :** `torch_device() -> str` : `"cuda"` seulement si `device() == "cuda"` **et** `torch.cuda.is_available()`.
 
-- [ ] Test `test_torch_device_falls_back_without_cuda_build` : avec `CUTKILLER_DEVICE=cuda` et PyTorch sans carte, `torch_device() == "cpu"`. Il échoue avant.
-- [ ] Écrire la fonction ; remplacer les deux `.to(device())` de `listen.py` et le test maison de `align.py`.
-- [ ] `uv run pytest tests/test_device.py tests/test_listen.py` : vert.
+- [x] Test `test_torch_device_falls_back_without_cuda_build` : avec `CUTKILLER_DEVICE=cuda` et PyTorch sans carte, `torch_device() == "cpu"`. Il échoue avant.
+- [x] Écrire la fonction ; remplacer les deux `.to(device())` de `listen.py` et le test maison de `align.py`.
+- [x] `uv run pytest tests/test_device.py tests/test_listen.py` : vert.
 
 ### Tâche 3 : grain posé une fois sur les images floues
 **Fichiers :** `packages/render/src/video.ts` ; tests `packages/render/test/render.test.ts`.
 
-- [ ] Test : avec grain et balayage, l'écart type du grain d'une image floue vaut celui d'une image fixe à 15 % près. Il échoue avant (le grain y est moyenné).
-- [ ] Les sous-images sont dessinées sans texture ; halo, grain, vignette et bandes sont posés une fois sur la moyenne, puis animations et sous-titres par-dessus. **Ceux qui bougent vite gardent leur flou.**
-- [ ] Prototype déjà mesuré : 31,3 → 14,1 s sur 2 s. Garder au moins ×1,8. Planche avant/après regardée.
+- [x] Test : avec grain et balayage, l'écart type du grain d'une image floue vaut celui d'une image fixe à 15 % près. (Il passait déjà avant : même graine à chaque sous-image. Le test qui échoue avant compte les poses de texture, une par image.)
+- [x] Les sous-images sont dessinées sans texture ; halo, grain, vignette et bandes sont posés une fois sur la moyenne, puis animations et sous-titres par-dessus. **Ceux qui bougent vite gardent leur flou.**
+- [x] Prototype déjà mesuré : 31,3 → 14,1 s sur 2 s. Garder au moins ×1,8. Planche avant/après regardée.
 
 ### Tâche 4 : son à 384 kb/s
 **Fichiers :** `packages/core/src/edl.ts` (défaut 192 → 384), `packages/render/src/index.ts` (`Math.max(256, …)` → `Math.max(384, …)`), `schema/`.
 
-- [ ] Test : un EDL sans débit donne 384 ; le fichier rendu annonce entre 340 et 400 kb/s sur une musique dense.
-- [ ] `pnpm schema`, puis le test du volume maximal reste vert.
+- [x] Test : un EDL sans débit donne 384 ; le fichier rendu annonce entre 340 et 400 kb/s sur une musique dense.
+- [x] `pnpm schema`, puis le test du volume maximal reste vert.
 
 **Fin du lot 1 :** `pnpm check`, `typecheck`, tests, un envoi, bilan.
 
@@ -80,10 +80,11 @@
 - Processus gardés ouverts, un morceau à la fois chacun. Nombre par défaut : `min(8, cœurs / 3, mémoire libre / 2 Go)`, 1 au moins.
 - Morceaux en MP4 sans son, première image clé ; recollés par `concat` en copie, le son ajouté à ce moment. Un film de moins de 10 s garde le chemin actuel.
 
-- [ ] Test « mêmes images » : empreinte de chaque image avant encodeur, d'un bloc et en morceaux, sur un film avec fondu, balayage, transition OpenGL, titre derrière la personne, sous-titre à cheval et plan de 45 s. **Toutes égales.**
-- [ ] Test « fichier juste » : nombre d'images exact, cadence fixe, son calé à moins d'une image, dossier nommé `l'été à Paris`.
-- [ ] Test « panne » : un processus tué en route → erreur qui nomme le morceau, aucun processus ni fichier partiel restant.
-- [ ] Écrire, puis vérifier aux recollages : pas plus de 0,5 dB sous le rendu d'un bloc.
+- [x] Test « mêmes images » : empreinte de chaque image avant encodeur, d'un bloc et en morceaux, sur un film avec fondu, balayage, transition OpenGL, titre derrière la personne, sous-titre à cheval et plan de 45 s. **Toutes égales.**
+- [x] Test « fichier juste » : nombre d'images exact, cadence fixe, son calé à moins d'une image, dossier nommé `l'été à Paris`.
+- [x] Trouvé en route : un dessin posé derrière une personne, ou écrit dans la palette du montage, prend sa lumière ou son encre sur sa première image. On ne coupe jamais dedans.
+- [x] Test « panne » : un processus tué en route → erreur qui nomme le morceau, aucun processus ni fichier partiel restant.
+- [x] Écrire, puis vérifier aux recollages : pas plus de 0,5 dB sous le rendu d'un bloc. Mesuré sur les 15 images avant : −0,3 dB, après : +1,5 dB. Une image isolée par recollage perd 3,5 dB (43 dB, autant que la moins bonne image du film d'un bloc) : non visible, laissé. Le fichier pèse 9 % de plus.
 - [ ] Mesurer 1, 2, 4, 6 et 8 processus sur le PC ; régler le nombre par défaut sur le meilleur.
 
 **Seuil :** au moins ×3 sur le PC par rapport à la tâche 1. Sous ×2, on s'arrête et on cherche ce qui bloque avant de continuer.

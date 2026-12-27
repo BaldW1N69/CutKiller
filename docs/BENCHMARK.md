@@ -142,3 +142,17 @@ Sound effects on the same edit: 12 (automatic) to 15 (Claude) before, **6** now 
 Flashes: 0.5 per second at most (limit 3). Before, `auto` showed each shot for its whole length: 3 shots in the same 20 s.
 
 **Render: 159 s against 76 s for 20 s of `auto`, 2.1 times as long; the design aimed for 1.5.** Mosaics decode and draw up to six shots at once. Smaller copies of the shots for the cells are the next thing to try.
+
+## Render speed (`pnpm bench:render`, measured 2026-12-27)
+
+A made-up film: 8 shots, a dissolve, a fast move, a title, 3 captions. 1080p30, cinematic look (grain, halation, vignette, bars). Same machine (4 CPU threads, no GPU), nothing else running.
+
+| Render | Film | Time | Frames/s |
+|---|---|---|---|
+| In one go, texture laid on every sub-frame of a blurred picture (before) | 8 s | 56.4 s | 4.3 |
+| In one go, texture laid once | 8 s | 42.5 s | 5.6 |
+| In one go, texture laid once | 16 s | 75.4 s | 6.4 |
+| In pieces, 2 processes | 16 s | 59.2 s | **8.1** |
+| In pieces, 3 processes | 16 s | 63.1 s | 7.6 |
+
+On 4 threads FFmpeg already takes most of the machine: two processes are the best it can do (`defaultJobs`). A piece is the same as in the whole film, byte for byte before the encoder (`packages/render/test/pieces.test.ts`).
