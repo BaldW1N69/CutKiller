@@ -8,6 +8,7 @@ import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
 import { defaultJobs, type PieceCount, planPieces, renderPieces } from "./pieces";
 import { gradeFiles } from "./shot";
+import { encodedSound, soundOf } from "./sound-cache";
 import { type MotionLog, renderVideo, type VideoLog } from "./video";
 
 export {
@@ -55,7 +56,7 @@ export interface RenderOptions {
   jobs?: number;
   /**
    * Folder where drawn pieces are kept, so that the next render draws only what changed (default:
-   * `.cache/pieces`, or none with CUTKILLER_NO_PIECE_CACHE=1); false: none.
+   * `.cache/pieces`, or none with CUTKILLER_NO_PIECE_CACHE=1); false: none, and the sound is mixed again.
    */
   pieceCache?: string | false;
 }
@@ -77,25 +78,31 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
   const mix = opts.keepStems ? `${opts.outPath}.mix.wav` : join(work, "mix.wav");
   try {
     const registry = opts.registry ?? (await PresetRegistry.load());
-    const audio = await renderAudio(
-      edl,
-      opts.baseDir,
-      mix,
-      work,
-      registry,
-      opts.keepStems ? opts.outPath : undefined,
-    );
-    const voice = `${opts.outPath}.voice.wav`;
-    const looks = await gradeFiles(edl, registry, work);
     const { baseDir, outPath, onProgress } = opts;
-    const jobs = opts.jobs ?? defaultJobs(edl.output);
-    const pieces = jobs > 1 ? planPieces(edl) : [];
     const cache =
       opts.pieceCache ?? (process.env.CUTKILLER_NO_PIECE_CACHE === "1" ? false : resolve(".cache/pieces"));
+    const mixed = () => renderAudio(edl, baseDir, mix, work, registry, opts.keepStems ? outPath : undefined);
+    const kept = cache && opts.keepStems;
+    const audio = kept ? await soundOf(edl, outPath, { baseDir, registry }, mixed) : await mixed();
+    const voice = `${opts.outPath}.voice.wav`;
+    const looks = await gradeFiles(edl, registry, work);
+    const jobs = opts.jobs ?? defaultJobs(edl.output);
+    const pieces = jobs > 1 ? planPieces(edl) : [];
     const video =
       pieces.length > 1
         ? await renderPieces(edl, pieces, {
-            ...{ baseDir, outPath, audioPath: mix, work, registry, looks, jobs, cache, onProgress },
+            ...{
+              baseDir,
+              outPath,
+              audioPath: mix,
+              encoded: kept ? encodedSound(outPath) : undefined,
+              work,
+              registry,
+              looks,
+              jobs,
+              cache,
+              onProgress,
+            },
           })
         : await renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks);
     // Delivered true peak: the AAC encode may overshoot the mix's. Over the delivery

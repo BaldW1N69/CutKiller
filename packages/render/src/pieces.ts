@@ -139,6 +139,8 @@ export interface PiecesOptions {
   outPath: string;
   /** The mix, encoded with the joined pictures. */
   audioPath: string;
+  /** The mix already encoded, joined as it is. */
+  encoded?: string | undefined;
   /** Folder of this render, removed after it. */
   work: string;
   registry: PresetRegistry;
@@ -244,8 +246,8 @@ async function drawPieces(
   const list = join(work, "pieces.txt");
   await writeFile(list, asks.map((_, i) => `file piece-${i}.mp4\n`).join(""));
   await ffmpeg([
-    ...["-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", o.audioPath],
-    ...["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", ...audioArgs(edl)],
+    ...["-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", o.encoded ?? o.audioPath],
+    ...["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", ...(o.encoded ? ["-c:a", "copy"] : audioArgs(edl))],
     ...(edl.output.video.codec === "h265" ? ["-tag:v", "hvc1"] : []),
     ...["-movflags", "+faststart", "-y", o.outPath],
   ]);

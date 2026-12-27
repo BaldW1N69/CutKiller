@@ -115,7 +115,7 @@ function contentOf(path: string, read: Read): Promise<string> {
 }
 
 /** Every preset and file a value names, whichever field does, then those the presets name. */
-async function contents(
+export async function contents(
   value: unknown,
   root: string,
   presets: PresetRegistry,

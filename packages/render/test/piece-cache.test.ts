@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, readdir, readFile, stat, truncate, utimes, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Edl, type EdlInput, edlDurationFrames, parseEdl } from "@cutkiller/core";
-import { ffmpeg } from "@cutkiller/media";
+import { ffmpeg, ffprobe } from "@cutkiller/media";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -164,6 +164,21 @@ describe("le cache des morceaux", () => {
     expect(again.motion).toEqual(first.motion);
     // Nothing of the work of a render stays among the pieces.
     expect((await readdir(cache)).filter((n) => !/^[0-9a-f]{64}\.(mp4|json)$/.test(n))).toEqual([]);
+  });
+
+  it("le son gardé à côté du film est le même, au même instant, qu'un son refait", async () => {
+    const heard = (path: string) =>
+      spawnSync("ffmpeg", ["-v", "error", "-i", path, "-map", "0:a", "-f", "md5", "-"], { encoding: "utf8" })
+        .stdout;
+    const outPath = join(dir, "sound.mp4");
+    const again = () =>
+      render(film(), { baseDir: dir, outPath, jobs: 2, pieceCache: cache, keepStems: true });
+    const [one, two] = [await again(), await again()];
+    expect(heard(outPath)).toMatch(/^MD5=/);
+    expect(heard(outPath)).toBe(heard(first.output));
+    expect(two.audio).toEqual(one.audio);
+    const { streams } = await ffprobe(outPath);
+    for (const s of streams) expect(Number((s as { start_time?: string }).start_time)).toBe(0);
   });
 
   it("un mot changé ne redessine que son morceau", async () => {

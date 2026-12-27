@@ -156,4 +156,11 @@ A made-up film: 8 shots, a dissolve, a fast move, a title, 3 captions. 16 s, 108
 
 On 4 threads FFmpeg already takes most of the machine: pieces bring little (`defaultJobs`). A machine with more cores is to be measured. A piece is the same as in the whole film, byte for byte before the encoder (`packages/render/test/pieces.test.ts`).
 
-Retouch, 72 s film, 540p, drawn in 9 pieces (`.cache/pieces`): first render 69.8 s; one caption word changed 20.1 s (one piece drawn again); nothing changed 9.2 s (the sound is mixed and measured again each time).
+Retouch, 72 s film with speech, 540p, drawn in 9 pieces (`.cache/pieces`), its sound kept beside it (`<film>.sound.json`):
+
+| Render | Time |
+|---|---|
+| First one | 76.3 s |
+| One caption word changed (one piece drawn again) | **12.1 s** |
+| The same, before the sound was kept | 26.8 s |
+| Nothing changed | 1.4 s |

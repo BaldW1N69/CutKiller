@@ -104,7 +104,7 @@
 - [x] Test : décaler tout le film de 37 images donne les mêmes images ; sinon la clé garde la position absolue.
 - [x] Test : changer un mot d'un sous-titre refait un morceau et un seul ; remplacer un rush, un preset ou une police sous le même nom refait les siens.
 
-**Seuil :** retoucher un sous-titre d'une vidéo de 10 min coûte moins de 10 % du rendu complet. **Pas encore prouvé** : 29 % sur un film de 72 s (un morceau sur neuf, plus 9 s de son refait à chaque fois).
+**Seuil :** retoucher un sous-titre d'une vidéo de 10 min coûte moins de 10 % du rendu complet. Mesuré : 16 % sur un film de 72 s, un morceau sur neuf (35 % tant que le son était refait à chaque fois ; il est gardé désormais, `sound-cache.ts`). Film de 10 min : pas mesuré.
 **Fin du lot 2 :** même vidéo avant et après, regardée du début à la fin ; mesures du PC ; un envoi ; bilan.
 
 ---
