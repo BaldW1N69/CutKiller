@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { type EdlInput, parseEdl } from "@cutkiller/core";
 import { generateFixtures } from "@cutkiller/fixtures";
 import { decodeMono, ffmpeg, ffprobe, parseRate } from "@cutkiller/media";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { checkFlashes } from "../../qa/src/checks/flashes";
-import { type RenderLog, render } from "../src";
+import { type RenderLog, render, TexturePainter } from "../src";
 
 /** Dominant frequency of a mono signal window, from its zero-crossing rate. */
 export function zeroCrossingHz(samples: Float32Array, fromS: number, toS: number, rate = 48_000): number {
@@ -73,6 +73,7 @@ describe("render (intégration FFmpeg)", () => {
       pix_fmt: "yuv420p",
     });
     expect(parseRate(v?.avg_frame_rate)).toBe(30);
+    expect(a?.codec_name).toBe("aac");
     expect(parseRate(v?.r_frame_rate)).toBe(30);
     expect(Number(a?.duration)).toBeCloseTo(6, 1);
   });
@@ -230,6 +231,63 @@ describe("animations, transitions et flou de mouvement", () => {
     // A frame that does not move is identical in both renders' sharpness.
     const still = await edgeEnergy(blurred.out, 40, 270, 480);
     expect(still).toBeGreaterThan(without * 0.6);
+  });
+
+  it("pose le grain une fois sur une image floue : aussi net que sur une image fixe", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ck-grain-"));
+    await ffmpeg([
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=0x808080:s=540x960:r=30:d=3",
+      "-y",
+      join(dir, "g.mp4"),
+    ]);
+    const parsed = parseEdl({
+      version: "1.2.0",
+      output: {
+        format: "short",
+        width: 540,
+        height: 960,
+        fps: 30,
+        video: { bitrateMbps: 40, preset: "veryfast" },
+        audio: {},
+        texture: { grain: 0.2 },
+      },
+      sources: { g: { path: "g.mp4", durationS: 3, hasAudio: false } },
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "c1", source: "g", in: 0, out: 1, at: 0 },
+            { id: "c2", source: "g", in: 1, out: 2, at: 30 },
+          ],
+        },
+      ],
+      transitions: [{ id: "t1", atFrame: 30, preset: "whip-pan@1", durationFrames: 9 }],
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+    const out = join(dir, "o.mp4");
+    const paint = vi.spyOn(TexturePainter.prototype, "paint");
+    const log = await render(parsed.edl, { baseDir: dir, outPath: out });
+    expect(log.motion.blurredFrames).toBeGreaterThan(3);
+    // Once a frame, not once an instant of the shutter: it is the dearest part of a film look.
+    expect(paint).toHaveBeenCalledTimes(log.frames);
+    paint.mockRestore();
+    /** Spread of the greys in the middle of a frame. */
+    const grain = async (frame: number) => {
+      const { stdout } = await ffmpeg([
+        ...["-v", "error", "-i", out, "-vf", `select=eq(n\\,${frame}),crop=200:200,format=gray`],
+        ...["-frames:v", "1", "-f", "rawvideo", "-"],
+      ]);
+      const mean = stdout.reduce((a, b) => a + b, 0) / stdout.length;
+      return Math.sqrt(stdout.reduce((a, b) => a + (b - mean) ** 2, 0) / stdout.length);
+    };
+    const [still, blurred] = [await grain(10), await grain(28)];
+    expect(still).toBeGreaterThan(3);
+    expect(Math.abs(blurred / still - 1)).toBeLessThan(0.15);
   });
 
   it.each(["sous-titres", "titre plein cadre d'un thème"])(

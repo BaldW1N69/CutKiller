@@ -47,6 +47,12 @@ export interface VideoLog {
   warnings: string[];
 }
 
+interface Pad {
+  head: number;
+  tail: number;
+  skip?: number;
+}
+
 /** Input options and filter chain that turn a clip's source into output-sized, output-rate frames. */
 export function decoderChain(
   edl: Edl,
@@ -54,8 +60,8 @@ export function decoderChain(
   baseDir: string,
   k = 1,
   looks: ReadonlyMap<string, string> = new Map(),
-  /** Extra frames decoded before the in point and after the out point (dissolve handles). */
-  pad: { head: number; tail: number } = { head: 0, tail: 0 },
+  /** Extra frames decoded before the in point and after the out point (dissolve handles); `skip`: first ones left out. */
+  pad: Pad = { head: 0, tail: 0 },
 ): { input: string[]; vf: string; duration: number; width: number; height: number } {
   const { fps } = edl.output;
   // A clip in a box is decoded at the size and in the shape of its rectangle.
@@ -69,8 +75,9 @@ export function decoderChain(
   if (!source) throw new Error(`source inconnue ${clip.source}`);
   const path = confinePath(resolve(baseDir, source.path));
   // A frozen clip needs the picture of its in point only.
-  const frames = pad.head + (clip.freeze ? 1 : clipFrames(clip, fps) + pad.tail);
-  const start = Math.max(0, clip.in - pad.head / fps);
+  const skip = pad.skip ?? 0;
+  const frames = pad.head + (clip.freeze ? 1 : clipFrames(clip, fps) + pad.tail) - skip;
+  const start = Math.max(0, clip.in - pad.head / fps) + skip / fps;
   const ramp = clip.ramp && !clip.freeze && !source.still ? rampFilters(clip, fps, pad.head) : undefined;
   // Crop before scaling: resampling only the kept area is several times cheaper.
   const { scale, x, y } = clip.transform;
@@ -182,7 +189,7 @@ export function decoderArgs(
   baseDir: string,
   k = 1,
   looks: ReadonlyMap<string, string> = new Map(),
-  pad: { head: number; tail: number } = { head: 0, tail: 0 },
+  pad: Pad = { head: 0, tail: 0 },
 ): string[] {
   const { input, vf, duration } = decoderChain(edl, clip, baseDir, k, looks, pad);
   return [
@@ -205,8 +212,30 @@ export function decoderArgs(
   ];
 }
 
-export function encoderArgs(edl: Edl, audioPath: string, outPath: string): string[] {
-  const { width: W, height: H, fps, video, audio } = edl.output;
+/** How the sound of an edit is encoded. */
+export function audioArgs({ output: { audio } }: Edl): string[] {
+  return [
+    "-c:a",
+    "aac",
+    "-b:a",
+    `${audio.bitrateKbps}k`,
+    // FFmpeg's AAC encoder, left at its own bandwidth, can overshoot by several dB
+    // on dense mixes (measured: −1.8 dBTP in, +0.8 out); 18 kHz keeps it under 0.5.
+    "-cutoff",
+    "18000",
+    "-ar",
+    String(audio.sampleRate),
+  ];
+}
+
+/** Arguments of the encoder. Without `audioPath`, the pictures alone; `threads`: a share of the machine. */
+export function encoderArgs(
+  edl: Edl,
+  audioPath: string | undefined,
+  outPath: string,
+  threads?: number,
+): string[] {
+  const { width: W, height: H, fps, video } = edl.output;
   const kbps = Math.round(video.bitrateMbps * 1000);
   const codec =
     video.codec === "h265"
@@ -234,12 +263,10 @@ export function encoderArgs(edl: Edl, audioPath: string, outPath: string): strin
     String(fps),
     "-i",
     "pipe:0",
-    "-i",
-    audioPath,
+    ...(audioPath ? ["-i", audioPath] : []),
     "-map",
     "0:v:0",
-    "-map",
-    "1:a:0",
+    ...(audioPath ? ["-map", "1:a:0"] : []),
     "-vf",
     "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic,format=yuv420p",
     ...codec,
@@ -267,16 +294,8 @@ export function encoderArgs(edl: Edl, audioPath: string, outPath: string): strin
     "cfr",
     "-r",
     String(fps),
-    "-c:a",
-    "aac",
-    "-b:a",
-    `${audio.bitrateKbps}k`,
-    // FFmpeg's AAC encoder, left at its own bandwidth, can overshoot by several dB
-    // on dense mixes (measured: −1.8 dBTP in, +0.8 out); 18 kHz keeps it under 0.5.
-    "-cutoff",
-    "18000",
-    "-ar",
-    String(audio.sampleRate),
+    ...(threads ? ["-threads", String(threads)] : []),
+    ...(audioPath ? audioArgs(edl) : []),
     "-movflags",
     "+faststart",
     "-y",
@@ -372,6 +391,47 @@ const coversFrame = (edl: Edl, f: number): boolean =>
       ((g.type === "title" && g.style === "full") || (g.type === "motion" && g.zone === "full")),
   );
 
+/** Some of the frames of an edit, drawn as they are in the whole of it. */
+export interface Part {
+  /** First frame, and the one after the last (default: all of them). */
+  from?: number;
+  to?: number;
+  /** Threads of the encoder. */
+  threads?: number;
+  /** Sees each frame as it goes to the encoder (raw BGRA). */
+  onFrame?: (f: number, frame: Buffer) => void;
+}
+
+/** Read before the first frame of a part when a shot is entered on its way (s): enough to be in step. */
+const RUN_UP_S = 2;
+
+/**
+ * What is read before frame `from`, without being drawn, for the shots already on screen to be as in the
+ * whole edit: same pictures, same grain. A long shot is entered shortly before, unless its picture there
+ * depends on all that came before it (a changing speed, a still, a rush that runs out).
+ */
+function runUp(edl: Edl, timeline: MotionTimeline, from: number): { f: number; layers: LayerPlan[] }[] {
+  const { fps } = edl.output;
+  const ids = new Set(timeline.layersAt(from).map((l) => l.clip.id));
+  let since = from;
+  while (since > 0 && timeline.layersAt(since - 1).some((l) => ids.has(l.clip.id))) since--;
+  const near = Math.max(since, from - RUN_UP_S * fps);
+  const late = new Set(
+    timeline
+      .layersAt(near)
+      .filter(({ clip, image }) => {
+        const source = edl.sources[clip.source];
+        const lasts = (source?.durationS ?? 0) > clip.in + (from - clip.at) / fps + 1;
+        return image === "live" && lasts && !clip.ramp && !clip.freeze && !source?.still;
+      })
+      .map((l) => l.clip.id),
+  );
+  return Array.from({ length: from - since }, (_, i) => since + i).map((f) => ({
+    f,
+    layers: timeline.layersAt(f).filter((l) => ids.has(l.clip.id) && (f >= near || !late.has(l.clip.id))),
+  }));
+}
+
 /**
  * Frame loop: each visible clip is decoded by its own FFmpeg process (seek + fps
  * conform + static framing), animated and composited on a Cairo canvas, then piped
@@ -382,22 +442,25 @@ const coversFrame = (edl: Edl, f: number): boolean =>
 export async function renderVideo(
   edl: Edl,
   baseDir: string,
-  audioPath: string,
+  audioPath: string | undefined,
   outPath: string,
   registry: PresetRegistry,
   onProgress?: (frame: number, total: number) => void,
   /** Look LUT files (`.cube`) by preset reference. */
   looks: ReadonlyMap<string, string> = new Map(),
+  part?: Part,
 ): Promise<VideoLog & { motion: MotionLog }> {
   const { width: W, height: H, fps, motionBlur } = edl.output;
-  const total = edlDurationFrames(edl);
+  const from = part?.from ?? 0;
+  const to = part?.to ?? edlDurationFrames(edl);
+  const total = to - from;
   const started = performance.now();
   const warnings: string[] = [];
   const timeline = new MotionTimeline(edl, resolveTransitions(edl, registry));
   const captions = new CaptionTimeline(edl, registry);
   const theme = editTheme(registry, edl);
 
-  const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath), {
+  const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath, part?.threads), {
     stdio: ["pipe", "ignore", "pipe"],
   });
   const encoded = waitFor(encoder, "encodeur");
@@ -450,11 +513,12 @@ export async function renderVideo(
   const logs: ClipLog[] = [];
   const motion: MotionLog = { frames: [], blurredFrames: 0, glitchFrames: 0, captionFrames: 0 };
 
-  const open = (clip: VideoClip): Decoded => {
+  /** `skip`: its first pictures are left out, as if they had been read. */
+  const open = (clip: VideoClip, skip = 0): Decoded => {
     const existing = decoders.get(clip.id);
     if (existing) return existing;
     const k = Math.min(1.5, maxAnimatedScale(timeline.index, clip.id, fps));
-    const pad = timeline.handles(clip);
+    const pad = { ...timeline.handles(clip), skip };
     const { width, height } = decoderChain(edl, clip, baseDir, k, looks, pad);
     const child = spawn(ffmpegBin(), decoderArgs(edl, clip, baseDir, k, looks, pad), {
       stdio: ["ignore", "pipe", "pipe"],
@@ -479,8 +543,8 @@ export async function renderVideo(
       process: child,
       reader: new FrameReader(child.stdout as NonNullable<typeof child.stdout>, width * height * 4),
       done: waitFor(child, `décodeur ${clip.id}`),
-      read: 0,
-      shown: 0,
+      read: skip,
+      shown: skip,
       head: pad.head,
       log,
       stopped: false,
@@ -490,12 +554,12 @@ export async function renderVideo(
   };
 
   /** Decodes until the clip's local frame `index` is in its canvas (holding the last picture if the source runs out). */
-  const advance = async (d: Decoded, index: number) => {
+  const advance = async (d: Decoded, index: number, drawn = true) => {
     while (d.read <= index) {
       const frame = await d.reader.next();
       d.read++;
       if (frame === null) {
-        d.log.held++;
+        if (drawn) d.log.held++;
         continue;
       }
       if (d.read <= index) continue; // skipped picture: only the latest one is drawn
@@ -509,6 +573,8 @@ export async function renderVideo(
     if (d.process.exitCode === null) {
       d.stopped = true;
       d.process.kill("SIGTERM");
+      // Pictures nobody will read keep its pipe open, and its end from being heard.
+      d.process.stdout?.destroy();
     }
     await d.done.catch((e: Error) => {
       if (!d.stopped) warnings.push(e.message);
@@ -531,6 +597,16 @@ export async function renderVideo(
     target.fillRect(0, 0, W, H);
   };
 
+  /** The same pictures give the same grain: a frame held by the decoder still reads as a repeat. */
+  const grainSeed = (layers: LayerPlan[]) => {
+    let seed = 0;
+    for (const layer of layers) {
+      const d = decoders.get(layer.clip.id);
+      if (d) seed = Math.imul(seed ^ hashString(layer.clip.id), 31) + d.shown;
+    }
+    return seed;
+  };
+
   /** Pictures of frame f at time t, captions on top unless they are drawn later (over a glitch). */
   const draw = (
     target: CanvasRenderingContext2D,
@@ -539,6 +615,7 @@ export async function renderVideo(
     t: number,
     withCaptions: boolean,
     withGraphics = true,
+    withTexture = true,
   ) => {
     clear(target);
     const shader = timeline.shaderAt(f);
@@ -571,27 +648,60 @@ export async function renderVideo(
         t,
       );
     } else paint(target, layers, t);
-    if (texture?.active) {
-      // Same pictures, same grain: a frame held by the decoder still reads as a repeat.
-      let seed = 0;
-      for (const layer of layers) {
-        const d = decoders.get(layer.clip.id);
-        if (d) seed = Math.imul(seed ^ hashString(layer.clip.id), 31) + d.shown;
-      }
-      texture.paint(target, seed);
-    }
+    if (texture?.active && withTexture) texture.paint(target, grainSeed(layers));
     if (withGraphics) graphics.draw(target, t);
     if (withCaptions) captions.draw(target, f, t);
   };
 
+  /** Exact average of what `drawAt` leaves on the canvas over the shutter, accumulated in 32 bits. */
+  const average = (f: number, samples: number, drawAt: (t: number) => void): Buffer => {
+    sum.fill(0);
+    for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
+      drawAt(t);
+      const px = out.toBuffer("raw");
+      for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
+    }
+    const mean = Buffer.allocUnsafe(sum.length);
+    for (let i = 0; i < sum.length; i++) mean[i] = Math.round((sum[i] as number) / samples);
+    return mean;
+  };
+
+  /** Puts raw canvas pixels (BGRA, opaque here) back on the canvas (ImageData is RGBA). */
+  const putBack = (frame: Buffer) => {
+    const rgba = glitched.data;
+    for (let i = 0; i < frame.length; i += 4) {
+      rgba[i] = frame[i + 2] as number;
+      rgba[i + 1] = frame[i + 1] as number;
+      rgba[i + 2] = frame[i] as number;
+      rgba[i + 3] = 255;
+    }
+    ctx.putImageData(glitched, 0, 0);
+  };
+
+  /** What is on the canvas, kept under drawings that move faster than it. */
+  const keep = (): Canvas => {
+    still ??= createCanvas(W, H);
+    still.getContext("2d").drawImage(out, 0, 0);
+    return still;
+  };
+
+  /** Decodes the pictures the layers of frame `f` show. */
+  const decode = async (layers: LayerPlan[], f: number, drawn = true) => {
+    for (const layer of layers) {
+      const { clip, image } = layer;
+      const index = f - clip.at + timeline.handles(clip).head;
+      const d = open(clip, drawn || image !== "live" ? 0 : index);
+      if (image === "live") await advance(d, index, drawn);
+      else if (image === "first") await advance(d, d.head, drawn);
+    }
+  };
+
   try {
-    for (let f = 0; f < total; f++) {
+    // What is drawn catches up by itself (`graphics.prepare`).
+    if (from > 0) for (const { f, layers } of runUp(edl, timeline, from)) await decode(layers, f, false);
+    for (let f = from; f < to; f++) {
       const layers = timeline.layersAt(f);
-      for (const layer of layers) {
-        const d = open(layer.clip);
-        if (layer.image === "live") await advance(d, f - layer.clip.at + d.head);
-        else if (layer.image === "first") await advance(d, d.head);
-      }
+      await decode(layers, f);
       // Clips no longer on screen and past their end will not come back.
       for (const d of [...decoders.values()])
         if (f >= clipEnd(d.clip, fps) && !layers.some((l) => l.clip.id === d.clip.id)) await close(d);
@@ -621,18 +731,12 @@ export async function renderVideo(
         );
         // The shot is drawn once: they alone are drawn at each instant of the shutter.
         draw(ctx, layers, f, f, false, false);
-        still ??= createCanvas(W, H);
-        still.getContext("2d").drawImage(out, 0, 0);
-        sum.fill(0);
-        for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
-          ctx.drawImage(still, 0, 0);
+        const under = keep();
+        frame = average(f, samples, (t) => {
+          ctx.drawImage(under, 0, 0);
           graphics.draw(ctx, t);
           captions.draw(ctx, f, t);
-          const px = out.toBuffer("raw");
-          for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
-        }
-        frame = Buffer.allocUnsafe(sum.length);
-        for (let i = 0; i < sum.length; i++) frame[i] = Math.round((sum[i] as number) / samples);
+        });
         motion.blurredFrames++;
       } else if (
         samples > 1 &&
@@ -659,16 +763,22 @@ export async function renderVideo(
       } else if (samples === 1) {
         draw(ctx, layers, f, f, captionsInDraw, graphicsInDraw);
         frame = out.toBuffer("raw");
+      } else if (texture?.active) {
+        // The film look goes once over the blurred pictures, then what is drawn on them.
+        putBack(average(f, samples, (t) => draw(ctx, layers, f, t, false, false, false)));
+        texture.paint(ctx, grainSeed(layers));
+        const drawn = graphicsInDraw && edl.graphics.some((g) => g.fromFrame <= f && f < g.toFrame);
+        if (drawn || (caption && captionsInDraw)) {
+          const under = keep();
+          frame = average(f, samples, (t) => {
+            ctx.drawImage(under, 0, 0);
+            if (graphicsInDraw) graphics.draw(ctx, t);
+            if (captionsInDraw) captions.draw(ctx, f, t);
+          });
+        } else frame = out.toBuffer("raw");
+        motion.blurredFrames++;
       } else {
-        // Exact average of the sub-frame samples, accumulated in 32 bits.
-        sum.fill(0);
-        for (const t of shutterSamples(f, samples, motionBlur.shutterAngle)) {
-          draw(ctx, layers, f, t, captionsInDraw, graphicsInDraw);
-          const px = out.toBuffer("raw");
-          for (let i = 0; i < px.length; i++) sum[i] = (sum[i] as number) + (px[i] as number);
-        }
-        frame = Buffer.allocUnsafe(sum.length);
-        for (let i = 0; i < sum.length; i++) frame[i] = Math.round((sum[i] as number) / samples);
+        frame = average(f, samples, (t) => draw(ctx, layers, f, t, captionsInDraw, graphicsInDraw));
         motion.blurredFrames++;
       }
       if (v > 0.5) motion.frames.push([f, Math.round(v * 10) / 10, samples]);
@@ -676,15 +786,7 @@ export async function renderVideo(
         applyGlitch(frame, W, H, glitch.intensity, glitch.seed);
         motion.glitchFrames++;
         if (caption || !graphicsInDraw) {
-          // Raw canvas pixels are BGRA (opaque here), ImageData is RGBA.
-          const rgba = glitched.data;
-          for (let i = 0; i < frame.length; i += 4) {
-            rgba[i] = frame[i + 2] as number;
-            rgba[i + 1] = frame[i + 1] as number;
-            rgba[i + 2] = frame[i] as number;
-            rgba[i + 3] = 255;
-          }
-          ctx.putImageData(glitched, 0, 0);
+          putBack(frame);
           if (!graphicsInDraw) graphics.draw(ctx, f);
           if (caption) captions.draw(ctx, f);
           frame = out.toBuffer("raw");
@@ -693,8 +795,9 @@ export async function renderVideo(
       // Last of all: the negative takes the whole frame, graphics and captions included.
       if (timeline.invertAt(f)) applyInvert(frame);
       if (caption) motion.captionFrames++;
+      part?.onFrame?.(f, frame);
       await write(stdin, frame);
-      if (onProgress && f % fps === 0) onProgress(f, total);
+      if (onProgress && f % fps === 0) onProgress(f - from, total);
     }
   } finally {
     gl?.mixer.dispose();

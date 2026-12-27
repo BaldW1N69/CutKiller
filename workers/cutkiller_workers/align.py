@@ -48,17 +48,15 @@ def _model(name: str):
     except OSError:
         processor = Wav2Vec2Processor.from_pretrained(name)
         local = False
-    from .device import device
+    from .device import torch_device
 
-    # The default install ships the CPU build of PyTorch: only move when it sees CUDA.
-    target = "cuda" if device() == "cuda" and torch.cuda.is_available() else "cpu"
     try:
         model = Wav2Vec2ForCTC.from_pretrained(name, local_files_only=local)
     except OSError:
         # A partial cache (tokenizer files kept, weights not: seen on a CI cache
         # restore) must download the weights, not fail offline.
         model = Wav2Vec2ForCTC.from_pretrained(name)
-    return processor, model.eval().to(target)
+    return processor, model.eval().to(torch_device())
 
 
 def _upper_case(vocab: dict[str, int]) -> bool:

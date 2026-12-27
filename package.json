@@ -16,7 +16,8 @@
     "fixtures": "tsx fixtures/generate.ts",
     "rushes": "tsx fixtures/rushes.ts",
     "docs:rules": "tsx packages/cli/src/main.ts docs --out docs/rules.md",
-    "bench": "tsx fixtures/bench.ts"
+    "bench": "tsx fixtures/bench.ts",
+    "bench:render": "tsx fixtures/bench-render.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

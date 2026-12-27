@@ -6,6 +6,7 @@ import type { Edl } from "@cutkiller/core";
 import { ffmpeg, measureLoudness } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
+import { defaultJobs, planPieces, renderPieces } from "./pieces";
 import { gradeFiles } from "./shot";
 import { type MotionLog, renderVideo, type VideoLog } from "./video";
 
@@ -27,6 +28,7 @@ export { LottieFile } from "./lottie";
 export { modelShape, objectViews } from "./model";
 export { inkOfLine, PERSON_DRIFT } from "./motion/depth";
 export { formatCount, formatNumber } from "./motion/kit";
+export { type Piece, planPieces } from "./pieces";
 
 export { letterboxBar, TexturePainter } from "./texture";
 export {
@@ -49,6 +51,8 @@ export interface RenderOptions {
   onProgress?: (frame: number, total: number) => void;
   /** Presets used by the EDL's transitions (default: the repo's presets/). */
   registry?: PresetRegistry;
+  /** Processes that draw at once (default: what the machine can take, or CUTKILLER_JOBS); 1 draws the edit in one go. */
+  jobs?: number;
 }
 
 export interface RenderLog extends VideoLog {
@@ -76,7 +80,15 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     );
     const voice = `${opts.outPath}.voice.wav`;
     const looks = await gradeFiles(edl, registry, work);
-    const video = await renderVideo(edl, opts.baseDir, mix, opts.outPath, registry, opts.onProgress, looks);
+    const { baseDir, outPath, onProgress } = opts;
+    const jobs = opts.jobs ?? defaultJobs(edl.output);
+    const pieces = jobs > 1 ? planPieces(edl) : [];
+    const video =
+      pieces.length > 1
+        ? await renderPieces(edl, pieces, {
+            ...{ baseDir, outPath, audioPath: mix, work, registry, looks, jobs, onProgress },
+          })
+        : await renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks);
     // Delivered true peak: the AAC encode may overshoot the mix's. Over the delivery
     // margin (mix target + 0.5 dB), the audio alone is encoded again at a higher
     // bitrate and a lower bandwidth, the video stream copied as is.
@@ -101,7 +113,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
         "-c:a",
         "aac",
         "-b:a",
-        `${Math.max(256, edl.output.audio.bitrateKbps)}k`,
+        `${Math.max(384, edl.output.audio.bitrateKbps)}k`,
         "-cutoff",
         "16000",
         "-ar",
