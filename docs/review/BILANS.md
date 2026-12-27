@@ -20,6 +20,8 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 
 | Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
 |---|---|---|---|---|---|---|---|---|
+| Icônes qui se rangent (8 s, 1080p) | 18 | 17 | 17 | 14 | 14 | 7 | **87** | La personne ne réagit pas aux icônes ; le casier reste vide un instant ; les dernières images ne bougent presque plus |
+| « Lunorbe, l'appli » (22 s, 1080p) | 17 | 17 | 17 | 14 | 14 | 7 | **86** | Voix de synthèse un peu plate ; sons mesurés, pas écoutés |
 | Publicité « Lunorbe », six modèles en un film (25 s, 1080p) | 18 | 17 | 17 | 14 | 14 | 7 | **87** | La ligne « Mars » reste seule deux secondes ; voix de synthèse un peu plate ; « Le ciel entier » trop petit sur la boîte |
 | Monde en papier | 18 | 18 | 18 | 15 | 13 | 8 | **90** | Voitures vues de côté alors qu'elles s'éloignent ; une demi-seconde de paysage vide |
 | Site de l'an 2000 | 18 | 18 | 18 | 14 | 14 | 7 | **89** | Rien ne réagit à la personne ; elle n'entre qu'à 1,4 s (cachée avant par l'habillage du rush) |
