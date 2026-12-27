@@ -1,7 +1,7 @@
 # Audit vitesse et qualité cinéma (2026-12-27)
 
 Demande : « comment accélérer la vitesse de la pipeline tout en gardant la même qualité », avec un rendu cinéma et un montage YouTube de haut niveau.
-Rien n'a été modifié dans l'outil. **[M]** = mesuré ici, **[L]** = lu dans le code, **[E]** = estimé.
+Rien n'a été modifié dans l'outil. Plan : `docs/superpowers/plans/2026-12-27-vitesse-qualite.md`. **[M]** = mesuré ici, **[L]** = lu dans le code, **[E]** = estimé.
 Machine de mesure : 4 cœurs, sans carte graphique. Rien n'a été mesuré sur le PC de l'utilisateur (16 cœurs, RTX 4060).
 
 ## En bref
@@ -60,7 +60,7 @@ sur le sien. `align.py` se protège déjà (`torch.cuda.is_available()`) : repre
 
 | # | Manque | Constat | Piste |
 |---|---|---|---|
-| A | **Précision des couleurs** | [M] dégradé de ciel sombre étalonné : 29 niveaux en 8 bits (bandes jusqu'à 59 px) contre 113 en 10 bits (11 px). Le grain masque une partie des bandes | Étalonner en 10 bits ou plus avant de composer (gain partiel, facile), puis sortie HEVC ou AV1 10 bits |
+| A | **Précision des couleurs** | [M] dégradé de ciel sombre étalonné : 29 niveaux en 8 bits (bandes jusqu'à 59 px) contre 113 en 10 bits (11 px). Le grain masque une partie des bandes. **Corrigé après coup** : ce dégradé de test était parfait ; ramené en 8 bits puis encodé, l'écart tombe à 1,29 contre 1,08 niveau. Gain faible, chantier repoussé | Étalonner en 10 bits ou plus avant de composer (gain partiel, facile), puis sortie HEVC ou AV1 10 bits |
 | B | **Vidéos HDR et « log »** | [L] ni la courbe ni l'espace de couleur du rush ne sont lus : un iPhone en HDR ou un Sony en S-Log sort délavé | Lire l'étiquette, convertir en BT.709 ; log : table choisie ou demandée |
 | C | **Définition** | [L] tous les profils sortent en 1080p | Profils 1440p et 4K, une fois 1 et 3 faits |
 | D | **Son livré** | [L] AAC à 192 kb/s ; YouTube conseille 384 en stéréo | Une valeur à changer |
@@ -84,7 +84,7 @@ extrait envoyé deux fois en non répertorié. Débits conseillés à 30 i/s : 8
 
 1. **Gains faciles** : défaut de `listen.py`, son à 384 kb/s, grain posé une fois (4).
 2. **Rendu par morceaux et reprise des seuls morceaux changés** (1, 2). C'est le levier principal.
-3. **Halo, grain et flou sur la carte, en lumière réelle** (3, G), avec l'étalonnage 10 bits (A).
+3. **Halo, grain et flou sur la carte, en lumière réelle** (3, G).
 4. **1440p, 4K et vidéos HDR ou log** (B, C, H), encodage par la carte (5).
 5. **Stabilisation, ralentis, étalonnage par zones, plusieurs caméras** (E, F).
 
