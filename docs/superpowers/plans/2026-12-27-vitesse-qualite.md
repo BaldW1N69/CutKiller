@@ -92,19 +92,19 @@
 ### Tâche 6 : halo, grain et vignette en un seul passage
 **Fichiers :** `packages/render/src/texture.ts` ; test `texture.test.ts`.
 
-- [ ] Prototyper deux voies sur la même image, ici et sur le PC : (a) un passage unique en JavaScript sur les octets ; (b) un shader par `openGl()`, lecture comprise.
+- [ ] (a) FAIT, livré ; (b) reste à comparer sur le PC. Prototyper deux voies sur la même image, ici et sur le PC : (a) un passage unique en JavaScript sur les octets ; (b) un shader par `openGl()`, lecture comprise.
 - [ ] Garder la plus rapide **sur le PC** ; la voie (a) reste le secours sans carte. Aujourd'hui : environ 110 ms par image, cible 35 ms.
-- [ ] Rendu fidèle : au moins 45 dB contre l'actuel. Puis essai du halo en lumière réelle, comparé sur planche et **choisi par l'utilisateur**.
+- [ ] Rendu fidèle : FAIT, 79 dB, 91 → 25 ms par image. Reste le halo. Au moins 45 dB contre l'actuel. Puis essai du halo en lumière réelle, comparé sur planche et **choisi par l'utilisateur**.
 
 ### Tâche 7 : garder les morceaux
 **Fichiers :** créer `packages/render/src/piece-cache.ts` ; modifier `pieces.ts` ; test `piece-cache.test.ts`.
 **Fournit :** `pieceKey(edl, piece, assets): Promise<string>` ; dossier `.cache/pieces`, 10 Go au plus, les plus anciens effacés.
 
-- [ ] La clé couvre plans, animations, sous-titres, presets, polices et réglages du morceau, positions **relatives** à son début, contenu des rushs et version du moteur.
-- [ ] Test : décaler tout le film de 37 images donne les mêmes images ; sinon la clé garde la position absolue.
-- [ ] Test : changer un mot d'un sous-titre refait un morceau et un seul ; remplacer un rush, un preset ou une police sous le même nom refait les siens.
+- [x] La clé couvre plans, animations, sous-titres, presets, polices et réglages du morceau, positions **relatives** à son début, contenu des rushs et version du moteur.
+- [x] Test : décaler tout le film de 37 images donne les mêmes images ; sinon la clé garde la position absolue.
+- [x] Test : changer un mot d'un sous-titre refait un morceau et un seul ; remplacer un rush, un preset ou une police sous le même nom refait les siens.
 
-**Seuil :** retoucher un sous-titre d'une vidéo de 10 min coûte moins de 10 % du rendu complet.
+**Seuil :** retoucher un sous-titre d'une vidéo de 10 min coûte moins de 10 % du rendu complet. **Pas encore prouvé** : 29 % sur un film de 72 s (un morceau sur neuf, plus 9 s de son refait à chaque fois).
 **Fin du lot 2 :** même vidéo avant et après, regardée du début à la fin ; mesures du PC ; un envoi ; bilan.
 
 ---

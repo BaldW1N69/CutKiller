@@ -145,14 +145,15 @@ Flashes: 0.5 per second at most (limit 3). Before, `auto` showed each shot for i
 
 ## Render speed (`pnpm bench:render`, measured 2026-12-27)
 
-A made-up film: 8 shots, a dissolve, a fast move, a title, 3 captions. 1080p30, cinematic look (grain, halation, vignette, bars). Same machine (4 CPU threads, no GPU), nothing else running.
+A made-up film: 8 shots, a dissolve, a fast move, a title, 3 captions. 16 s, 1080p30, cinematic look (grain, halation, vignette, bars). Same machine (4 CPU threads, no GPU), nothing else running, one after the other.
 
-| Render | Film | Time | Frames/s |
-|---|---|---|---|
-| In one go, texture laid on every sub-frame of a blurred picture (before) | 8 s | 56.4 s | 4.3 |
-| In one go, texture laid once | 8 s | 42.5 s | 5.6 |
-| In one go, texture laid once | 16 s | 75.4 s | 6.4 |
-| In pieces, 2 processes | 16 s | 59.2 s | **8.1** |
-| In pieces, 3 processes | 16 s | 63.1 s | 7.6 |
+| Render | Time | Frames/s |
+|---|---|---|
+| Before (commit `08d883f`) | 88.0 s | 5.5 |
+| Texture laid once on blurred pictures, glow and grain in one pass; one process | 52.0 s | 9.2 |
+| The same, in pieces, 2 processes (the default here) | 49.8 s | **9.6** |
+| The same, in pieces, 3 processes | 54.3 s | 8.8 |
 
-On 4 threads FFmpeg already takes most of the machine: two processes are the best it can do (`defaultJobs`). A piece is the same as in the whole film, byte for byte before the encoder (`packages/render/test/pieces.test.ts`).
+On 4 threads FFmpeg already takes most of the machine: pieces bring little (`defaultJobs`). A machine with more cores is to be measured. A piece is the same as in the whole film, byte for byte before the encoder (`packages/render/test/pieces.test.ts`).
+
+Retouch, 72 s film, 540p, drawn in 9 pieces (`.cache/pieces`): first render 69.8 s; one caption word changed 20.1 s (one piece drawn again); nothing changed 9.2 s (the sound is mixed and measured again each time).

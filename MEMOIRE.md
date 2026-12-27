@@ -24,6 +24,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
 | Filtres sur l'image ou la personne (18 : BD, peinture, VHS, néon, autocollant, clones…), **seulement s'il le demande** | `cutkiller filter video.mp4 --with comic@2.3-4.1 -o sortie.mp4` ; sans `--with` : planche des styles ; aussi sur un `edit.edl.json` ; MCP `place_filters` ; `docs/filtres.md` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
+| Rendu par morceaux (`pieces.ts`, `piece-cache.ts`) | auto dès 10 s de film : plusieurs processus (`--jobs n`), morceaux gardés dans `.cache/pieces` (10 Go au plus, un quart du disque libre au plus) ; une retouche ne refait que les siens. `CUTKILLER_NO_PIECE_CACHE=1` pour s'en passer. **Changer un dessin du moteur = augmenter `RENDERER` dans `piece-cache.ts`** |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
@@ -270,7 +271,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **« Tu fais la correction et ensuite tu fais ton boulot », « avance un maximum sans autorisation » (2026-12-26)** : planètes corrigées, puis treize modèles de sa vidéo refaits et envoyés, **son avis attendu** :
 > texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant et bandeau, notifications, typographie empilée, photos (`docs/decors.md`, notes dans `BILANS.md`). Les derniers (03, 14, 17, 22, 24, téléphone du 02) : ligne « Faire les 5 modèles » plus bas.
 > **« Produit espace inventé » (2026-12-26)** : 07, 08, 21, 23, 25, 28 faits en un film de 25 s, veilleuse « Lunorbe » (`produit.py`, `boite.cjs`, `pub.cjs`), voix Kokoro ; aucune personne filmée n'y paraît (on croirait qu'elle recommande le produit). **« C'est top » (2026-12-27)**, sauf le son des prix, « horrible » : `soft-toggle` (bip aigu) remplacé par un « plop » grave (**« Garder le plop »**), cartes en glissé de tissu ; portique corrigé aussi. Ne plus mettre `soft-toggle` ni `slide-pop` étiré dans ses vidéos. 24 modèles sur 29 faits.
-> **Audit vitesse et qualité (2026-12-27, demandé par lui)** : `docs/review/AUDIT-VITESSE-QUALITE.md`. **Plan demandé par lui, à valider** :
+> **Audit vitesse et qualité (2026-12-27, demandé par lui)** : `docs/review/AUDIT-VITESSE-QUALITE.md`. **« Lancer lots 1 et 2 »** : codés le 2026-12-27, ×1,75 mesuré ici ; restent les mesures sur son PC (une demande groupée : `pnpm bench:render --jobs 1, 2, 4, 6, 8`, halo par la carte), puis le nombre de processus par défaut. Lots 3 et 4 **pas lancés**. Plan :
 > `docs/superpowers/plans/2026-12-27-vitesse-qualite.md`, 12 tâches en 4 lots (gains rapides ; rendu par morceaux ; contrôle qualité et modèles ; définition et couleurs).
 > Avant le lot 4, lui demander avec quoi il filme et s'il veut 1440p ou 4K. Chaîne 10 bits repoussée : gain mesuré faible.
 > **« Faire les 5 modèles » (2026-12-27) : les 29 modèles de sa vidéo sont faits.** `appli.cjs` (17, 22, 24 : « Lunorbe, l'appli », 22 s), `icones.py` (03, 8 s), `telephone.py` (14 et téléphone du 02, 7 s), en 1080p avec sons,
@@ -333,6 +334,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-27 (3) | **Rendu 1,75 fois plus rapide** ici, mêmes images : halo et grain en un passage, grain posé une fois sur les images floues, film découpé en morceaux gardés d'un rendu à l'autre. Écoute de la musique réparée sur carte NVIDIA (non essayée sur son PC), son à 384 kb/s. Film du téléphone envoyé (86/100). | PR #26, bâtie sur #20 |
 | 2026-12-27 (2) | **Audit vitesse et qualité** : rendu cinéma mesuré à 5,9 images/s ici, halo = 45 % du temps de dessin, un seul fil d'images, sortie 8 bits en 1080p ; cinq étapes proposées. | PR #26, bâtie sur #20 |
 | 2026-12-27 | **Les 29 modèles de sa vidéo sont faits** : film de l'appli « Lunorbe », icônes qui se rangent, téléphone et néon. Huit scènes 3D en 1080p sur son PC. Son « horrible » des prix remplacé. Contours des personnes lissés. | PR #26, bâtie sur #20 |
 | 2026-12-26 (6) | **Publicité pour un produit inventé** (« Lunorbe ») : les six derniers modèles à produit de sa vidéo, en un film de 25 s. **Vrai 1080p** pour les scènes dessinées, réglage trois fois plus rapide pour la 3D. | PR #26, bâtie sur #20 |
