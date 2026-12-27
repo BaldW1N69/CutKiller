@@ -58,7 +58,7 @@ exports[`an edit without animations > cinematic: the same as before, with --no-m
     "highpassHz": 80,
     "denoiseDb": 0
    },
-   "bitrateKbps": 192,
+   "bitrateKbps": 384,
    "cutFadeMs": 7.5
   }
  },
@@ -1116,7 +1116,7 @@ exports[`an edit without animations > long without pictures: the same as before,
     "highpassHz": 80,
     "denoiseDb": 0
    },
-   "bitrateKbps": 192,
+   "bitrateKbps": 384,
    "cutFadeMs": 7.5
   }
  },
@@ -2439,7 +2439,7 @@ exports[`an edit without animations > long: the same as before, with --no-motion
     "highpassHz": 80,
     "denoiseDb": 0
    },
-   "bitrateKbps": 192,
+   "bitrateKbps": 384,
    "cutFadeMs": 7.5
   }
  },
@@ -3699,7 +3699,7 @@ exports[`an edit without animations > short without speech: the same as before, 
     "highpassHz": 80,
     "denoiseDb": 0
    },
-   "bitrateKbps": 192,
+   "bitrateKbps": 384,
    "cutFadeMs": 7.5
   }
  },
@@ -4135,7 +4135,7 @@ exports[`an edit without animations > short: the same as before, with --no-motio
     "highpassHz": 80,
     "denoiseDb": 0
    },
-   "bitrateKbps": 192,
+   "bitrateKbps": 384,
    "cutFadeMs": 7.5
   }
  },
