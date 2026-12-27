@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   type Activity,
@@ -16,7 +16,7 @@ import {
   tr,
   type VoiceActivity,
 } from "@cutkiller/core";
-import { confinePath, darkEdge, probeSource } from "@cutkiller/media";
+import { confinePath, contentKey, darkEdge, probeSource } from "@cutkiller/media";
 import { runWorker } from "./worker";
 
 export { runWorker, workersDir } from "./worker";
@@ -182,24 +182,6 @@ async function cached<T>(dir: string, key: string, compute: () => Promise<T>): P
   await mkdir(dir, { recursive: true });
   await writeFile(file, JSON.stringify(value));
   return value;
-}
-
-/** Fast content key: size + SHA-256 of the first and last 4 MB. */
-export async function contentKey(path: string): Promise<string> {
-  const { size } = await stat(path);
-  const handle = await open(path, "r");
-  try {
-    const hash = createHash("sha256").update(String(size));
-    const chunk = Math.min(size, 4 * 1024 * 1024);
-    const buf = Buffer.alloc(chunk);
-    await handle.read(buf, 0, chunk, 0);
-    hash.update(buf);
-    await handle.read(buf, 0, chunk, Math.max(0, size - chunk));
-    hash.update(buf);
-    return hash.digest("hex").slice(0, 24);
-  } finally {
-    await handle.close();
-  }
 }
 
 /** Stable, human-readable source id derived from the file name. */

@@ -1,15 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Edl, type EdlInput, edlDurationFrames, parseEdl } from "@cutkiller/core";
 import { ffmpeg, ffprobe } from "@cutkiller/media";
-import { PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planPieces, render } from "../src";
-import { gradeFiles } from "../src/shot";
-import { renderVideo } from "../src/video";
+import { prints } from "./prints";
 
 const FPS = 30;
 let dir: string;
@@ -72,21 +69,6 @@ const everything = (): Edl => {
     captions: [words("k1", 595, 610), words("k2", 24 * FPS - 10, 24 * FPS + 20)],
   });
 };
-
-/** What each frame of a part is, before the encoder. */
-async function prints(e: Edl, from: number, to: number): Promise<string[]> {
-  const registry = await PresetRegistry.load();
-  const work = await mkdtemp(join(tmpdir(), "ck-prints-"));
-  const out: string[] = [];
-  const onFrame = (_: number, frame: Buffer) => out.push(createHash("sha1").update(frame).digest("hex"));
-  const looks = await gradeFiles(e, registry, work);
-  await renderVideo(e, dir, undefined, join(work, "p.mp4"), registry, undefined, looks, {
-    from,
-    to,
-    onFrame,
-  });
-  return out;
-}
 
 const ours = () =>
   spawnSync("ps", ["-eo", "args"], { encoding: "utf8" })
@@ -192,8 +174,8 @@ describe("renderPieces", () => {
     // On purpose at the worst places: inside each transition, a word, the title, the long shot and the still.
     const cuts = [0, 600, 24 * FPS - 5, 24 * FPS + 3, 27 * FPS + 1, 29 * FPS - 2, 32 * FPS, 33 * FPS + 1];
     const [whole, ...parts] = await Promise.all([
-      prints(edl, 0, total),
-      ...cuts.map((from, i) => prints(edl, from, cuts[i + 1] ?? total)),
+      prints(edl, dir, 0, total),
+      ...cuts.map((from, i) => prints(edl, dir, from, cuts[i + 1] ?? total)),
     ]);
     expect(whole).toHaveLength(total);
     const together = parts.flat();

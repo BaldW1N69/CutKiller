@@ -14,6 +14,7 @@ import { type Edl, edlDurationFrames, type Graphic, sortedClips } from "@cutkill
 import { ffmpeg } from "@cutkiller/media";
 import type { Preset, PresetRegistry } from "@cutkiller/style";
 import { standOf } from "./motion/depth";
+import { PieceCache, pieceKeys } from "./piece-cache";
 import { audioArgs, type MotionLog, type VideoLog } from "./video";
 
 export interface Piece {
@@ -143,13 +144,64 @@ export interface PiecesOptions {
   registry: PresetRegistry;
   looks: ReadonlyMap<string, string>;
   jobs: number;
+  /** Folder of the pieces kept from one render to the next. */
+  cache: string | false;
   onProgress?: ((frame: number, total: number) => void) | undefined;
 }
 
-export async function renderPieces(edl: Edl, pieces: Piece[], o: PiecesOptions): Promise<PieceLog> {
+/** How many pieces an edit was drawn in, and how many of them were there from an earlier render. */
+export interface PieceCount {
+  total: number;
+  reused: number;
+}
+
+export async function renderPieces(
+  edl: Edl,
+  pieces: Piece[],
+  o: PiecesOptions,
+): Promise<PieceLog & { pieces: PieceCount }> {
+  const cache = o.cache ? await PieceCache.open(o.cache) : undefined;
+  try {
+    return await drawPieces(edl, pieces, o, cache);
+  } finally {
+    // The edit is made: what goes wrong in tidying up is not its concern.
+    await cache?.close().catch(() => {});
+  }
+}
+
+async function drawPieces(
+  edl: Edl,
+  pieces: Piece[],
+  o: PiecesOptions,
+  cache: PieceCache | undefined,
+): Promise<PieceLog & { pieces: PieceCount }> {
   const started = performance.now();
   const total = edlDurationFrames(edl);
-  const jobs = Math.min(o.jobs, pieces.length);
+  const work = cache?.work ?? o.work;
+  const asks = pieces.map((p, i) => ({ ...p, path: join(work, `piece-${i}.mp4`) }));
+  const logs: PieceLog[] = [];
+  const drawn = pieces.map(() => 0);
+  const progress = () =>
+    o.onProgress?.(
+      drawn.reduce((a, b) => a + b, 0),
+      total,
+    );
+  const keyOf = cache && (await pieceKeys(edl, o));
+  const keys: string[] = [];
+  const read = new Map();
+  const missing: number[] = [];
+  for (const [i, { from, to, path }] of asks.entries()) {
+    const key = await keyOf?.({ from, to }, read);
+    const log = key && (await cache?.take(key, path));
+    if (key) keys[i] = key;
+    if (log) {
+      logs[i] = moved(log, from);
+      drawn[i] = to - from;
+    } else missing.push(i);
+  }
+  const reused = pieces.length - missing.length;
+  if (reused > 0) progress();
+  const jobs = Math.min(o.jobs, missing.length);
   const setup: PieceSetup = {
     edl,
     baseDir: o.baseDir,
@@ -157,9 +209,12 @@ export async function renderPieces(edl: Edl, pieces: Piece[], o: PiecesOptions):
     looks: [...o.looks],
     threads: Math.max(2, Math.round((1.5 * availableParallelism()) / jobs)),
   };
-  const asks = pieces.map((p, i) => ({ ...p, path: join(o.work, `piece-${i}.mp4`) }));
-  const logs: PieceLog[] = [];
-  const drawn = pieces.map(() => 0);
+  /** Keeps a piece for the next render, unless chance had a part in it or a file changed while it was drawn. */
+  const keep = async (i: number, { from, to, path }: PieceAsk, log: PieceLog) => {
+    const key = keys[i];
+    if (!key || log.warnings.length > 0 || log.leftOut.length > 0) return;
+    if ((await keyOf?.({ from, to })) === key) await cache?.keep(key, path, moved(log, -from));
+  };
   let next = 0;
   const children: ChildProcess[] = [];
   try {
@@ -167,16 +222,17 @@ export async function renderPieces(edl: Edl, pieces: Piece[], o: PiecesOptions):
       Array.from({ length: jobs }, async () => {
         const child = start(setup);
         children.push(child);
-        for (let i = next++; i < asks.length; i = next++) {
+        for (let n = next++; n < missing.length; n = next++) {
+          const i = missing[n] as number;
           const ask = asks[i] as PieceAsk;
-          logs[i] = await draw(child, ask, (n) => {
-            drawn[i] = n;
-            o.onProgress?.(
-              drawn.reduce((a, b) => a + b, 0),
-              total,
-            );
+          const log = await draw(child, ask, (frames) => {
+            drawn[i] = frames;
+            progress();
           });
+          logs[i] = log;
           drawn[i] = ask.to - ask.from;
+          // A full disk only costs the next render some time.
+          await keep(i, ask, log).catch(() => {});
         }
       }),
     );
@@ -185,7 +241,7 @@ export async function renderPieces(edl: Edl, pieces: Piece[], o: PiecesOptions):
     for (const c of children) c.kill("SIGKILL");
   }
   // Plain names, read from the folder of the list: nothing to escape.
-  const list = join(o.work, "pieces.txt");
+  const list = join(work, "pieces.txt");
   await writeFile(list, asks.map((_, i) => `file piece-${i}.mp4\n`).join(""));
   await ffmpeg([
     ...["-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", o.audioPath],
@@ -193,8 +249,14 @@ export async function renderPieces(edl: Edl, pieces: Piece[], o: PiecesOptions):
     ...(edl.output.video.codec === "h265" ? ["-tag:v", "hvc1"] : []),
     ...["-movflags", "+faststart", "-y", o.outPath],
   ]);
-  return joined(logs, total, performance.now() - started);
+  return { ...joined(logs, total, performance.now() - started), pieces: { total: pieces.length, reused } };
 }
+
+/** The log of a piece `by` frames further in the edit. */
+const moved = (log: PieceLog, by: number): PieceLog => ({
+  ...log,
+  motion: { ...log.motion, frames: log.motion.frames.map(([f, v, n]) => [f + by, v, n]) },
+});
 
 /** The log of the whole edit: a clip drawn in two pieces counts once. */
 function joined(logs: PieceLog[], total: number, elapsedMs: number): PieceLog {
@@ -212,6 +274,7 @@ function joined(logs: PieceLog[], total: number, elapsedMs: number): PieceLog {
     elapsedMs,
     renderFps: total / (elapsedMs / 1000),
     warnings: [...new Set(logs.flatMap((l) => l.warnings))],
+    leftOut: [...new Set(logs.flatMap((l) => l.leftOut))],
     motion: {
       frames: logs.flatMap((l) => l.motion.frames),
       blurredFrames: sum((l) => l.motion.blurredFrames),

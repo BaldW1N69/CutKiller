@@ -1,12 +1,12 @@
 import "./preload";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Edl } from "@cutkiller/core";
 import { ffmpeg, measureLoudness } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
-import { defaultJobs, planPieces, renderPieces } from "./pieces";
+import { defaultJobs, type PieceCount, planPieces, renderPieces } from "./pieces";
 import { gradeFiles } from "./shot";
 import { type MotionLog, renderVideo, type VideoLog } from "./video";
 
@@ -53,6 +53,11 @@ export interface RenderOptions {
   registry?: PresetRegistry;
   /** Processes that draw at once (default: what the machine can take, or CUTKILLER_JOBS); 1 draws the edit in one go. */
   jobs?: number;
+  /**
+   * Folder where drawn pieces are kept, so that the next render draws only what changed (default:
+   * `.cache/pieces`, or none with CUTKILLER_NO_PIECE_CACHE=1); false: none.
+   */
+  pieceCache?: string | false;
 }
 
 export interface RenderLog extends VideoLog {
@@ -60,6 +65,8 @@ export interface RenderLog extends VideoLog {
   /** Mix measurements: music bed gain, loudness before/after, limiter. */
   audio: AudioMixLog;
   output: string;
+  /** The pieces the edit was drawn in, unless it was in one go. */
+  pieces?: PieceCount;
   /** Kept stems: the full mix and the dialogue alone (main-track audio, no music/SFX). */
   stems: { mix?: string; voice?: string };
 }
@@ -83,10 +90,12 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     const { baseDir, outPath, onProgress } = opts;
     const jobs = opts.jobs ?? defaultJobs(edl.output);
     const pieces = jobs > 1 ? planPieces(edl) : [];
+    const cache =
+      opts.pieceCache ?? (process.env.CUTKILLER_NO_PIECE_CACHE === "1" ? false : resolve(".cache/pieces"));
     const video =
       pieces.length > 1
         ? await renderPieces(edl, pieces, {
-            ...{ baseDir, outPath, audioPath: mix, work, registry, looks, jobs, onProgress },
+            ...{ baseDir, outPath, audioPath: mix, work, registry, looks, jobs, cache, onProgress },
           })
         : await renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks);
     // Delivered true peak: the AAC encode may overshoot the mix's. Over the delivery

@@ -118,6 +118,7 @@ try {
   const log = await render(parsed.edl, {
     baseDir: dir,
     outPath: join(dir, "bench.mp4"),
+    pieceCache: false,
     ...(values.jobs && { jobs: Number(values.jobs) }),
   });
   const wall = (performance.now() - started) / 1000;

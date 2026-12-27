@@ -9,6 +9,7 @@ export default defineConfig({
     hookTimeout: 300_000,
     // Existing assertions read French messages; English output has its own tests.
     // No network from the tests: keyword pictures (`graphics.images`) are tested with fakes.
-    env: { CUTKILLER_LANG: "fr", CUTKILLER_NO_IMAGES: "1" },
+    // Nor pieces drawn by an earlier run, which would hide what changed since.
+    env: { CUTKILLER_LANG: "fr", CUTKILLER_NO_IMAGES: "1", CUTKILLER_NO_PIECE_CACHE: "1" },
   },
 });

@@ -45,6 +45,8 @@ export interface VideoLog {
   elapsedMs: number;
   renderFps: number;
   warnings: string[];
+  /** Ids of the drawings that could not be made: a file that cannot be read, no OpenGL, too slow. */
+  leftOut: string[];
 }
 
 interface Pad {
@@ -696,6 +698,7 @@ export async function renderVideo(
     }
   };
 
+  let leftOut: string[] = [];
   try {
     // What is drawn catches up by itself (`graphics.prepare`).
     if (from > 0) for (const { f, layers } of runUp(edl, timeline, from)) await decode(layers, f, false);
@@ -799,6 +802,10 @@ export async function renderVideo(
       await write(stdin, frame);
       if (onProgress && f % fps === 0) onProgress(f - from, total);
     }
+    // At the end only: an animation may fail on its way.
+    leftOut = edl.graphics
+      .filter((g) => g.fromFrame < to && g.toFrame > from && !graphics.canDraw(g))
+      .map((g) => g.id);
   } finally {
     gl?.mixer.dispose();
     graphics.close();
@@ -817,6 +824,7 @@ export async function renderVideo(
     elapsedMs,
     renderFps: total / (elapsedMs / 1000),
     warnings,
+    leftOut,
     motion,
   };
 }
