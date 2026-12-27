@@ -4,6 +4,6 @@
   { "on": "gantry", "use": "cuir", "db": -11 },
   { "on": "s2", "use": "pose-1", "db": -10, "pan": [-0.2, -0.2] },
   { "on": "s3", "use": "pose-3", "db": -10, "pan": [0.2, 0.2] },
-  { "on": "b1", "use": "soft-toggle", "db": -16, "low": 3000 },
+  { "on": "b1", "use": "plop", "db": -14, "rate": 0.8 },
   { "on": "view", "use": "air-short", "db": -9, "rate": 0.8, "pan": [0.5, -0.5] }
 ]

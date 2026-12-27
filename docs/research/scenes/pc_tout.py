@@ -57,7 +57,7 @@ PLANETS=['2k_mercury','2k_venus_atmosphere','2k_mars','2k_jupiter','2k_saturn','
 def sources():
     for f in ['stage.py','person.py','son.py',*(SCENES[s][0] for s in SCENES),*('sons/'+SCENES[s][10]+'.json' for s in SCENES)]: get(RAW+'docs/research/scenes/'+f,SC+f)
     for f in ('carton','choc-sourd','cuir','glisse-1','glisse-2','glisse-4','ouverture','plop','pose-1','pose-3','tissu-1','tissu-3'): get(RAW+f'docs/research/scenes/sons/{f}.flac',SC+f'sons/{f}.flac')
-    for f in ('air-quick','air-short','deep-boom','paper-flip','soft-click','soft-toggle'): get(RAW+f'presets/sfx/{f}.flac',CODE+f'presets/sfx/{f}.flac')
+    for f in ('air-quick','air-short','deep-boom','paper-flip','soft-click'): get(RAW+f'presets/sfx/{f}.flac',CODE+f'presets/sfx/{f}.flac')
     for f in ('poppins/Poppins-SemiBold','bebas-neue/BebasNeue-Regular'): get(RAW+f'assets/fonts/{f}.ttf',CODE+f'assets/fonts/{f}.ttf')
     for f in ('__init__','audio','cutout','device','languages','matte','subjects','transcribe'): get(RAW+f'workers/cutkiller_workers/{f}.py',CODE+f'workers/cutkiller_workers/{f}.py')
     import cv2
@@ -89,12 +89,21 @@ def blender():
     best=max(known,default=None)
     if not best or best[0]<(5,0): stop('Blender 5 introuvable')
     return best[1]
+def wall(d):
+    """`air`: a piece of the pale wall stays against the cheek for twelve pictures."""
+    import cv2,numpy as np
+    for n in range(41,53):
+        p=f'{d}/{n:04d}.png'; im=cv2.imread(p,-1); c=im[...,:3].astype(int); box=np.zeros(im.shape[:2],bool); box[380:612,700:870]=1
+        pale=cv2.morphologyEx(((c.min(-1)>112)&(c.max(-1)-c.min(-1)<48)&(im[...,3]>8)&box).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
+        k,lab,st,_=cv2.connectedComponentsWithStats(pale); out=cv2.dilate((im[...,3]<20).astype(np.uint8),np.ones((9,9)))
+        gone=np.isin(lab,[i for i in range(1,k) if st[i,4]>60 and out[lab==i].any()]).astype(np.uint8)
+        gone=cv2.GaussianBlur(cv2.dilate(gone,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(11,11))).astype(np.float32),(0,0),2.5); im[...,3]=(im[...,3]*(1-np.clip(gone*1.6-.3,0,1))).astype(np.uint8); cv2.imwrite(p,im)
 def folder(s):
     """Everything one scene reads, side by side, as it expects it."""
     f,who,place,beats,args,*_=SCENES[s]; d=f'scenes/{s}'; os.makedirs(d,exist_ok=True); put=lambda a,b:os.path.exists(d+'/'+b) or shutil.copyfile(a,d+'/'+b)
     json.dump(beats,open(d+'/beats.json','w')); put(f'sources/{place}.hdr','place.hdr')
     src=person(who)
-    if not os.path.isdir(d+'/person'): shutil.copytree(src,d+'/person.part',dirs_exist_ok=True); os.replace(d+'/person.part',d+'/person')
+    if not os.path.isdir(d+'/person'): shutil.copytree(src,d+'/person.part',dirs_exist_ok=True); who=='air' and wall(d+'/person.part'); os.replace(d+'/person.part',d+'/person')
     if s=='ruban': put(SC+'pc/ribbon.png','ribbon.png')
     if s=='microscope': put('sources/microscope.glb','microscope.glb')
     if s=='imprimante': put(SC+'pc/ticket.png','ticket.png'); os.makedirs(d+'/slips',exist_ok=True); [put(SC+f'pc/slip-{i}.png',f'slips/{i}.png') for i in range(4)]
