@@ -22,9 +22,9 @@ function rng(seed: number): () => number {
 /**
  * Grain tiles: grey (128) plus a Gaussian luma noise, generated at half
  * resolution and upscaled so the grain is a little coarser than one pixel, like
- * film rather than sensor noise.
+ * film rather than sensor noise. One byte per pixel: the noise has no colour.
  */
-function grainTiles(): Canvas[] {
+function grainTiles(): Uint8Array[] {
   return Array.from({ length: TILES }, (_, k) => {
     const half = Math.ceil(TILE / 2);
     const small = createCanvas(half, half);
@@ -45,8 +45,39 @@ function grainTiles(): Canvas[] {
     const tctx = tile.getContext("2d");
     tctx.quality = "good";
     tctx.drawImage(small, 0, 0, TILE, TILE);
-    return tile;
+    const { data } = tctx.getImageData(0, 0, TILE, TILE);
+    return Uint8Array.from({ length: TILE * TILE }, (_, i) => data[4 * i] as number);
   });
+}
+
+/** x / 255 rounded, for x in 0..65025: the division of 8-bit blends. */
+function div255(x: number): number {
+  return (x + 128 + ((x + 128) >> 8)) >> 8;
+}
+
+/**
+ * Level of a picture channel under the grain, at [grain level × 256 + channel level].
+ * Two blends of the same grain, in 8 bits like Cairo:
+ * - overlay, σ ≈ 55 × grain levels on mid-grey, fading towards black and white;
+ * - overlay leaves pure white untouched: a faint normal blend (σ ≈ 1–2 levels)
+ *   dithers the highlights too, so that a bright sky stretched by the look does
+ *   not show its 8-bit steps as rings.
+ */
+function grainTable(grain: number): Uint8Array {
+  // Opacities cut down to 8 bits, not rounded: what Cairo does.
+  const strong = Math.min(255, Math.floor(512 * grain));
+  const faint = Math.floor(256 * Math.min(0.05, 0.4 * grain));
+  const table = new Uint8Array(65536);
+  for (let v = 0; v < 256; v++) {
+    const s = div255(v * strong);
+    const f = div255(v * faint);
+    for (let d = 0; d < 256; d++) {
+      const blend = 2 * d < 255 ? 2 * s * d : 255 * strong - 2 * (255 - d) * (strong - s);
+      const o = Math.min(255, div255((255 - strong) * d + blend));
+      table[256 * v + d] = Math.min(255, f + div255(o * (255 - faint)));
+    }
+  }
+  return table;
 }
 
 /** Height of each letterbox bar (px) for a frame W×H cropped to `ratio`; 0 when the frame is already wider. */
@@ -56,12 +87,18 @@ export function letterboxBar(width: number, height: number, ratio: number | unde
 }
 
 /**
- * Film texture painter: grain (overlay blend, the tile and its offset chosen
- * by `seed`, so a repeated picture keeps the same grain and still reads as a
- * repeat), then vignette, then letterbox bars. Captions are drawn afterwards.
+ * Film texture painter: glow of the highlights, grain (overlay blend, the tile and
+ * its offset chosen by `seed`, so a repeated picture keeps the same grain and still
+ * reads as a repeat), then vignette, then letterbox bars. Captions are drawn afterwards.
+ *
+ * Glow and grain work on the bytes of the picture, read and written once: full-frame
+ * `screen` and `overlay` blends cost Cairo several times more. The picture is taken as
+ * opaque.
  */
 export class TexturePainter {
-  private readonly tiles: Canvas[];
+  private readonly tiles: Uint8Array[];
+  private readonly grain: Uint8Array;
+  private readonly vignette?: Canvas;
   private readonly bar: number;
 
   constructor(
@@ -70,6 +107,8 @@ export class TexturePainter {
     private readonly height: number,
   ) {
     this.tiles = texture.grain > 0 ? grainTiles() : [];
+    this.grain = grainTable(texture.grain);
+    if (texture.vignette > 0) this.vignette = vignetteLayer(width, height, texture.vignette);
     this.bar = letterboxBar(width, height, texture.letterbox);
   }
 
@@ -78,20 +117,15 @@ export class TexturePainter {
     return t.grain > 0 || t.vignette > 0 || t.halation > 0 || t.bloom > 0 || this.bar > 0;
   }
 
-  private readonly glows = new Map<
-    number,
-    { canvas: Canvas; ctx: CanvasRenderingContext2D; w: number; h: number }
-  >();
-
   /**
-   * Glow of the highlights, taken at 1/8 resolution, blurred and added back in
-   * `screen` mode:
+   * Glow of the highlights, taken at a fraction of the resolution, blurred and added
+   * back in `screen` mode:
    * - halation: luma above 0,75, tinted red-orange: the warm bleed of film around
    *   bright edges (a window, a lamp), absent from shadows and midtones;
    * - bloom: luma above 0,62, in the highlights' own colours, wider: the neon glow.
    */
   private glowPass(
-    ctx: CanvasRenderingContext2D,
+    px: Int32Array,
     strength: number,
     threshold: number,
     /** Working resolution divisor and blur radius at that resolution. */
@@ -100,114 +134,203 @@ export class TexturePainter {
     tint?: [number, number, number],
   ): void {
     const { width: W, height: H } = this;
-    let buffer = this.glows.get(scale);
-    if (!buffer) {
-      const w = Math.max(8, Math.round(W / scale));
-      const h = Math.max(8, Math.round(H / scale));
-      const canvas = createCanvas(w, h);
-      buffer = { canvas, ctx: canvas.getContext("2d"), w, h };
-      this.glows.set(scale, buffer);
+    const w = Math.max(8, Math.round(W / scale));
+    const h = Math.max(8, Math.round(H / scale));
+    // A tinted glow has one shape for its three channels: one plane to blur.
+    let planes: Float32Array[] = Array.from({ length: tint ? 1 : 3 }, () => new Float32Array(w * h));
+    let lit = false;
+    // Column edges of the cells, and the sums of their pixels: two channels in one integer
+    // (16 bits each hold 257 pixels, a cell has 81 at most).
+    const edge = Int32Array.from({ length: w + 1 }, (_, x) => Math.round((x * W) / w));
+    const rb = new Int32Array(w);
+    const g = new Int32Array(w);
+    for (let y = 0; y < h; y++) {
+      const top = Math.round((y * H) / h);
+      const bottom = Math.round(((y + 1) * H) / h);
+      rb.fill(0);
+      g.fill(0);
+      for (let row = top; row < bottom; row++) addCells(px, row * W, edge, rb, g);
+      for (let x = 0; x < w; x++) {
+        const n = 255 * (bottom - top) * ((edge[x + 1] as number) - (edge[x] as number));
+        const red = ((rb[x] as number) & 0xffff) / n;
+        const green = (g[x] as number) / n;
+        const blue = ((rb[x] as number) >>> 16) / n;
+        const m = (0.2126 * red + 0.7152 * green + 0.0722 * blue - threshold) / (1 - threshold);
+        if (m <= 0) continue;
+        lit = true;
+        const i = y * w + x;
+        if (tint) (planes[0] as Float32Array)[i] = m;
+        else {
+          (planes[0] as Float32Array)[i] = m * red;
+          (planes[1] as Float32Array)[i] = m * green;
+          (planes[2] as Float32Array)[i] = m * blue;
+        }
+      }
     }
-    const { canvas, ctx: g, w, h } = buffer;
-    g.globalCompositeOperation = "copy";
-    g.drawImage(ctx.canvas, 0, 0, w, h);
-    const img = g.getImageData(0, 0, w, h);
-    const d = img.data;
-    let planes: Float32Array[] = [0, 1, 2].map(() => new Float32Array(w * h));
-    for (let i = 0; i < w * h; i++) {
-      const r = (d[4 * i] as number) / 255;
-      const gr = (d[4 * i + 1] as number) / 255;
-      const b = (d[4 * i + 2] as number) / 255;
-      const m = Math.max(0, (0.2126 * r + 0.7152 * gr + 0.0722 * b - threshold) / (1 - threshold));
-      const c = tint ?? [r, gr, b];
-      for (let k = 0; k < 3; k++) (planes[k] as Float32Array)[i] = m * (c[k] as number);
-    }
+    if (!lit) return;
     // Two box blurs (halation: radius 2 at 1/8 ≈ 16 px; bloom: radius 6 at 1/4 ≈ 24 px).
     for (let pass = 0; pass < 2; pass++) planes = planes.map((p) => boxBlur(p, w, h, radius));
-    for (let i = 0; i < w * h; i++) {
-      for (let k = 0; k < 3; k++)
-        d[4 * i + k] = Math.round(255 * Math.min(1, ((planes[k] as Float32Array)[i] as number) * strength));
-      d[4 * i + 3] = 255;
+    const glow = new Uint8Array(3 * w * h);
+    for (let k = 0; k < 3; k++) {
+      const plane = planes[tint ? 0 : k] as Float32Array;
+      const gain = strength * (tint?.[k] ?? 1);
+      for (let i = 0; i < w * h; i++)
+        glow[3 * i + k] = Math.round(255 * Math.min(1, (plane[i] as number) * gain));
     }
-    g.putImageData(img, 0, 0);
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = 1;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(canvas, 0, 0, W, H);
-    ctx.restore();
+    // Halation is the last to read the whole picture: it can skip the rows under the bars.
+    screenUpscaled(px, W, H, glow, w, h, tint ? this.bar : 0);
   }
 
-  private vignette?: Canvas;
-
-  /**
-   * Black layer whose opacity rises from 45 % of the half-diagonal to the corners
-   * (smoothstep, up to 65 % × vignette). Its 8-bit alpha is dithered: a plain canvas
-   * gradient steps by whole levels and draws visible rings on bright skies.
-   */
-  private vignetteLayer(): Canvas {
-    if (this.vignette) return this.vignette;
-    const { width: W, height: H } = this;
-    const layer = createCanvas(W, H);
-    const lctx = layer.getContext("2d");
-    const img = lctx.createImageData(W, H);
-    const rand = rng(0x5eed);
-    const r = Math.hypot(W, H) / 2;
-    const top = 0.65 * this.texture.vignette * 255;
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const u = Math.min(1, Math.max(0, (Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) / r - 0.45) / 0.55));
-        const a = top * u * u * (3 - 2 * u);
-        const i = 4 * (y * W + x);
-        img.data[i + 3] = Math.max(0, Math.min(255, Math.floor(a + rand())));
+  /** Grain of the rows that no letterbox bar covers. */
+  private grainPass(px: Int32Array, seed: number): void {
+    const { width: W, height: H, bar, grain } = this;
+    const s = Math.abs(Math.imul(seed | 0, 2654435761)) >>> 0;
+    const tile = this.tiles[s % TILES] as Uint8Array;
+    for (let y = bar; y < H - bar; y++) {
+      const line = ((y + ((s >>> 13) % TILE)) % TILE) * TILE;
+      let u = (s >>> 3) % TILE;
+      for (let i = y * W; i < (y + 1) * W; i++) {
+        const p = px[i] as number;
+        const v = (tile[line + u] as number) << 8;
+        px[i] =
+          0xff000000 |
+          ((grain[v | ((p >>> 16) & 0xff)] as number) << 16) |
+          ((grain[v | ((p >>> 8) & 0xff)] as number) << 8) |
+          (grain[v | (p & 0xff)] as number);
+        if (++u === TILE) u = 0;
       }
-    lctx.putImageData(img, 0, 0);
-    this.vignette = layer;
-    return layer;
+    }
   }
 
   paint(ctx: CanvasRenderingContext2D, seed: number): void {
-    const { width: W, height: H } = this;
+    const { width: W, height: H, bar } = this;
+    const { grain, halation, bloom } = this.texture;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // Bloom works at 1/4 resolution so that thin lights (a neon tube) still pass the threshold.
-    if (this.texture.bloom > 0) this.glowPass(ctx, this.texture.bloom * 3, 0.62, 4, 6);
-    if (this.texture.halation > 0)
-      this.glowPass(ctx, this.texture.halation, 0.75, 8, 2, [1, 90 / 255, 40 / 255]);
-    if (this.texture.grain > 0) {
-      const s = Math.abs(Math.imul(seed | 0, 2654435761)) >>> 0;
-      const tile = this.tiles[s % TILES] as Canvas;
-      const pattern = ctx.createPattern(tile, "repeat");
-      if (pattern) {
-        ctx.save();
-        ctx.globalCompositeOperation = "overlay";
-        // σ ≈ 55 × grain levels (8-bit) on mid-grey, fading towards black and white (overlay).
-        ctx.globalAlpha = Math.min(1, 2 * this.texture.grain);
-        ctx.translate(-((s >>> 3) % TILE), -((s >>> 13) % TILE));
-        ctx.fillStyle = pattern;
-        ctx.fillRect(0, 0, W + TILE, H + TILE);
-        // Overlay leaves pure white untouched: a faint normal blend of the same
-        // grain (σ ≈ 1–2 levels) dithers the highlights too, so that a bright sky
-        // stretched by the look does not show its 8-bit steps as rings.
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = Math.min(0.05, 0.4 * this.texture.grain);
-        ctx.fillRect(0, 0, W + TILE, H + TILE);
-        ctx.restore();
+    if (grain > 0 || halation > 0 || bloom > 0) {
+      const image = ctx.getImageData(0, 0, W, H);
+      // One integer per pixel: alpha, blue, green, red from the highest byte (little-endian).
+      const px = new Int32Array(image.data.buffer, image.data.byteOffset, W * H);
+      // Bloom works at 1/4 resolution so that thin lights (a neon tube) still pass the threshold.
+      if (bloom > 0) this.glowPass(px, bloom * 3, 0.62, 4, 6);
+      if (halation > 0) this.glowPass(px, halation, 0.75, 8, 2, [1, 90 / 255, 40 / 255]);
+      if (grain > 0) this.grainPass(px, seed);
+      ctx.putImageData(image, 0, 0, 0, bar, W, H - 2 * bar);
+    }
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, bar);
+    ctx.fillRect(0, H - bar, W, bar);
+    if (this.vignette) {
+      ctx.beginPath();
+      ctx.rect(0, bar, W, H - 2 * bar);
+      ctx.clip();
+      ctx.drawImage(this.vignette, 0, 0);
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Black layer whose opacity rises from 45 % of the half-diagonal to the corners
+ * (smoothstep, up to 65 % × strength). Its 8-bit alpha is dithered: a plain canvas
+ * gradient steps by whole levels and draws visible rings on bright skies.
+ */
+function vignetteLayer(W: number, H: number, strength: number): Canvas {
+  const layer = createCanvas(W, H);
+  const lctx = layer.getContext("2d");
+  const img = lctx.createImageData(W, H);
+  const rand = rng(0x5eed);
+  const r = Math.hypot(W, H) / 2;
+  const top = 0.65 * strength * 255;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const u = Math.min(1, Math.max(0, (Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) / r - 0.45) / 0.55));
+      const a = top * u * u * (3 - 2 * u);
+      const i = 4 * (y * W + x);
+      img.data[i + 3] = Math.max(0, Math.min(255, Math.floor(a + rand())));
+    }
+  lctx.putImageData(img, 0, 0);
+  return layer;
+}
+
+/** Adds a row of pixels (from index `at`) to the sums of the cells between `edge`s: red and blue, green. */
+function addCells(px: Int32Array, at: number, edge: Int32Array, rb: Int32Array, g: Int32Array): void {
+  for (let x = 0; x < rb.length; x++) {
+    const end = at + (edge[x + 1] as number);
+    let sumRb = 0;
+    let sumG = 0;
+    for (let i = at + (edge[x] as number); i < end; i++) {
+      const p = px[i] as number;
+      sumRb += p & 0xff00ff;
+      sumG += (p >>> 8) & 0xff;
+    }
+    rb[x] = (rb[x] as number) + sumRb;
+    g[x] = (g[x] as number) + sumG;
+  }
+}
+
+/** Adds a w×h RGB glow to a W×H picture in `screen` mode, upscaled bilinearly (edges clamped). */
+function screenUpscaled(
+  px: Int32Array,
+  W: number,
+  H: number,
+  glow: Uint8Array,
+  w: number,
+  h: number,
+  /** Rows left out at the top and at the bottom. */
+  margin: number,
+): void {
+  // Pixels start[k]..start[k+1] lie between the centres of columns k−1 and k; the first is `into[k]` of the way.
+  const start = new Int32Array(w + 2).fill(W);
+  const into = new Float64Array(w + 1);
+  for (let x = W - 1; x >= 0; x--) {
+    const u = ((x + 0.5) * w) / W + 0.5;
+    start[Math.floor(u)] = x;
+    into[Math.floor(u)] = u % 1;
+  }
+  const line = new Uint16Array(3 * w);
+  for (let y = margin; y < H - margin; y++) {
+    const v = ((y + 0.5) * h) / H + 0.5;
+    const above = 3 * w * Math.max(0, Math.floor(v) - 1);
+    const below = 3 * w * Math.min(h - 1, Math.floor(v));
+    const f = Math.floor(256 * (v % 1));
+    for (let i = 0; i < line.length; i++)
+      line[i] = (glow[above + i] as number) * (256 - f) + (glow[below + i] as number) * f;
+    for (let k = 0; k <= w; k++) {
+      const a = 3 * Math.max(0, k - 1);
+      const b = 3 * Math.min(w - 1, k);
+      const r0 = line[a] as number;
+      const g0 = line[a + 1] as number;
+      const b0 = line[a + 2] as number;
+      const r1 = line[b] as number;
+      const g1 = line[b + 1] as number;
+      const b1 = line[b + 2] as number;
+      // No glow over most of the picture.
+      if ((r0 | g0 | b0 | r1 | g1 | b1) === 0) continue;
+      // Levels in 16.16 fixed point, then their step from one pixel to the next.
+      const t = 256 * (into[k] as number);
+      let r = (256 * r0 + (r1 - r0) * t) | 0;
+      let g = (256 * g0 + (g1 - g0) * t) | 0;
+      let bl = (256 * b0 + (b1 - b0) * t) | 0;
+      const step = (256 * w) / W;
+      const dr = ((r1 - r0) * step) | 0;
+      const dg = ((g1 - g0) * step) | 0;
+      const db = ((b1 - b0) * step) | 0;
+      const end = y * W + (start[k + 1] as number);
+      for (let i = y * W + (start[k] as number); i < end; i++) {
+        // screen: the product of what each leaves to white.
+        const left = ~(px[i] as number);
+        px[i] = ~(
+          (div255(((left >>> 16) & 0xff) * (255 - (bl >> 16))) << 16) |
+          (div255(((left >>> 8) & 0xff) * (255 - (g >> 16))) << 8) |
+          div255((left & 0xff) * (255 - (r >> 16)))
+        );
+        r += dr;
+        g += dg;
+        bl += db;
       }
-    }
-    if (this.texture.vignette > 0) {
-      ctx.save();
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-      ctx.drawImage(this.vignetteLayer(), 0, 0);
-      ctx.restore();
-    }
-    if (this.bar > 0) {
-      ctx.save();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, this.bar);
-      ctx.fillRect(0, H - this.bar, W, this.bar);
-      ctx.restore();
     }
   }
 }
@@ -223,18 +346,25 @@ export function hashString(s: string): number {
 function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
   const tmp = new Float32Array(w * h);
   const out = new Float32Array(w * h);
-  const n = 2 * r + 1;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let k = -r; k <= r; k++) s += src[y * w + Math.min(w - 1, Math.max(0, x + k))] as number;
-      tmp[y * w + x] = s / n;
-    }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let k = -r; k <= r; k++) s += tmp[Math.min(h - 1, Math.max(0, y + k)) * w + x] as number;
-      out[y * w + x] = s / n;
-    }
+  for (let y = 0; y < h; y++) blurLine(src, tmp, y * w, 1, w, r);
+  for (let x = 0; x < w; x++) blurLine(tmp, out, x, w, h, r);
   return out;
+}
+
+/** Box blur of n values, `step` apart from `at`: a running sum, whatever the radius. */
+function blurLine(
+  src: Float32Array,
+  out: Float32Array,
+  at: number,
+  step: number,
+  n: number,
+  r: number,
+): void {
+  const value = (i: number) => src[at + step * Math.min(n - 1, Math.max(0, i))] as number;
+  let sum = 0;
+  for (let k = -r; k <= r; k++) sum += value(k);
+  for (let i = 0; i < n; i++) {
+    out[at + step * i] = sum / (2 * r + 1);
+    sum += value(i + r + 1) - value(i - r);
+  }
 }
