@@ -7,7 +7,7 @@ Constat : 58/100 face à l'objectif « niveau d'un monteur pro », surtout faute
 ## 1. Réparer ce qui fausserait l'essai
 - [x] Polices sous Windows : les 18 étaient remplacées (`windows-fonts.ts`, `doctor`, 84 départs sans perte sur son PC).
 - [x] Contrôle automatique Windows et macOS sous Node 24, polices et OpenGL compris.
-- [ ] Fusion de la PR 26 : seulement avec son accord.
+- [x] PR 26 fusionnée dans `main` le 2026-12-28, avec son accord.
 
 ## 2. Monter sa vidéo, telle quelle
 - [ ] Il dépose les rushs dans `CutKiller\rendus-3d\ma-video` ; ils n'entrent jamais dans le dépôt.
