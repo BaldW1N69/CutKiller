@@ -13,6 +13,17 @@ contenu n'est repris. **Point commun : personne ne parle à la caméra.** Ce son
 | jaidrenj (11 s, 4:3) | Trois colonnes avec titre commun, puis un chapitre par technique : titre gras serré, explication en italique à empattements sur fond sombre | Titres : oui (thème cinéma). Colonnes : non |
 | harrisonniap (10 s, 16:9) | Titre sur deux lignes ; fausse table de montage qui défile, chaque son joué quand il passe sous le trait | Titre : oui. Table : non |
 
+### Deux de plus (2026-12-28)
+
+| Vidéo | Ce qu'on y voit | Dans CutKiller |
+|---|---|---|
+| b_asill (16 s, 16:9), ville la nuit | Un seul plan de 4 s, des pieds à la ville ; la musique se tait puis frappe quand la ville apparaît. Titre rouge posé en trois blocs (coin haut gauche, coin bas droit, centre), parti avant la frappe. Ensuite 14 plans presque fixes de 0,6 à 0,9 s, sans effet ni texte | Plans courts sur la musique : oui. Ouverture longue calée sur la frappe, titre en blocs : non |
+| a.createee (10,5 s, 4:3), récapitulatif de voyages | Titre construit mot à mot pendant que les plans défilent (gras blanc et écriture à la main rouge) ; grille 3 × 3 pendant 4,5 s où **chaque case est un petit montage avec son titre** ; toute la grille passe d'un coup en noir et blanc, en négatif ou en rouge ; silhouette de la personne remplie de lumière pour changer de plan ; bords flous, repères de viseur | Grille, négatif en transition, silhouette en filtre : oui, séparément. Les combiner sur la musique, police manuscrite, repères : non |
+
+Couleurs mesurées, hors titres et grille. Nuit : luminosité médiane 0,13, ombres bleues (0,06 / 0,08 / 0,11), lumières neutres à chaudes, rouge gardé vif. Voyage : blancs
+crème (0,97 / 0,92 / 0,82), jamais blanc pur, tons moyens dorés, ombres presque noires. Aucun des six styles de `presets/look/` ne donne l'un ou l'autre
+tel quel (jugé d'après leurs réglages, pas essayé).
+
 ## Mesures
 Part des changements visuels à 50 ms ou moins d'une attaque sonore, comparée au hasard :
 
@@ -31,4 +42,4 @@ Mesure sans valeur pour les autres : attaques trop denses (cal1star), mouvement 
    un plan par mesure, sans variation.
 3. **Détourage** : sujet fixe et décor qui change, texte derrière la personne, éléments qui s'allument (3 vidéos sur 7).
 4. **Titres** : gribouillis révélateur, lettres remplies par une image, écriture lettre par lettre ; passages par carrés et ouverture depuis le centre.
-5. **Couleurs** poussées par zone (chantier 5).
+5. **Couleurs** poussées par zone (chantier 5) ; deux styles à ajouter : « nuit bleue » et « crème ».
