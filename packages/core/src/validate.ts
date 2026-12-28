@@ -3,7 +3,7 @@ import { isLinearEase } from "./ease";
 import { type Edl, EdlSchema, LIMITS, needsPerson, SPATIAL_PROPERTIES } from "./edl";
 import { clipRect } from "./framing";
 import { tr } from "./i18n";
-import { cueCount } from "./motion-graphic";
+import { cardOf, cueCount } from "./motion-graphic";
 import { clipEnd, clipFrames, mainAudioSpans, rampOffsets, sortedClips } from "./timeline";
 
 export interface Diagnostic {
@@ -441,8 +441,7 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `${path}.cues`,
       );
-    const said = c.model === "annotate" ? c.text : c.model === "quote" ? c.quote : undefined;
-    const emphasis = c.model === "annotate" || c.model === "quote" ? c.emphasis : undefined;
+    const { of: said, part: emphasis } = cardOf(c).emphasis?.(c) ?? {};
     if (emphasis !== undefined && !said?.includes(emphasis))
       err(
         "graphics.emphasis",
@@ -452,12 +451,13 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         ),
         `${path}.content.emphasis`,
       );
-    if (c.model === "chart" && c.emphasize !== undefined && c.emphasize >= c.items.length)
+    const item = cardOf(c).item?.(c);
+    if (item?.index !== undefined && item.index >= item.of)
       err(
         "graphics.emphasis",
         tr(
-          `graphic « ${g.id} »: no item ${c.emphasize} to emphasize`,
-          `graphique « ${g.id} » : pas de valeur ${c.emphasize} à mettre en valeur`,
+          `graphic « ${g.id} »: no item ${item.index} to emphasize`,
+          `graphique « ${g.id} » : pas de valeur ${item.index} à mettre en valeur`,
         ),
         `${path}.content.emphasize`,
       );

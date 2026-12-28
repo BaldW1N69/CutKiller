@@ -1,10 +1,10 @@
 /** A big tight headline, a line per cue; a small line above it, another just under it. */
-import type { CanvasRenderingContext2D } from "canvas";
-import { capHeight, sizeForXHeight } from "./kit";
 import {
   asideScale,
   asideSize,
   balanced,
+  type CanvasRenderingContext2D,
+  capHeight,
   climbs,
   fade,
   firstScale,
@@ -16,11 +16,12 @@ import {
   type Scene,
   type SceneOf,
   type Style,
+  sizeForXHeight,
   smaller,
   sprite,
   trueScale,
   wordsOf,
-} from "./scene";
+} from "../kit";
 
 /** Space between the letters of the line above: small capitals set wide. */
 const KICKER_TRACKING = 0.14;
@@ -33,7 +34,7 @@ interface Layout {
   caption?: Placed;
 }
 
-export function drawHeadline(sc: SceneOf<"headline">): void {
+export function draw(sc: SceneOf<"headline">): void {
   const { ctx, c, theme } = sc;
   const still = theme.pace === "still";
   const made = sc.cache.get(sc.g, sc.g.letters ? `layout-${theme.display.file}` : "layout", () => layout(sc));

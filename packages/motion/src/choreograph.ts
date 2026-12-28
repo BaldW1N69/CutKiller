@@ -6,6 +6,7 @@
 import {
   type Box,
   type ChoiceContent,
+  cardOf,
   cueCount,
   type Diagnostic,
   dominantLanguage,
@@ -71,33 +72,6 @@ const MANUAL_S = 2;
 type No = { no: string };
 const no = (en: string, fr: string): No => ({ no: tr(en, fr) });
 const isNo = <T extends object>(x: T | No): x is No => "no" in x;
-
-/** Models only drawn over the shot: they point at it, or name who is in it. */
-const NEVER_FULL: ReadonlySet<string> = new Set(["annotate", "lower-third"]);
-
-/** Shape (width / height) and least width and height of a drawing over the shot, in shorter sides. */
-export function shape(c: MotionContent): { aspect: number; w: number; h: number } {
-  switch (c.model) {
-    case "swap":
-      return { aspect: 2.4, w: 0.6, h: 0.16 };
-    case "annotate":
-      return { aspect: 2, w: 0.6, h: 0.25 };
-    case "chart":
-      return { aspect: 1.3, w: 0.55, h: 0.4 };
-    case "ring":
-      return { aspect: 1, w: 0.35, h: 0.35 };
-    case "checklist": {
-      const rows = c.items.length + (c.title ? 1 : 0);
-      return { aspect: Math.max(1, 3.6 / rows), w: 0.5, h: 0.09 * rows };
-    }
-    case "quote":
-      return { aspect: 1.5, w: 0.6, h: 0.36 };
-    case "headline":
-      return { aspect: 1.8, w: 0.6, h: 0.26 };
-    case "lower-third":
-      return { aspect: 3, w: 0.5, h: 0.12 };
-  }
-}
 
 /** Whether a box is at least this large, in shorter sides of the frame. */
 function largeEnough(edl: Edl, box: Box, least: { w: number; h: number }): boolean {
@@ -274,8 +248,8 @@ function timed(
 }
 
 /** Whether a content shows a number, a name or a quote. */
-const toCheck = (c: ChoiceContent): boolean =>
-  ["ring", "chart", "number", "quote", "lower-third"].includes(c.model) || /\p{N}/u.test(shown(c).join(" "));
+const toCheck = (c: ChoiceContent) =>
+  c.model === "number" || (isMotion(c) && cardOf(c).facts) || /\p{N}/u.test(shown(c).join(" "));
 
 /** What Claude asks to show and nobody says, or a form it may not use here; undefined when all is well. */
 function untrue(
@@ -288,8 +262,8 @@ function untrue(
 ): string | undefined {
   // It shows nothing that could be said.
   if (c.model === "lottie") return undefined;
-  if (c.model === "headline" && c.kicker && ctx.profile.format.kind === "short")
-    return tr("no « kicker » in a Short", "pas de « kicker » dans un Short");
+  const field = isMotion(c) && ctx.profile.format.kind === "short" ? cardOf(c).notInShort?.(c) : undefined;
+  if (field) return tr(`no « ${field} » in a Short`, `pas de « ${field} » dans un Short`);
   if (language !== undefined && readable(language).length === 0 && toCheck(c))
     return tr(
       `numbers, names and quotes cannot be checked in this language (« ${language} »): ask for it by hand`,
@@ -298,10 +272,10 @@ function untrue(
   if (!range)
     return tr("nothing is said there to check it against", "rien n'est dit à cet instant pour la vérifier");
   // A name may be said once, long before the quote or the person comes on screen.
-  const anywhere = c.model === "quote" || c.model === "lower-third";
-  const said = anywhere
-    ? words
-    : words.slice(sentenceStart(words, range[0], fps), sentenceEnd(words, range[1] - 1, fps) + 1);
+  const said =
+    isMotion(c) && cardOf(c).anywhere
+      ? words
+      : words.slice(sentenceStart(words, range[0], fps), sentenceEnd(words, range[1] - 1, fps) + 1);
   const missing = unspoken(c, said, language);
   if (missing.length === 0) return undefined;
   const list = missing.map((m) => `« ${m} »`).join(", ");
@@ -452,12 +426,14 @@ function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undef
   const hides = repeated(edl, d, motionText(c));
   const seen = { ...edl, captions: edl.captions.filter((x) => !hides.includes(x.id)) };
   const motion = { ...base, type: "motion", content: c, cues: d.cues, origin: d.origin, hides };
-  const box = c.model === "lower-third" ? lowerThird(seen, ctx, d) : roomFor(seen, ctx, d, shape(c));
+  const card = cardOf(c);
+  const room = card.room(c);
+  const box = card.low ? lowerThird(seen, ctx, d) : roomFor(seen, ctx, d, room);
   if (box) return parse([{ ...motion, zone: "over", box }]);
-  if (NEVER_FULL.has(c.model)) return noRoom;
+  if (card.overOnly) return noRoom;
   const captions = captionZone(seen, ctx, d.fromFrame, d.toFrame);
   const whole = fullBox(ctx.profile, captions);
-  if (captions && !largeEnough(edl, whole, shape(c)))
+  if (captions && !largeEnough(edl, whole, room))
     return no("no room beside the captions", "pas de place à côté des sous-titres");
   const background = subjectPicture(ctx);
   return parse([{ ...motion, zone: "full", box: whole, ...(background ? { background } : {}) }]);

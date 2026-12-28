@@ -1,21 +1,24 @@
 /** Somebody's words: a large quotation mark, the text a few words at a time, then who said it. */
-import type { Box } from "@cutkiller/core";
-import { hashString } from "../texture";
-import { clipHighlight, extents, inkOn, marker, sizeForXHeight, type TextBlock, withAlpha } from "./kit";
 import {
   asideScale,
   asideSize,
+  type Box,
   balanced,
   capsHeight,
   capsTop,
   centred,
   climbs,
+  clipHighlight,
   draws,
+  extents,
   firstScale,
   goesWith,
+  hashString,
   inkOf,
+  inkOn,
   lay,
   lineSprite,
+  marker,
   onCard,
   type Placed,
   pieces,
@@ -23,12 +26,15 @@ import {
   rising,
   type SceneOf,
   type Style,
+  sizeForXHeight,
   smaller,
   sprite,
+  type TextBlock,
   trueScale,
+  withAlpha,
   withStops,
   wordsOf,
-} from "./scene";
+} from "../kit";
 
 /** Words that come in together, and the time from a group to the next (s). */
 const GROUP = 3;
@@ -52,7 +58,7 @@ interface Layout {
   role?: Placed;
 }
 
-export function drawQuote(sc: SceneOf<"quote">): void {
+export function draw(sc: SceneOf<"quote">): void {
   const { ctx, theme, d } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const still = theme.pace === "still";

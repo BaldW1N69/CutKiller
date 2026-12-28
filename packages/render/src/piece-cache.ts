@@ -19,7 +19,7 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { gradeKey } from "@cutkiller/color";
-import { type Edl, FILTERS, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
+import { type Edl, EFFECTS_DIR, FILTERS, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
 import { CONTENT_KEY_WHOLE, confinePath, contentKey, ffmpegBin, run } from "@cutkiller/media";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { GL_CATALOG_FILE, PRESETS_DIR, type Preset, type PresetRegistry, REPO_ROOT } from "@cutkiller/style";
@@ -180,9 +180,14 @@ export async function pieceKeys(edl: Edl, o: KeyOptions): Promise<PieceKey> {
       if (name === "cues" || name === "rolls") return v.map((f: number) => f - from);
       return PLACES.has(name) && typeof v === "number" ? v - from : v;
     });
+    const models = new Set(seen.graphics.flatMap((g) => (g.type === "motion" ? [g.content.model] : [])));
     const parts = [
       ...[machine, shown, to - from, tied && from],
       FILTERS.filter((f) => seen.graphics.some((g) => g.type === "filter" && g.filter === f.name)),
+      // A model drawn otherwise is drawn again, without a word to say here.
+      ...(await Promise.all(
+        [...models].sort().map((m) => contentKey(join(EFFECTS_DIR, "motion", m, "draw.ts"))),
+      )),
       await contents(seen, o.baseDir, o.registry, read),
       await Promise.all([...new Set(grades)].map((path) => contentOf(path, read))),
     ];

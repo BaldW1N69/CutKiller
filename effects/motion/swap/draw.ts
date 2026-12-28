@@ -1,17 +1,20 @@
 /** A sentence with one word that changes: each option leaves upwards as the next one comes from below. */
-import { type Box, onlyStops } from "@cutkiller/core";
-import { hashString } from "../texture";
-import { ease, extents, graphemes, spaced, type TextBlock, textWidth } from "./kit";
 import {
+  type Box,
   capsHeight,
   capsTop,
   climbs,
   draws,
+  ease,
+  extents,
   goesWith,
+  graphemes,
+  hashString,
   lay,
   lineSprite,
   mainSize,
   markOver,
+  onlyStops,
   type Placed,
   plain,
   rising,
@@ -19,8 +22,11 @@ import {
   type Style,
   settle,
   smaller,
+  spaced,
   sprite,
-} from "./scene";
+  type TextBlock,
+  textWidth,
+} from "../kit";
 
 /** An option takes this long (s) to come in, pushing the one before out. */
 const TURN_S = 0.5;
@@ -55,7 +61,7 @@ interface Layout {
   under?: Placed;
 }
 
-export function drawSwap(sc: SceneOf<"swap">): void {
+export function draw(sc: SceneOf<"swap">): void {
   const { ctx, theme, area } = sc;
   const { pace } = theme;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));

@@ -1,8 +1,8 @@
 /** Who is speaking: an upright stroke, then the name and the role coming out from behind it. */
-import { capHeight, sizeForXHeight } from "./kit";
 import {
   asideSize,
   balanced,
+  capHeight,
   climbs,
   fade,
   goesWith,
@@ -12,10 +12,11 @@ import {
   type SceneOf,
   type Style,
   settle,
+  sizeForXHeight,
   sprite,
-} from "./scene";
+} from "../kit";
 
-export function drawLowerThird(sc: SceneOf<"lower-third">): void {
+export function draw(sc: SceneOf<"lower-third">): void {
   const { ctx, c, theme, area, base, over } = sc;
   const { pace } = theme;
   const made = sc.cache.get(sc.g, "layout", () => {

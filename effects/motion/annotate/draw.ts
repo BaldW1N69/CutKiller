@@ -1,14 +1,14 @@
 /** A sentence already there; its key words get circled by hand at the cue, and a note explains them. */
-import type { Box } from "@cutkiller/core";
-import { hashString } from "../texture";
-import { extents, strokeReveal } from "./kit";
 import {
   asideScale,
   asideSize,
+  type Box,
   balanced,
   draws,
+  extents,
   firstScale,
   goesWith,
+  hashString,
   inkOf,
   lay,
   markOver,
@@ -21,9 +21,10 @@ import {
   type Style,
   smaller,
   sprite,
+  strokeReveal,
   trueScale,
   withStops,
-} from "./scene";
+} from "../kit";
 
 /** The ellipse, then the line to the note, then the note (s after the cue). */
 const CIRCLE_S = 0.55;
@@ -38,7 +39,7 @@ interface Layout {
   note?: { card: Box; text: Placed; line: [number, number][] };
 }
 
-export function drawAnnotate(sc: SceneOf<"annotate">): void {
+export function draw(sc: SceneOf<"annotate">): void {
   const { ctx, theme } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const { key, note } = made;

@@ -10,6 +10,7 @@ import {
   type Aside,
   type Box,
   type ChoiceContent,
+  cardOf,
   type Depth,
   dominantLanguage,
   type Edl,
@@ -133,7 +134,7 @@ export function checkMotionTruth(edl: Edl, _profile: StyleProfile, analysis?: An
   const byHand: Violation[] = [];
   for (const g of items) {
     const content: ChoiceContent = g.type === "motion" ? g.content : { model: "phrase", text: titleText(g) };
-    const anywhere = content.model === "quote" || content.model === "lower-third";
+    const anywhere = g.type === "motion" && cardOf(g.content).anywhere;
     const near = anywhere
       ? words
       : sentences

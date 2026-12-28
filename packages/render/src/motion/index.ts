@@ -1,17 +1,10 @@
-/** The `motion` graphics (8 models): one drawing per file, a pure function of the timeline time. */
-import type { Box, MotionGraphic, ThemeParams } from "@cutkiller/core";
+/** The `motion` graphics (one folder per model in `effects/motion`): a pure function of the timeline time. */
+import type { Box, MotionGraphic, MotionModel, ThemeParams } from "@cutkiller/core";
 import type { CanvasRenderingContext2D, Image } from "canvas";
-import { drawAnnotate } from "./annotate";
+import { DRAWS } from "../../../../effects/motion/draws";
 import { backdrop, type Under } from "./backdrop";
-import { drawChart } from "./chart";
-import { drawChecklist } from "./checklist";
-import { drawHeadline } from "./headline";
 import { type BlockCache, ease, hold } from "./kit";
-import { drawLowerThird } from "./lower-third";
-import { drawQuote } from "./quote";
-import { drawRing } from "./ring";
-import type { Scene } from "./scene";
-import { drawSwap } from "./swap";
+import type { Scene, SceneOf } from "./scene";
 
 export interface MotionDraw {
   ctx: CanvasRenderingContext2D;
@@ -103,32 +96,7 @@ export function drawMotion(d: MotionDraw): void {
   }
   if (d.drift && theme.pace !== "still" && !d.aside) hold(ctx, area, s / length);
   const { content: c } = g;
-  switch (c.model) {
-    case "swap":
-      drawSwap({ ...scene, c });
-      break;
-    case "annotate":
-      drawAnnotate({ ...scene, c });
-      break;
-    case "chart":
-      drawChart({ ...scene, c });
-      break;
-    case "ring":
-      drawRing({ ...scene, c });
-      break;
-    case "checklist":
-      drawChecklist({ ...scene, c });
-      break;
-    case "quote":
-      drawQuote({ ...scene, c });
-      break;
-    case "lower-third":
-      drawLowerThird({ ...scene, c });
-      break;
-    case "headline":
-      drawHeadline({ ...scene, c });
-      break;
-  }
+  (DRAWS[c.model] as (sc: SceneOf<MotionModel>) => void)({ ...scene, c });
   ctx.restore();
 }
 

@@ -57,7 +57,7 @@ Pas expliqué à ce jour : le processeur du portable ralentit fortement quand pl
 | `onnxruntime`, `ctranslate2` et `huggingface_hub` sont utilisés mais **non déclarés** : ils arrivent par `faster-whisper` [L] | Moyenne : une mise à jour peut casser le détourage | Les déclarer dans `workers/pyproject.toml` |
 | Trois moteurs d'IA côte à côte (torch, onnxruntime, ctranslate2), 1,9 Go installés [M] | Faible | Garder : chacun sert à un modèle précis. Rendre les gros modèles facultatifs |
 | `packages/cli/src/_smoke.ts` : vieil essai, utilisé nulle part [L] | Faible | **Supprimé** avec cet audit |
-| Listes d'effets écrites à la main à plusieurs endroits (dessin, choix, contrôle, aide de Claude) [L] | **Forte** pour la suite | Une fiche unique par effet, voir plus bas. **Fait pour les filtres** ; restent les modèles de motion design et les recettes de montage |
+| Listes d'effets écrites à la main à plusieurs endroits (dessin, choix, contrôle, aide de Claude) [L] | **Forte** pour la suite | Une fiche unique par effet, voir plus bas. **Fait pour les filtres et les 8 modèles de motion design** ; restent les recettes de montage |
 | Gros fichiers : `graphics.ts` 1 465 lignes, `motion/depth.ts` 1 051, `montage/plan.ts` 987 [L] | Moyenne | Découper quand on y touche, pas avant |
 | Three.js bloqué en 0.162 : les versions suivantes demandent WebGL 2, absent d'OpenGL sans écran | Moyenne | Garder ; Blender pour la 3D réaliste |
 

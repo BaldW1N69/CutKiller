@@ -1,10 +1,11 @@
 /** A list that is there from the start, held back; each line lights up at its cue, ticked by hand. */
-import { capHeight, ease, strokeReveal } from "./kit";
 import {
+  capHeight,
   capsHeight,
   capsTop,
   centred,
   draws,
+  ease,
   evened,
   fade,
   firstScale,
@@ -19,14 +20,15 @@ import {
   settle,
   smaller,
   sprite,
-} from "./scene";
+  strokeReveal,
+} from "../kit";
 
 /** How present a line is before its turn. */
 const WAITING = 0.42;
 /** A line takes this long to light up (s). */
 const LIT_S = 0.5;
 
-export function drawChecklist(sc: SceneOf<"checklist">): void {
+export function draw(sc: SceneOf<"checklist">): void {
   const { ctx, theme } = sc;
   const { pace } = theme;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));

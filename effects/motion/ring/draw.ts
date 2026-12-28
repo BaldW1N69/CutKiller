@@ -1,10 +1,13 @@
 /** A share of a whole: an arc and its number going up together, landed at the cue. */
-import { type Box, easeProgress } from "@cutkiller/core";
-import { clamp01, drawLive, extents, textWidth, withAlpha } from "./kit";
 import {
   asideSize,
+  type Box,
   centred,
+  clamp01,
   decimalsOf,
+  drawLive,
+  easeProgress,
+  extents,
   goesWith,
   lay,
   onCard,
@@ -13,15 +16,17 @@ import {
   type SceneOf,
   type Style,
   sprite,
+  textWidth,
+  withAlpha,
   withUnit,
-} from "./scene";
+} from "../kit";
 
 /** The climb lasts this long (s), less when the cue comes sooner. */
 const CLIMB_S = 1.1;
 /** Off gently, quick in the middle, landing softly. */
 const CLIMB = { cubicBezier: [0.45, 0, 0.15, 1] as [number, number, number, number] };
 
-export function drawRing(sc: SceneOf<"ring">): void {
+export function draw(sc: SceneOf<"ring">): void {
   const { ctx, c, theme, s, language, over } = sc;
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   const { disc, card, x, y, r, thick, number } = made;

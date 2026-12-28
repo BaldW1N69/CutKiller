@@ -1,5 +1,5 @@
 export { captionRoomPass, captionsOnFace, onFeatures } from "./caption-room";
-export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
+export { choreograph, modelOf, readingS, repeated, withoutChoices } from "./choreograph";
 export {
   asideLines,
   CAMERA,

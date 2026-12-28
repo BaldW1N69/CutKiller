@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type Box,
+  CARDS,
   cueCount,
   firstDrawn,
   type MotionContent,
@@ -32,7 +33,10 @@ const FRAMES = [
 ];
 type Frame = (typeof FRAMES)[number];
 
-const SAMPLES: { [M in MotionModel]: Extract<MotionContent, { model: M }> } = {
+type Samples = { [M in MotionModel]: Extract<MotionContent, { model: M }> };
+const SAMPLES: Samples = {
+  // A new model is drawn here from the example of its card.
+  ...(Object.fromEntries(Object.entries(CARDS).map(([model, { example }]) => [model, example])) as Samples),
   swap: {
     model: "swap",
     prefix: "On vend",

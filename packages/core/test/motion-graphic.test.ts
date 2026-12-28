@@ -1,9 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, test } from "vitest";
 import {
+  CARDS,
   ChoiceContentSchema,
   cueCount,
   type EdlInput,
   EdlSchema,
+  EFFECTS_DIR,
   firstDrawn,
   GraphicSchema,
   type MotionContent,
@@ -281,5 +285,25 @@ describe("the first thing drawn", () => {
       expect(at({ ...swap, prefix: "", suffix } as MotionContent), suffix).toBe(40);
     expect(at({ ...swap, prefix: "", suffix: ". Then" } as MotionContent)).toBe(10);
     expect(firstDrawn({ ...headline, kicker: undefined } as MotionContent, 10, [])).toBe(10);
+  });
+});
+
+describe("une fiche par modèle", () => {
+  const folders = readdirSync(join(EFFECTS_DIR, "motion"), { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name);
+
+  it("chaque dossier est branché sous son nom, et décrit dans la documentation", () => {
+    const doc = readFileSync(join(EFFECTS_DIR, "../docs/modeles.md"), "utf8");
+    expect(Object.keys(CARDS).sort()).toEqual(folders.sort());
+    for (const model of folders) expect(doc, model).toContain(`\`${model}\``);
+  });
+
+  it("l'exemple de chaque fiche est valable, et se lit", () => {
+    for (const [model, { example }] of Object.entries(CARDS)) {
+      const read = MotionContentSchema.parse(example);
+      expect(read.model).toBe(model);
+      expect(motionText(read).length, model).toBeGreaterThan(0);
+    }
   });
 });

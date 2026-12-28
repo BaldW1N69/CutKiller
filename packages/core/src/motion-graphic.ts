@@ -1,19 +1,14 @@
 import { z } from "zod";
+import { CARDS } from "../../../effects/motion/cards";
+import { type Card, extra, text } from "./card";
+
+export { onlyStops } from "./card";
+export { CARDS };
 
 /**
- * Contents of the `motion` graphic (8 models) and the pure questions asked about
- * them. Drawing lives in the renderer; nothing here depends on a theme.
+ * Contents of the `motion` graphic, one card per model (`effects/motion/<model>/`), and the pure
+ * questions asked about them. Drawing lives beside each card; nothing here depends on a theme.
  */
-
-/** Never blank: what is made of spaces only would hold a place, and the time to come in, for nothing. */
-const text = (max: number) =>
-  z
-    .string()
-    .min(1)
-    .max(max)
-    .refine((s) => s.trim() !== "", "blank text");
-/** A part of a phrase or a caption that may be left empty. */
-const extra = (max: number) => z.string().max(max).default("");
 
 /** How the accent of a title is drawn. */
 export const TitleMarkSchema = z.enum(["underline", "highlight", "circle"]);
@@ -23,55 +18,18 @@ export const LETTERINGS = ["poster", "serif", "sans", "italic", "heavy", "displa
 export const LetteringSchema = z.enum(LETTERINGS);
 export type Lettering = z.infer<typeof LetteringSchema>;
 
-export const MotionContentSchema = z.discriminatedUnion("model", [
-  /** A sentence with one slot, filled by each option in turn. */
-  z.object({
-    model: z.literal("swap"),
-    prefix: extra(40),
-    options: z.array(text(24)).min(2).max(5),
-    suffix: extra(40),
-  }),
-  /** A phrase with its `emphasis` marked, and a short note beside it. */
-  z.object({ model: z.literal("annotate"), text: text(120), emphasis: text(40), note: extra(60) }),
-  z.object({
-    model: z.literal("chart"),
-    kind: z.enum(["bars", "line"]),
-    items: z
-      .array(z.object({ label: text(16), value: z.number() }))
-      .min(2)
-      .max(6),
-    unit: extra(16),
-    /** Index of the item that matters. */
-    emphasize: z.number().int().min(0).max(5).optional(),
-  }),
-  z.object({ model: z.literal("ring"), percent: z.number().min(0).max(100), label: text(40).optional() }),
-  z.object({
-    model: z.literal("checklist"),
-    title: text(40).optional(),
-    items: z.array(text(40)).min(2).max(5),
-  }),
-  z.object({
-    model: z.literal("quote"),
-    quote: text(200),
-    name: text(40),
-    role: text(40).optional(),
-    emphasis: text(40).optional(),
-  }),
-  z.object({ model: z.literal("lower-third"), name: text(40), role: text(50).optional() }),
-  z.object({
-    model: z.literal("headline"),
-    lines: z
-      .array(z.object({ text: text(40), voice: z.enum(["display", "accent"]) }))
-      .min(1)
-      .max(2),
-    kicker: text(30).optional(),
-    caption: text(60).optional(),
-    align: z.enum(["center", "bottom-left"]),
-  }),
-]);
+type Contents = (typeof CARDS)[keyof typeof CARDS]["content"];
+
+export const MotionContentSchema = z.discriminatedUnion(
+  "model",
+  Object.values(CARDS).map((c) => c.content) as [Contents, ...Contents[]],
+);
 
 export type MotionContent = z.infer<typeof MotionContentSchema>;
 export type MotionModel = MotionContent["model"];
+
+/** What is known of a content's model. */
+export const cardOf = <C extends MotionContent>(c: C) => CARDS[c.model] as unknown as Card<C>;
 
 /** A rectangle in fractions of the frame, from its top left corner. */
 export const BoxSchema = z.object({
@@ -83,74 +41,23 @@ export const BoxSchema = z.object({
 export type Box = z.infer<typeof BoxSchema>;
 
 /** All the text a motion graphic shows, in reading order. */
-export function motionText(c: MotionContent): string[] {
-  const all = (): (string | undefined)[] => {
-    switch (c.model) {
-      case "swap":
-        return [c.prefix, ...c.options, c.suffix];
-      case "annotate":
-        return [c.text, c.note];
-      case "chart":
-        return [...c.items.flatMap((i) => [i.label, String(i.value)]), c.unit];
-      case "ring":
-        return [`${c.percent} %`, c.label];
-      case "checklist":
-        return [c.title, ...c.items];
-      case "quote":
-        return [c.quote, c.name, c.role];
-      case "lower-third":
-        return [c.name, c.role];
-      case "headline":
-        return [c.kicker, ...c.lines.map((l) => l.text), c.caption];
-    }
-  };
-  return all().filter((s): s is string => !!s);
-}
+export const motionText = (c: MotionContent): string[] =>
+  cardOf(c)
+    .shown(c)
+    .filter((s): s is string => !!s);
 
 /** How many cues (moments something happens on screen) a content expects. */
-export function cueCount(c: MotionContent): number {
-  switch (c.model) {
-    case "swap":
-      return c.options.length;
-    case "chart":
-    case "checklist":
-      return c.items.length;
-    case "headline":
-      return c.lines.length;
-    case "annotate":
-    case "ring":
-      return 1;
-    case "quote":
-    case "lower-third":
-      return 0;
-  }
-}
-
-/** Nothing but punctuation, or nothing at all: a swap draws such a suffix with each option. */
-export const onlyStops = (suffix: string): boolean => /^[.,;:!?…)»”\s]*$/.test(suffix);
+export const cueCount = (c: MotionContent): number => cardOf(c).steps(c).length;
 
 /**
  * Frame the first thing of a content is drawn: as soon as it comes in, or at its first cue when
  * it has nothing to show before (a headline without a line above, a swap without its sentence).
  */
 export function firstDrawn(c: MotionContent, fromFrame: number, cues: readonly number[]): number {
-  const waits =
-    (c.model === "headline" && !c.kicker) || (c.model === "swap" && !c.prefix.trim() && onlyStops(c.suffix));
-  return waits ? (cues[0] ?? fromFrame) : fromFrame;
+  return cardOf(c).waits?.(c) ? (cues[0] ?? fromFrame) : fromFrame;
 }
 
-const SOUND_FAMILIES: Record<MotionModel, "text" | "number" | "list" | "card"> = {
-  swap: "text",
-  annotate: "text",
-  chart: "number",
-  ring: "number",
-  checklist: "list",
-  quote: "card",
-  "lower-third": "card",
-  headline: "card",
-};
-
-export const soundFamily = (m: MotionModel) => SOUND_FAMILIES[m];
+export const soundFamily = (m: MotionModel) => CARDS[m].sounds;
 
 /**
  * What can be chosen to go with some words: a motion graphic, a phrase (placed as a

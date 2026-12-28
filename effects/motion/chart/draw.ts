@@ -1,16 +1,18 @@
 /** A few values side by side: bars from a common zero, or a line; each one comes in at its cue. */
-import type { Box } from "@cutkiller/core";
-import type { CanvasRenderingContext2D } from "canvas";
-import { capHeight, drawText, extents, type TextBlock, textWidth, withAlpha } from "./kit";
 import {
   asideSize,
+  type Box,
   balanced,
+  type CanvasRenderingContext2D,
+  capHeight,
   capsHeight,
   capsTop,
   centred,
   climbs,
   decimalsOf,
   draws,
+  drawText,
+  extents,
   fade,
   fitted,
   inkOf,
@@ -21,8 +23,11 @@ import {
   type Style,
   settle,
   sprite,
+  type TextBlock,
+  textWidth,
+  withAlpha,
   withUnit,
-} from "./scene";
+} from "../kit";
 
 /** A unit this long at most is written with every number; a longer one, once, above the chart. */
 const SHORT_UNIT = 4;
@@ -63,7 +68,7 @@ interface Layout {
   columns: Column[];
 }
 
-export function drawChart(sc: SceneOf<"chart">): void {
+export function draw(sc: SceneOf<"chart">): void {
   const made = sc.cache.get(sc.g, "layout", () => layout(sc));
   onCard(sc, made.card, () => {
     const { ctx, theme } = sc;
