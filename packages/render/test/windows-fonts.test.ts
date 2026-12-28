@@ -1,10 +1,12 @@
-import { existsSync } from "node:fs";
 import { expect, it } from "vitest";
-import { startAgain, windowsFonts } from "../src/windows-fonts";
+import { fontConfig, mustStartAgain } from "../src/windows-fonts";
 
 it("starts again once, on Windows only", () => {
-  expect(startAgain("win32", {})).toBe(true);
-  expect(startAgain("win32", { ...windowsFonts })).toBe(false);
-  expect(startAgain("linux", {})).toBe(false);
-  expect(existsSync(windowsFonts.FONTCONFIG_FILE)).toBe(true);
+  expect(mustStartAgain("win32", {})).toBe(true);
+  expect(mustStartAgain("win32", { PANGOCAIRO_BACKEND: "fontconfig" })).toBe(false);
+  expect(mustStartAgain("linux", {})).toBe(false);
+});
+
+it("shows the fonts of a folder with any name", () => {
+  expect(fontConfig("C:\\Vidéos & co\\fonts", "C:\\c")).toContain("<dir>C:/Vidéos &amp; co/fonts</dir>");
 });

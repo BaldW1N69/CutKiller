@@ -1,8 +1,8 @@
 import { defineConfig } from "vitest/config";
-import { startAgain, windowsFonts } from "./packages/render/src/windows-fonts";
+import { fontEnv, mustStartAgain } from "./packages/render/src/windows-fonts";
 
 // Read by the test processes, which start after this.
-if (startAgain()) Object.assign(process.env, windowsFonts);
+if (mustStartAgain()) Object.assign(process.env, fontEnv());
 
 export default defineConfig({
   test: {
