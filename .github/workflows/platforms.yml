@@ -28,7 +28,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: astral-sh/setup-uv@v6
@@ -36,6 +36,9 @@ jobs:
         working-directory: workers
         run: uv sync --locked
       - run: pnpm typecheck
+      # Both failed without a word on Windows: no OpenGL with Node 24, every font drawn in another.
+      - name: Fonts and OpenGL
+        run: pnpm vitest run packages/captions/test/fonts.test.ts packages/render/test/windows-fonts.test.ts packages/render/test/gl.test.ts
       - name: Doctor
         run: pnpm cutkiller doctor
       - name: Fast edit (no speech models)

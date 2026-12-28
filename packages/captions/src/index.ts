@@ -17,11 +17,13 @@ export {
   captionStyle,
   displayText,
   editCaptionStyle,
+  FONT_WIDTHS,
   type FontFace,
   fontCss,
   fontFace,
   fontPath,
   punctuationAfter,
+  replacedFonts,
 } from "./style";
 export { type CaptionState, CaptionTimeline, type PlacedCaption } from "./timeline";
 export { type TimelineWord, timelineWords } from "./words";

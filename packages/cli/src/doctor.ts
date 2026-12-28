@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { cpus, freemem, homedir, totalmem } from "node:os";
 import { join } from "node:path";
 import { runWorker, workersDir } from "@cutkiller/analyze";
+import { replacedFonts } from "@cutkiller/captions";
 import { ffmpegVersion } from "@cutkiller/media";
 import { glUnavailableReason } from "@cutkiller/render";
 
@@ -131,6 +132,7 @@ export async function doctor(): Promise<DoctorCheck[]> {
 
   checks.push(apiKeysCheck());
   checks.push(glCheck());
+  checks.push(fontCheck());
   return checks;
 }
 
@@ -155,6 +157,19 @@ export function apiKeysCheck(env: NodeJS.ProcessEnv = process.env): DoctorCheck 
   };
 }
 
+/** Titles and captions in their own fonts, not in one the computer puts in their place. */
+export function fontCheck(replaced: readonly string[] = replacedFonts()): DoctorCheck {
+  return {
+    name: "Fonts",
+    ok: replaced.length === 0,
+    optional: true,
+    detail: replaced.length
+      ? `drawn in another font: ${replaced.join(", ")}`
+      : "titles and captions in their own fonts",
+    fix: "on Windows, start CutKiller with `pnpm cutkiller`; elsewhere, please report it",
+  };
+}
+
 /** Shader transitions (gl-*): headless-gl and an OpenGL context. */
 export function glCheck(reason: string | undefined = glUnavailableReason()): DoctorCheck {
   return {
@@ -162,7 +177,7 @@ export function glCheck(reason: string | undefined = glUnavailableReason()): Doc
     ok: reason === undefined,
     optional: true,
     detail: reason === undefined ? "OpenGL available (gl-* shader transitions)" : reason,
-    fix: "without OpenGL, gl-* transitions render as a cross-dissolve; on a Linux server: xvfb-run -a pnpm cutkiller …",
+    fix: "without OpenGL, gl-* transitions render as a cross-dissolve: run `pnpm install` again",
   };
 }
 

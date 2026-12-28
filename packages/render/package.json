@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
-    "./preload": "./src/preload.ts"
+    "./preload": "./src/preload.ts",
+    "./windows-fonts": "./src/windows-fonts.ts"
   },
   "dependencies": {
     "@cutkiller/audio": "workspace:*",

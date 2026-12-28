@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "@cutkiller/render/windows-fonts";
 import "@cutkiller/render/preload";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
