@@ -3,6 +3,7 @@
  * eight shots, a dissolve, a fast transition, captions and a title, with the film look or without.
  *
  *   pnpm bench:render [--look cinematic|plain] [--height 1080|1440|2160] [--seconds 20] [--shots 8] [--jobs n]
+ *                     [--out film.mp4]
  *
  * With many processes, take a longer film with more shots (96 s, 32 shots): it is divided at the shots.
  * CUTKILLER_ENCODER=cpu or nvenc says who encodes. One line comes out, to paste in docs/BENCHMARK.md. Close other programs first.
@@ -24,6 +25,7 @@ const { values } = parseArgs({
     seconds: { type: "string", default: "20" },
     shots: { type: "string", default: "8" },
     jobs: { type: "string" },
+    out: { type: "string" },
   },
 });
 
@@ -119,7 +121,7 @@ try {
   const started = performance.now();
   const log = await render(parsed.edl, {
     baseDir: dir,
-    outPath: join(dir, "bench.mp4"),
+    outPath: resolve(values.out ?? join(dir, "bench.mp4")),
     pieceCache: false,
     ...(values.jobs && { jobs: Number(values.jobs) }),
   });
