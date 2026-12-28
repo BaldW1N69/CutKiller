@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-26.
+> Dernière mise à jour : 2026-12-28.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -24,7 +24,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
 | Filtres sur l'image ou la personne (18 : BD, peinture, VHS, néon, autocollant, clones…), **seulement s'il le demande** | `cutkiller filter video.mp4 --with comic@2.3-4.1 -o sortie.mp4` ; sans `--with` : planche des styles ; aussi sur un `edit.edl.json` ; MCP `place_filters` ; `docs/filtres.md` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
-| Rendu par morceaux (`pieces.ts`, `piece-cache.ts`) | auto dès 10 s de film : plusieurs processus (`--jobs n`), morceaux gardés dans `.cache/pieces` (10 Go au plus, un quart du disque libre au plus) ; une retouche ne refait que les siens. Le son est repris tel quel s'il n'a pas changé (`sound-cache.ts`, à côté du film ; changer le mixage = augmenter `MIXER`). `CUTKILLER_NO_PIECE_CACHE=1` pour s'en passer. **Changer un dessin du moteur = augmenter `RENDERER` dans `piece-cache.ts`** |
+| Rendu par morceaux (`pieces.ts`, `piece-cache.ts`) | auto dès 10 s de film : plusieurs processus (`--jobs n`), morceaux gardés dans `.cache/pieces` (10 Go au plus, un quart du disque libre au plus) ; une retouche ne refait que les siens. Le son est repris tel quel s'il n'a pas changé (`sound-cache.ts`, à côté du film ; changer le mixage = augmenter `MIXER`). `CUTKILLER_NO_PIECE_CACHE=1` pour s'en passer. **Carte NVIDIA prise seule quand elle marche** (couleurs, taille, halo, grain, encodage : `grade-gl.ts`, `texture-gl.ts`, `encoder.ts`), sinon processeur ; `CUTKILLER_ENCODER=cpu` pour s'en passer. **Changer un dessin du moteur = augmenter `RENDERER` dans `piece-cache.ts`** |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
@@ -334,6 +334,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-28 | **Rendu ×2,9 sur son PC** (3,8 → 11,0 images/s) : la RTX fait les couleurs, la taille, le halo, le grain et l'encodage. Trouvé en passant : `gl@8` n'avait pas de module pour Node 24, donc ni 3D, ni filtres, ni transitions par shader chez lui ; réglé avec `gl@10` (préversion). **À corriger : Poppins ne se charge pas sous Windows.** Avis critique demandé : 58/100 face à l'objectif, faute de vraie vidéo de lui montée de bout en bout ; plan proposé, son choix attendu. | PR #26 |
 | 2026-12-27 (3) | **Rendu 1,75 fois plus rapide** ici, mêmes images : halo et grain en un passage, grain posé une fois sur les images floues, film découpé en morceaux gardés d'un rendu à l'autre. Écoute de la musique réparée sur carte NVIDIA (non essayée sur son PC), son à 384 kb/s. Film du téléphone envoyé (86/100). | PR #26, bâtie sur #20 |
 | 2026-12-27 (2) | **Audit vitesse et qualité** : rendu cinéma mesuré à 5,9 images/s ici, halo = 45 % du temps de dessin, un seul fil d'images, sortie 8 bits en 1080p ; cinq étapes proposées. | PR #26, bâtie sur #20 |
 | 2026-12-27 | **Les 29 modèles de sa vidéo sont faits** : film de l'appli « Lunorbe », icônes qui se rangent, téléphone et néon. Huit scènes 3D en 1080p sur son PC. Son « horrible » des prix remplacé. Contours des personnes lissés. | PR #26, bâtie sur #20 |

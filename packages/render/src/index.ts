@@ -89,7 +89,8 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     const audio = kept ? await soundOf(edl, outPath, { baseDir, registry }, mixed) : await mixed();
     const voice = `${opts.outPath}.voice.wav`;
     const looks = await gradeFiles(edl, registry, work);
-    const jobs = opts.jobs ?? defaultJobs(edl.output);
+    let encoder = encoderFor(edl.output);
+    const jobs = opts.jobs ?? defaultJobs(edl.output, encoder);
     const pieces = jobs > 1 ? planPieces(edl) : [];
     const draw = (encoder: Encoder) =>
       pieces.length > 1
@@ -98,7 +99,6 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
             ...{ registry, looks, jobs, encoder, cache, onProgress },
           })
         : renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks, { encoder });
-    let encoder = encoderFor(edl.output);
     const video = await draw(encoder).catch((e: Error) => {
       if (encoder === "cpu" || !(e instanceof CardError)) throw e;
       // Its memory full, or too many films at once: the processor always can.

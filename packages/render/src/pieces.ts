@@ -77,12 +77,22 @@ export function planPieces(edl: Edl): Piece[] {
   return pieces;
 }
 
-/** Processes that draw at once: half the cores (FFmpeg takes the rest), as far as memory goes. */
-export function defaultJobs({ width, height }: Edl["output"]): number {
+/**
+ * Processes that draw at once: half the cores (FFmpeg takes the rest), as far as memory goes. At most 4 with
+ * a graphics card, which they share: measured, 3 to 5 are as fast, 8 and 12 slower (docs/BENCHMARK.md).
+ */
+export function defaultJobs({ width, height }: Edl["output"], encoder: Encoder = "cpu"): number {
   const asked = Number(process.env.CUTKILLER_JOBS);
   if (Number.isInteger(asked) && asked > 0) return asked;
   const each = 1.5 * 2 ** 30 * Math.max(1, (width * height) / (1920 * 1080));
-  return Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2), Math.floor(freemem() / each)));
+  return Math.max(
+    1,
+    Math.min(
+      encoder === "nvenc" ? 4 : 8,
+      Math.floor(availableParallelism() / 2),
+      Math.floor(freemem() / each),
+    ),
+  );
 }
 
 /** What a process is told once, then for each piece; what it answers. */

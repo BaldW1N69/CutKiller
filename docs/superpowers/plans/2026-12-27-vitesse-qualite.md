@@ -148,7 +148,8 @@ Deux réponses de l'utilisateur sont nécessaires avant ce lot : **avec quoi il 
 ### Tâche 12 : débit variable et encodage par la carte
 **Fichiers :** `encoderArgs` dans `video.ts`, `piece-worker.ts`, `checkBitrate` ; variable `CUTKILLER_ENCODER=cpu|nvenc`.
 
-- [ ] Comparer sur trois extraits (grain, visage, mouvement), au même poids : débit constant actuel, qualité constante plafonnée, carte graphique.
+- [x] Encodage par la carte comparé sur trois extraits, au même poids : aussi bon ou meilleur (28/12, `docs/BENCHMARK.md`). Couleurs, taille, netteté, halo et grain par la carte aussi : ×2,9 en tout sur son PC (3,8 → 11,0 images/s).
+- [ ] Qualité constante plafonnée : pas comparée.
 - [ ] La carte sert aux brouillons si elle fait gagner du temps ; en livraison seulement si elle perd moins d'un point de VMAF.
 - [ ] La règle de débit juge la qualité mesurée quand le débit est variable ; elle ne devient pas plus indulgente.
 
