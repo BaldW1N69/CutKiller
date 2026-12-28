@@ -28,10 +28,13 @@ import {
   cueSheet,
   dropOf,
   excerpt,
+  excerptOnHit,
   followSpans,
   frameAt,
   frameIn,
+  LEAD_S,
   moments,
+  OPEN_AFTER_S,
   PACES,
   type Pace,
   paceOf,
@@ -51,6 +54,7 @@ import {
 import { PresetRegistry, withFontLook } from "@cutkiller/style";
 import { editPalette } from "./palette";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
+import { revealOf } from "./reveal";
 
 /** Highest variant: each is searched among those before it. */
 const VARIANTS = 20;
@@ -71,6 +75,14 @@ export interface MontageOptions {
   action?: boolean;
   /** Keep the sound of the shots under the song. */
   keepSound?: boolean;
+  /** Opens on this file in one take; « @2.5 »: the instant (s) that falls on the hit of the song, else found. */
+  open?: string;
+}
+
+/** « plan.mp4@2.5 »: the file, and the instant asked for. */
+export function parseOpen(asked: string): { path: string; at?: number } {
+  const [, path, at] = /^(.+)@(\d+(?:\.\d+)?)$/.exec(asked) ?? [];
+  return path && at && !existsSync(asked) ? { path, at: Number(at) } : { path: asked };
 }
 
 export interface Montage {
@@ -106,11 +118,11 @@ export function checkOptions(o: MontageOptions): void {
     throw new Error(
       tr(`--pace: ${Object.keys(PACES).join(", ")}`, `--pace : ${Object.keys(PACES).join(", ")}`),
     );
-  if (title !== undefined && !titleLines(title))
+  if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
     throw new Error(
       tr(
-        "title: one line, or two separated by « | », of 40 characters at most",
-        "titre : une ligne, ou deux séparées par « | », de 40 caractères au plus",
+        "title: one line, or two separated by « | » (three with --open), of 40 characters at most",
+        "titre : une ligne, ou deux séparées par « | » (trois avec --open), de 40 caractères au plus",
       ),
     );
 }
@@ -149,14 +161,45 @@ export async function analyzeMontage(inputs: readonly string[]): Promise<Analysi
   return analyzeSources(kept, { deep: true, shots: true, log: (m) => console.error(`… ${m}`) });
 }
 
+/** The shot an edit opens on, and the instant of it the song hits on: the one asked for, else where it changes most. */
+async function openOn(
+  analysis: Analysis,
+  { path, at }: { path: string; at?: number },
+): Promise<NonNullable<Storyboard["open"]>> {
+  const [source, probe] =
+    Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+  const last = (probe?.durationS ?? 0) - OPEN_AFTER_S;
+  if (!source || !probe?.hasVideo || probe.still || last < LEAD_S.min)
+    throw new Error(
+      tr(
+        `--open: a video of ${LEAD_S.min + OPEN_AFTER_S} s at least, not « ${basename(path)} »`,
+        `--open : une vidéo d'au moins ${LEAD_S.min + OPEN_AFTER_S} s, pas « ${basename(path)} »`,
+      ),
+    );
+  if (at !== undefined && (at < LEAD_S.min || at > last))
+    throw new Error(
+      tr(
+        `--open: the instant must be between ${LEAD_S.min} and ${last.toFixed(1)} s of « ${basename(path)} »`,
+        `--open : l'instant doit être entre ${LEAD_S.min} et ${last.toFixed(1)} s de « ${basename(path)} »`,
+      ),
+    );
+  const found = at ?? (await revealOf(probe.path, { from: LEAD_S.min, to: last }));
+  console.error(
+    `… ${tr(`the song hits on ${found.toFixed(1)} s of ${source}`, `la musique frappe à ${found.toFixed(1)} s de ${source}`)}`,
+  );
+  return { source, in: found };
+}
+
 /** The song and the stretch of it an edit of that length is cut on. */
-function songOf(analysis: Analysis, durationS: number) {
+function songOf(analysis: Analysis, durationS: number, open?: Storyboard["open"]) {
   const song = Object.entries(analysis.sources).find(([, s]) => !s.hasVideo);
   if (!song) return undefined;
   const [source, probe] = song;
   const grid = analysis.beats?.[source];
-  const range = grid && excerpt(grid, { targetS: durationS, minS: MONTAGE_S.min, maxS: MONTAGE_S.max });
-  return { source, probe, grid, range };
+  const lengths = { targetS: durationS, minS: MONTAGE_S.min, maxS: MONTAGE_S.max };
+  const onHit = grid && open && excerptOnHit(grid, { ...lengths, leadS: open.in });
+  const range = onHit ?? (grid && excerpt(grid, lengths));
+  return { source, probe, grid, range: range && { in: range.in, out: range.out }, hit: onHit?.hit };
 }
 
 /** A word sung is trusted from this probability on; this many are looked for in the shots. */
@@ -186,8 +229,13 @@ async function sungThings({ words }: Heard): Promise<string[]> {
  * they feel like: both go in the analysis. An edit is made without them when they cannot be had,
  * or are not wanted (CUTKILLER_NO_LISTEN=1: about 1 GB of models, downloaded once).
  */
-async function listen(analysis: Analysis, durationS: number, action = false): Promise<void> {
-  const song = songOf(analysis, durationS);
+async function listen(
+  analysis: Analysis,
+  durationS: number,
+  action = false,
+  open?: Storyboard["open"],
+): Promise<void> {
+  const song = songOf(analysis, durationS, open);
   if (!song?.range || process.env.CUTKILLER_NO_LISTEN === "1") return;
   const { source, range, probe } = song;
   const known = analysis.heard?.[source];
@@ -236,6 +284,7 @@ export function chooseStoryboard(
   analysis: Analysis,
   profile: StyleProfile,
   o: MontageOptions = {},
+  open?: Storyboard["open"],
 ): { board: Storyboard; diagnostics: Diagnostic[] } {
   checkOptions(o);
   const diagnostics: Diagnostic[] = [];
@@ -244,7 +293,7 @@ export function chooseStoryboard(
   let durationS = o.durationS ?? MONTAGE_S.default;
   let music: Storyboard["music"];
   let sheet: CueSheet | undefined;
-  const song = songOf(analysis, durationS);
+  const song = songOf(analysis, durationS, open);
   const heard = song && analysis.heard?.[song.source];
   if (song) {
     const { source, probe, grid, range } = song;
@@ -276,6 +325,14 @@ export function chooseStoryboard(
         `« ${r.source} » écarté : ${REASONS[r.reason]()}`,
       ),
     );
+  if (open && song?.hit === undefined)
+    warn(
+      "montage.open",
+      tr(
+        "--open: no beat of the song to land the shot on, ordinary opening",
+        "--open : aucun temps du morceau où faire tomber le plan, ouverture ordinaire",
+      ),
+    );
   const feel = analysis.feel ?? {};
   // Heard over the very stretch the edit is cut on.
   const mood = sheet?.struck ? heard?.mood : undefined;
@@ -297,6 +354,9 @@ export function chooseStoryboard(
     variant: o.variant ?? 0,
     ...(o.title ? { title: o.title } : {}),
     ...(music ? { music } : {}),
+    ...(open && sheet && music && song?.hit !== undefined
+      ? { open: { ...open, hit: Math.round(beatAt(sheet, (song.hit - music.in) * fps)) } }
+      : {}),
     frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
   });
   if (!planned)
@@ -418,10 +478,14 @@ export async function musicMontage(
   o: MontageOptions = {},
 ): Promise<Montage> {
   checkOptions(o);
-  const analysis = await analyzeMontage(inputs);
-  await listen(analysis, o.durationS ?? MONTAGE_S.default, o.action);
+  const asked = o.open === undefined ? undefined : parseOpen(o.open);
+  const all =
+    asked && !inputs.some((p) => resolve(p) === resolve(asked.path)) ? [asked.path, ...inputs] : inputs;
+  const analysis = await analyzeMontage(all);
+  const open = asked && (await openOn(analysis, asked));
+  await listen(analysis, o.durationS ?? MONTAGE_S.default, o.action, open);
   if (o.action) await scout(analysis);
-  const { board: chosen, diagnostics } = chooseStoryboard(analysis, profile, o);
+  const { board: chosen, diagnostics } = chooseStoryboard(analysis, profile, o, open);
   printDiagnostics(diagnostics);
   const board = await pursue(chosen, analysis, profile, true);
   const montage = await assemble(board, analysis, profile, edlPath, o.keepSound ?? false);
@@ -557,6 +621,7 @@ export async function editMontage(
   const profile = await plannedProfile(before, given);
   const { title, variant, pace, action, steps, change } = changes;
   checkOptions({
+    ...(saved.data.open ? { open: saved.data.open.source } : {}),
     ...(title ? { title } : {}),
     ...(variant !== undefined ? { variant } : {}),
     ...(pace ? { pace } : {}),
@@ -569,15 +634,18 @@ export async function editMontage(
       MONTAGE_S.max,
       Math.max(MONTAGE_S.min, Math.round(edlDurationFrames(before) / before.output.fps)),
     );
-    await listen(analysis, durationS, action ?? board.action);
+    const { open } = board;
+    await listen(analysis, durationS, action ?? board.action, open);
     if (action ?? board.action) await scout(analysis);
-    const chosen = chooseStoryboard(analysis, profile, {
+    const again: MontageOptions = {
       variant: variant ?? board.variant,
       ...(kept ? { pace: kept } : {}),
       ...((action ?? board.action) ? { action: true } : {}),
       durationS,
       ...(board.title ? { title: board.title } : {}),
-    });
+      ...(open ? { open: open.source } : {}),
+    };
+    const chosen = chooseStoryboard(analysis, profile, again, open);
     printDiagnostics(chosen.diagnostics);
     board = { ...chosen.board, ...(board.action ? { action: true } : {}) };
   }

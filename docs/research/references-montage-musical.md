@@ -17,12 +17,34 @@ contenu n'est repris. **Point commun : personne ne parle à la caméra.** Ce son
 
 | Vidéo | Ce qu'on y voit | Dans CutKiller |
 |---|---|---|
-| b_asill (16 s, 16:9), ville la nuit | Un seul plan de 4 s, des pieds à la ville ; la musique se tait puis frappe quand la ville apparaît. Titre rouge posé en trois blocs (coin haut gauche, coin bas droit, centre), parti avant la frappe. Ensuite 14 plans presque fixes de 0,6 à 0,9 s, sans effet ni texte | Plans courts sur la musique : oui. Ouverture longue calée sur la frappe, titre en blocs : non |
+| b_asill (16 s, 16:9), ville la nuit | Un seul plan de 4 s, des pieds à la ville ; la musique se tait puis frappe quand la ville apparaît. Titre rouge posé en trois blocs (coin haut gauche, coin bas droit, centre), parti avant la frappe. Ensuite 14 plans presque fixes de 0,6 à 0,9 s, sans effet ni texte | Oui depuis `--open` (titre « A \| B \| C » en blocs) |
 | a.createee (10,5 s, 4:3), récapitulatif de voyages | Titre construit mot à mot pendant que les plans défilent (gras blanc et écriture à la main rouge) ; grille 3 × 3 pendant 4,5 s où **chaque case est un petit montage avec son titre** ; toute la grille passe d'un coup en noir et blanc, en négatif ou en rouge ; silhouette de la personne remplie de lumière pour changer de plan ; bords flous, repères de viseur | Grille, négatif en transition, silhouette en filtre : oui, séparément. Les combiner sur la musique, police manuscrite, repères : non |
 
 Couleurs mesurées, hors titres et grille. Nuit : luminosité médiane 0,13, ombres bleues (0,06 / 0,08 / 0,11), lumières neutres à chaudes, rouge gardé vif. Voyage : blancs
-crème (0,97 / 0,92 / 0,82), jamais blanc pur, tons moyens dorés, ombres presque noires. Aucun des six styles de `presets/look/` ne donne l'un ou l'autre
-tel quel (jugé d'après leurs réglages, pas essayé).
+crème (0,97 / 0,92 / 0,82), jamais blanc pur, tons moyens dorés, ombres presque noires. Deux styles faits pour ça : `night-blue` et `cream`.
+
+### Lot de douze (2026-12-28)
+
+Neuf vidéos regardées sur 40 images chacune ; une publication en images (outils libres de design : Upscayl agrandit les photos, rien pour monter) ; deux liens
+demandent une connexion et n'ont pas été vus.
+
+| Vidéo | Ce qu'on y voit | Dans CutKiller |
+|---|---|---|
+| sinthu.mov (16 s, 16:9), Japon | « the next station is… » sur la ville vue d'avion, les images s'empilent, puis TOKYO, KYOTO, OSAKA : un nom par ville, à chaque fois sur la musique ; ensuite un plan tous les 0,58 s, sans effet | Attente puis frappe : `--open`. Un titre par partie : non |
+| x.nesiri (23 s, 16:9), Prague | Rafale de 14 images, puis « Welcome to » seul pendant 2,5 s et « PRAGUE » qui **change de police à chaque temps** ; bandes noires qui se ferment jusqu'au noir ; puis un plan toutes les 0,6 s | Rafale : oui. Police qui change, bandes qui se ferment : non |
+| jason_cavan (16 s, 16:9), voitures à Tokyo | Repères fins accrochés aux objets (feux, aileron, pont) avec leur nom ; titre en deux écritures ; nuit très sombre, un seul accent orange | Suivi d'objet : oui. Étiquettes fines sur plusieurs objets : non |
+| simon__saad (12 s, 16:9), vlog | Cinq effets nommés : personne remplie de blanc, objets entourés de lumière, balayage flou, grille ; petites mentions dans les coins, du début à la fin | Silhouette, halo, balayage, grille : oui, séparément |
+| 2jongmu (8,6 s, 9:16), Séoul | Le même cadre de jour et de nuit : des rectangles découpent la nuit dans le jour, en rythme, et la lune traverse | Non. Demande deux prises au même cadre |
+| goin_solo_ (34 s, 16:9), sa ville | Immeubles découpés dont les fenêtres s'allument en couleurs ou en lettres, clé remplie par la ville | Non. Travail à la main, plan par plan |
+| foebusdelapaz (2,6 s, 4:3), sport | Secousses et rayons de lumière sur chaque frappe, noir et blanc puis retour de la couleur | Secousse, éclair : oui. Rayons : non |
+| ktmelodies (24 s ×2) | Un plan fixe unique ; une promenade de nuit au téléphone, texte très court et fixe | Oui |
+
+**Ce qui revient dans les 16 vidéos vues** (compté à l'œil) :
+1. **Une attente, puis la frappe** : un plan ou deux mots seuls, puis tout démarre (5 vidéos). Fait : `--open`.
+2. **Ensuite, un plan par temps, presque fixe et sans effet**, de 0,55 à 0,9 s (4 vidéos). Fait après l'ouverture.
+3. **Un nom de lieu très grand, seul, sur la musique** (6 vidéos). Reste : un titre par partie, police qui change à chaque temps.
+4. **Nuit sombre avec un seul accent chaud** (5 vidéos). Fait : `night-blue`.
+5. Bandes noires qui se ferment avant une reprise (2 vidéos). Reste à faire.
 
 ## Mesures
 Part des changements visuels à 50 ms ou moins d'une attaque sonore, comparée au hasard :
@@ -42,4 +64,4 @@ Mesure sans valeur pour les autres : attaques trop denses (cal1star), mouvement 
    un plan par mesure, sans variation.
 3. **Détourage** : sujet fixe et décor qui change, texte derrière la personne, éléments qui s'allument (3 vidéos sur 7).
 4. **Titres** : gribouillis révélateur, lettres remplies par une image, écriture lettre par lettre ; passages par carrés et ouverture depuis le centre.
-5. **Couleurs** poussées par zone (chantier 5) ; deux styles à ajouter : « nuit bleue » et « crème ».
+5. **Couleurs** poussées par zone (chantier 5).

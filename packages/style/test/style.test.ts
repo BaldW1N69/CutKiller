@@ -87,6 +87,8 @@ describe("style profiles", () => {
         "bleach-grit@1",
         "neon-80s@1",
         "teal-orange@1",
+        "night-blue@1",
+        "cream@1",
         "noir@1",
         "clean@1",
       ]),

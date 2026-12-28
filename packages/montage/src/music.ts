@@ -141,6 +141,43 @@ export function excerpt(
   return best && { in: best.in, out: best.out };
 }
 
+/** An opening shot is watched this long before the song hits: under it nothing is awaited, over it one waits too much. */
+export const LEAD_S = { min: 1.4, ideal: 3.5, max: 6 };
+
+/**
+ * The stretch of the song that hits while the first shot goes on: from a beat to a beat, the hit at
+ * most `leadS` after its start. The biggest explosion, else where it gets strong, else the first
+ * beat of a bar. Undefined when the song has no beat, or none that leaves room on both sides.
+ */
+export function excerptOnHit(
+  tracked: BeatGrid,
+  o: { leadS: number; targetS: number; minS: number; maxS: number },
+): { in: number; out: number; hit: number } | undefined {
+  const grid = withLead(tracked);
+  const { beats } = grid;
+  if (beats.length < 2) return undefined;
+  const near = (t: number, among = beats) =>
+    among.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
+  const most = Math.min(o.leadS, LEAD_S.max);
+  const ideal = Math.min(o.leadS, LEAD_S.ideal);
+  const from = (hit: number) => {
+    const starts = beats.filter((b) => hit - b >= LEAD_S.min - 1e-6 && hit - b <= most + 1e-6);
+    if (starts.length === 0) return undefined;
+    const start = near(hit - ideal, starts);
+    const ends = beats.filter((b) => b - start >= o.minS - 1e-6 && b - start <= o.maxS + 1e-6 && b > hit);
+    return ends.length > 0 ? { in: start, out: near(start + o.targetS, ends), hit } : undefined;
+  };
+  const drops = changes(grid)
+    .filter((c) => c.drop)
+    .sort((a, b) => b.size - a.size || a.at - b.at)
+    .map((c) => near(c.at));
+  for (const hit of [...drops, ...(grid.downbeats ?? []), ...beats]) {
+    const found = from(hit);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** The beats and the parts of `range`, in output frames counted from its start. */
 export function cueSheet(
   tracked: BeatGrid,

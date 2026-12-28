@@ -10,7 +10,7 @@ import {
   tr,
 } from "@cutkiller/core";
 import { assembleEdl } from "@cutkiller/cut";
-import { freeBox } from "@cutkiller/motion";
+import { clearOf, freeBox } from "@cutkiller/motion";
 import { followKeys, rush } from "./action";
 import { cells } from "./layouts";
 import type { CueSheet } from "./music";
@@ -49,13 +49,13 @@ export interface BuildOptions {
   keepSound?: boolean;
 }
 
-/** The lines of a title: « A | B », the second in the accent voice. Undefined when one is too long. */
-export function titleLines(title: string): string[] | undefined {
+/** The lines of a title: « A | B », the second in the accent voice, `most` at most. Undefined when one is too long. */
+export function titleLines(title: string, most = 2): string[] | undefined {
   const lines = title
     .split("|")
     .map((l) => l.trim())
     .filter(Boolean);
-  return lines.length >= 1 && lines.length <= 2 && lines.every((l) => l.length <= TITLE.most)
+  return lines.length >= 1 && lines.length <= most && lines.every((l) => l.length <= TITLE.most)
     ? lines
     : undefined;
 }
@@ -288,6 +288,68 @@ function layer(id: string): number {
   return (id.startsWith("over") ? 20 : 10) + Number(id.split("-")[1]);
 }
 
+/** Blocks of a title set around the frame: the top left corner, the bottom right one, then the middle. */
+const BLOCKS = { w: 0.34, h: 0.2, gap: 0.02, big: { w: 0.5, h: 0.3 }, line: 16 };
+
+/** Two lines of about the same length when one is too long for a block. */
+function twoLines(text: string): string[] {
+  const words = text.split(/\s+/);
+  if (text.length <= BLOCKS.line || words.length < 2) return [text];
+  const cut = words
+    .map((_, i) => i)
+    .slice(1)
+    .reduce((a, b) => {
+      const gap = (i: number) =>
+        Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+      return gap(b) < gap(a) ? b : a;
+    }, 1);
+  return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+}
+
+/**
+ * The title of an opening the song hits in: a block at a time around the frame while the song waits,
+ * all gone when it hits and the place shows. Undefined when a face is in the way.
+ */
+function blocks(
+  edl: Edl,
+  hit: number,
+  lines: readonly string[],
+  ctx: PassContext,
+): Edl["graphics"] | undefined {
+  const safe = profileSafeArea(ctx.profile);
+  const band = (1 - visibleBand(ctx.profile)) / 2;
+  const [left, top] = [Math.max(safe.left, 0.05), Math.max(safe.top, band + 0.05)];
+  const [right, bottom] = [1 - Math.max(safe.right, 0.05), 1 - Math.max(safe.bottom, band + 0.05)];
+  const { w, h, gap } = BLOCKS;
+  // Between the two others, which never touch it.
+  const big = { w: BLOCKS.big.w, h: Math.min(BLOCKS.big.h, bottom - top - 2 * (h + gap)) };
+  const middle = { x: (left + right - big.w) / 2, y: (top + bottom - big.h) / 2, ...big };
+  const spots: Box[] = [{ x: left, y: top, w, h }, { x: right - w, y: bottom - h, w, h }, middle];
+  const boxes = lines.length === 1 ? [middle] : spots.slice(0, lines.length);
+  if (boxes.some((b) => !clearOf(edl, ctx, 0, hit, b))) return undefined;
+  return lines.map((text, i) => {
+    const parts = twoLines(text);
+    const from = Math.round((hit * (i + 0.3)) / (lines.length + 1));
+    return {
+      id: i ? `title-${i + 1}` : "title",
+      type: "motion" as const,
+      fromFrame: from,
+      toFrame: hit,
+      content: {
+        model: "headline" as const,
+        lines: parts.map((t) => ({ text: t, voice: "display" as const })),
+        align: boxes[i] === middle ? ("center" as const) : ("bottom-left" as const),
+      },
+      cues: parts.map((_, k) => from + 2 * k),
+      zone: "over" as const,
+      box: boxes[i] as Box,
+      origin: "manual" as const,
+      hides: [],
+      why: { kind: "montage-title" },
+    };
+  });
+}
+
 /** The title, over the first shots, clear of the faces. */
 function title(
   edl: Edl,
@@ -296,7 +358,8 @@ function title(
   ctx: PassContext,
   diagnostics: Diagnostic[],
 ): Edl["graphics"] {
-  const lines = titleLines(board.title ?? "");
+  const hit = board.steps[0]?.hit;
+  const lines = titleLines(board.title ?? "", hit === undefined ? 2 : 3);
   if (!lines) {
     diagnostics.push({
       level: "error",
@@ -308,10 +371,16 @@ function title(
     });
     return [];
   }
+  if (hit !== undefined) {
+    const set = blocks(edl, sheet.beats[hit] as number, lines, ctx);
+    if (set) return set;
+    lines.splice(2);
+  }
   // Over the next step too, unless pictures pop up under the words; an opening too short to be read has no choice.
   const read = (sheet.beats[board.steps[0]?.toBeat ?? 0] as number) >= TITLE.readS * sheet.fps;
   const busy = read && ["mosaic", "burst"].includes(board.steps[1]?.recipe ?? "");
-  const ends = board.steps.slice(0, busy ? 1 : 2).map((s, i) => {
+  const ends = board.steps.slice(0, busy || hit !== undefined ? 1 : 2).map((s, i) => {
+    if (hit !== undefined) return sheet.beats[hit] as number;
     // Gone before the next shot slides over it.
     const covered = board.steps[i + 1]?.enter === "cover" ? SLIDE_FRAMES : 0;
     return (sheet.beats[s.toBeat] as number) - covered;

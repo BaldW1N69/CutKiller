@@ -178,3 +178,24 @@ describe("checkStoryboard", () => {
     expect(twice.map((d) => d.code)).toContain("montage.repeat");
   });
 });
+
+describe("un plan qui ouvre", () => {
+  const { moments, analysis } = shots(30);
+  const open = { source: "p4", in: 4, hit: 7 };
+  const { board, sheet } = plan(options(SONG, moments, { open }));
+
+  it("une seule prise, sa révélation sur la frappe, puis des images qui passent", () => {
+    const [first, second] = board.steps;
+    expect(first).toMatchObject({ recipe: "opening", fromBeat: 0, hit: 7 });
+    expect(first?.shots).toHaveLength(1);
+    expect(first?.shots[0]?.source).toBe("p4");
+    expect((first?.shots[0]?.in as number) + 7 * 0.5).toBeCloseTo(4);
+    expect(first?.toBeat).toBeGreaterThan(7);
+    expect(second?.recipe).toBe("burst");
+    expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
+  });
+  it("ce plan ne revient pas", () =>
+    expect(board.steps.slice(1).flatMap((s) => s.shots.map((x) => x.source))).not.toContain("p4"));
+  it("sans lui, le même déroulé qu'avant", () =>
+    expect(plan(options(SONG, moments)).board.steps[0]?.hit).toBeUndefined());
+});

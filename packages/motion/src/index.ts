@@ -45,4 +45,4 @@ export { busySpans, coveredPass, repeats, withoutCovered } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
-export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeIn, placeOf } from "./zone";
+export { aloneAt, CAPTION_GAP, captionZone, clearOf, faceBoxes, freeBox, placeIn, placeOf } from "./zone";

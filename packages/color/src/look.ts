@@ -7,6 +7,10 @@ import { linearToSrgb, srgbToLinear } from "./lab";
  * keeps hues (no skin shift), optional warmth.
  */
 export const LookParamsSchema = z.object({
+  /** Middle tones: 1 as filmed, above darker, below lighter; black and white stay. */
+  gamma: z.number().min(0.5).max(2.5).default(1),
+  /** What pure white becomes: cream rather than paper. The nearer to white, the more it shows. */
+  white: z.tuple([z.number(), z.number(), z.number()]).default([1, 1, 1]),
   /** S-curve strength (0 = none). */
   contrast: z.number().min(0).max(0.5).default(0),
   /** Level the S-curve turns around (gamma-encoded, 0–1). */
@@ -44,7 +48,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** The look applied to one colour (gamma-encoded RGB, 0–1). */
 export function applyLook(p: LookParams, rgb: [number, number, number]): [number, number, number] {
   let [r, g, b] = rgb.map((v) => {
-    const lifted = p.lift + (1 - p.lift) * v;
+    const lifted = p.lift + (1 - p.lift) * (p.gamma === 1 ? v : v ** p.gamma);
     // Zero change at 0 and 1, slope 1 + contrast at the pivot: monotonic for contrast ≤ 0.5.
     return clamp01(lifted + p.contrast * (lifted - p.pivot) * 4 * lifted * (1 - lifted));
   }) as [number, number, number];
@@ -63,7 +67,8 @@ export function applyLook(p: LookParams, rgb: [number, number, number]): [number
     ws * ((p.shadowTint[c] as number) - luma(p.shadowTint)) +
     wh * ((p.highlightTint[c] as number) - luma(p.highlightTint));
   const toned: [number, number, number] = [r + tone(0), g + tone(1), b + tone(2)];
-  return (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01) as [number, number, number];
+  const turned = (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01);
+  return turned.map((v, c) => v * (1 - (1 - (p.white[c] as number)) * t * t)) as [number, number, number];
 }
 
 /** HSV hue of a colour, degrees [0, 360); undefined for a grey. */

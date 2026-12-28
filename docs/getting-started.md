@@ -81,11 +81,12 @@ The pace comes from the song too: its drums, its bass, how many notes are played
 |---|---|
 | `--music` | A file, or a search for a free song. Without it: held shots, in silence |
 | `--title "A \| B"` | One or two lines, 40 characters each. Without it there is no text |
+| `--open train.mp4` | This shot opens the edit in one take, and what it shows lands on the hit of the song: a door that opens, a train that comes in, a corner turned. CutKiller finds the instant; `train.mp4@4.8` gives it, in seconds. A picture per beat follows. The title may then have three parts, `"A \| B \| C"`, set around the frame while the song waits and gone when it hits |
 | `--duration 20` | 8 to 60 s; the edit ends on a beat, so it may differ by a second or two |
 | `--variant 1` | Another edit of the same files (0, 1, 2…) |
 | `--pace soft` | `soft`, `moderate` or `driving`, instead of what the song calls for |
 | `--keep-sound` | Keeps the sound of the shots, low, under the song |
-| `--look modern` | Fonts of the title, or an image style |
+| `--look modern` | Fonts of the title, or an image style: `night-blue` for a city at night, `cream` for a trip by day |
 
 `lisbon.storyboard.json` says what happens on which beats; `lisbon.edl.json` is the edit, ready for `render` and `export`.
 

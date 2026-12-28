@@ -363,3 +363,20 @@ describe("B-roll : raccord de peau par scène", () => {
     expect(ev("s3")).toBeCloseTo(1.32, 1);
   });
 });
+
+describe("gamma et blanc d'un look", () => {
+  const plain = LookParamsSchema.parse({});
+  it("par défaut, rien ne change", () => {
+    const same = LookParamsSchema.parse({ gamma: 1, white: [1, 1, 1] });
+    expect(applyLook(same, [0.2, 0.5, 0.9])).toEqual(applyLook(plain, [0.2, 0.5, 0.9]));
+  });
+  it("le blanc teinte les lumières et laisse les ombres ; le gamma assombrit les tons moyens", () => {
+    const cream = LookParamsSchema.parse({ white: [1, 0.9, 0.8] });
+    const light = applyLook(cream, [1, 1, 1]);
+    expect(light[2]).toBeLessThan(0.85);
+    expect(light[0]).toBeGreaterThan(0.95);
+    const dark = applyLook(cream, [0.05, 0.05, 0.05]);
+    expect(dark[2]).toBeCloseTo(applyLook(plain, [0.05, 0.05, 0.05])[2], 2);
+    expect(applyLook(LookParamsSchema.parse({ gamma: 1.4 }), [0.5, 0.5, 0.5])[0]).toBeLessThan(0.42);
+  });
+});

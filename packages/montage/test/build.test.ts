@@ -1,4 +1,12 @@
-import { type Analysis, clipEnd, type Edl, type PassContext, parseEdl } from "@cutkiller/core";
+import {
+  type Analysis,
+  type Box,
+  clipEnd,
+  type Edl,
+  type Face,
+  type PassContext,
+  parseEdl,
+} from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -152,5 +160,39 @@ describe("buildMontage", () => {
     const { board, sheet } = plan(options(SONG, moments));
     expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
     expect(build(board, sheet, analysis).edl).toEqual(build(board, sheet, analysis).edl);
+  });
+});
+
+describe("titre d'une ouverture frappée", () => {
+  const { moments, analysis } = shots(30);
+  const open = { source: "p4", in: 4, hit: 7 };
+  const { board, sheet } = plan(options(SONG, moments, { open }));
+  const seen = (faces: Face[]) => {
+    const samples = Array.from({ length: 31 }, (_, i) => ({ t: i / 5, faces }));
+    const subjects = Object.fromEntries(moments.map((m) => [m.source, { sampleFps: 5, samples }]));
+    return { ...analysis, subjects } as unknown as Analysis;
+  };
+  const made = (title: string, base = wide, faces: Face[] = []) =>
+    build({ ...board, title }, sheet, seen(faces), base).edl.graphics;
+
+  it("trois blocs dans trois endroits, l'un après l'autre, tous partis sur la frappe", () => {
+    for (const base of [wide, tall]) {
+      const graphics = made("ma ville | une nuit de décembre | 2026", base);
+      expect(graphics).toHaveLength(3);
+      expect(graphics.map((g) => g.toFrame)).toEqual([105, 105, 105]);
+      const starts = graphics.map((g) => g.fromFrame);
+      expect(starts).toEqual([...new Set(starts)].sort((a, b) => a - b));
+      const boxes = graphics.map((g) => (g as unknown as { box: Box }).box);
+      for (const [i, a] of boxes.entries()) {
+        expect(a.x >= 0 && a.y >= 0 && a.x + a.w <= 1 && a.y + a.h <= 1).toBe(true);
+        for (const b of boxes.slice(i + 1))
+          expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
+    }
+  });
+  it("un visage sur un bloc : le titre va ailleurs, d'un seul tenant", () => {
+    const face = { x: 0.1, y: 0.1, w: 0.2, h: 0.3, score: 0.9 } as Face;
+    const graphics = made("ma ville | la nuit", wide, [face]);
+    expect(graphics.length).toBe(1);
   });
 });

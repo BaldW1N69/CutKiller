@@ -45,7 +45,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
-  montage <plans…> --music <fichier|recherche> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
+  montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -63,7 +63,7 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
 --look  : polices (editorial, modern, classic, clean) et/ou style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
-          teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
+          teal-orange, night-blue (ville de nuit), cream (voyage), noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
           Couleurs des titres et des mots forts : tirées des images ; "#RRGGBB" pour en imposer une, "#RRGGBB,#RRGGBB" pour deux.
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
@@ -76,7 +76,7 @@ const USAGE_EN = `cutkiller <command> [options]
 
   auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
-  montage <shots…> --music <file|query> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
+  montage <shots…> --music <file|query> [--open shot.mp4[@2.5]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
@@ -115,7 +115,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --draft : fast encode (veryfast preset) to iterate.
 --jobs n : processes that render at once (default: from the processor and the memory; 1 = only one).
 --fast  : no speech or beat analysis (raw assembly).
---look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
+--look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
@@ -180,6 +180,7 @@ async function main(argv: string[]): Promise<void> {
       "min-score": { type: "string" },
       "min-technical": { type: "string" },
       "no-images": { type: "boolean" },
+      open: { type: "string" },
       "no-motion": { type: "boolean" },
       "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
@@ -347,6 +348,7 @@ async function main(argv: string[]): Promise<void> {
         ...(values.variant ? { variant: Number(values.variant) } : {}),
         ...(values.pace ? { pace: values.pace as Pace } : {}),
         ...(values.action ? { action: true } : {}),
+        ...(values.open ? { open: values.open } : {}),
         keepSound: values["keep-sound"],
       };
       // Before looking for a song or reading an hour of rushes.

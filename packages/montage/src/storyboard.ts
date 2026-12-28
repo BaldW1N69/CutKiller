@@ -32,6 +32,8 @@ export const StepSchema = z.object({
   under: ShotSchema.optional(),
   /** Opening: carries the title. */
   title: z.boolean().optional(),
+  /** Opening in one take: the beat the song hits on, while the shot goes on. The title is gone by then. */
+  hit: z.number().int().positive().optional(),
 });
 
 /** The edit in words: what happens on which beats. Claude may rewrite it; `checkStoryboard` has the last word. */
@@ -45,7 +47,9 @@ export const StoryboardSchema = z.object({
    * cut to the next, each shot keeps its own light.
    */
   action: z.boolean().optional(),
-  title: z.string().max(81).optional(),
+  title: z.string().max(126).optional(),
+  /** The shot asked for to open on, and the instant of it (seconds) that must fall on the hit of the song. */
+  open: ShotSchema.optional(),
   music: z.object({ source: z.string(), in: z.number(), out: z.number() }).optional(),
   steps: z.array(StepSchema).min(1),
 });
@@ -279,6 +283,13 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
     } else if (n !== 1) err("montage.shots", step, "takes one shot", "prend un seul plan");
     if (step.on && step.recipe !== "burst")
       err("montage.beat", step, "« on » is for a burst", "« on » ne sert qu'à une rafale");
+    if (step.hit !== undefined && (i > 0 || step.recipe !== "opening" || step.hit >= step.toBeat))
+      err(
+        "montage.beat",
+        step,
+        "« hit » is a beat inside the opening",
+        "« hit » est un temps de l'ouverture",
+      );
     if (i === 0 && step.enter !== "cut") err("montage.enter", step, "nothing before it", "rien avant elle");
     for (const { source, in: at } of [...step.shots, ...(step.under ? [step.under] : [])]) {
       const probe = a.sources[source];

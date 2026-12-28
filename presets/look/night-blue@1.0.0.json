@@ -1,0 +1,31 @@
+{
+  "name": "night-blue",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « nuit bleue » : ville ou route de nuit. Ombres bleues, lumières chaudes, rouges et oranges gardés vifs, halo autour des lampes. Pour des plans de nuit.",
+  "params": {
+    "gamma": 1.0,
+    "contrast": 0.1,
+    "pivot": 0.4,
+    "lift": 0.022,
+    "saturation": 0.12,
+    "warmth": 0,
+    "shadowTint": [-0.035, 0.0, 0.05],
+    "highlightTint": [0.03, 0.008, -0.03],
+    "hueShifts": [
+      {
+        "hue": 120,
+        "width": 35,
+        "shift": 30
+      }
+    ],
+    "skinProtect": 1,
+    "size": 33,
+    "texture": {
+      "grain": 0.05,
+      "vignette": 0.3,
+      "halation": 0.3,
+      "bloom": 0.1
+    }
+  }
+}
