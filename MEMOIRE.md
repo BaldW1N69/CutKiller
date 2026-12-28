@@ -178,7 +178,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > colonnes puis effacée en blanc, bandes en 3 à-coups, lettres qui défilent, rafale, puis **ciel remplacé et personnes qui arrivent une à une** (`workers/cutkiller_workers/sky.py`, étape `sky`). **Avis attendu.** Reste : objet détouré
 > puis raccord (la fleur), couleurs crème et bleu canard (`cream` approche). Pour ses plans : trépied, personnes debout sur une crête devant le ciel. Rafale à 8 images/s : prévenir pour les flashs.
 > Il veut (28/12) : **tout enchaîner, un seul résultat à la fin, le moins de tokens possible**.
-> **Contrôle GitHub « Platforms » rouge** : aucune machine Mac libre en 15 min, annulé sans qu'une étape tourne ; Windows et Linux passent. Proposé : Mac seulement sur `main` et à la demande ; **son accord attendu**.
+> **Contrôle Mac** (son accord du 28/12) : seulement sur `main` et à la demande (Actions > Platforms > Run workflow), faute de Mac libres chez GitHub ; Windows et Linux restent sur chaque PR. Le lancer avant une fusion qui touche l'installation.
 > Plans libres de montagne : archive.org, série `Flickr-…` (CC BY / BY-SA) ; Wikimedia Commons refuse vite (429).
 > **« Mettre dans l'outil » FAIT : `--from-start`** (`packages/montage/src/intro.ts`). Son avis sur la maquette v2 : **75/100**. Intro sur les percussions « exceptionnelle » : **ne plus y toucher**. Ses règles pour la suite :
 > 1 ou 2 mosaïques en 35 s, pas 5 ; moins de répétitions ; plans courts ; après la frappe, **alterner bruit sourd et percussions**, puis un **coup d'accélérateur** quand ça s'endort ; regarder vraiment ses vidéos.
