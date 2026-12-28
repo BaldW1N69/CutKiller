@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Edl, edlDurationFrames, type Graphic, sortedClips } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import type { Preset, PresetRegistry } from "@cutkiller/style";
-import { type Encoder, EncoderError } from "./encoder";
+import { CardError, type Encoder } from "./encoder";
 import { standOf } from "./motion/depth";
 import { PieceCache, pieceKeys } from "./piece-cache";
 import { audioArgs, type MotionLog, type VideoLog } from "./video";
@@ -124,7 +124,7 @@ function draw(child: ChildProcess, ask: PieceAsk, onFrames: (n: number) => void)
       else if ("done" in m) settle(() => resolve(m.done));
       else {
         const why = `${name} : ${m.error}`;
-        settle(() => reject(m.encoder ? new EncoderError(why) : new Error(why)));
+        settle(() => reject(m.encoder ? new CardError(why) : new Error(why)));
       }
     };
     const gone = (code: number | null, signal: string | null) =>

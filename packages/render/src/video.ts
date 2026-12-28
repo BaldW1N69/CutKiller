@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CaptionTimeline } from "@cutkiller/captions";
 import { gradeKey } from "@cutkiller/color";
@@ -25,9 +26,10 @@ import {
 } from "@cutkiller/motion";
 import { editTheme, loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
-import { type Encoder, EncoderError, NVENC_ARGS } from "./encoder";
+import { CardError, type Encoder, NVENC_ARGS } from "./encoder";
 import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
+import { type Finisher, GlGrader } from "./grade-gl";
 import { GraphicsPainter } from "./graphics";
 import { hashString, TexturePainter } from "./texture";
 
@@ -56,6 +58,16 @@ interface Pad {
   skip?: number;
 }
 
+/** The end of a chain that the graphics card can take over: what it is given, and what it does to it. */
+export interface OnCard {
+  /** The filters left to FFmpeg, and the size of what comes out of them. */
+  vf: string;
+  from: { w: number; h: number };
+  /** Grade file. */
+  cube: string;
+  sharpen: number;
+}
+
 /** Input options and filter chain that turn a clip's source into output-sized, output-rate frames. */
 export function decoderChain(
   edl: Edl,
@@ -65,7 +77,7 @@ export function decoderChain(
   looks: ReadonlyMap<string, string> = new Map(),
   /** Extra frames decoded before the in point and after the out point (dissolve handles); `skip`: first ones left out. */
   pad: Pad = { head: 0, tail: 0 },
-): { input: string[]; vf: string; duration: number; width: number; height: number } {
+): { input: string[]; vf: string; duration: number; width: number; height: number; card?: OnCard } {
   const { fps } = edl.output;
   // A clip in a box is decoded at the size and in the shape of its rectangle.
   const { w: outW, h: outH } = clipRect(edl, clip);
@@ -98,14 +110,18 @@ export function decoderChain(
   // Enlarged pictures are sharpened after the resize (contrast-adaptive, stronger
   // the more the source is enlarged); a downscale is never sharpened.
   const up = (clipUpscale(edl, clip) ?? 1) * k;
-  const sharpen = up > 1.15 ? `,cas=${Math.min(0.7, 0.25 + 0.35 * (up - 1)).toFixed(2)}` : "";
+  const cas = up > 1.15 ? Math.min(0.7, 0.25 + 0.35 * (up - 1)).toFixed(2) : undefined;
+  const sharpen = cas ? `,cas=${cas}` : "";
   let fit: string;
+  /** The crop alone, where its size is known. */
+  let cut: { vf: string; w: number; h: number } | undefined;
   if (framing) {
     // Moving framing: the whole band the crop travels over, panned by the compositor.
     const { band, outPerSrc, axis } = framing;
     if (axis === "x") W = Math.max(2, Math.round((band.w * outPerSrc * k) / 2) * 2);
     else H = Math.max(2, Math.round((band.h * outPerSrc * k) / 2) * 2);
-    fit = `crop=${band.w}:${band.h}:${band.x}:${band.y}${grade(band.w * band.h)},scale=${W}:${H}:flags=lanczos${sharpen}`;
+    cut = { vf: `crop=${band.w}:${band.h}:${band.x}:${band.y}`, w: band.w, h: band.h };
+    fit = `${cut.vf}${grade(band.w * band.h)},scale=${W}:${H}:flags=lanczos${sharpen}`;
   } else if (clip.fit === "contain")
     fit = `scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos${sharpen},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`;
   else {
@@ -118,7 +134,29 @@ export function decoderChain(
           ) /
           scale ** 2
         : W * H;
-    fit = `crop=w='${cw}/${scale}':h='${ch}/${scale}':x='clip(iw/2+${x}*${cw}-ow/2,0,iw-ow)':y='clip(ih/2+${y}*${ch}-oh/2,0,ih-oh)'${grade(cropArea)},scale=${W}:${H}:flags=lanczos${sharpen}`;
+    const crop = `crop=w='${cw}/${scale}':h='${ch}/${scale}':x='clip(iw/2+${x}*${cw}-ow/2,0,iw-ow)':y='clip(ih/2+${y}*${ch}-oh/2,0,ih-oh)'`;
+    if (source.width && source.height) {
+      const w = Math.min(source.width, (source.height * outW) / outH) / scale;
+      const h = Math.min(source.height, (source.width * outH) / outW) / scale;
+      // FFmpeg rounds to the nearest pixel; right between two, it is left to do all of it.
+      if ([w, h].every((v) => Math.abs((v % 1) - 0.5) > 1e-3))
+        cut = { vf: crop, w: Math.round(w), h: Math.round(h) };
+    }
+    fit = `${crop}${grade(cropArea)},scale=${W}:${H}:flags=lanczos${sharpen}`;
+  }
+  // Colours, size and sharpness are most of the work here: the card can do them, when nothing follows.
+  const cube = clip.color ? looks.get(gradeKey(clip.color)) : undefined;
+  const time = `fps=${fps}:start_time=0:round=near`;
+  let card: OnCard | undefined;
+  if (cube && !ramp && !(clip.fit === "cover" && clip.raise)) {
+    if (!graded) card = { vf: `${time},${fit}`, from: { w: W, h: H }, cube, sharpen: 0 };
+    // In RGB first, as FFmpeg does before a grade: the crop falls on any pixel, not on pairs of them. The
+    // scale does nothing, unless the rush is not of the size it is said to be.
+    else if (cut)
+      card = {
+        vf: `${time},format=rgba,${cut.vf},scale=${cut.w}:${cut.h}`,
+        ...{ from: cut, cube, sharpen: Number(cas ?? 0) },
+      };
   }
   // Raised: under the picture, its own last rows upside down, out of focus and in the dark.
   const r = clip.fit === "cover" && clip.raise ? Math.round((H * clip.raise) / 2) * 2 : 0;
@@ -140,7 +178,7 @@ export function decoderChain(
     // start_time=0: output time 0 is the seek point; if the video stream starts
     // later than that (offset streams), its first frame is held, never shifted.
     vf: [
-      ...(ramp ? [ramp.time] : [`fps=${fps}:start_time=0:round=near`]),
+      ...(ramp ? [ramp.time] : [time]),
       fit,
       ...(graded ? [] : filters),
       ...(raised ? [raised] : []),
@@ -149,6 +187,7 @@ export function decoderChain(
     duration: framesToSeconds(frames, fps) + 0.5 / fps,
     width: W,
     height: H,
+    ...(card && { card }),
   };
 }
 
@@ -193,8 +232,11 @@ export function decoderArgs(
   k = 1,
   looks: ReadonlyMap<string, string> = new Map(),
   pad: Pad = { head: 0, tail: 0 },
+  /** Leaves to the graphics card what it can do (`decoderChain().card`). */
+  onCard = false,
 ): string[] {
-  const { input, vf, duration } = decoderChain(edl, clip, baseDir, k, looks, pad);
+  const { input, vf: whole, duration, card } = decoderChain(edl, clip, baseDir, k, looks, pad);
+  const vf = onCard && card ? card.vf : whole;
   return [
     "-hide_banner",
     "-nostdin",
@@ -326,6 +368,8 @@ interface Decoded {
   canvas: Canvas;
   ctx: CanvasRenderingContext2D;
   pixels: ImageData;
+  /** Finishes each picture on the graphics card. */
+  finisher: Finisher | undefined;
   process: ChildProcess;
   reader: FrameReader;
   done: Promise<void>;
@@ -483,7 +527,7 @@ export async function renderVideo(
   /** Undefined, or why the encoder stopped before its end. */
   const encoded = waitFor(encoder, "encodeur").then(
     () => undefined,
-    (e: Error) => new EncoderError(e.message),
+    (e: Error) => new CardError(e.message),
   );
   const stdin = encoder.stdin;
   if (!stdin) throw new Error("encodeur sans stdin");
@@ -511,7 +555,9 @@ export async function renderVideo(
   let still: Canvas | undefined;
   const glitched = ctx.createImageData(W, H);
 
-  const texture = edl.output.texture ? new TexturePainter(edl.output.texture, W, H) : undefined;
+  const texture = edl.output.texture
+    ? new TexturePainter(edl.output.texture, W, H, part?.encoder === "nvenc")
+    : undefined;
   // Shader transitions: two off-screen pictures and an OpenGL mixer (cross-dissolve if none).
   let gl:
     | {
@@ -533,6 +579,7 @@ export async function renderVideo(
     }
   }
   const decoders = new Map<string, Decoded>();
+  const grader = part?.encoder === "nvenc" ? GlGrader.create() : undefined;
   const logs: ClipLog[] = [];
   const motion: MotionLog = { frames: [], blurredFrames: 0, glitchFrames: 0, captionFrames: 0 };
 
@@ -542,8 +589,15 @@ export async function renderVideo(
     if (existing) return existing;
     const k = Math.min(1.5, maxAnimatedScale(timeline.index, clip.id, fps));
     const pad = { ...timeline.handles(clip), skip };
-    const { width, height } = decoderChain(edl, clip, baseDir, k, looks, pad);
-    const child = spawn(ffmpegBin(), decoderArgs(edl, clip, baseDir, k, looks, pad), {
+    const { width, height, card } = decoderChain(edl, clip, baseDir, k, looks, pad);
+    const finish = card && {
+      ...{ from: card.from, to: { w: width, h: height }, sharpen: card.sharpen },
+      cube: () => readFileSync(card.cube, "utf8"),
+    };
+    const finisher = finish && grader?.open(finish);
+    const given = finisher && card ? card.from : { w: width, h: height };
+    const args = decoderArgs(edl, clip, baseDir, k, looks, pad, finisher !== undefined);
+    const child = spawn(ffmpegBin(), args, {
       stdio: ["ignore", "pipe", "pipe"],
     });
     const canvas = createCanvas(width, height);
@@ -563,8 +617,9 @@ export async function renderVideo(
       canvas,
       ctx: cctx,
       pixels: cctx.createImageData(width, height),
+      finisher,
       process: child,
-      reader: new FrameReader(child.stdout as NonNullable<typeof child.stdout>, width * height * 4),
+      reader: new FrameReader(child.stdout as NonNullable<typeof child.stdout>, given.w * given.h * 4),
       done: waitFor(child, `décodeur ${clip.id}`),
       read: skip,
       shown: skip,
@@ -586,7 +641,9 @@ export async function renderVideo(
         continue;
       }
       if (d.read <= index) continue; // skipped picture: only the latest one is drawn
-      d.pixels.data.set(frame);
+      const { buffer, byteOffset, length } = d.pixels.data;
+      if (d.finisher) d.finisher.run(frame, new Uint8Array(buffer, byteOffset, length));
+      else d.pixels.data.set(frame);
       d.ctx.putImageData(d.pixels, 0, 0);
       d.shown++;
     }
@@ -602,6 +659,7 @@ export async function renderVideo(
     await d.done.catch((e: Error) => {
       if (!d.stopped) warnings.push(e.message);
     });
+    d.finisher?.dispose();
     decoders.delete(d.clip.id);
   };
 
@@ -832,8 +890,10 @@ export async function renderVideo(
     throw (await encoded) ?? e;
   } finally {
     gl?.mixer.dispose();
+    texture?.dispose();
     graphics.close();
     for (const d of [...decoders.values()]) await close(d);
+    grader?.dispose();
     stdin.end();
   }
   const stopped = await encoded;

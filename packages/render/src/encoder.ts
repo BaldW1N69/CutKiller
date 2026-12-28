@@ -36,5 +36,5 @@ export function encoderFor({ video }: Edl["output"]): Encoder {
   return asked === "nvenc" || cardWorks() ? "nvenc" : "cpu";
 }
 
-/** What the encoder says when it stops: the only failure that another one can make up for. */
-export class EncoderError extends Error {}
+/** What the encoder or the card says when it stops: the only failure that the processor can make up for. */
+export class CardError extends Error {}

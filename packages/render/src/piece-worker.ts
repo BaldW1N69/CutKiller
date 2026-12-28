@@ -1,7 +1,7 @@
 /** Draws pieces of an edit for pieces.ts, one after the other, until its parent is done or gone. */
 import "./preload";
 import { PresetRegistry } from "@cutkiller/style";
-import { EncoderError } from "./encoder";
+import { CardError } from "./encoder";
 import type { PieceAnswer, PieceAsk, PieceSetup } from "./pieces";
 import { renderVideo } from "./video";
 
@@ -23,6 +23,6 @@ process.on("message", async (m: PieceSetup | PieceAsk) => {
     const part = { from: m.from, to: m.to, threads, encoder };
     say({ done: await renderVideo(edl, baseDir, undefined, m.path, registry, at, new Map(looks), part) });
   } catch (e) {
-    say({ error: (e as Error).message, encoder: e instanceof EncoderError });
+    say({ error: (e as Error).message, encoder: e instanceof CardError });
   }
 });

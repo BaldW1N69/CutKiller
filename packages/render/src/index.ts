@@ -6,7 +6,7 @@ import type { Edl } from "@cutkiller/core";
 import { ffmpeg, measureLoudness } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
-import { type Encoder, EncoderError, encoderFor } from "./encoder";
+import { CardError, type Encoder, encoderFor } from "./encoder";
 import { defaultJobs, type PieceCount, planPieces, renderPieces } from "./pieces";
 import { gradeFiles } from "./shot";
 import { encodedSound, soundOf } from "./sound-cache";
@@ -100,7 +100,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
         : renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks, { encoder });
     let encoder = encoderFor(edl.output);
     const video = await draw(encoder).catch((e: Error) => {
-      if (encoder === "cpu" || !(e instanceof EncoderError)) throw e;
+      if (encoder === "cpu" || !(e instanceof CardError)) throw e;
       // Its memory full, or too many films at once: the processor always can.
       console.error(`⚠ [encoder] ${e.message}`);
       encoder = "cpu";

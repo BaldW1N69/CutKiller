@@ -1,5 +1,6 @@
 import type { Output } from "@cutkiller/core";
-import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
+import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
+import { type Glow, GlTexture, type GrainPlace } from "./texture-gl";
 
 type Texture = NonNullable<Output["texture"]>;
 
@@ -100,16 +101,42 @@ export class TexturePainter {
   private readonly grain: Uint8Array;
   private readonly vignette?: Canvas;
   private readonly bar: number;
+  private readonly bloom: Glow | undefined;
+  private readonly halation: Glow | undefined;
+  private readonly card: { gl: GlTexture; image: ImageData } | undefined;
 
   constructor(
     private readonly texture: Texture,
     private readonly width: number,
     private readonly height: number,
+    /** On the graphics card, where it can. */
+    onCard = false,
   ) {
     this.tiles = texture.grain > 0 ? grainTiles() : [];
     this.grain = grainTable(texture.grain);
     if (texture.vignette > 0) this.vignette = vignetteLayer(width, height, texture.vignette);
     this.bar = letterboxBar(width, height, texture.letterbox);
+    const { bloom, halation, grain } = texture;
+    // Bloom works at 1/4 resolution so that thin lights (a neon tube) still pass the threshold.
+    if (bloom > 0) this.bloom = { strength: bloom * 3, threshold: 0.62, scale: 4, radius: 6 };
+    if (halation > 0)
+      this.halation = {
+        ...{ strength: halation, threshold: 0.75, scale: 8, radius: 2 },
+        tint: [1, 90 / 255, 40 / 255],
+      };
+    if (onCard && (grain > 0 || halation > 0 || bloom > 0)) {
+      const dark = this.vignette?.getContext("2d").getImageData(0, 0, width, height).data;
+      const gl = GlTexture.create(width, height, {
+        ...{ bloom: this.bloom, halation: this.halation, bar: this.bar },
+        ...{ tiles: this.tiles, tileSide: TILE, grain: this.grain },
+        vignette: dark && Uint8Array.from({ length: width * height }, (_, i) => dark[4 * i + 3] as number),
+      });
+      if (gl) this.card = { gl, image: createCanvas(1, 1).getContext("2d").createImageData(width, height) };
+    }
+  }
+
+  dispose(): void {
+    this.card?.gl.dispose();
   }
 
   get active(): boolean {
@@ -124,15 +151,7 @@ export class TexturePainter {
    *   bright edges (a window, a lamp), absent from shadows and midtones;
    * - bloom: luma above 0,62, in the highlights' own colours, wider: the neon glow.
    */
-  private glowPass(
-    px: Int32Array,
-    strength: number,
-    threshold: number,
-    /** Working resolution divisor and blur radius at that resolution. */
-    scale: number,
-    radius: number,
-    tint?: [number, number, number],
-  ): void {
+  private glowPass(px: Int32Array, { strength, threshold, scale, radius, tint }: Glow): void {
     const { width: W, height: H } = this;
     const w = Math.max(8, Math.round(W / scale));
     const h = Math.max(8, Math.round(H / scale));
@@ -182,13 +201,12 @@ export class TexturePainter {
   }
 
   /** Grain of the rows that no letterbox bar covers. */
-  private grainPass(px: Int32Array, seed: number): void {
+  private grainPass(px: Int32Array, place: GrainPlace): void {
     const { width: W, height: H, bar, grain } = this;
-    const s = Math.abs(Math.imul(seed | 0, 2654435761)) >>> 0;
-    const tile = this.tiles[s % TILES] as Uint8Array;
+    const tile = this.tiles[place.tile] as Uint8Array;
     for (let y = bar; y < H - bar; y++) {
-      const line = ((y + ((s >>> 13) % TILE)) % TILE) * TILE;
-      let u = (s >>> 3) % TILE;
+      const line = ((y + place.y) % TILE) * TILE;
+      let u = place.x;
       for (let i = y * W; i < (y + 1) * W; i++) {
         const p = px[i] as number;
         const v = (tile[line + u] as number) << 8;
@@ -206,14 +224,21 @@ export class TexturePainter {
     const { width: W, height: H, bar } = this;
     const { grain, halation, bloom } = this.texture;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const s = Math.abs(Math.imul(seed | 0, 2654435761)) >>> 0;
+    const place = { tile: s % TILES, x: (s >>> 3) % TILE, y: (s >>> 13) % TILE };
+    if (this.card) {
+      const { gl, image } = this.card;
+      gl.paint(ctx.canvas.toBuffer("raw"), place, new Uint8Array(image.data.buffer, image.data.byteOffset));
+      ctx.putImageData(image, 0, 0);
+      return;
+    }
     if (grain > 0 || halation > 0 || bloom > 0) {
       const image = ctx.getImageData(0, 0, W, H);
       // One integer per pixel: alpha, blue, green, red from the highest byte (little-endian).
       const px = new Int32Array(image.data.buffer, image.data.byteOffset, W * H);
-      // Bloom works at 1/4 resolution so that thin lights (a neon tube) still pass the threshold.
-      if (bloom > 0) this.glowPass(px, bloom * 3, 0.62, 4, 6);
-      if (halation > 0) this.glowPass(px, halation, 0.75, 8, 2, [1, 90 / 255, 40 / 255]);
-      if (grain > 0) this.grainPass(px, seed);
+      if (this.bloom) this.glowPass(px, this.bloom);
+      if (this.halation) this.glowPass(px, this.halation);
+      if (grain > 0) this.grainPass(px, place);
       ctx.putImageData(image, 0, 0, 0, bar, W, H - 2 * bar);
     }
     ctx.save();
