@@ -172,7 +172,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 6. Prochaines étapes (ordre d'impact)
 > **D'abord (2026-12-28, « Partir de ma vidéo »)** : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Attendu : ses rushs dans `CutKiller\rendus-3d\ma-video`.
 > Il a choisi un **montage en musique** et donné son morceau (« will u still be dere », 126 BPM, frappe à 18,96 s ; jamais dans le dépôt). 14 modèles Instagram envoyés, 11 vidéos vues :
-> `docs/research/references-montage-musical.md`. Fait : `--open`, titre en blocs, `night-blue`, `cream` ; essai « dernier métro » envoyé, avis attendu. **Suite, par ce qui revient
+> `docs/research/references-montage-musical.md`. Fait : `--open`, titre en blocs, `night-blue`, `cream` ; essai « dernier métro » : « **Bonne direction** ». Il veut en plus : **partir du début du morceau**, plus dynamique sur les percussions, mosaïques et clonage (maquette de 34 s, voir le plan). **Suite, par ce qui revient
 > dans ses modèles** : un titre par partie (TOKYO, KYOTO…) avec police qui change à chaque temps ; bandes noires qui se ferment avant une reprise ; grille où chaque case vit ;
 > étiquettes fines qui suivent les objets. Défaut connu : une personne de dos ou de profil peut avoir la tête coupée par les bandes (visage non détecté).
 > Plans libres en session cloud : `https://assets.mixkit.co/videos/<n°>/<n°>-1080.mp4`. crawl4ai testé hors dépôt : marche avec le Chromium présent (`cdp_url`), sites ouverts seulement.

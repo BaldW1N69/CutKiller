@@ -243,7 +243,7 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     meta: {
       ...base.meta,
       kind: "music-montage",
-      ...(board.action ? { ownLight: true } : {}),
+      ...(board.action ? { ownLight: true } : board.open ? { evenLight: true } : {}),
       ...(board.title ? { title: board.title } : {}),
     },
     sources: Object.fromEntries(

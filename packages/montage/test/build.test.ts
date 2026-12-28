@@ -175,6 +175,12 @@ describe("titre d'une ouverture frappée", () => {
   const made = (title: string, base = wide, faces: Face[] = []) =>
     build({ ...board, title }, sheet, seen(faces), base).edl.graphics;
 
+  it("la lumière des plans y est rapprochée davantage, seulement là", () => {
+    expect(build(board, sheet, analysis).edl.meta.evenLight).toBe(true);
+    const { open: _, ...plain } = board;
+    expect(build(plain, sheet, analysis).edl.meta.evenLight).toBeUndefined();
+  });
+
   it("trois blocs dans trois endroits, l'un après l'autre, tous partis sur la frappe", () => {
     for (const base of [wide, tall]) {
       const graphics = made("ma ville | une nuit de décembre | 2026", base);

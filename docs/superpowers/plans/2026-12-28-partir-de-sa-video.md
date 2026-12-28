@@ -12,6 +12,11 @@ Constat : 58/100 face à l'objectif « niveau d'un monteur pro », surtout faute
 ## 2. Monter sa vidéo, telle quelle
 Il a choisi un **montage en musique**, sans parole, sur son morceau (reçu).
 - [x] Outil mis au niveau de ses modèles : `--open`, titre en blocs, `night-blue`, `cream` ; essai sur des plans libres envoyé.
+- [x] « Bonne direction » (28/12) sur l'essai de 20 s, puis : « tu peux commencer l'edit dès le début de la musique », « quelque chose de plus dynamique vu qu'au
+      début tu n'as que des percussions », « des effets comme les mosaïques, le clonning ». Lumière des plans rapprochée jusqu'à 1,2 cran avec `--open` (`evenLight`).
+- [ ] Maquette assemblée à la main (34 s) : prise qui s'interrompt et reprend sur la frappe, un plan par coup de l'intro, trois mosaïques, cinq clones. **À juger par lui.**
+- [ ] Si elle est validée, la mettre dans l'outil : départ au début du morceau, coups de l'intro trouvés tout seuls (5 toutes les 1,89 s ici, hors des temps),
+      plan large puis serré, mosaïques coup par coup, clonage d'une personne (caméra fixe, fond simple, `matte` d'un geste par clone).
 - [ ] Il dépose 10 à 20 plans dans `CutKiller\rendus-3d\ma-video` ; ils n'entrent jamais dans le dépôt.
 - [ ] `doctor`, puis `montage … --open … --draft` sur son PC, sans aucun réglage à la main : on juge l'outil, pas moi.
 - [ ] Je regarde le film en entier (planche toutes les 2 s, plus chaque raccord) et je note mes défauts **avant** de lire les siens.

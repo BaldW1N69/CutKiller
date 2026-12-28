@@ -797,6 +797,8 @@ export const EdlSchema = z.object({
       kind: z.enum(["music-montage"]).optional(),
       /** Its shots keep the light they were filmed in, instead of being brought closer to one another. */
       ownLight: z.boolean().optional(),
+      /** Places that pass one per beat: their light is brought closer than in other montages. */
+      evenLight: z.boolean().optional(),
     })
     .default({}),
   output: OutputSchema,
