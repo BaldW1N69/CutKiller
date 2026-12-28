@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
+import { FILTERS, FilterColoursSchema } from "./effects";
 import { type Box, BoxSchema, LetteringSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
 import { PaletteSchema } from "./theme";
 
@@ -430,39 +431,12 @@ const DecorSchema = z.object({
   credit: z.string().max(300).optional(),
 });
 
-/** Filters over the whole picture, on the person alone or on what is around them. */
-export const PICTURE_FILTERS = [
-  "comic",
-  "paint",
-  "sketch",
-  "print",
-  "pixel",
-  "vhs",
-  "neon",
-  "duotone",
-  "thermal",
-  "prism",
-  "dream",
-] as const;
-/** Filters made with the outline of the person: they have their own place. */
-export const PERSON_FILTERS = [
-  "sticker",
-  "outline",
-  "aura",
-  "color-pop",
-  "portrait",
-  "clones",
-  "silhouette",
-] as const;
-export type FilterName = (typeof PICTURE_FILTERS)[number] | (typeof PERSON_FILTERS)[number];
-export const FilterNameSchema = z.enum([...PICTURE_FILTERS, ...PERSON_FILTERS]);
+export const FilterNameSchema = z.enum(FILTERS.map((f) => f.name));
 export const FilterOnSchema = z.enum(["all", "person", "background"]);
 export type FilterOn = z.infer<typeof FilterOnSchema>;
 /** Whether a filter needs the person cut out. */
-export const needsPerson = (filter: FilterName, on: FilterOn): boolean =>
-  on !== "all" || (PERSON_FILTERS as readonly string[]).includes(filter);
-const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-export const FilterColoursSchema = z.tuple([Hex, Hex]);
+export const needsPerson = (filter: string, on: FilterOn): boolean =>
+  on !== "all" || FILTERS.some((f) => f.name === filter && f.person);
 
 /** The shot through a filter, under everything else drawn. Only ever made on request. */
 const FilterSchema = z.object({

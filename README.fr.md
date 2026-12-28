@@ -56,7 +56,7 @@ Une bonne note veut dire un montage propre, pas une bonne histoire. Cette partie
 | Plusieurs Shorts tirés d'une longue vidéo, classés | `cutkiller shorts podcast.mp4 -p short -o shorts --count 5` |
 | Des plans coupés sur une musique, sans parole | `cutkiller montage plage.mp4 ville.mp4 --music chanson.mp3 -p cinematic -o edit.mp4` |
 | Monter en décochant des phrases, dans le navigateur | `cutkiller studio interview.mp4 -p short -o out` |
-| 18 filtres pour une image, une vidéo ou la personne seule | `cutkiller filter video.mp4 --with comic` |
+| 30 filtres pour une image, une vidéo ou la personne seule | `cutkiller filter video.mp4 --with comic` |
 
 <img src="docs/media/filters.webp" alt="La même vue de Québec la nuit avec onze filtres" width="100%">
 

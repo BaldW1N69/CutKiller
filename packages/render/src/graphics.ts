@@ -426,7 +426,11 @@ export class GraphicsPainter {
     shot.data.set(
       this.filters.paint(
         new Uint8Array(shot.data.buffer),
-        { filter: g.filter, on: g.on, amount: g.amount, time: t / this.fps, colours: g.colours },
+        {
+          ...{ filter: g.filter, on: g.on, amount: g.amount, colours: g.colours, time: t / this.fps },
+          age: (t - g.fromFrame) / this.fps,
+          life: (t - g.fromFrame) / (g.toFrame - g.fromFrame),
+        },
         mask,
       ),
     );

@@ -31,7 +31,7 @@ Les paquets dépendent les uns des autres sans boucle, tous partent de `core` [L
 | Phase demandée | État | Ce qui existe | Ce qui manque |
 |---|---|---|---|
 | **1. Noyau** | ✅ | Schéma du projet, timeline multipiste, FFmpeg, rendu en plusieurs processus, cache des analyses, des morceaux et du son, 5 profils | Format carré ; plusieurs formats en une commande |
-| **2. Motion design** | ✅ | Images clés, courbes et ressorts, 218 transitions, 14 types d'animation dont 11 modèles de motion design, 12 styles de sous-titres, 8 looks, 18 filtres, flou de mouvement | Façon simple d'ajouter et de combiner des effets |
+| **2. Motion design** | ✅ | Images clés, courbes et ressorts, 218 transitions, 14 types d'animation dont 11 modèles de motion design, 12 styles de sous-titres, 8 looks, 30 filtres, flou de mouvement | Façon simple d'ajouter et de combiner des effets |
 | **3. Audio et IA** | ✅ sauf un point | Tempo, temps, coups de batterie, refrain, ambiance ; mots alignés à environ 20 ms ; sous-titres ; musique baissée sous la voix ; montage calé sur les coups | **Qui parle** (plusieurs voix) |
 | **4. 3D et effets** | 🟡 | Titres et objets 3D dans le plan, caméra autour, détourage, étalonnage, grain et halo | Blender relié, particules, vidéos HDR ou « log », gestion des couleurs de bout en bout |
 | **5. Performance** | ✅ en grande partie | Carte NVIDIA détectée seule, sinon processeur ; morceaux repris ; mesures ; tests Linux, Windows et macOS | Cartes AMD, Intel et Apple ; copies légères des rushs |
@@ -57,7 +57,7 @@ Pas expliqué à ce jour : le processeur du portable ralentit fortement quand pl
 | `onnxruntime`, `ctranslate2` et `huggingface_hub` sont utilisés mais **non déclarés** : ils arrivent par `faster-whisper` [L] | Moyenne : une mise à jour peut casser le détourage | Les déclarer dans `workers/pyproject.toml` |
 | Trois moteurs d'IA côte à côte (torch, onnxruntime, ctranslate2), 1,9 Go installés [M] | Faible | Garder : chacun sert à un modèle précis. Rendre les gros modèles facultatifs |
 | `packages/cli/src/_smoke.ts` : vieil essai, utilisé nulle part [L] | Faible | **Supprimé** avec cet audit |
-| Listes d'effets écrites à la main à plusieurs endroits (dessin, choix, contrôle, aide de Claude) [L] | **Forte** pour la suite | Une fiche unique par effet, voir plus bas |
+| Listes d'effets écrites à la main à plusieurs endroits (dessin, choix, contrôle, aide de Claude) [L] | **Forte** pour la suite | Une fiche unique par effet, voir plus bas. **Fait pour les filtres** ; restent les modèles de motion design et les recettes de montage |
 | Gros fichiers : `graphics.ts` 1 465 lignes, `motion/depth.ts` 1 051, `montage/plan.ts` 987 [L] | Moyenne | Découper quand on y touche, pas avant |
 | Three.js bloqué en 0.162 : les versions suivantes demandent WebGL 2, absent d'OpenGL sans écran | Moyenne | Garder ; Blender pour la 3D réaliste |
 

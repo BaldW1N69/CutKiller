@@ -56,6 +56,22 @@ Six vidéos revues à 5 à 9 images par seconde. Ce qu'elles ont et que nos mont
 - Balayage flou d'un plan à l'autre, éclair en négatif de 2 images (vlog, Tokyo). Fait : `whip`, `flash`, une fois chacun.
 - Reste : personne remplie de blanc sur le coup, étiquettes accrochées aux objets, un titre par partie.
 
+### « Himachal » (2026-12-28, 21,8 s, image 4:3 dans un cadre 9:16) : la vidéo cible
+
+« Es-tu capable d'avoir exactement le même rendu si je te fournis les footages ? » Regardée image par image.
+
+| Passage | Ce qu'on y voit | Dans CutKiller |
+|---|---|---|
+| 0 à 1,2 s | 6 colonnes posées une à une ; le randonneur, détouré, reste devant elles | Colonnes : oui. Personne devant : non |
+| 1,2 à 1,5 s | Il devient blanc, puis s'efface ; les colonnes restent | Blanc : `person-flash`. S'effacer : non |
+| 2 à 3,5 s | Bandes noires qui se ferment jusqu'au noir | Oui (`close`, `bars-close`) |
+| 4 à 5,3 s | Lettres et chiffres qui défilent, puis « HIMACHAL » | Non |
+| 6 à 13,4 s | Rafale de plans sous le titre fixe, bandes qui s'ouvrent d'un trait à l'image entière | Rafale, titre : oui. Bandes : `bars-open`, à la main |
+| 13,5 à 15,3 s | Rochers vides, deux personnes apparaissent d'un coup, le ciel change | Non (ciel à détourer) |
+| 15,4 à 16,7 s | Décor seul, puis une personne, puis l'autre, puis leur vrai ciel | Non |
+| 19,7 à 20 s | Une fleur détourée se pose sur la forêt, puis raccord sur la main qui la tient, au même endroit | Non |
+| Partout | Crème et bleu canard, noirs bleutés | Proche : `cream` |
+
 ## Mesures
 Part des changements visuels à 50 ms ou moins d'une attaque sonore, comparée au hasard :
 

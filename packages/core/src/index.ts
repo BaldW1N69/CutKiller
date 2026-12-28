@@ -2,6 +2,7 @@ export * from "./analysis";
 export * from "./animation";
 export * from "./ease";
 export * from "./edl";
+export * from "./effects";
 export * from "./framing";
 export * from "./i18n";
 export * from "./lexicon";

@@ -65,7 +65,7 @@ A good score means a clean edit, not a good story. That part stays yours: change
 | Several Shorts from a long video, ranked | `cutkiller shorts podcast.mp4 -p short -o shorts --count 5` |
 | Shots cut on a song, without speech | `cutkiller montage beach.mp4 city.mp4 --music song.mp3 -p cinematic -o edit.mp4` |
 | Edit by unticking sentences, in your browser | `cutkiller studio interview.mp4 -p short -o out` |
-| 18 filters for a picture, a video or only the person | `cutkiller filter video.mp4 --with comic` |
+| 30 filters for a picture, a video or only the person | `cutkiller filter video.mp4 --with comic` |
 
 <img src="docs/media/filters.webp" alt="The same night view of Quebec City with eleven filters: comic, paint, sketch, print, pixel, vhs, neon, duotone, thermal, prism, dream" width="100%">
 

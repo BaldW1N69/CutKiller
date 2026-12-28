@@ -20,6 +20,7 @@ Mode d'emploi : `CLAUDE.md`, « Bilan à chaque réalisation ». Les défauts d'
 
 | Réalisation | Calage /20 | Intégration ou dessin /20 | Mise en scène /20 | Lisibilité /15 | Finition /15 | Son /10 | Total | Pour gagner des points |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-28 | Un filtre = un dossier, 12 filtres neufs | Oui pour les filtres : anciens identiques au bit près, un neuf = un dossier et une ligne de documentation. Les 8 modèles de motion design n'y sont pas encore. **82/100** sur ce qui se juge hors montage : dessin 16/20 (silhouette qui bave dans une foule), lisibilité 13/15, finition 12/15 ; calage, mise en scène et son non mesurés | Regarder chaque effet neuf sur un vrai plan : `lights-on` coupait les immeubles en taches, aucun test ne l'aurait vu | 12 effets dessinés et vus en 15 s, sur une image fixe d'abord | Règles 1 et 7 |
 | « Dernier métro » v3, montée par l'outil seul (34 s) | 19 | 15 | 17 | 13 | 13 | 7 | **84** | Le coucher de soleil revient trois fois ; beaucoup de plans sombres à la suite ; haut des têtes au ras des bandes. Rappel : j'avais mis 85 à la v2, lui **75** ; son avis prime |
 | Téléphone, néon et pastilles (7 s, 1080p) | 18 | 17 | 17 | 14 | 13 | 7 | **86** | Liseré rosé autour de la personne ; plus d'une seconde presque immobile sur « HALFWAY » ; la personne quitte l'image au tiers du film |
 | Icônes qui se rangent (8 s, 1080p) | 18 | 17 | 17 | 14 | 14 | 7 | **87** | La personne ne réagit pas aux icônes ; le casier reste vide un instant ; les dernières images ne bougent presque plus |

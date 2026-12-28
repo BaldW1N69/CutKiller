@@ -19,7 +19,7 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { gradeKey } from "@cutkiller/color";
-import { type Edl, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
+import { type Edl, FILTERS, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
 import { CONTENT_KEY_WHOLE, confinePath, contentKey, ffmpegBin, run } from "@cutkiller/media";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { GL_CATALOG_FILE, PRESETS_DIR, type Preset, type PresetRegistry, REPO_ROOT } from "@cutkiller/style";
@@ -182,6 +182,7 @@ export async function pieceKeys(edl: Edl, o: KeyOptions): Promise<PieceKey> {
     });
     const parts = [
       ...[machine, shown, to - from, tied && from],
+      FILTERS.filter((f) => seen.graphics.some((g) => g.type === "filter" && g.filter === f.name)),
       await contents(seen, o.baseDir, o.registry, read),
       await Promise.all([...new Set(grades)].map((path) => contentOf(path, read))),
     ];

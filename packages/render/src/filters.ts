@@ -1,25 +1,17 @@
 /**
  * Filters of a picture: over all of it, on the person only, or on what is around them. Each one is a
- * fragment shader fed with the picture and the mask of the person (white where they are).
+ * fragment shader (`effects/filter/<name>/`) fed with the picture and the mask of the person.
  */
-import { type FilterName, type FilterOn, needsPerson, tr } from "@cutkiller/core";
+import { FILTERS, type Filter, type FilterOn, needsPerson, tr } from "@cutkiller/core";
 import { type Canvas, createCanvas } from "canvas";
 import { type Gl, openGl } from "./gl";
 
-export interface Filter {
-  name: FilterName;
-  /** What it does, for whoever chooses one. */
-  title: string;
-  glsl: string;
-  /** Its two colours when none are given. */
-  colours?: [string, string];
-}
-
 const PRELUDE = `precision highp float;
 varying vec2 uv;
+/* time: seconds of the video. age: seconds since the filter came. life: 0 to 1 over its stay. */
 uniform sampler2D pic, mask;
 uniform vec2 size;
-uniform float amount, time, region;
+uniform float amount, time, age, life, region;
 uniform vec3 one, two;
 #define PX (min(size.x, size.y) / 1080.0)
 vec3 at(vec2 p) { return texture2D(pic, clamp(p, 0.0, 1.0)).rgb; }
@@ -96,173 +88,6 @@ void main() {
   gl_FragColor = vec4(clamp(mix(c, drawn(uv, c, m), amount * here), 0.0, 1.0), 1.0);
 }`;
 
-const f = (name: FilterName, title: string, body: string, colours?: [string, string]): Filter => ({
-  name,
-  title,
-  glsl: `vec3 drawn(vec2 p, vec3 c, float m) {${body}}`,
-  ...(colours && { colours }),
-});
-
-export const FILTERS: readonly Filter[] = [
-  f(
-    "comic",
-    "bande dessinée : aplats, encre noire et trame de points dans les ombres",
-    `
-    vec3 q = paint(p, 2.8); float l = luma(q), k = pow(l, 0.85) * 4.0; float step_ = (floor(k) + smoothstep(0.42, 0.58, fract(k))) / 4.0;
-    vec3 flat_ = vivid(q * (0.35 + 0.65 * (step_ * 1.05 + 0.08) / max(pow(l, 0.85), 0.06)), 1.32);
-    float ink = smoothstep(0.36, 0.66, line(p, 2.0));
-    float shade = dots(p, 8.0, 0.6, smoothstep(0.34, 0.08, l) * 0.8);
-    return mix(mix(flat_ * 1.04, flat_ * 0.45, shade), vec3(0.05, 0.04, 0.08), ink);`,
-  ),
-  f(
-    "paint",
-    "peinture à l'huile : touches épaisses, couleurs riches",
-    `
-    vec2 w = (vec2(noise(p * size / (16.0 * PX)), noise(p * size / (16.0 * PX) + 40.0)) - 0.5) * 9.0 * PX / size;
-    vec3 q = paint(p + w, 4.2); float d = luma(paint(p + w + vec2(2.2) * PX / size, 4.2)) - luma(q);
-    float g = 1.2 * noise(turn(p * size / PX, 0.5 + 2.5 * luma(q)) * vec2(0.34, 0.05)) - 0.6;
-    q = (q - 0.5) * 1.12 + 0.5; return vivid(q, 1.5) * (1.0 + 2.4 * d + 0.13 * g);`,
-  ),
-  f(
-    "sketch",
-    "crayon sur papier : traits et hachures",
-    `
-    float l = luma(soft(p, 1.5)), b = luma(soft(p, 16.0)); float ink = clamp((b - l) * 3.2 + line(p, 1.2) * 0.75 - 0.05, 0.0, 1.0);
-    vec2 h = turn(p * size / PX, 0.8); float hatch = smoothstep(0.35, 0.65, noise(vec2(h.x * 0.42, h.y * 0.022)));
-    vec2 k = turn(p * size / PX, -0.7); float cross_ = smoothstep(0.35, 0.65, noise(vec2(k.x * 0.42, k.y * 0.022)));
-    ink = max(ink, smoothstep(0.46, 0.12, l) * hatch * 0.72); ink = max(ink, smoothstep(0.24, 0.04, l) * cross_ * 0.8);
-    vec3 paper = vec3(0.965, 0.95, 0.915) - 0.05 * noise(p * size / (3.0 * PX));
-    return mix(paper, vec3(0.13, 0.13, 0.16), ink * 0.92);`,
-  ),
-  f(
-    "print",
-    "affiche imprimée : points cyan, magenta, jaune et noir",
-    `
-    vec3 q = pow(vivid(soft(p, 2.5), 1.35), vec3(0.62)); float k = 1.0 - max(q.r, max(q.g, q.b)); vec3 i = (1.0 - q - k) / max(0.02, 1.0 - k);
-    vec3 paper = vec3(0.97, 0.95, 0.9);
-    paper *= mix(vec3(1.0), vec3(0.0, 0.66, 0.91), dots(p, 8.0, 0.26, i.r)); paper *= mix(vec3(1.0), vec3(0.9, 0.08, 0.48), dots(p, 8.0, 1.31, i.g));
-    paper *= mix(vec3(1.0), vec3(1.0, 0.89, 0.06), dots(p, 8.0, 0.0, i.b)); return paper * mix(vec3(1.0), vec3(0.09), dots(p, 8.0, 0.785, k * 0.8));`,
-  ),
-  f(
-    "pixel",
-    "jeu vidéo rétro : gros pixels, peu de couleurs",
-    `
-    vec2 g = floor(p * size / (9.0 * PX)); vec2 o = (g + 0.5) * 9.0 * PX / size; vec3 q = vivid((soft(o, 4.0) - 0.5) * 1.15 + 0.5, 1.5);
-    vec2 h = floor(g * 0.5); float t = fract(h.x * 0.5 + h.y * h.y * 0.75) * 0.25 + fract(g.x * 0.5 + g.y * g.y * 0.75) - 0.47;
-    float l = luma(q), n = floor(pow(l, 0.9) * 6.0 + 0.5 + t * 0.6) / 6.0; vec3 tone = floor((q / max(l, 0.05)) * 5.0 + 0.5) / 5.0;
-    return clamp(tone * pow(n, 1.1), 0.0, 1.0);`,
-  ),
-  f(
-    "vhs",
-    "cassette des années 90 : couleurs qui bavent, lignes, bande abîmée",
-    `
-    float y = p.y * size.y / (3.0 * PX); float row = floor(y);
-    float bad = smoothstep(0.035, 0.0, abs(p.y - 0.9 + 0.03 * sin(time))); float x = (hash(vec2(row, floor(time * 24.0))) - 0.5) * (0.0016 + 0.05 * bad) + 0.0011 * sin(p.y * 34.0 + time * 3.0);
-    vec2 q = p + vec2(x, 0.0); float l = luma(soft(q, 1.6)); vec3 r = soft(q + vec2(0.0055, 0.0), 7.0), b = soft(q - vec2(0.0045, 0.0), 9.0);
-    vec3 v = vec3(l) + vec3(r.r - luma(r), (r.g - luma(r)) * 0.6 + (b.g - luma(b)) * 0.4, b.b - luma(b)) * 1.45;
-    v = v * 0.9 + vec3(0.055, 0.035, 0.075); v *= 0.9 + 0.1 * sin(y * 3.14159);
-    return v + (hash(vec2(p.x * size.x, row + floor(time * 24.0))) - 0.5) * (0.07 + 0.5 * bad);`,
-  ),
-  f(
-    "neon",
-    "contours de néon sur la nuit",
-    `
-    float a = line(p, 1.4), g = 0.0; for (int i = 0; i < 24; i++) { float k = float(i) + 0.5, t = k * 2.39996, d = sqrt(k / 24.0) * 15.0; g += line(p + vec2(cos(t), sin(t)) * d * PX / size, 1.8); } g /= 24.0;
-    float side = smoothstep(0.25, 0.75, p.x * 0.75 + (1.0 - p.y) * 0.25); vec3 tube = mix(one, two, side);
-    return at(p) * vec3(0.1, 0.08, 0.2) + tube * smoothstep(0.14, 0.42, g) * 0.75 + mix(tube, vec3(1.0), 0.72) * smoothstep(0.4, 0.95, a);`,
-    ["#FF2E9A", "#1FE0FF"],
-  ),
-  f(
-    "duotone",
-    "deux encres, comme une affiche de concert",
-    `
-    float l = luma(c); l = clamp((l - 0.5) * 1.3 + 0.52, 0.0, 1.0); return mix(one, two, smoothstep(0.0, 1.0, l));`,
-    ["#2A0D6E", "#FFB84D"],
-  ),
-  f(
-    "thermal",
-    "caméra thermique",
-    `
-    float l = clamp(luma(soft(p, 6.0)) * 1.12, 0.0, 1.0); l = max(l, 0.0);
-    vec3 r = mix(vec3(0.02, 0.0, 0.16), vec3(0.42, 0.0, 0.62), smoothstep(0.0, 0.25, l)); r = mix(r, vec3(0.93, 0.13, 0.33), smoothstep(0.22, 0.48, l));
-    r = mix(r, vec3(1.0, 0.62, 0.05), smoothstep(0.45, 0.7, l)); return mix(r, vec3(1.0, 0.98, 0.75), smoothstep(0.68, 0.96, l));`,
-  ),
-  f(
-    "prism",
-    "franges de couleur sur les bords, comme un vieil objectif",
-    `
-    vec2 d = p - 0.5; float k = 0.006 + 0.03 * dot(d, d); vec3 r = vec3(0.0);
-    for (int i = 0; i < 6; i++) { float t = float(i) / 5.0; r.r += at(p + d * k * (0.4 + t)).r; r.g += at(p + d * k * (t - 0.5) * 0.5).g; r.b += at(p - d * k * (0.4 + t)).b; }
-    return r / 6.0;`,
-  ),
-  f(
-    "dream",
-    "rêve : lumière douce qui déborde, tons pastel",
-    `
-    vec3 b = soft(p, 34.0); vec3 s = 1.0 - (1.0 - c) * (1.0 - b * 0.62); s = mix(s, vec3(luma(s)), 0.12); return s * vec3(1.03, 0.97, 1.02) * 0.93 + vec3(0.035, 0.02, 0.05);`,
-  ),
-  f(
-    "sticker",
-    "autocollant : la personne découpée, bord blanc et ombre, sur une couleur",
-    `
-    float edge = grown(p, 11.0); float shade = near(p - vec2(9.0, 13.0) * PX / size, 26.0);
-    vec2 g = p * size / (46.0 * PX); g.x += 0.5 * mod(floor(g.y), 2.0); float dot_ = 1.0 - smoothstep(0.13, 0.16, length(fract(g) - 0.5));
-    vec3 ground = mix(one, two, dot_ * 0.55); ground *= 1.0 - 0.45 * smoothstep(0.1, 0.9, shade);
-    return mix(mix(ground, vec3(1.0), smoothstep(0.35, 0.65, edge)), vivid(c, 1.12), m);`,
-    ["#FFC928", "#FF8A1F"],
-  ),
-  f(
-    "outline",
-    "trait lumineux autour de la personne, dans son vrai décor",
-    `
-    float a = grown(p, 12.0), b = grown(p, 5.0), g = near(p, 60.0);
-    vec3 back = c * (1.0 - 0.38) ; back += one * g * 0.75; return mix(mix(back, vec3(1.0), smoothstep(0.3, 0.7, a) * (1.0 - smoothstep(0.3, 0.7, b))), c, m);`,
-    ["#FF3B6B", "#FFFFFF"],
-  ),
-  f(
-    "aura",
-    "la personne rayonne : halo coloré qui ondule derrière elle",
-    `
-    vec2 q = p + (vec2(noise(p * 7.0 + vec2(0.0, time)), noise(p * 7.0 + vec2(9.0, -time))) - 0.5) * 0.05;
-    float g = near(q, 150.0), h = near(q, 62.0); vec3 back = c * vec3(0.33, 0.3, 0.42);
-    back += mix(one, two, smoothstep(0.15, 0.75, g + 0.25 * (noise(p * 5.0 + time) - 0.5))) * (smoothstep(0.02, 0.7, g) * 0.8 + smoothstep(0.1, 0.8, h) * 0.5);
-    float rim = clamp(1.0 - near(p, 16.0), 0.0, 1.0); return mix(back, c + two * rim * 0.65, m);`,
-    ["#6A2BFF", "#33E1FF"],
-  ),
-  f(
-    "color-pop",
-    "la personne en couleurs, le reste en noir et blanc",
-    `
-    float l = luma(c); l = clamp((l - 0.45) * 1.12 + 0.42, 0.0, 1.0); return mix(vec3(l) * 0.9, vivid(c, 1.18), m);`,
-  ),
-  f(
-    "portrait",
-    "mode portrait : décor flou, personne nette",
-    `
-    vec3 s = vec3(0.0); float n = 0.0;
-    for (int i = 0; i < 90; i++) { float k = float(i) + 0.5, a = k * 2.39996; vec2 q = p + vec2(cos(a), sin(a)) * sqrt(k / 90.0) * 30.0 * PX / size; float w = (1.0 - 0.97 * who(q)) * (1.0 + 5.0 * pow(luma(at(q)), 5.0)); s += at(q) * w; n += w; }
-    return mix(s / max(n, 0.001), c, smoothstep(0.1, 0.9, m));`,
-  ),
-  f(
-    "clones",
-    "doubles colorés de la personne de chaque côté",
-    `
-    vec3 r = c * 0.5; float l;
-    for (int i = 3; i >= 1; i--) { float k = float(i) * 0.085; vec2 a = p + vec2(k, 0.0), b = p - vec2(k, 0.0); float s = 1.0 - 0.2 * float(i - 1);
-      r = mix(r, mix(one * 0.18, one, luma(at(a)) * 1.25), who(a) * s); r = mix(r, mix(two * 0.18, two, luma(at(b)) * 1.25), who(b) * s * (1.0 - who(a) * step(p.x, 0.5) * 0.0)); }
-    return mix(r, c, m);`,
-    ["#FF2E63", "#12D6DF"],
-  ),
-  f(
-    "silhouette",
-    "personne en ombre sur un fond de couleur",
-    `
-    vec3 ground = mix(one, two, smoothstep(0.95, 0.1, length((p - vec2(0.5, 0.52)) * vec2(size.x / size.y, 1.0)))); float rim = clamp(1.0 - near(p, 9.0), 0.0, 1.0);
-    return mix(ground, vec3(0.03, 0.025, 0.05) + luma(c) * 0.07 + two * rim * 0.35, m);`,
-    ["#D81E5B", "#FFB03A"],
-  ),
-];
-
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
 
 function canvasOf(rgba: Uint8Array, w: number, h: number): Canvas {
@@ -280,12 +105,15 @@ export function pictureFile(rgba: Uint8Array, w: number, h: number, jpeg = false
 }
 
 export interface FilterAsk {
-  filter: FilterName;
+  filter: string;
   on?: FilterOn | undefined;
   /** From 0 (nothing) to 1. */
   amount?: number | undefined;
   /** Seconds: what moves in the filter (tape, aura). */
   time?: number | undefined;
+  /** Seconds since the filter came, and how much of its stay is gone (0 to 1): what bursts then fades. */
+  age?: number | undefined;
+  life?: number | undefined;
   colours?: [string, string] | undefined;
 }
 
@@ -381,6 +209,8 @@ export class FilterPainter {
     gl.uniform2fv(at("size"), [width, height]);
     gl.uniform1f(at("amount"), ask.amount ?? 1);
     gl.uniform1f(at("time"), ask.time ?? 0);
+    gl.uniform1f(at("age"), ask.age ?? filter.still);
+    gl.uniform1f(at("life"), ask.life ?? 0.5);
     gl.uniform1f(at("region"), ["all", "person", "background"].indexOf(on));
     gl.uniform3fv(at("one"), rgb(one));
     gl.uniform3fv(at("two"), rgb(two));
