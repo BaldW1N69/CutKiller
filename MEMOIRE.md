@@ -138,6 +138,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
   | **openui** | MIT | Non intégré : framework d'interface générative pour chat, sans usage vidéo direct. |
   | **PySceneDetect** | BSD-3 | **Retenu (paquet pip `scenedetect`, pas de copie du code)** : découpe des rushs en plans (aujourd'hui seul le filtre `scene` de FFmpeg sert, en QA de référence) pour choisir des B-roll sans couper en plein plan et caler les coupes sur le beat. |
   | **OpenCV 5** | Apache-2.0 | Déjà dépendance des workers (`opencv-python-headless`, visages YuNet). À exploiter : suivi d'objet et suivi plan (homographie) pour accrocher texte ou écran à un objet filmé (style khan.ayan9). Pas besoin du code source. |
+  | **Agent Reach** (archive envoyée le 2026-12-28) | MIT | Non installé : lit des sites sociaux pour une IA (surtout chinois, YouTube, Reddit). Rien pour monter ni télécharger une vidéo Instagram ; pour les sites à connexion, il reprend la session de son Chrome, et l'auteur prévient que le compte peut être limité. Lu sans être lancé. |
   | **MoviePy** | MIT | Non intégré : bibliothèque de montage Python qui fait doublon avec notre rendu FFmpeg + Cairo, en plus lent. |
   | **Doc Python de Blender 5.3** | Documentation | Référence pour scripter Blender (suivi de caméra 3D, écrans flottants). Gardée hors du dépôt (100 Mo) ; la doc en ligne suffit. |
   | **Theatre.js** (reçu le 2026-12-22) | cœur Apache-2.0, éditeur visuel **AGPL-3.0** | Écarté : son intérêt est l'éditeur ; le cœur double nos courbes et ressorts. |
