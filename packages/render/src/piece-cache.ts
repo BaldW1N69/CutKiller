@@ -23,6 +23,7 @@ import { type Edl, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/co
 import { CONTENT_KEY_WHOLE, confinePath, contentKey, ffmpegBin, run } from "@cutkiller/media";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { GL_CATALOG_FILE, PRESETS_DIR, type Preset, type PresetRegistry, REPO_ROOT } from "@cutkiller/style";
+import type { Encoder } from "./encoder";
 import { glUnavailableReason } from "./gl";
 import type { Piece, PieceLog } from "./pieces";
 
@@ -147,6 +148,7 @@ export interface KeyOptions {
   registry: PresetRegistry;
   /** Grade files by `gradeKey`. */
   looks: ReadonlyMap<string, string>;
+  encoder: Encoder;
 }
 
 /**
@@ -157,6 +159,7 @@ export async function pieceKeys(edl: Edl, o: KeyOptions): Promise<PieceKey> {
   const timeline = new MotionTimeline(edl, resolveTransitions(edl, o.registry));
   const machine = [
     RENDERER,
+    o.encoder,
     (await run(ffmpegBin(), ["-version"])).stdout.toString(),
     // Without OpenGL, shaders become dissolves and what is in 3D stays flat.
     glUnavailableReason() === undefined,

@@ -5,7 +5,7 @@
  *   pnpm bench:render [--look cinematic|plain] [--height 1080|1440|2160] [--seconds 20] [--shots 8] [--jobs n]
  *
  * With many processes, take a longer film with more shots (96 s, 32 shots): it is divided at the shots.
- * One line comes out, to paste in docs/BENCHMARK.md. Close other programs first.
+ * CUTKILLER_ENCODER=cpu or nvenc says who encodes. One line comes out, to paste in docs/BENCHMARK.md. Close other programs first.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -128,7 +128,7 @@ try {
   const commit = `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "packages") ? "+" : ""}`;
   const machine = `${cpus()[0]?.model.trim()}, ${cpus().length} threads, ${Math.round(totalmem() / 2 ** 30)} GB`;
   console.log(
-    `| ${commit} | ${values.look} ${height}p | ${values.jobs ?? "auto"} | ${log.frames} | ${wall.toFixed(1)} s | **${(log.frames / wall).toFixed(1)}** | ${machine} |`,
+    `| ${commit} | ${values.look} ${height}p | ${values.jobs ?? "auto"} ${log.encoder ?? "cpu"} | ${log.frames} | ${wall.toFixed(1)} s | **${(log.frames / wall).toFixed(1)}** | ${machine} |`,
   );
   for (const w of log.warnings) console.error(`⚠ ${w}`);
 } finally {

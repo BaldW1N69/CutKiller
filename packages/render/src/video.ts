@@ -25,6 +25,7 @@ import {
 } from "@cutkiller/motion";
 import { editTheme, loadGlCatalog, type PresetRegistry } from "@cutkiller/style";
 import { type Canvas, type CanvasRenderingContext2D, createCanvas, type ImageData } from "canvas";
+import { type Encoder, EncoderError, NVENC_ARGS } from "./encoder";
 import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
 import { GraphicsPainter } from "./graphics";
@@ -236,20 +237,34 @@ export function encoderArgs(
   audioPath: string | undefined,
   outPath: string,
   threads?: number,
+  by: Encoder = "cpu",
 ): string[] {
   const { width: W, height: H, fps, video } = edl.output;
   const kbps = Math.round(video.bitrateMbps * 1000);
   const codec =
-    video.codec === "h265"
-      ? [
-          "-c:v",
-          "libx265",
-          "-tag:v",
-          "hvc1",
-          "-x265-params",
-          `vbv-maxrate=${kbps}:vbv-bufsize=${kbps * 2}:strict-cbr=1`,
-        ]
-      : ["-c:v", "libx264", "-profile:v", "high", "-x264-params", "nal-hrd=cbr:force-cfr=1"];
+    by === "nvenc"
+      ? NVENC_ARGS
+      : video.codec === "h265"
+        ? [
+            "-c:v",
+            "libx265",
+            "-tag:v",
+            "hvc1",
+            "-x265-params",
+            `vbv-maxrate=${kbps}:vbv-bufsize=${kbps * 2}:strict-cbr=1`,
+            "-preset",
+            video.preset,
+          ]
+        : [
+            "-c:v",
+            "libx264",
+            "-profile:v",
+            "high",
+            "-x264-params",
+            "nal-hrd=cbr:force-cfr=1",
+            "-preset",
+            video.preset,
+          ];
   return [
     "-hide_banner",
     "-nostdin",
@@ -272,8 +287,6 @@ export function encoderArgs(
     "-vf",
     "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic,format=yuv420p",
     ...codec,
-    "-preset",
-    video.preset,
     "-b:v",
     `${kbps}k`,
     "-minrate",
@@ -400,6 +413,8 @@ export interface Part {
   to?: number;
   /** Threads of the encoder. */
   threads?: number;
+  /** Who encodes (default: the processor). */
+  encoder?: Encoder;
   /** Sees each frame as it goes to the encoder (raw BGRA). */
   onFrame?: (f: number, frame: Buffer) => void;
 }
@@ -462,12 +477,18 @@ export async function renderVideo(
   const captions = new CaptionTimeline(edl, registry);
   const theme = editTheme(registry, edl);
 
-  const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath, part?.threads), {
+  const encoder = spawn(ffmpegBin(), encoderArgs(edl, audioPath, outPath, part?.threads, part?.encoder), {
     stdio: ["pipe", "ignore", "pipe"],
   });
-  const encoded = waitFor(encoder, "encodeur");
+  /** Undefined, or why the encoder stopped before its end. */
+  const encoded = waitFor(encoder, "encodeur").then(
+    () => undefined,
+    (e: Error) => new EncoderError(e.message),
+  );
   const stdin = encoder.stdin;
   if (!stdin) throw new Error("encodeur sans stdin");
+  // Its pipe breaks when it stops: `encoded` says why.
+  stdin.on("error", () => {});
 
   // Before any canvas: it registers the graphics fonts.
   const graphics = new GraphicsPainter(edl, W, H, theme, captions, "shot");
@@ -806,13 +827,17 @@ export async function renderVideo(
     leftOut = edl.graphics
       .filter((g) => g.fromFrame < to && g.toFrame > from && !graphics.canDraw(g))
       .map((g) => g.id);
+  } catch (e) {
+    stdin.end();
+    throw (await encoded) ?? e;
   } finally {
     gl?.mixer.dispose();
     graphics.close();
     for (const d of [...decoders.values()]) await close(d);
     stdin.end();
   }
-  await encoded;
+  const stopped = await encoded;
+  if (stopped) throw stopped;
 
   const elapsedMs = performance.now() - started;
   const heldFrames = logs.reduce((n, l) => n + l.held, 0);

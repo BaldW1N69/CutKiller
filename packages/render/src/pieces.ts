@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Edl, edlDurationFrames, type Graphic, sortedClips } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import type { Preset, PresetRegistry } from "@cutkiller/style";
+import { type Encoder, EncoderError } from "./encoder";
 import { standOf } from "./motion/depth";
 import { PieceCache, pieceKeys } from "./piece-cache";
 import { audioArgs, type MotionLog, type VideoLog } from "./video";
@@ -91,12 +92,13 @@ export interface PieceSetup {
   presets: Preset[];
   looks: [string, string][];
   threads: number;
+  encoder: Encoder;
 }
 export interface PieceAsk extends Piece {
   path: string;
 }
 export type PieceLog = VideoLog & { motion: MotionLog };
-export type PieceAnswer = { done: PieceLog } | { at: number } | { error: string };
+export type PieceAnswer = { done: PieceLog } | { at: number } | { error: string; encoder: boolean };
 
 const WORKER = fileURLToPath(new URL("./piece-worker.ts", import.meta.url));
 
@@ -120,7 +122,10 @@ function draw(child: ChildProcess, ask: PieceAsk, onFrames: (n: number) => void)
     const hear = (m: PieceAnswer) => {
       if ("at" in m) onFrames(m.at);
       else if ("done" in m) settle(() => resolve(m.done));
-      else settle(() => reject(new Error(`${name} : ${m.error}`)));
+      else {
+        const why = `${name} : ${m.error}`;
+        settle(() => reject(m.encoder ? new EncoderError(why) : new Error(why)));
+      }
     };
     const gone = (code: number | null, signal: string | null) =>
       settle(() =>
@@ -146,6 +151,8 @@ export interface PiecesOptions {
   registry: PresetRegistry;
   looks: ReadonlyMap<string, string>;
   jobs: number;
+  /** The same for all: pieces encoded otherwise do not join. */
+  encoder: Encoder;
   /** Folder of the pieces kept from one render to the next. */
   cache: string | false;
   onProgress?: ((frame: number, total: number) => void) | undefined;
@@ -210,6 +217,7 @@ async function drawPieces(
     presets: o.registry.all(),
     looks: [...o.looks],
     threads: Math.max(2, Math.round((1.5 * availableParallelism()) / jobs)),
+    encoder: o.encoder,
   };
   /** Keeps a piece for the next render, unless chance had a part in it or a file changed while it was drawn. */
   const keep = async (i: number, { from, to, path }: PieceAsk, log: PieceLog) => {

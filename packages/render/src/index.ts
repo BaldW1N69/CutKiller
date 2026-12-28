@@ -6,6 +6,7 @@ import type { Edl } from "@cutkiller/core";
 import { ffmpeg, measureLoudness } from "@cutkiller/media";
 import { PresetRegistry } from "@cutkiller/style";
 import { type AudioMixLog, renderAudio } from "./audio";
+import { type Encoder, EncoderError, encoderFor } from "./encoder";
 import { defaultJobs, type PieceCount, planPieces, renderPieces } from "./pieces";
 import { gradeFiles } from "./shot";
 import { encodedSound, soundOf } from "./sound-cache";
@@ -66,6 +67,8 @@ export interface RenderLog extends VideoLog {
   /** Mix measurements: music bed gain, loudness before/after, limiter. */
   audio: AudioMixLog;
   output: string;
+  /** Who encoded the pictures. */
+  encoder: Encoder;
   /** The pieces the edit was drawn in, unless it was in one go. */
   pieces?: PieceCount;
   /** Kept stems: the full mix and the dialogue alone (main-track audio, no music/SFX). */
@@ -88,23 +91,21 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     const looks = await gradeFiles(edl, registry, work);
     const jobs = opts.jobs ?? defaultJobs(edl.output);
     const pieces = jobs > 1 ? planPieces(edl) : [];
-    const video =
+    const draw = (encoder: Encoder) =>
       pieces.length > 1
-        ? await renderPieces(edl, pieces, {
-            ...{
-              baseDir,
-              outPath,
-              audioPath: mix,
-              encoded: kept ? encodedSound(outPath) : undefined,
-              work,
-              registry,
-              looks,
-              jobs,
-              cache,
-              onProgress,
-            },
+        ? renderPieces(edl, pieces, {
+            ...{ baseDir, outPath, audioPath: mix, encoded: kept ? encodedSound(outPath) : undefined, work },
+            ...{ registry, looks, jobs, encoder, cache, onProgress },
           })
-        : await renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks);
+        : renderVideo(edl, baseDir, mix, outPath, registry, onProgress, looks, { encoder });
+    let encoder = encoderFor(edl.output);
+    const video = await draw(encoder).catch((e: Error) => {
+      if (encoder === "cpu" || !(e instanceof EncoderError)) throw e;
+      // Its memory full, or too many films at once: the processor always can.
+      console.error(`⚠ [encoder] ${e.message}`);
+      encoder = "cpu";
+      return draw(encoder);
+    });
     // Delivered true peak: the AAC encode may overshoot the mix's. Over the delivery
     // margin (mix target + 0.5 dB), the audio alone is encoded again at a higher
     // bitrate and a lower bandwidth, the video stream copied as is.
@@ -149,6 +150,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
       ...video,
       audio: { ...audio, encodedTruePeakDbtp: reencoded?.truePeakDbtp ?? encoded.truePeak },
       output: opts.outPath,
+      encoder,
       stems: opts.keepStems ? { mix, voice } : {},
     };
     await writeFile(`${opts.outPath}.render-log.json`, `${JSON.stringify(log, null, 2)}\n`);

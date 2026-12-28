@@ -205,7 +205,7 @@ describe("le cache des morceaux", () => {
     const keys = async (change: (edl: Edl) => void) => {
       const edl = film();
       change(edl);
-      const keyOf = await pieceKeys(edl, { baseDir: dir, registry, looks: new Map() });
+      const keyOf = await pieceKeys(edl, { baseDir: dir, registry, looks: new Map(), encoder: "cpu" });
       return Promise.all(planPieces(edl).map((p) => keyOf(p)));
     };
     const same = await keys(() => {});
