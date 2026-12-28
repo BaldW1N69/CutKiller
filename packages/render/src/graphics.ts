@@ -259,8 +259,8 @@ export class GraphicsPainter {
       if (!this.space)
         warn(
           tr(
-            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): titles in 3D stay flat, other things in 3D are left out",
-            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les titres en 3D restent plats, le reste de la 3D est laissé de côté",
+            "no OpenGL here: titles in 3D stay flat, other things in 3D are left out",
+            "pas d'OpenGL ici : les titres en 3D restent plats, le reste de la 3D est laissé de côté",
           ),
           "depth",
         );
@@ -269,10 +269,7 @@ export class GraphicsPainter {
       this.filters = FilterPainter.open(this.W, this.H);
       if (!this.filters)
         warn(
-          tr(
-            "no OpenGL here (on Linux without a screen: run under `xvfb-run -a`): filters are left out",
-            "pas d'OpenGL ici (sous Linux sans écran : lancer avec `xvfb-run -a`) : les filtres sont laissés de côté",
-          ),
+          tr("no OpenGL here: filters are left out", "pas d'OpenGL ici : les filtres sont laissés de côté"),
           "filter",
         );
     }

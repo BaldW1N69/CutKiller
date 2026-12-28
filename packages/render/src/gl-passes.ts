@@ -29,6 +29,7 @@ export class Passes {
     this.gl.pixelStorei?.(gl.UNPACK_ALIGNMENT, 1);
     if (!gl.getExtension("OES_texture_float") || !gl.getExtension("OES_texture_float_linear"))
       throw new CardError("la carte graphique ne calcule pas en flottant");
+    gl.getExtension("WEBGL_color_buffer_float");
   }
 
   /** What `make` builds with a context of its own; undefined where there is none, or not enough of one. */

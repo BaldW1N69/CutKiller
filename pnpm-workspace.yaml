@@ -9,8 +9,6 @@ onlyBuiltDependencies:
 overrides:
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (via @modelcontextprotocol/sdk)
   cross-spawn: ^7.1.2
-  # gl@8 pins node-gyp 10 (tar, glob, minimatch advisories); node-gyp is only its build fallback.
-  gl>node-gyp: ^13.2.0
   # GHSA-rfgr-cjwv-66j6 (semver ReDoS, via canvas and gl build tools).
   semver@7: ^7.8.6
   # Dev only (vitest): launch-editor / fs.allow advisories (vite <8.3.3), source-map-js DoS (<1.2.2).
