@@ -146,6 +146,7 @@ const RECIPES = [
   "- mosaic with `ahead: { gone: beat }`: the person of the shot behind (alone, whole) stays in front of the cells, turns white on that beat and melts away; without `gone` they stay to the end of the step. Once per edit.",
   "- bars on any step: { way: close, on: [beats] } black bars closing in jerks down to black, { way: open } from black to the whole picture along the step.",
   "- black: nothing but the title « small words | NAME », `on` = the beat it comes on, then those its letters roll on, right at the last; one shot is still named, unseen. `title: true` on the steps after keeps it over them.",
+  "- sky: `shots` = [a take whose skyline is clear, a shot of another sky], `show` = what is seen from each beat of `on`: own (as filmed), all (under the other sky, which lights the ground), first (the nearest person alone, those who stand before the sky still missing), sky (the other sky alone). 2 to 4 beats; its film takes a minute to make.",
   "- In an edit made with fromStart or postcards, steps may start on any fraction of a beat (the strokes), and the held shot that takes the opening up again carries `hit`.",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
   "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares, whip (the camera swings to it), flash (two pictures in negative): once each. One visible passage per change of part at most. A mosaic and the first step take cut.",
@@ -406,6 +407,14 @@ export function createServer(): McpServer {
           .describe(
             "A travel edit on a model of its own, about 22 s. Needs open, the shot of ONE person alone and whole before the camera (« @2.5 »: the second it starts on; 1.5 s are used), a title « small words | NAME » (a place), and a dozen shots of places or more, twenty-five for the full rush. The person stays before columns that come up behind them, turns white and melts; bars close in jerks; on black the letters of the name roll until they are right; bars open on a rush of places under it; then a place a beat until the song hits. The rush flashes up to 8 pictures a second: say so to the user, some viewers cannot watch that",
           ),
+        sky: z
+          .array(z.string())
+          .min(1)
+          .max(2)
+          .optional()
+          .describe(
+            "With postcards: one or two shots of a fine sky (sunset, storm; « @6 »: the second they start on). After the rush, a landscape changes sky on the beat, then people appear one by one before the second one, then under their own sky. Fake skies: tell the user, who may have to say so when publishing",
+          ),
         durationS: z
           .number()
           .min(MONTAGE_S.min)
@@ -433,6 +442,7 @@ export function createServer(): McpServer {
       open,
       fromStart,
       postcards,
+      sky,
       durationS,
       variant,
       pace,
@@ -449,6 +459,7 @@ export function createServer(): McpServer {
         ...(open ? { open } : {}),
         ...(fromStart ? { fromStart } : {}),
         ...(postcards ? { postcards } : {}),
+        ...(sky ? { sky } : {}),
         ...(durationS !== undefined ? { durationS } : {}),
         variant,
         ...(pace ? { pace } : {}),

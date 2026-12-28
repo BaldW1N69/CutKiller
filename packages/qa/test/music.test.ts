@@ -54,7 +54,16 @@ function edit(
     frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
   });
   const cards = postcards
-    ? planPostcards({ ...o, person: { source: "p1", in: 0.5 }, title: "a | b", hit: sheet.beats.length - 7 })
+    ? planPostcards({
+        ...o,
+        person: { source: "p1", in: 0.5 },
+        title: "a | b",
+        hit: sheet.beats.length - 7,
+        skies: {
+          land: { take: { source: "p3", in: 2 }, sky: { source: "p28", in: 0 } },
+          people: { take: { source: "p1", in: 5 }, sky: { source: "p29", in: 0 } },
+        },
+      })
     : undefined;
   const made = postcards ? cards && { board: cards, sheet } : planStoryboard(o);
   if (!made) return undefined;

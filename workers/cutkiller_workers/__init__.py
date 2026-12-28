@@ -117,6 +117,12 @@ def _matte(request: dict[str, Any]) -> Any:
     return matte(request)
 
 
+def _sky(request: dict[str, Any]) -> Any:
+    from .sky import sky
+
+    return sky(request)
+
+
 def _clones(request: dict[str, Any]) -> Any:
     from .clones import clones
 
@@ -145,6 +151,7 @@ TASKS: dict[str, Task] = {
     "follow": _follow,
     "matte": _matte,
     "clones": _clones,
+    "sky": _sky,
     "cutout": _cutout,
     "translate": _translate,
 }

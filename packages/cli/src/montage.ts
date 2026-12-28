@@ -1,7 +1,16 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { analyzeSources, clonesOf, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
+import {
+  analyzeSources,
+  clonesOf,
+  feelOf,
+  followIn,
+  listenTo,
+  runWorker,
+  skyFilm,
+  skyLook,
+} from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
 import {
@@ -26,7 +35,6 @@ import {
   type CueSheet,
   checkStoryboard,
   clash,
-  clonesSource,
   cueSheet,
   dropOf,
   excerpt,
@@ -35,13 +43,16 @@ import {
   followSpans,
   frameAt,
   frameIn,
+  isMade,
   LEAD_S,
+  madeSource,
   moments,
   OPEN_AFTER_S,
   PACES,
   type Pace,
   type People,
   type PlanOptions,
+  type PostcardOptions,
   paceOf,
   planFromStart,
   planPostcards,
@@ -49,6 +60,7 @@ import {
   postcardRange,
   pursued,
   type Rejected,
+  type Shot,
   type Step,
   type Storyboard,
   StoryboardSchema,
@@ -97,6 +109,11 @@ export interface MontageOptions {
    * moving postcards, from the first note of the song.
    */
   postcards?: boolean;
+  /**
+   * With `postcards`: one or two shots of a fine sky. The first comes behind a landscape, the last behind
+   * people who appear one by one.
+   */
+  sky?: string[];
 }
 
 /** « plan.mp4@2.5 »: the file, and the instant asked for. */
@@ -148,6 +165,10 @@ export function checkOptions(o: MontageOptions): void {
         '--postcards goes with --open person.mp4 and --title "small words | NAME"',
         '--postcards s\'utilise avec --open personne.mp4 et --title "petits mots | NOM"',
       ),
+    );
+  if (o.sky && (!o.postcards || o.sky.length > 2))
+    throw new Error(
+      tr("--sky goes with --postcards, twice at most", "--sky s'utilise avec --postcards, deux fois au plus"),
     );
   if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
     throw new Error(
@@ -333,6 +354,7 @@ export function chooseStoryboard(
   o: MontageOptions = {},
   open?: Storyboard["open"],
   people?: People,
+  skies?: PostcardOptions["skies"],
 ): { board: Storyboard; diagnostics: Diagnostic[] } {
   checkOptions(o);
   const diagnostics: Diagnostic[] = [];
@@ -413,7 +435,15 @@ export function chooseStoryboard(
   };
   if (o.postcards) {
     const { open: person, ...rest } = options;
-    const board = person && planPostcards({ ...rest, person, hit: person.hit, title: o.title ?? "" });
+    const board =
+      person &&
+      planPostcards({
+        ...rest,
+        person,
+        hit: person.hit,
+        title: o.title ?? "",
+        ...(skies ? { skies } : {}),
+      });
     if (!board)
       throw new Error(
         tr(
@@ -532,6 +562,79 @@ async function peopleIn(analysis: Analysis, profile: StyleProfile): Promise<Peop
   return undefined;
 }
 
+/** Seconds of sky needed, shots tried, and what the sky of a take must be: share of the picture, unsure edges. */
+const SKY = { needS: 2.4, tried: 6, cover: [0.12, 0.75], doubt: 0.04 } as const;
+
+/** Beats each take lasts, a little over. */
+const SKY_LASTS = { land: 4.1, people: 3.1 };
+
+/** Where the skies given go: the landscape whose ridge is the clearest, and people who stand before their sky. */
+async function skiesIn(
+  analysis: Analysis,
+  profile: StyleProfile,
+  person: Shot,
+  skies: readonly Shot[],
+): Promise<PostcardOptions["skies"]> {
+  const [one, two = one] = skies;
+  if (!one || !two) return undefined;
+  const fps = outputFps(analysis, profile);
+  const given = new Set(skies.map((s) => s.source));
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, night: true });
+  const ranked = [...usable].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const files = [...new Map(ranked.map((m) => [m.source, m] as const).reverse()).values()].reverse();
+  const beatS = 60 / (Object.values(analysis.beats ?? {})[0]?.tempoBpm ?? 120);
+  const [landS, peopleS] = [SKY_LASTS.land * beatS, SKY_LASTS.people * beatS];
+  const look = async (source: string, from: number, lastsS: number) => {
+    const at = Math.round(from * 1000) / 1000;
+    const path = analysis.sources[source]?.path as string;
+    return {
+      take: { source, in: at },
+      ...(await skyLook({ path, in: at, frames: Math.round(lastsS * fps), fps })),
+    };
+  };
+  console.error(`… ${tr("looking for clear skylines…", "recherche des crêtes nettes…")}`);
+  try {
+    const lands: Awaited<ReturnType<typeof look>>[] = [];
+    for (const m of files
+      .filter((m) => !m.still && m.source !== person.source && !given.has(m.source) && m.out - m.in >= landS)
+      .slice(0, SKY.tried)) {
+      const seen = await look(m.source, m.in, landS);
+      if (seen.cover >= SKY.cover[0] && seen.most <= SKY.cover[1] && seen.doubt <= SKY.doubt)
+        lands.push(seen);
+    }
+    // The person who opens the edit, later in their shot, unless more of them come in another one.
+    const lasts = analysis.sources[person.source]?.durationS ?? 0;
+    const later = lasts - peopleS;
+    const others = [
+      ...(later >= person.in + 1.6 ? [await look(person.source, later, peopleS)] : []),
+      ...lands.filter((l) => l.people > 0),
+    ].filter((l) => l.cover >= SKY.cover[0]);
+    const people = others.sort((a, b) => b.people - a.people)[0];
+    // Sky enough to see it change, a skyline that is sure.
+    const sees = (l: (typeof lands)[number]) => Math.min(l.cover, 0.45) - 4 * l.doubt;
+    const land = lands.filter((l) => l !== people).sort((a, b) => sees(b) - sees(a))[0];
+    if (land && people)
+      return { land: { take: land.take, sky: one }, people: { take: people.take, sky: two } };
+    console.error(
+      tr(
+        "⚠ [montage.sky] no other sky: it takes a landscape and people whose own sky shows clearly",
+        "⚠ [montage.sky] pas d'autre ciel : il faut un paysage et des personnes dont le ciel se détache bien",
+      ),
+    );
+  } catch (e) {
+    warnSky(e);
+  }
+  return undefined;
+}
+
+const warnSky = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.sky] no other sky: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.sky] pas d'autre ciel : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
 const warnClones = (e: unknown) =>
   console.error(
     tr(
@@ -540,8 +643,8 @@ const warnClones = (e: unknown) =>
     ),
   );
 
-/** The analysis with the film of each person multiplied, a source like another. */
-async function withPeople(
+/** The analysis with the film of each step made of several shots (someone multiplied, another sky), a source like another. */
+async function withFilms(
   board: Storyboard,
   sheet: CueSheet,
   analysis: Analysis,
@@ -551,24 +654,53 @@ async function withPeople(
   for (const step of board.steps) {
     const first = step.shots[0];
     const probe = first && analysis.sources[first.source];
-    if (step.recipe !== "clones" || !step.on || !probe) continue;
+    if (!isMade(step) || !step.on || !probe) continue;
     const start = frameAt(sheet, step.fromBeat);
     const frames = frameAt(sheet, step.toBeat) - start;
+    const isSky = step.recipe === "sky";
     console.error(
-      `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
+      isSky
+        ? `… ${tr(`another sky behind ${first.source}…`, `un autre ciel derrière ${first.source}…`)}`
+        : `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
     );
+    const stem = edlPath.replace(/(\.edl)?\.json$/, "");
+    const other = step.shots[1];
+    const sky = other && analysis.sources[other.source];
     try {
-      const film = await clonesOf(
-        {
-          path: probe.path,
-          shots: step.shots.map((s, i) => ({ in: s.in, after: frameAt(sheet, step.on?.[i] ?? 0) - start })),
-          frames,
-          fps: sheet.fps,
-        },
-        `${edlPath.replace(/(\.edl)?\.json$/, "")}.clones`,
-      );
+      const film = isSky
+        ? {
+            path:
+              other &&
+              sky &&
+              (await skyFilm(
+                {
+                  path: probe.path,
+                  in: first.in,
+                  frames,
+                  fps: sheet.fps,
+                  sky: { path: sky.path, in: other.in },
+                  states: (step.show ?? []).map((show, i) => ({
+                    after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+                    show,
+                  })),
+                },
+                `${stem}.sky`,
+              )),
+          }
+        : await clonesOf(
+            {
+              path: probe.path,
+              shots: step.shots.map((s, i) => ({
+                in: s.in,
+                after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+              })),
+              frames,
+              fps: sheet.fps,
+            },
+            `${stem}.clones`,
+          );
       if (!film.path) continue;
-      const id = clonesSource(step.id);
+      const id = madeSource(step);
       const later = <T extends { t: number }>(samples: T[]) =>
         samples.filter((s) => s.t >= first.in).map((s) => ({ ...s, t: s.t - first.in }));
       const [shots, subjects] = [analysis.shots?.[first.source], analysis.subjects?.[first.source]];
@@ -586,7 +718,7 @@ async function withPeople(
           : {}),
       };
     } catch (e) {
-      warnClones(e);
+      (isSky ? warnSky : warnClones)(e);
     }
   }
   return out;
@@ -663,7 +795,7 @@ async function assemble(
   const errors = problems.filter((d) => d.level === "error");
   if (errors.length > 0) throw new Error(errors.map((d) => d.message).join("\n"));
   const ctx = {
-    analysis: await withPeople(board, sheet, analysis, edlPath),
+    analysis: await withFilms(board, sheet, analysis, edlPath),
     profile: dressed(profile),
     presets: await PresetRegistry.load(),
   };
@@ -699,6 +831,23 @@ async function withOutlines(edl: Edl, edlPath: string): Promise<Edl> {
   return out;
 }
 
+/** « sunset.mp4@6 »: the shots of a sky, and the second they start on. */
+function skyShots(analysis: Analysis, asked: readonly string[]): Shot[] {
+  return asked.map((a) => {
+    const { path, at = 0 } = parseOpen(a);
+    const [source, probe] =
+      Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+    if (!source || !probe?.hasVideo || (!probe.still && at + SKY.needS > probe.durationS))
+      throw new Error(
+        tr(
+          `--sky: a video of ${SKY.needS} s at least, not « ${basename(path)} »`,
+          `--sky : une vidéo d'au moins ${SKY.needS} s, pas « ${basename(path)} »`,
+        ),
+      );
+    return { source, in: probe.still ? 0 : at };
+  });
+}
+
 const saveBoard = (edlPath: string, board: Storyboard) =>
   writeFile(storyboardPath(edlPath), `${JSON.stringify(board, null, 2)}\n`);
 
@@ -711,8 +860,11 @@ export async function musicMontage(
 ): Promise<Montage> {
   checkOptions(o);
   const asked = o.open === undefined ? undefined : parseOpen(o.open);
-  const all =
-    asked && !inputs.some((p) => resolve(p) === resolve(asked.path)) ? [asked.path, ...inputs] : inputs;
+  const wanted = [...(asked ? [asked.path] : []), ...(o.sky ?? []).map((s) => parseOpen(s).path)];
+  const all = [
+    ...wanted.filter((w, i) => ![...inputs, ...wanted.slice(0, i)].some((p) => resolve(p) === resolve(w))),
+    ...inputs,
+  ];
   const analysis = await analyzeMontage(all);
   const shot = asked && (await openOn(analysis, asked, o.postcards));
   const open = shot && { ...shot, ...(o.fromStart || o.postcards ? { fromStart: true } : {}) };
@@ -723,7 +875,8 @@ export async function musicMontage(
     profile,
     o,
     open,
-    open?.fromStart ? await peopleIn(analysis, profile) : undefined,
+    open?.fromStart && !o.postcards ? await peopleIn(analysis, profile) : undefined,
+    open && o.sky ? await skiesIn(analysis, profile, open, skyShots(analysis, o.sky)) : undefined,
   );
   printDiagnostics(diagnostics);
   const board = await pursue(chosen, analysis, profile, true);
@@ -890,7 +1043,16 @@ export async function editMontage(
       profile,
       again,
       open,
-      open?.fromStart ? await peopleIn(analysis, profile) : undefined,
+      open?.fromStart && !board.model ? await peopleIn(analysis, profile) : undefined,
+      // The same skies: they come after the take they are put behind.
+      open && board.model
+        ? await skiesIn(
+            analysis,
+            profile,
+            open,
+            board.steps.flatMap((s) => (s.recipe === "sky" ? s.shots.slice(1) : [])),
+          )
+        : undefined,
     );
     printDiagnostics(chosen.diagnostics);
     board = { ...chosen.board, ...(board.action ? { action: true } : {}) };
@@ -995,6 +1157,7 @@ const RECIPES: Record<Storyboard["steps"][number]["recipe"], () => string> = {
   clones: () => tr("clones", "clonage"),
   close: () => tr("closing bars", "bandes qui se ferment"),
   black: () => tr("black", "noir"),
+  sky: () => tr("another sky", "autre ciel"),
   ending: () => tr("ending", "fin"),
 };
 const LAYOUTS = {

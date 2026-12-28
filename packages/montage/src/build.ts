@@ -17,6 +17,7 @@ import { cells } from "./layouts";
 import { type CueSheet, frameAt } from "./music";
 import { frameIn } from "./shots";
 import {
+  isMade,
   MELT_S,
   type Placement,
   passageFrames,
@@ -65,8 +66,8 @@ export interface BuildOptions {
   keepSound?: boolean;
 }
 
-/** Id of the film that shows a person multiplied: without that source, the step shows its shot as it is. */
-export const clonesSource = (stepId: string): string => `clones-${stepId}`;
+/** Id of the film made for a step (someone multiplied, another sky): without that source, it shows its shot as it is. */
+export const madeSource = (step: Step): string => `${step.recipe}-${step.id}`;
 
 /** A shot seen closer in; less when there are fewer pixels to spare. */
 const closerBy = (height = 1080) => Math.min(1.5, Math.max(1.25, height / 720));
@@ -143,14 +144,14 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
         path: `steps.${step.id}`,
       });
     if (framed?.fill === 0 && !still && !p.frozen) free.set(id, framed.axis);
-    if (step.recipe === "clones" && analysis.sources[clonesSource(step.id)])
+    if (isMade(step) && analysis.sources[madeSource(step)])
       return {
         id,
-        source: clonesSource(step.id),
+        source: madeSource(step),
         in: 0,
         out: length,
         at: p.from,
-        why: { kind: "montage-clones", note: step.id },
+        why: { kind: `montage-${step.recipe}`, note: step.id },
       };
     return {
       id,

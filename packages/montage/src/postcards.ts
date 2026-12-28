@@ -10,6 +10,16 @@ export interface PostcardOptions extends Omit<PlanOptions, "open"> {
   title: string;
   /** Beat the last place comes on: where the song hits. */
   hit: number;
+  /**
+   * After the rush, a landscape under another sky, then people who come one by one before a second one.
+   * Each is a take, and the sky put behind it.
+   */
+  skies?: { land: SkyShot; people: SkyShot };
+}
+
+export interface SkyShot {
+  take: Shot;
+  sky: Shot;
 }
 
 /**
@@ -29,6 +39,12 @@ const AT = {
 } as const;
 /** The last piece of the wall lands on this beat, however many there are. */
 const WALL_UP = 2;
+/** The skies, right after the rush: what is seen from which beat, and the beat the places start on after them. */
+const SKIES = {
+  land: { show: ["own", "all", "sky"], on: [28, 30, 31] },
+  people: { show: ["sky", "first", "all", "own"], on: [32, 33, 33.5, 34] },
+  to: 35,
+} as const;
 /** Changes of the letters, six a beat. */
 const ROLL = 1 / 6;
 /** A picture of the rush is seen this long at least: under it, it is no longer a place but a flicker. */
@@ -48,17 +64,29 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
   const sec = (beat: number) => frameAt(sheet, beat) / sheet.fps;
   const last = sheet.beats.length - 1;
   if (hit < AT.places + 2 || last <= hit) return undefined;
+  // No room for the skies before the hit: the places go on as usual.
+  const skies = o.skies && hit >= SKIES.to + FASTER ? o.skies : undefined;
+  const first = skies ? SKIES.to : AT.places;
 
   const taken: { source: string; from: number; to: number }[] = [
     { source: person.source, from: person.in, to: person.in + sec(AT.gone) + MELT_S },
   ];
+  if (skies)
+    for (const [{ take }, from, to] of [
+      [skies.land, SKIES.land.on[0], SKIES.people.on[0]],
+      [skies.people, SKIES.people.on[0], SKIES.to],
+    ] as const)
+      taken.push({ source: take.source, from: take.in, to: take.in + sec(to) - sec(from) });
+  const behind = skies ? [skies.land.sky.source, skies.people.sky.source] : [];
   const free = (source: string, from: number, to: number) =>
     taken.every((t) => t.source !== source || to + 0.1 <= t.from || from >= t.to + 0.1);
   const take = (source: string, from: number, lastsS: number): Shot => {
     taken.push({ source, from, to: from + lastsS });
     return { source, in: Math.round(from * 1000) / 1000 };
   };
-  const ranked = [...o.moments].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const ranked = o.moments
+    .filter((m) => !behind.includes(m.source))
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   const turned = [
     ...ranked.slice(o.variant % ranked.length || 0),
     ...ranked.slice(0, o.variant % ranked.length || 0),
@@ -120,7 +148,7 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
     return [];
   })[0];
   if (!cells || !ending) return undefined;
-  const ons = Array.from({ length: hit - AT.places }, (_, k) => AT.places + k).flatMap((b) =>
+  const ons = Array.from({ length: hit - first }, (_, k) => first + k).flatMap((b) =>
     b >= hit - FASTER ? [b, b + 0.5] : [b],
   );
   const arrivals = [...ons, ...struck, settles];
@@ -161,7 +189,7 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
   rush.length = per * beats;
   // Nor from the rush to the place after it: its last picture changes places with one that may end it.
   const end = rush.length - 1;
-  const next = places[0]?.source;
+  const next = skies?.land.take.source ?? places[0]?.source;
   const at = (k: number) => rush[k]?.source;
   if (at(end) === next) {
     const k = rush.findIndex(
@@ -202,7 +230,21 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
       bars: { way: "open" },
       title: true,
     },
-    { ...step("places", "burst", AT.places, hit, places.slice(0, ons.length)), on: ons },
+    ...(skies
+      ? [
+          {
+            ...step("land", "sky", AT.places, SKIES.people.on[0], [skies.land.take, skies.land.sky]),
+            on: [...SKIES.land.on],
+            show: [...SKIES.land.show],
+          },
+          {
+            ...step("people", "sky", SKIES.people.on[0], SKIES.to, [skies.people.take, skies.people.sky]),
+            on: [...SKIES.people.on],
+            show: [...SKIES.people.show],
+          },
+        ]
+      : []),
+    { ...step("places", "burst", first, hit, places.slice(0, ons.length)), on: ons },
     ...(struck.length > 1
       ? [{ ...step("struck", "burst", hit, settles, places.slice(ons.length)), on: struck, punch: true }]
       : struck.length === 1

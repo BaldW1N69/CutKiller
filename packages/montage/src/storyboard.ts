@@ -21,7 +21,18 @@ export const ShotSchema = z.object({
 
 export const StepSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
-  recipe: z.enum(["opening", "mosaic", "burst", "long", "freeze", "clones", "close", "black", "ending"]),
+  recipe: z.enum([
+    "opening",
+    "mosaic",
+    "burst",
+    "long",
+    "freeze",
+    "clones",
+    "close",
+    "black",
+    "sky",
+    "ending",
+  ]),
   /** Beats of the cue sheet, halves allowed; any fraction in an edit that follows the strokes of an intro. */
   fromBeat: z.number(),
   toBeat: z.number(),
@@ -34,8 +45,19 @@ export const StepSchema = z.object({
    * Mosaic: the same for its cells. Close: the same, black bars closing in at each shot, the last one
    * black: the breath before the song hits again. Clones: for each person, `shots` being instants of the same file.
    * Black: the beat the title comes on, then those its letters roll on, right at the last.
+   * Sky: the beat of each `show`.
    */
   on: z.array(z.number().nonnegative()).min(1).max(64).optional(),
+  /**
+   * Sky, whose shots are a take and another sky: what is seen from each beat of `on`. `own`: the take as filmed.
+   * `all`: under the other sky. `first`: the same with the nearest person alone, those who stand before the sky
+   * still missing. `sky`: the other sky alone.
+   */
+  show: z
+    .array(z.enum(["own", "all", "first", "sky"]))
+    .min(1)
+    .max(8)
+    .optional(),
   /**
    * Mosaic: the person of the shot behind stays in front of the cells. `gone`: the beat they turn white on and
    * melt away; left out, they stay to the end of the step.
@@ -143,6 +165,9 @@ export const MELT_S = 0.24;
 /** Shots one after the other, full frame. */
 const isRun = (step: Step): boolean => step.recipe === "burst" || step.recipe === "close";
 
+/** A picture made of several shots, a film of its own. */
+export const isMade = (step: Step): boolean => step.recipe === "clones" || step.recipe === "sky";
+
 const isMosaic = (step: Step | undefined): boolean => step?.recipe === "mosaic";
 
 /** Beat of the last arrival of a mosaic: from there it hides all there is behind. */
@@ -229,7 +254,7 @@ export function placements(board: Storyboard, sheet: CueSheet): Placement[] {
     }
     layer = 0;
     // The people of a clones step are one picture: that of the first, the others come beside.
-    const people = step.recipe === "clones" ? step.shots.slice(0, 1) : step.shots;
+    const people = isMade(step) ? step.shots.slice(0, 1) : step.shots;
     people.forEach((shot, k) => {
       const arrives = (n: number) =>
         step.on?.[n] !== undefined ? frameAt(sheet, step.on[n]) : at(step.fromBeat + n * step.every);
@@ -333,6 +358,23 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           "takes 2 to 5 instants of one file, and « on »",
           "prend 2 à 5 instants d'un même fichier, et « on »",
         );
+    } else if (step.recipe === "sky") {
+      const { on = [], show = [] } = step;
+      const grows = on.every((x, k) => k === 0 || x > (on[k - 1] as number));
+      if (n !== 2 || show.length === 0 || on.length !== show.length)
+        err(
+          "montage.shots",
+          step,
+          "takes a shot and another sky, and as many « show » as « on »",
+          "prend un plan et un autre ciel, et autant de « show » que de « on »",
+        );
+      else if (on[0] !== step.fromBeat || !grows || (on.at(-1) as number) >= step.toBeat)
+        err(
+          "montage.beat",
+          step,
+          "« on » needs beats rising from fromBeat and under toBeat",
+          "« on » veut des temps croissants, de fromBeat jusqu'avant toBeat",
+        );
     } else if (step.recipe === "close") {
       if (!step.on || n < 4)
         err("montage.shots", step, "takes 4 shots at least, and « on »", "prend au moins 4 plans, et « on »");
@@ -371,7 +413,7 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           "« on » of a black: the beats of a title, rising, inside the step",
           "« on » d'un noir : les temps d'un titre, croissants, dans l'étape",
         );
-    } else if (step.on) {
+    } else if (step.on && step.recipe !== "sky") {
       const { on } = step;
       const grows = on.every((b, k) => k === 0 || b > (on[k - 1] as number));
       if (on.length !== n || on[0] !== step.fromBeat || !grows || (on.at(-1) as number) >= step.toBeat)

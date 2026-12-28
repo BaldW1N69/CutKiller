@@ -271,6 +271,8 @@ export function checkVariety(edl: Edl): CheckResult {
     const before = order[i] as typeof step;
     if (step.recipe !== before.recipe || ["long", "passing"].includes(step.recipe)) return;
     if (step.recipe === "mosaic" && shape(step) !== shape(before)) return;
+    // A landscape, then people: two takes under other skies are one passage.
+    if (step.recipe === "sky" && order[i - 1]?.recipe !== "sky") return;
     violations.push({
       message:
         step.recipe === "mosaic"

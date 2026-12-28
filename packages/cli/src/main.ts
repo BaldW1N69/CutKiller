@@ -45,7 +45,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
   auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
-  montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
+  montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards [--sky ciel.mp4]…]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -76,7 +76,7 @@ const USAGE_EN = `cutkiller <command> [options]
 
   auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
-  montage <shots…> --music <file|query> [--open shot.mp4[@2.5] [--from-start | --postcards]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
+  montage <shots…> --music <file|query> [--open shot.mp4[@2.5] [--from-start | --postcards [--sky sky.mp4]…]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
@@ -183,6 +183,7 @@ async function main(argv: string[]): Promise<void> {
       open: { type: "string" },
       "from-start": { type: "boolean", default: false },
       postcards: { type: "boolean", default: false },
+      sky: { type: "string", multiple: true },
       "no-motion": { type: "boolean" },
       "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
@@ -353,6 +354,7 @@ async function main(argv: string[]): Promise<void> {
         ...(values.open ? { open: values.open } : {}),
         ...(values["from-start"] ? { fromStart: true } : {}),
         ...(values.postcards ? { postcards: true } : {}),
+        ...(values.sky ? { sky: values.sky } : {}),
         keepSound: values["keep-sound"],
       };
       // Before looking for a song or reading an hour of rushes.

@@ -48,6 +48,7 @@ const ANALYZER_VERSION = {
   shots: "2",
   listen: "3",
   clones: "2",
+  sky: "2",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -197,6 +198,50 @@ export async function clonesOf(
   if (existsSync(out)) return { men: request.shots.length, path: out };
   const { men } = await runWorker<{ men: number }>("clones", { ...request, out });
   return men > 0 ? { men, path: out } : { men };
+}
+
+/** Another sky behind a take, `states` saying what is seen from which picture on. */
+export interface SkyRequest {
+  path: string;
+  in: number;
+  frames: number;
+  fps: number;
+  sky: { path: string; in: number };
+  states: { after: number; show: "own" | "all" | "first" | "sky" }[];
+}
+
+/** What a take is worth for it: least and most of the picture its sky takes, unsure edges, people who can come one by one. */
+export interface SkyLook {
+  cover: number;
+  most: number;
+  doubt: number;
+  people: number;
+}
+
+export async function skyLook(
+  request: Pick<SkyRequest, "path" | "in" | "frames" | "fps">,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<SkyLook> {
+  const { path, ...rest } = request;
+  const at = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(path)}.sky-${ANALYZER_VERSION.sky}-${at}`, () =>
+    runWorker<SkyLook>("sky", { ...request }),
+  );
+}
+
+/** Its film, at `film` followed by a mark of what it shows; made once for the same request. */
+export async function skyFilm(request: SkyRequest, film: string): Promise<string> {
+  const { path, sky, ...rest } = request;
+  const key = JSON.stringify([
+    ANALYZER_VERSION.sky,
+    await contentKey(path),
+    await contentKey(sky.path),
+    sky.in,
+    rest,
+  ]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("sky", { ...request, out });
+  return out;
 }
 
 async function cached<T>(dir: string, key: string, compute: () => Promise<T>): Promise<T> {

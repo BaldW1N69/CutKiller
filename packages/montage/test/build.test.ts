@@ -384,4 +384,38 @@ describe("effets d'un montage parti du début du morceau", () => {
       }),
     ).toBeUndefined();
   });
+
+  it("cartes postales sous un autre ciel : paysage puis personnes, un film par passage", () => {
+    const song = sheetOf([[44, "strong"]], 0.48);
+    const { moments, analysis } = shots(30, 9);
+    const at = (n: number) => ({ source: `p${n}`, in: 2 });
+    const board = planPostcards({
+      ...options(song, moments.slice(1)),
+      person: { source: "p0", in: 0.5 },
+      title: "a | b",
+      hit: 38,
+      skies: { land: { take: at(3), sky: at(28) }, people: { take: { source: "p0", in: 5 }, sky: at(29) } },
+    });
+    if (!board) throw new Error("aucun montage");
+    expect(checkStoryboard(board, song, analysis)).toEqual([]);
+    const skies = board.steps.filter((s) => s.recipe === "sky");
+    expect(skies.map((s) => [s.fromBeat, s.toBeat, s.show?.length])).toEqual([
+      [28, 32, 3],
+      [32, 35, 4],
+    ]);
+    // A sky put behind is not a place too.
+    const places = board.steps.filter((s) => s.recipe !== "sky").flatMap((s) => s.shots);
+    expect(places.filter((x) => ["p28", "p29"].includes(x.source))).toEqual([]);
+    // Without its film, the take as it was shot; with it, the film.
+    const clip = (a: Analysis) => track(build(board, song, a).edl, "main").find((c) => c.id === "land-1");
+    expect(clip(analysis)?.source).toBe("p3");
+    const film = { ...analysis.sources.p3, path: "land.mp4" } as Analysis["sources"][string];
+    const made = { ...analysis, sources: { ...analysis.sources, "sky-land": film } };
+    expect(clip(made)).toMatchObject({ source: "sky-land", in: 0 });
+    // As many things seen as beats to see them on.
+    const wrong = board.steps.map((s) => (s.id === "land" ? { ...s, show: s.show?.slice(1) } : s));
+    expect(checkStoryboard({ ...board, steps: wrong }, song, analysis).map((d) => d.code)).toEqual([
+      "montage.shots",
+    ]);
+  });
 });

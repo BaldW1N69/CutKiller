@@ -69,8 +69,8 @@ Six vidéos revues à 5 à 9 images par seconde. Ce qu'elles ont et que nos mont
 | 2 à 3,5 s | Bandes noires qui se ferment jusqu'au noir | **Oui**, en 3 à-coups sur les temps (`bars: close`) |
 | 4 à 5,3 s | Lettres et chiffres qui défilent, puis « HIMACHAL » | **Oui** (`black`, graphisme `wordmark`) |
 | 6 à 13,4 s | Rafale de plans sous le titre fixe, bandes qui s'ouvrent d'un trait à l'image entière | **Oui** (`bars: open`, titre gardé par-dessus) |
-| 13,5 à 15,3 s | Rochers vides, deux personnes apparaissent d'un coup, le ciel change | Non (ciel à détourer) |
-| 15,4 à 16,7 s | Décor seul, puis une personne, puis l'autre, puis leur vrai ciel | Non |
+| 13,5 à 15,3 s | Rochers vides, deux personnes apparaissent d'un coup, le ciel change | Oui, ciel remplacé et sol éclairé (`--sky`) ; les personnes qui surgissent dans leur propre décor : non, il faut deux prises sur trépied |
+| 15,4 à 16,7 s | Décor seul, puis une personne, puis l'autre, puis leur vrai ciel | Oui (`--sky`) : la plus proche arrive avec le sol, les autres ensuite |
 | 19,7 à 20 s | Une fleur détourée se pose sur la forêt, puis raccord sur la main qui la tient, au même endroit | Non |
 | Partout | Crème et bleu canard, noirs bleutés | Proche : `cream` |
 
