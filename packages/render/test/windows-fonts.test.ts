@@ -8,5 +8,5 @@ it("starts again once, on Windows only", () => {
 });
 
 it("shows the fonts of a folder with any name", () => {
-  expect(fontConfig("C:\\Vidéos & co\\fonts", "C:\\c")).toContain("<dir>C:/Vidéos &amp; co/fonts</dir>");
+  expect(fontConfig(["C:\\Vidéos & co\\fonts"])).toContain("<dir>C:/Vidéos &amp; co/fonts</dir>");
 });
