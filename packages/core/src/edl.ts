@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
 import { FILTERS, FilterColoursSchema } from "./effects";
-import { type Box, BoxSchema, LetteringSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import {
+  type Box,
+  BoxSchema,
+  LETTERINGS,
+  LetteringSchema,
+  MotionContentSchema,
+  TitleMarkSchema,
+} from "./motion-graphic";
 import { PaletteSchema } from "./theme";
 
 export const EDL_VERSION = "1.7.0";
@@ -320,6 +327,37 @@ export function titleOverBox(
     : TITLE_OVER_BOX;
 }
 
+/** Place of something followed in the picture: frame of the timeline, then fractions of the frame. */
+const PathSchema = z
+  .array(z.object({ frame: z.number().nonnegative(), x: z.number(), y: z.number() }))
+  .min(1)
+  .max(2000);
+/** What a `tracker` hangs on what it follows. */
+const TrackedMarkSchema = z.discriminatedUnion("as", [
+  /** A point, a bent line, and a name at the end of it. */
+  z.object({
+    as: z.literal("tag"),
+    path: PathSchema,
+    text: z.string().min(1).max(40),
+    /** A smaller line over the name. */
+    above: z.string().min(1).max(40).optional(),
+    /** Where the name stands from the point (fractions of the frame): to the left of it when `dx` < 0. */
+    dx: z.number().min(-0.8).max(0.8).default(0.1),
+    dy: z.number().min(-0.8).max(0.8).default(-0.1),
+    dashed: z.boolean().default(false),
+  }),
+  /** A frame around a thing, centred on the point, with its name on the edge. */
+  z.object({
+    as: z.literal("frame"),
+    path: PathSchema,
+    w: z.number().positive().max(1),
+    h: z.number().positive().max(1),
+    text: z.string().min(1).max(40).optional(),
+  }),
+  /** Small squares on the points, wired to their nearest neighbours. */
+  z.object({ as: z.literal("web"), paths: z.array(PathSchema).min(2).max(40) }),
+]);
+
 /** What is in space around the person. */
 export const SceneSchema = z.discriminatedUnion("model", [
   /** Screens that float around them, behind and in front, each with a picture or a film. */
@@ -637,6 +675,66 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     box: BoxSchema,
     /** Its letters are drawn at random and change on these frames, as on a departure board: right at the last. */
     rolls: z.array(Frame).max(64).default([]),
+  }),
+  /** Words set where they are asked, there at once and gone at once: a signature, a corner, a sign in another script. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("label"),
+    /** A line break starts a new line. */
+    text: z.string().min(1).max(160),
+    letters: z.enum([...LETTERINGS, "script"]).default("sans"),
+    /** Middle of the block in height; `anchor` says which side of it `x` is. */
+    x: z.number().min(-0.5).max(1.5).default(0.5),
+    y: z.number().min(-0.5).max(1.5).default(0.5),
+    anchor: z.enum(["left", "middle", "right"]).default("middle"),
+    /** Size of the letters, as a fraction of the height. */
+    sizeRel: z.number().positive().max(1).default(0.05),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    tracking: z.number().min(-0.2).max(2).default(0),
+    /** Height of a line, in sizes of the letters. */
+    leading: z.number().min(0.5).max(3).default(1.1),
+    /** Letters one under the other, columns from right to left. */
+    vertical: z.boolean().default(false),
+    /** Turned by so many degrees. */
+    tilt: z.number().min(-180).max(180).default(0),
+    /** Its letters come one after the other, over so many frames. */
+    typedFrames: z.number().int().min(0).max(1000).default(0),
+    /** Dark halo that lifts it off the picture, 0 to 1. */
+    shadow: z.number().min(0).max(1).default(0.3),
+  }),
+  /** Names, frames and wires that follow things of the shot. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("tracker"),
+    marks: z.array(TrackedMarkSchema).min(1).max(12),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    sizeRel: z.number().positive().max(0.2).default(0.026),
+    /** Frames its lines take to be drawn; 0: there at once. */
+    drawFrames: z.number().int().min(0).max(200).default(6),
+  }),
+  /** The lines of a camera's viewfinder: cells, corners, crosses. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("viewfinder"),
+    box: BoxSchema.default({ x: 0, y: 0, w: 1, h: 1 }),
+    /** Cells across and down; 1: no lines inside. */
+    cells: z.number().int().min(1).max(12).default(3),
+    corners: z.boolean().default(true),
+    /** Crosses on either side of the middle. */
+    crosses: z.boolean().default(false),
+    /** Points where the lines cross. */
+    dots: z.boolean().default(false),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    opacity: z.number().min(0).max(1).default(0.5),
   }),
   z.object({
     id: GraphicBase.id,

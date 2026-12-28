@@ -63,6 +63,7 @@ import {
   textWidth,
   withAlpha,
 } from "./motion/kit";
+import { drawLabel, drawTracker, drawViewfinder } from "./motion/marks";
 import {
   drawTitleOver,
   drawWord,
@@ -95,6 +96,10 @@ const LETTERINGS: Record<Lettering, FontRef> = {
   heavy: asset("bricolage-grotesque/BricolageGrotesque-ExtraBold", "Bricolage Grotesque", 800),
   display: asset("instrument-serif/InstrumentSerif-Regular", "Instrument Serif", 400),
 };
+/** The hand a signature is written in. */
+const SCRIPT = asset("pinyon-script/PinyonScript-Regular", "Pinyon Script", 400);
+const lettersOf = (g: Extract<Graphic, { type: "label" }>): FontRef =>
+  g.letters === "script" ? SCRIPT : LETTERINGS[g.letters];
 /** The theme as those letters want it: there at once, set close. */
 const letteredIn = (theme: ThemeParams, lettering: Lettering): ThemeParams => ({
   ...theme,
@@ -248,7 +253,9 @@ export class GraphicsPainter {
     if (!theme && this.graphics.some((g) => g.type === "motion"))
       registerFonts([MAGAZINE.display, MAGAZINE.accentFont]);
     const letters = this.graphics.flatMap((g) => (g.type === "motion" ? (g.letters ?? []) : []));
-    if (this.graphics.some((g) => g.type === "wordmark")) registerFonts([LETTERINGS.sans]);
+    if (this.graphics.some((g) => g.type === "wordmark" || g.type === "tracker"))
+      registerFonts([LETTERINGS.sans]);
+    registerFonts([...new Set(this.graphics.flatMap((g) => (g.type === "label" ? [lettersOf(g)] : [])))]);
     if (letters.length > 0) registerFonts([...new Set(letters.map((l) => LETTERINGS[l.in]))]);
   }
 
@@ -606,6 +613,15 @@ export class GraphicsPainter {
           }
           case "wordmark":
             drawWordmark(ctx, g, t, { W: this.W, H: this.H, font: LETTERINGS.sans });
+            break;
+          case "label":
+            drawLabel(ctx, g, t, { W: this.W, H: this.H, font: lettersOf(g) });
+            break;
+          case "tracker":
+            drawTracker(ctx, g, t, { W: this.W, H: this.H, font: LETTERINGS.sans });
+            break;
+          case "viewfinder":
+            drawViewfinder(ctx, g, { W: this.W, H: this.H });
             break;
           case "counter":
             this.counter(ctx, g, ph);

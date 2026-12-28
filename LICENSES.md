@@ -102,6 +102,7 @@ Assets :
   | Instrument Sans | `InstrumentSans-Medium.ttf` | npm `@expo-google-fonts/instrument-sans` 0.4.2 (idem) | SIL OFL 1.1, © 2022 The Instrument Sans Project Authors | `55c9b7e8…cb4e13` |
   | Geist, Manrope, IBM Plex Sans (graisses fines des sous-titres) | `Geist-Medium.ttf`, `Manrope-SemiBold.ttf`, `IBMPlexSans-Medium.ttf` | npm `@expo-google-fonts/geist` 0.4.2, `manrope` 0.4.3, `ibm-plex-sans` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Geist Project Authors, © 2019 The Manrope Project Authors, © 2019 IBM Corp. | `c9a02ce9…1bba192`, `7efdba6b…d08024c`, `0ebb5ad4…f4a294` |
   | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
+  | Pinyon Script (écriture à la main des étiquettes) | `PinyonScript-Regular.ttf` | npm `@expo-google-fonts/pinyon-script` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Pinyon Project Authors | `0f816f50…5cdb0e` |
 
 - texture de la Terre `assets/3d/earth.jpg` (sha256 `86afca72…0cb6e3`) : « Blue Marble », NASA Earth Observatory, **domaine public** ; copiée du paquet npm `three-globe` (MIT, © Vasco Asturiano), réduite à 2048 × 1024. Les autres objets en 3D sont construits par le code du dépôt ;
 - SFX **générés procéduralement** par le repo ;

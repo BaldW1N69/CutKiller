@@ -129,6 +129,18 @@ def _thing(request: dict[str, Any]) -> Any:
     return thing(request)
 
 
+def _parts(request: dict[str, Any]) -> Any:
+    from .parts import parts
+
+    return parts(request)
+
+
+def _points(request: dict[str, Any]) -> Any:
+    from .parts import points
+
+    return points(request)
+
+
 def _clones(request: dict[str, Any]) -> Any:
     from .clones import clones
 
@@ -159,6 +171,8 @@ TASKS: dict[str, Task] = {
     "clones": _clones,
     "sky": _sky,
     "thing": _thing,
+    "parts": _parts,
+    "points": _points,
     "cutout": _cutout,
     "translate": _translate,
 }

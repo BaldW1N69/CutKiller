@@ -116,6 +116,7 @@ export const FONT_WIDTHS: Readonly<Record<string, number>> = {
   "inter/Inter-Medium": 519.8,
   "manrope/Manrope-ExtraBold": 533.9,
   "manrope/Manrope-SemiBold": 514.3,
+  "pinyon-script/PinyonScript-Regular": 414.3,
   "poppins/Poppins-ExtraBold": 559.4,
   "poppins/Poppins-SemiBold": 545,
 };

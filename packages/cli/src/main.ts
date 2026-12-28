@@ -36,6 +36,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
                                             graphismes en calques transparents (--no-layers : sans eux)
+  parts <demande.json> -o <film.mp4>        les objets d'un plan s'allument, arrivent seuls ou laissent leur pose (docs/objets-du-plan.md)
+  track <demande.json>                      suit des points d'un plan, pour y accrocher des noms (graphique « tracker »)
   filter <image|vidéo|edl.json> --with <filtre[:person|background][@début-fin]>… [-o sortie]
                                             filtres d'image ou de personne (docs/filtres.md) ; sans --with, la planche de tous les filtres
   object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
@@ -82,6 +84,8 @@ const USAGE_EN = `cutkiller <command> [options]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
+  parts <request.json> -o <film.mp4>        the objects of a take light up, come in alone or leave their pose (docs/objets-du-plan.md)
+  track <request.json>                      follows points of a take, to hang names on (« tracker » graphic)
   filter <picture|video|edl.json> --with <filter[:person|background][@from-to]>… [-o out]
                                             filters over the picture or the person (docs/filtres.md); without --with, a board of them all
   object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
@@ -295,6 +299,16 @@ async function main(argv: string[]): Promise<void> {
         return;
       }
       console.log(await filterFile(input, asks, { out: values.out, at: Number(values.at ?? 0) }));
+      return;
+    }
+    case "parts": {
+      const { makeParts } = await import("./parts");
+      console.log(await makeParts(need(positionals[0], "parts.json"), need(values.out, "out")));
+      return;
+    }
+    case "track": {
+      const { trackText } = await import("./parts");
+      console.log(await trackText(need(positionals[0], "track.json")));
       return;
     }
     case "object": {

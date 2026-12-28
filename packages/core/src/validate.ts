@@ -349,7 +349,11 @@ export function validateEdl(edl: Edl): Diagnostic[] {
   edl.graphics.forEach((g, k) => {
     const path = `graphics.${k}`;
     const box =
-      g.type === "motion" || g.type === "title" || g.type === "lottie" || g.type === "wordmark"
+      g.type === "motion" ||
+      g.type === "title" ||
+      g.type === "lottie" ||
+      g.type === "wordmark" ||
+      g.type === "viewfinder"
         ? g.box
         : undefined;
     if (box && (box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9))
@@ -369,6 +373,18 @@ export function validateEdl(edl: Edl): Diagnostic[] {
             ),
             g.scene.model === "screens" ? `${path}.scene.panels.${i}.box` : `${path}.scene.box`,
           );
+    if (g.type === "tracker")
+      for (const [i, m] of g.marks.entries())
+        for (const path_ of m.as === "web" ? m.paths : [m.path])
+          if (path_.some((p, j) => j > 0 && p.frame <= (path_[j - 1]?.frame ?? 0)))
+            err(
+              "graphics.range",
+              tr(
+                `graphic « ${g.id} »: the frames of its mark ${i + 1} must be in order`,
+                `graphique « ${g.id} » : les images de son repère ${i + 1} doivent être dans l'ordre`,
+              ),
+              `${path}.marks.${i}`,
+            );
     if (g.type === "filter" && needsPerson(g.filter, g.on) && !g.stand)
       err(
         "graphics.filter",

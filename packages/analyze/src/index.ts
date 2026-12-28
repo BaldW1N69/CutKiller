@@ -50,6 +50,7 @@ const ANALYZER_VERSION = {
   clones: "2",
   sky: "2",
   thing: "1",
+  parts: "1",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -276,6 +277,72 @@ export async function thingFilm(request: ThingRequest, film: string): Promise<st
   const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
   if (!existsSync(out)) await runWorker("thing", { ...request, out });
   return out;
+}
+
+/** An object of a take, shown by a point of the picture it comes in on (`at`, fractions; `from`, `to`: pictures of the film). */
+export interface TakePart {
+  at: [number, number];
+  from: number;
+  to: number;
+  /** Where to look for it, when the point is not enough: left, top, right, bottom. */
+  box?: [number, number, number, number];
+  /** Which reading of the point to take: 0 the smallest thing there, 2 the largest. */
+  pick?: number;
+  /** White for so many pictures, then its own colours in `fade` more. */
+  white?: number;
+  fade?: number;
+  /** Comes in so many times its size, and settles in its place in `settle` pictures. */
+  scale?: number;
+  settle?: number;
+  /** Its first pose stays where it was, and shows only after `wait` pictures. */
+  keep?: boolean;
+  wait?: number;
+  /** Share of the picture to look at around the point: a small thing is read better from close. */
+  near?: number;
+}
+export interface PartsRequest {
+  path: string;
+  in: number;
+  frames: number;
+  fps: number;
+  size: [number, number];
+  parts: TakePart[];
+  /** The shot before, seen until the picture `whole`, with the objects laid on it. */
+  under?: { path: string; in: number };
+  whole?: number;
+  /** Light left around the objects while one is lit. */
+  dim?: number;
+  /** Where a narrower frame looks, across. */
+  centre?: number;
+}
+
+/** A take whose objects light up, come in one by one or leave their pose; made once for the same request. */
+export async function partsFilm(request: PartsRequest, film: string): Promise<string> {
+  const { path, under, ...rest } = request;
+  const files = [await contentKey(path), under && (await contentKey(under.path)), under?.in];
+  const key = JSON.stringify([ANALYZER_VERSION.parts, ...files, rest]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("parts", { ...request, out });
+  return out;
+}
+
+export interface TrackedPoints {
+  /** One place per picture for each point (fractions of the frame). */
+  paths: [number, number][][];
+  /** Share of the pictures each was held on: under 0.9, do not hang a name on it. */
+  held: number[];
+}
+
+/** Points of a take followed from its first picture. */
+export async function trackPoints(
+  request: { path: string; in: number; frames: number; fps: number; at: [number, number][]; reach?: number },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<TrackedPoints> {
+  const { path, ...rest } = request;
+  const key = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(path)}.points-${ANALYZER_VERSION.parts}-${key}`, () =>
+    runWorker("points", { ...request }),
+  );
 }
 
 async function cached<T>(dir: string, key: string, compute: () => Promise<T>): Promise<T> {
