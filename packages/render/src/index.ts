@@ -157,6 +157,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     await writeFile(`${opts.outPath}.render-log.json`, `${JSON.stringify(log, null, 2)}\n`);
     return log;
   } finally {
-    await rm(work, { recursive: true, force: true });
+    // FFmpegs just orphaned may write their last there: tried again until they are gone.
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
