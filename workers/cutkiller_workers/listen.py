@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from .audio import media_input
-from .device import device, from_disk
+from .device import from_disk, torch_device
 
 RATE = 44_100
 #: Seconds taken apart at once, and how much two pieces share.
@@ -54,7 +54,7 @@ MOODS = {
 def _separator():
     from torchaudio.pipelines import HDEMUCS_HIGH_MUSDB_PLUS
 
-    model = HDEMUCS_HIGH_MUSDB_PLUS.get_model().eval().to(device())
+    model = HDEMUCS_HIGH_MUSDB_PLUS.get_model().eval().to(torch_device())
     return model, list(model.sources)
 
 
@@ -93,7 +93,7 @@ def stems(y: np.ndarray) -> dict[str, np.ndarray]:
             part = (x[:, a : a + piece] - middle) / spread
             n = part.shape[1]
             padded = torch.nn.functional.pad(part, (0, piece - n))
-            made = model(padded[None].to(device()))[0].cpu()[..., :n]
+            made = model(padded[None].to(torch_device()))[0].cpu()[..., :n]
             fade = torch.ones(n)
             ramp = torch.linspace(0.01, 1, min(shared, n))
             if a > 0:

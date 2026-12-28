@@ -82,21 +82,20 @@ function createGl(): CreateGl | null {
 
 /** A WebGL 1 context off screen of this size, or undefined where there is none. */
 export function openGl(width: number, height: number): Gl | undefined {
-  return (
-    createGl()?.(width, height, { preserveDrawingBuffer: true, antialias: false, alpha: true }) ?? undefined
-  );
+  const create = createGl();
+  if (!create) return undefined;
+  try {
+    return create(width, height, { preserveDrawingBuffer: true, antialias: false, alpha: true }) ?? undefined;
+  } catch (e) {
+    loadError = `aucun contexte OpenGL (${(e as Error).message.split("\n")[0]})`;
+    return undefined;
+  }
 }
 
 /** Why shader transitions cannot run here, or undefined when they can. */
 export function glUnavailableReason(): string | undefined {
-  const create = createGl();
-  if (!create) return loadError;
-  const probe = create(2, 2, {});
-  if (!probe) {
-    return process.platform === "linux"
-      ? "aucun contexte OpenGL (Linux sans écran : lancer sous `xvfb-run -a`)"
-      : "aucun contexte OpenGL (pilote graphique ?)";
-  }
+  const probe = openGl(2, 2);
+  if (!probe) return loadError || "aucun contexte OpenGL (pilote graphique ?)";
   probe.getExtension("STACKGL_destroy_context")?.destroy();
   return undefined;
 }
@@ -136,9 +135,7 @@ export class ShaderMixer {
     height: number,
     catalog: readonly GlShader[],
   ): { mixer: ShaderMixer } | { error: string } {
-    const create = createGl();
-    if (!create) return { error: loadError };
-    const gl = create(width, height, { preserveDrawingBuffer: true, antialias: false, alpha: true });
+    const gl = openGl(width, height);
     if (!gl) return { error: glUnavailableReason() ?? "aucun contexte OpenGL" };
     return { mixer: new ShaderMixer(gl, width, height, new Map(catalog.map((s) => [s.name, s]))) };
   }

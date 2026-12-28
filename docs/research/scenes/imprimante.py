@@ -3,6 +3,7 @@
 How to run it: see `stage.py`. Here also: `ticket=long.png` (the long slip, its last lines at the top: it comes out from its foot),
 `slips=folder` (small slips that fly), `stop=.30,.62` (how much of the long slip is out at each halt).
 195 frames, as many pictures of the person, three takes end to end: 60 where they see it, 85 facing us, 50 where it goes wrong.
+`beats=beats.json` (made by `beats.py`): it lands, spits, starts the long slip, reaches its total, jams on the words spoken; the person in one take.
 """
 # ruff: noqa
 from stage import *
@@ -11,6 +12,9 @@ rnd=np.random.default_rng(5); END=195; NEAR,JAM=61,146
 LAND=12; PX=.80; FIRE=[30,34,37,41,44,48,51]                      # the slips it spits out
 HALT=[float(v) for v in A.get('stop','.30,.62').split(',')]+[.975]
 GO=[(NEAR-6,NEAR+4),(NEAR+34,NEAR+44),(NEAR+58,NEAR+70)]          # when the long slip moves
+if 'beats' in A:
+    B=json.load(open(A['beats'],encoding='utf-8')); LAND,shot_,roll,total,JAM=(B['beats'][k] for k in('land','fire','roll','total','jam')); END=B['end']
+    FIRE=[shot_+int(i*min(3.5,(roll-shot_-1)/6)) for i in range(7)]; NEAR=roll+6; half=(NEAR+total-6)//2; GO=[(roll,roll+10),(half-5,half+5),(total-10,total)]
 PW_,PD,PH_=.98,.46,.44                                            # the printer: across, deep, high
 AT=Vector((-.60,.10,1.54))
 
@@ -71,7 +75,7 @@ def slip(i,f0,end,frm,vel,size,spin):
         k=cl(.35+t*6); key(o,'location',f,p); key(o,'rotation_euler',f,tuple(a)); key(o,'scale',f,(k,k,k))
     linear(o); return o
 
-def close(f): return (smooth((f-22)/10)*.35+smooth((f-NEAR+7)/7)*.65)*(1-smooth((f-JAM)/7))   # wide, in to the slip, out when it goes wrong
+def close(f): return (smooth((f-LAND-10)/10)*.35+smooth((f-NEAR+7)/7)*.65)*(1-smooth((f-JAM)/7))   # wide, in to the slip, out when it goes wrong
 for f in range(1,END+1):
     t=(f-LAND)/30; j=(f-JAM)/30
     drop=Vector((-.10*(1-cl((f-3)/(LAND-3))),0,1.7*(1-cl((f-3)/(LAND-3))**1.8))) if t<0 else Vector((0,0,-.16*exp(-6*t)*sin(2*pi*2.2*t)))

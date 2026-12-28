@@ -142,3 +142,39 @@ Sound effects on the same edit: 12 (automatic) to 15 (Claude) before, **6** now 
 Flashes: 0.5 per second at most (limit 3). Before, `auto` showed each shot for its whole length: 3 shots in the same 20 s.
 
 **Render: 159 s against 76 s for 20 s of `auto`, 2.1 times as long; the design aimed for 1.5.** Mosaics decode and draw up to six shots at once. Smaller copies of the shots for the cells are the next thing to try.
+
+## Render speed (`pnpm bench:render`, measured 2026-12-27)
+
+A made-up film: 8 shots, a dissolve, a fast move, a title, 3 captions. 16 s, 1080p30, cinematic look (grain, halation, vignette, bars). Same machine (4 CPU threads, no GPU), nothing else running, one after the other.
+
+| Render | Time | Frames/s |
+|---|---|---|
+| Before (commit `08d883f`) | 88.0 s | 5.5 |
+| Texture laid once on blurred pictures, glow and grain in one pass; one process | 52.0 s | 9.2 |
+| The same, in pieces, 2 processes (the default here) | 49.8 s | **9.6** |
+| The same, in pieces, 3 processes | 54.3 s | 8.8 |
+
+On 4 threads FFmpeg already takes most of the machine: pieces bring little (`defaultJobs`). A machine with more cores is to be measured. A piece is the same as in the whole film, byte for byte before the encoder (`packages/render/test/pieces.test.ts`).
+
+Retouch, 72 s film with speech, 540p, drawn in 9 pieces (`.cache/pieces`), its sound kept beside it (`<film>.sound.json`):
+
+| Render | Time |
+|---|---|
+| First one | 76.3 s |
+| One caption word changed (one piece drawn again) | **12.1 s** |
+| The same, before the sound was kept | 26.8 s |
+| Nothing changed | 1.4 s |
+
+### With a graphics card (2026-12-28)
+
+48 s, 32 shots, 1080p30, cinematic look, on a laptop: i7-13620H (16 threads), RTX 4060 Laptop, Windows 11, Node 24, on mains. One after the other.
+
+| Render | Frames/s |
+|---|---|
+| Before (commit `08d883f`) | 3.8 |
+| Processor alone, 5 processes | 6.7 |
+| Card, 3 / 5 / 8 / 12 processes | 10.8 / **11.0** / 8.6 / 9.7 |
+
+The card grades, resizes, sharpens, lays the glow, grain and vignette, and encodes. One frame alone: colours and resize 4.4 ms instead of 45.5 (FFmpeg), glow and grain 7.4 ms instead of 31.
+Same pictures but for rounding: 58 to 68 dB before the encoder, 48 dB on average (44 at worst) between the two finished films. At the same weight, NVENC (p7, two passes, no adaptive quantisation) kept as much as x264 `faster` or more on 6 s extracts: VMAF 99.43 against 99.10 (ribbon), 99.02 / 98.96 (gift), 96.26 / 94.50 (planets).
+The processor of that laptop slows down sharply when several programs compute at once, for a reason not found: another machine may gain otherwise.

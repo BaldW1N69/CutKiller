@@ -144,4 +144,5 @@ Les modèles de parole (Whisper, aligneurs) ne sont **pas** inclus dans l'image 
 
 ## 6. Démo du README
 
-`docs/media/demo.gif` : extrait de 8 s de l'entretien Global Lives Project « Pierre Vallee, Trois-Rivières » (CC BY 3.0, Karen Vanderborght, David Fabrega, Marie Dietlin, Rafi Leeuwenkroon, Marianne Ploska, Catherine Genest), à gauche brut, à droite monté par CutKiller (recadré, étalonné, sous-titré) ; musique Cely Grande « Thunder » (CC0). Attribution reprise sous le GIF dans le README.
+`docs/media/demo.webp` : extrait de 10 s de l'entretien Global Lives Project « Pierre Vallee, Trois-Rivières » (CC BY 3.0, Karen Vanderborght, David Fabrega, Marie Dietlin, Rafi Leeuwenkroon, Marianne Ploska, Catherine Genest), à gauche brut, à droite monté par CutKiller (recadré, étalonné, sous-titré). Attribution reprise à la fin du README.
+`docs/media/filters.webp` : « Chateau Frontenac illuminated at night in Quebec City », Wilfredo Rodríguez (Wilfredor), CC0, Wikimedia Commons, passé dans onze filtres de CutKiller. `docs/media/animations.webp` : dessiné par CutKiller (`fixtures/motion-board.ts --readme`).

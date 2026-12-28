@@ -1,0 +1,10 @@
+[
+  { "on": "weird", "plus": -4, "use": "air-quick", "db": -12 },
+  { "on": "weird", "use": "choc-sourd", "db": -3 },
+  { "on": "weird", "use": "plop", "db": -6, "rate": 0.6 },
+  { "on": "weird", "plus": 5, "use": "paper-flip", "db": -11, "pan": [-0.7, 0.7] },
+  { "on": "band", "use": "glisse-1", "db": -9, "pan": [0.8, -0.4] },
+  { "on": "finite", "use": "pose-3", "db": -5 },
+  { "on": "infinite", "use": "deep-boom", "db": -6 },
+  { "on": "infinite", "use": "air-short", "db": -10, "rate": 0.7 }
+]

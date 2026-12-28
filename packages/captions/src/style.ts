@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { type Edl, type PresetResolver, tr } from "@cutkiller/core";
-import { registerFont } from "canvas";
+import { createCanvas, registerFont } from "canvas";
 import { z } from "zod";
 
 /** Repository root: font files in caption presets are relative to it. */
@@ -96,6 +96,41 @@ export function fontFace(file: string, wanted: FontFace): FontFace {
   registerFont(path, { ...wanted });
   faces.set(path, wanted);
   return wanted;
+}
+
+/** Width of "Hamburgefonstiv 0123" at 48 px in each font of the program: the same on every system. */
+export const FONT_WIDTHS: Readonly<Record<string, number>> = {
+  "bebas-neue/BebasNeue-Regular": 363,
+  "bricolage-grotesque/BricolageGrotesque-ExtraBold": 479.9,
+  "dm-serif-display/DMSerifDisplay-Regular": 471.9,
+  "geist/Geist-Bold": 533.6,
+  "geist/Geist-ExtraBold": 545.8,
+  "geist/Geist-Medium": 508.8,
+  "ibm-plex-sans/IBMPlexSans-Bold": 515.7,
+  "ibm-plex-sans/IBMPlexSans-Medium": 504.5,
+  "instrument-sans/InstrumentSans-Medium": 504.8,
+  "instrument-serif/InstrumentSerif-Italic": 378.1,
+  "instrument-serif/InstrumentSerif-Regular": 363.1,
+  "inter/Inter-Bold": 534.3,
+  "inter/Inter-ExtraBold": 543.1,
+  "inter/Inter-Medium": 519.8,
+  "manrope/Manrope-ExtraBold": 533.9,
+  "manrope/Manrope-SemiBold": 514.3,
+  "poppins/Poppins-ExtraBold": 559.4,
+  "poppins/Poppins-SemiBold": 545,
+};
+
+/** The fonts of the program that this computer draws in another one: `registerFont` never says so. */
+export function replacedFonts(): string[] {
+  const faces = Object.keys(FONT_WIDTHS).map((name) =>
+    fontFace(`assets/fonts/${name}.ttf`, { family: `CK ${basename(name)}`, weight: "400", style: "normal" }),
+  );
+  const ctx = createCanvas(1, 1).getContext("2d");
+  return Object.entries(FONT_WIDTHS).flatMap(([name, width], i) => {
+    const { style, weight, family } = faces[i] as FontFace;
+    ctx.font = `${style} ${weight} 48px "${family}"`;
+    return Math.abs(ctx.measureText("Hamburgefonstiv 0123").width - width) < 1 ? [] : [basename(name)];
+  });
 }
 
 /** CSS font shorthand for a size in pixels, in the first voice of the style or its second. */

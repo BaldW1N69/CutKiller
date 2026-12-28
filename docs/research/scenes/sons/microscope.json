@@ -1,0 +1,10 @@
+[
+  { "on": "right", "use": "air-short", "db": -10, "pan": [0.8, 0.4] },
+  { "on": "right", "use": "pose-1", "db": -8, "rate": 0.9, "pan": [0.5, 0.5] },
+  { "on": "left", "plus": -6, "use": "air-short", "db": -11, "rate": 0.8, "pan": [0.4, -0.7] },
+  { "on": "left", "use": "plop", "db": -8, "rate": 0.7, "pan": [-0.6, -0.6] },
+  { "on": "top", "plus": -5, "use": "air-short", "db": -11, "rate": 0.7, "pan": [-0.6, 0.3] },
+  { "on": "top", "use": "tissu-1", "db": -8, "pan": [0, 0.4] },
+  { "on": "land", "use": "pose-3", "db": -2, "rate": 0.75, "pan": [0.5, 0.5] },
+  { "on": "land", "use": "choc-sourd", "db": -4, "pan": [0.4, 0.4] }
+]

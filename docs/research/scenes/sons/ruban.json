@@ -1,0 +1,8 @@
+[
+  { "on": "1", "use": "air-short", "db": -9 },
+  { "on": "1", "use": "tissu-1", "db": -12 },
+  { "on": "2", "use": "glisse-1", "db": -11, "pan": [0.5, -0.5] },
+  { "on": "3", "use": "glisse-2", "db": -11, "pan": [0.5, -0.5] },
+  { "on": "4", "use": "glisse-1", "db": -10, "rate": 0.8, "pan": [0.5, -0.5] },
+  { "on": "4", "use": "pose-1", "db": -13, "plus": 2 }
+]

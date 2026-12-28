@@ -12,7 +12,7 @@ I built CutKiller to edit talking-head footage the way an editor would, and to p
 
 `cutkiller auto interview.mp4 music.mp3 -p short` cuts silences, hesitations and false starts at word accuracy (Whisper + forced alignment, 16 languages), reframes 16:9 to 9:16 by following the face, adds word-by-word captions in the platforms' safe zones, mixes the voice to -14 LUFS with the music ducked, and snaps cuts to the beat.
 
-Then it checks its own render against 26 measurable rules (loudness, true peak, caption sync to the frame, safe zones, contrast, jump cuts, face in frame…) and writes a report with timecodes. The QA is calibrated: for each rule, a defect is injected into a clean edit and must be caught.
+Then it checks its own render against 53 measurable rules (loudness, true peak, caption sync to the frame, safe zones, contrast, jump cuts, face in frame…) and writes a report with timecodes. The QA is calibrated: for each rule, a defect is injected into a clean edit and must be caught.
 
 Also: `cutkiller shorts` turns a long recording into ranked Shorts (offline, or Claude picks the clips with `--ai`), `cutkiller studio` lets you edit by transcript in the browser, an MCP server lets Claude/Cursor drive it, and it exports timelines to Premiere, DaVinci Resolve and Final Cut.
 

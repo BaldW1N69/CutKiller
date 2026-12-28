@@ -1,0 +1,12 @@
+[
+  { "on": "p", "use": "pose-1", "db": -9, "pan": [-0.5, -0.5] },
+  { "on": "l", "use": "pose-1", "db": -10, "rate": 0.9, "pan": [-0.5, -0.5] },
+  { "on": "t", "use": "pose-3", "db": -8, "pan": [-0.5, -0.5] },
+  { "on": "h", "plus": -4, "use": "air-short", "db": -11 },
+  { "on": "h", "use": "choc-sourd", "db": -5 },
+  { "on": "r", "use": "carton", "db": -7 },
+  { "on": "x", "use": "air-quick", "db": -12 },
+  { "on": "x", "use": "choc-sourd", "db": -4, "rate": 0.85 },
+  { "on": "y", "use": "pose-3", "db": -7 },
+  { "on": "z", "use": "carton", "db": -7, "rate": 0.9 }
+]

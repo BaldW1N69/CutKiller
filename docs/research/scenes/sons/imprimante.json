@@ -1,0 +1,17 @@
+[
+  { "on": "land", "use": "pose-3", "db": -4, "rate": 0.8, "pan": [-0.4, -0.4] },
+  { "on": "fire", "use": "air-quick", "db": -12, "pan": [-0.4, 0.3] },
+  { "on": "fire", "plus": 0, "use": "paper-flip", "db": -9, "rate": 1.0, "pan": [-0.3, 0.4] },
+  { "on": "fire", "plus": 5, "use": "paper-flip", "db": -10, "rate": 1.08, "pan": [-0.3, 0.4] },
+  { "on": "fire", "plus": 10, "use": "paper-flip", "db": -11, "rate": 1.16, "pan": [-0.3, 0.4] },
+  { "on": "roll", "plus": 0, "use": "glisse-1", "db": -10, "rate": 1.1, "pan": [-0.4, -0.4] },
+  { "on": "roll", "plus": 6, "use": "glisse-4", "db": -10, "rate": 1.1, "pan": [-0.4, -0.4] },
+  { "on": "roll", "plus": 12, "use": "glisse-1", "db": -10, "rate": 1.1, "pan": [-0.4, -0.4] },
+  { "on": "roll", "plus": 18, "use": "glisse-4", "db": -10, "rate": 1.1, "pan": [-0.4, -0.4] },
+  { "on": "roll", "plus": 24, "use": "glisse-1", "db": -10, "rate": 1.1, "pan": [-0.4, -0.4] },
+  { "on": "total", "use": "choc-sourd", "db": -5 },
+  { "on": "total", "use": "pose-1", "db": -6, "rate": 0.8, "pan": [-0.4, -0.4] },
+  { "on": "jam", "use": "carton", "db": -6, "rate": 0.85, "pan": [-0.4, -0.4] },
+  { "on": "jam", "plus": 4, "use": "tissu-3", "db": -8 },
+  { "on": "jam", "plus": 9, "use": "paper-flip", "db": -10, "rate": 0.8 }
+]

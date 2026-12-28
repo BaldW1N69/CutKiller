@@ -48,17 +48,15 @@ def _model(name: str):
     except OSError:
         processor = Wav2Vec2Processor.from_pretrained(name)
         local = False
-    from .device import device
+    from .device import torch_device
 
-    # The default install ships the CPU build of PyTorch: only move when it sees CUDA.
-    target = "cuda" if device() == "cuda" and torch.cuda.is_available() else "cpu"
     try:
         model = Wav2Vec2ForCTC.from_pretrained(name, local_files_only=local)
     except OSError:
         # A partial cache (tokenizer files kept, weights not: seen on a CI cache
         # restore) must download the weights, not fail offline.
         model = Wav2Vec2ForCTC.from_pretrained(name)
-    return processor, model.eval().to(target)
+    return processor, model.eval().to(torch_device())
 
 
 def _upper_case(vocab: dict[str, int]) -> bool:
@@ -215,6 +213,7 @@ def merge_apostrophes(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 HOP_S = 0.005
+VOICE_OVER_DB = 20.0  # a word this far above the threshold: what is under it is silence
 
 
 def _energy_db(audio: np.ndarray, rate: int) -> np.ndarray:
@@ -265,9 +264,12 @@ def refine_boundaries(
         while forced and b < hi_bound and db[b + 1] > threshold:
             b += 1
         # Also pull a boundary inwards when the CTC span starts or ends in silence.
-        while a < b and db[a] <= threshold:
+        # Over music, the threshold passes above the soft syllables: they are not
+        # silence (measured: « microgravity » started 0.6 s late), the edges stay.
+        silence = threshold <= peak - VOICE_OVER_DB
+        while silence and a < b and db[a] <= threshold:
             a += 1
-        while b > a and db[b] <= threshold:
+        while silence and b > a and db[b] <= threshold:
             b -= 1
         if not forced and a >= b:  # no voice under it at all: leave it as heard
             continue

@@ -534,7 +534,7 @@ const slides = (edl: Edl): Drawn[] =>
 const ENTERS = ["rise", "depth", "side"] as const;
 
 /** The measures of a matte already made, kept beside it. */
-async function kept(file: string, make: () => Promise<Matte>): Promise<Matte> {
+export async function kept(file: string, make: () => Promise<Matte>): Promise<Matte> {
   const notes = `${file}.json`;
   if (existsSync(file) && existsSync(notes)) return JSON.parse(await readFile(notes, "utf8")) as Matte;
   const made = await make();

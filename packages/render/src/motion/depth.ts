@@ -95,7 +95,7 @@ export type Decode = (span: DepthSpan, size: { w: number; h: number }) => string
 
 /** How the person of a drawing set in the shot stands. */
 export const standOf = (g: Graphic): Depth | Aside | Stand | undefined =>
-  g.type === "space" || g.type === "decor"
+  g.type === "space" || g.type === "decor" || g.type === "filter"
     ? g.stand
     : g.type === "title" || g.type === "motion"
       ? (g.depth ?? g.aside)
@@ -148,7 +148,7 @@ export class DepthFilms {
       const set = standOf(g);
       if (!set) continue;
       const flat =
-        g.type === "space" || g.type === "decor"
+        g.type === "space" || g.type === "decor" || g.type === "filter"
           ? { en: "left out", fr: "laissé de côté" }
           : { en: "set flat", fr: "posé à plat" };
       const path = confinePath(resolve(baseDir, set.matte));

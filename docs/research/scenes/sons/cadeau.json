@@ -1,0 +1,10 @@
+[
+  { "on": "hit", "use": "air-quick", "db": -15, "plus": -4 },
+  { "on": "hit", "use": "choc-sourd", "db": -4 },
+  { "on": "hit", "use": "carton", "db": -9 },
+  { "on": "shake", "use": "glisse-4", "db": -15, "plus": 8, "pan": [-0.4, 0.4] },
+  { "on": "open", "use": "air-short", "db": -7 },
+  { "on": "open", "use": "ouverture", "db": -11, "plus": 3 },
+  { "on": "word", "use": "plop", "db": -9, "rate": 0.7 },
+  { "on": "word", "use": "tissu-3", "db": -14 }
+]

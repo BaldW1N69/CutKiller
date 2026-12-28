@@ -1,0 +1,13 @@
+[
+  { "on": "panel", "use": "tissu-1", "db": -7, "plus": -3, "pan": [-0.7, -0.4] },
+  { "on": "panel", "use": "pose-1", "db": -5, "pan": [-0.4, -0.4] },
+  { "on": "neon", "use": "pose-3", "db": -3, "pan": [0.3, 0.3] },
+  { "on": "phone", "use": "glisse-4", "db": -8, "plus": -4, "pan": [0.4, 0.4] },
+  { "on": "phone", "use": "choc-sourd", "db": -3, "pan": [0.3, 0.3] },
+  { "on": "dive", "use": "air-short", "db": -8, "plus": -6 },
+  { "on": "stop", "use": "ouverture", "db": -6 },
+  { "on": "p1", "use": "plop", "db": -4, "rate": 0.88, "pan": [0.3, 0.3] },
+  { "on": "p2", "use": "plop", "db": -4, "pan": [0.4, 0.4] },
+  { "on": "p3", "use": "plop", "db": -4, "rate": 1.1, "pan": [0.3, 0.3] },
+  { "on": "gone", "use": "glisse-2", "db": -6, "plus": -3, "pan": [0, 0.8] }
+]

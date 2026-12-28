@@ -1,0 +1,12 @@
+[
+  { "on": "inn", "use": "slide-pop", "db": -8, "pan": [0.5, 0.5] },
+  { "on": "w1", "use": "soft-click", "db": -10 },
+  { "on": "w2", "use": "soft-click", "db": -10, "rate": 1.1 },
+  { "on": "w3", "use": "soft-click", "db": -10, "rate": 0.95 },
+  { "on": "w4", "use": "soft-click", "db": -10, "rate": 1.05 },
+  { "on": "click", "use": "soft-click", "db": -3, "rate": 0.8 },
+  { "on": "a1", "use": "pop", "db": -4, "pan": [-0.4, -0.4] },
+  { "on": "a2", "use": "pop", "db": -4, "rate": 0.89, "pan": [-0.1, -0.1] },
+  { "on": "a3", "use": "pop", "db": -2, "rate": 0.75 },
+  { "on": "a4", "use": "choc-sourd", "db": -6 }
+]

@@ -1,0 +1,9 @@
+[
+  { "on": "a", "use": "plop", "db": -7, "rate": 0.8, "pan": [-0.5, -0.5] },
+  { "on": "b", "use": "pop", "db": -7, "rate": 0.9, "pan": [0.5, 0.5] },
+  { "on": "c", "use": "plop", "db": -7, "rate": 1, "pan": [-0.4, -0.4] },
+  { "on": "d", "use": "pop", "db": -7, "rate": 0.75, "pan": [0.3, 0.3] },
+  { "on": "table", "plus": -5, "use": "air-short", "db": -11 },
+  { "on": "table", "use": "pose-3", "db": -3, "rate": 0.85 },
+  { "on": "table", "use": "choc-sourd", "db": -7 }
+]

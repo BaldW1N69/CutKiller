@@ -122,6 +122,8 @@ cutkiller auto talk.mp4 music.mp3 -p long -o recap --target 60
 | `CUTKILLER_LANG=fr` | Messages and reports in French |
 | `CUTKILLER_WHISPER_MODEL=small` | Lighter, faster transcription model |
 | `CUTKILLER_DEVICE=cuda` | Force the NVIDIA GPU (auto-detected by default; needs a CUDA build of PyTorch for the aligner) |
+| `CUTKILLER_JOBS=2` | Processes that render at once, same as `--jobs 2` (default: half the processor threads, at most 8, or 4 with an NVIDIA card, as far as free memory goes) |
+| `CUTKILLER_ENCODER=cpu` | Draw and encode without the graphics card (by default an NVIDIA card is used for H.264 when it works) |
 | `CUTKILLER_BEAM=1` | Greedy transcription: faster, slightly less accurate |
 | `CUTKILLER_TIMINGS=0` | Hide the per-stage timings |
 | `CUTKILLER_WORKER_MODE=oneshot` | One Python process per analysis task instead of one persistent worker |

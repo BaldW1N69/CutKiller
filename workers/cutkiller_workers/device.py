@@ -26,6 +26,15 @@ def device() -> str:
     return "cuda" if count > 0 else "cpu"
 
 
+def torch_device() -> str:
+    """Where PyTorch runs: the default install ships its CPU build, which cannot use the card Whisper uses."""
+    if device() != "cuda":
+        return "cpu"
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 def from_disk(load: Callable[..., Any]) -> Any:
     """Loads a pinned Hugging Face model without asking anything of the network when it is here.
 

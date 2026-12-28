@@ -1,7 +1,7 @@
 # MEMOIRE — à lire en premier à chaque session
 
 > Court exprès : lis-le en entier (~3 min), puis travaille. Mets-le à jour **avant** de finir une session.
-> Dernière mise à jour : 2026-12-23.
+> Dernière mise à jour : 2026-12-28.
 
 ## 0. Règles de travail (demandées par l'utilisateur)
 1. **`main` est la seule source de vérité.** On ne développe plus sur des branches qui restent à côté.
@@ -14,7 +14,7 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 52 règles** (score /100 :
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 53 règles** (score /100 :
 **moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
@@ -22,7 +22,9 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Tout d'un coup | `pnpm cutkiller auto rush.mp4 [musique.mp3] -p short -o out [--draft] [--look neon-80s] [--broll-search "…"] [--music "…"]` |
 | Vidéo longue → N Shorts classés | `pnpm cutkiller shorts long.mp4 -p short -o out --count 5 [--ai]` |
 | Décor et gags autour de la personne, **seulement s'il le demande** (rendu provisoire, § 6) | `cutkiller decor edit.edl.json decors.json`, objets 3D : `cutkiller object "car"` |
+| Filtres sur l'image ou la personne (18 : BD, peinture, VHS, néon, autocollant, clones…), **seulement s'il le demande** | `cutkiller filter video.mp4 --with comic@2.3-4.1 -o sortie.mp4` ; sans `--with` : planche des styles ; aussi sur un `edit.edl.json` ; MCP `place_filters` ; `docs/filtres.md` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
+| Rendu par morceaux (`pieces.ts`, `piece-cache.ts`) | auto dès 10 s de film : plusieurs processus (`--jobs n`), morceaux gardés dans `.cache/pieces` (10 Go au plus, un quart du disque libre au plus) ; une retouche ne refait que les siens. Le son est repris tel quel s'il n'a pas changé (`sound-cache.ts`, à côté du film ; changer le mixage = augmenter `MIXER`). `CUTKILLER_NO_PIECE_CACHE=1` pour s'en passer. **Carte NVIDIA prise seule quand elle marche** (couleurs, taille, halo, grain, encodage : `grade-gl.ts`, `texture-gl.ts`, `encoder.ts`), sinon processeur ; `CUTKILLER_ENCODER=cpu` pour s'en passer. **Changer un dessin du moteur = augmenter `RENDERER` dans `piece-cache.ts`** |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
@@ -97,6 +99,16 @@ Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:r
 | minhmigoi « The art of Color Grading » (17,5 s, 5:3, 24 i/s) | Titre serif + gras en bas à gauche, 2e ligne sur le temps ; image plate → tracés de masques → **étalonnage par zones** (feuilles orange, néons cyan et rose, ciel chaud), coupes surtout sur le temps | Titre : chantier 1 (`title`). Étalonnage : chantier 5 |
 | shotbysob « 5 Cinematic Fonts » (11,8 s, 16:9, 24 i/s) | **Titre immobile centré** crème `#F4ECD2`, lettres très serrées, petite légende en bas ; plan toutes les 1,4 s environ ; coupe en **négatif noir et blanc de 2 images**, texte compris ; franges de couleur sur les bords ; fin « Save this for later » | Thème `cinema`, `title`, `flash-invert` (chantier 1, à valider) ; franges : chantier 5 |
 
+### Référence analysée le 2026-12-26 (ne pas ré-analyser) : 29 techniques, placements de Sylvain Lyve
+Sa vidéo est un usage privé : **ne jamais republier ni réutiliser ses images, logos ou sons**. Cinq familles ; ✔ = refait comme modèle (`docs/decors.md`).
+- **Autour de la personne** (03, 05, 08, 09, 13 ✔, 14, 18, 20, 21, 23) : un trait de lumière part et fait le tour du torse, une douzaine d'icônes en sortent en 0,4 s
+  puis tournent lentement, grandes et floues devant, cachées par la personne derrière ; juste avant, très gros plan puis recul d'un coup. 18 ✔ : fiche à lignes surlignées, tampon, horloge.
+  05 ✔ photos empilées (et loupe) ; 09 ✔ notifications ; 20 ✔ typographie empilée. 03 ✔ icônes rangées, 14 ✔ néon et téléphone, 08, 21, 23 ✔ (« Lunorbe »).
+- **Écran animé** (07, 17, 19, 22, 24, 25, 26 ✔, 28) : carte arrondie penchée qui oscille, fond vif, motif répété pâle, rayons, voiles de lumière, titres épais lettre par lettre,
+  couleurs qui clignotent entre deux teintes (19 ✔ : chiffre géant à côté d'un téléphone qui pivote).
+- **Grandes scènes 3D** : 06 ✔ ruban qui avance d'un cran par étape ; 04 ✔ portique routier, bandeau qui change à chaque information ; 27 ✔ texte géant.
+- **Pastiches** ✔ : 01 carte de jeu rétro, 10 site des années 2000, 11 papier, 12 bande-annonce, 15 écran-titre de jeu. **Incrustations** ✔ : 02 étiquettes et mot plein écran, 16 classement, 29 mot géant et bandeau (téléphone du 02 ✔ avec le 14).
+
 ### Référence analysée le 2026-12-22 (ne pas ré-analyser) : émission en plateau
 Squeezie, « QUI SUBIRA LA PIRE ÉPREUVE » (72 min, 16:9). Reçu : 20 images fixes, le son (16 kHz mono), une transcription **vide** ; lu en plus :
 la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : coupes/min, mouvements et graphismes non mesurés.**
@@ -158,6 +170,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
+> **D'abord (2026-12-28, « Partir de ma vidéo »)** : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Attendu : ses rushs dans `CutKiller\rendus-3d\ma-video`.
 > **Demande du 2026-12-22** : mettre à niveau chaque catégorie en retard sur DaVinci et améliorer les correctes, avec le plus d'open source
 > possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
 > fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
@@ -246,10 +259,38 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Nouvelle voie : une scène 3D entière par passage, calculée par Blender** (outil externe, `bpy`), chorégraphiée d'après sa vidéo relevée image par image. Premier passage refait : le cadeau
 > (`docs/research/scenes/cadeau.py`, 4,4 s, 133 images en 720p : 65 min sur 4 cœurs, tests lancés en même temps ; fumée = le plus lent).
 > Deuxième passage : l'objet qui vole, cogne les bords et retombe (`voiture.py`, 3,6 s), réglages communs dans `stage.py`. **« Oui, fais les autres » (2026-12-26) : niveau validé pour ces deux passages.**
-> Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Scènes pilotées par les mots** : essai envoyé le 2026-12-26 (`cues.py`, calendrier de 11,5 s, voix de synthèse, deux images d'écart au plus), avis attendu ; pour ses vraies vidéos, 20 à 30 s de lui sur son thème.
+> Puis `calendrier.py` (6 s, **« Calendrier validé »**, 2026-12-26) et `imprimante.py` (6,5 s), thème de démonstration : l'espace (photos NASA). **Scènes pilotées par les mots** : essai envoyé le 2026-12-26 avec une voix de synthèse (`cues.py`, calendrier de 11,5 s, deux images d'écart au plus), avis attendu ; pour ses vraies vidéos, 20 à 30 s de lui sur son thème.
+> **Scènes pilotées par les mots, « Valide le plan » (2026-12-26)** : `docs/superpowers/specs/2026-12-26-scenes-par-les-mots-design.md`. Quatre scènes réglables ; Claude propose phrase, scène et mots, rien
+> sans son accord ; horizontal d'abord. **Les quatre scènes suivent les mots** (`beats.py`, mode d'emploi dans `docs/decors.md`), brouillons horizontaux
+> faits pendant son absence (« essaie d'avancer un maximum sans mon autorisation ») : cadeau, microscope qui vole, calendrier, imprimante. **Son avis attendu sur les quatre**, puis calculs finaux et vertical.
+> **« voilà d'autres modèles à faire » (2026-12-26)** : sa vidéo de 29 techniques, analysée au § 3. Un modèle par famille d'abord : `anneau.py`, `ruban.py`, `portique.py` (3D), `ecran.cjs` et `chiffre.cjs` (sans 3D, 30 s de calcul),
+> brouillons envoyés, **son avis attendu**.
+> **Filtres (« un module pour des filtres d'images ou de personnes », 2026-12-26) : FAITS**, planche et deux vidéos envoyées ; il doit choisir ses préférés. Limite : mains très rapides trouées sur les filtres de personne.
+> **« Détourage et lumière » (2026-12-26)**, son choix parmi les points faibles notés : `person.py … room` (compare à la pièce vide, caméra fixe) et `shade=`/`edge=`/`tint=` (`docs/decors.md`). Ruban, anneau, portique et cadeau refaits et envoyés (notes 88, 80, 82, 89), **son avis attendu**. Microscope, calendrier et imprimante pilotés par les mots gardent l'ancien détourage.
+> **Sa règle (2026-12-26) : « fais en sorte que l'anneau ne traverse aucune partie du corps »** : ce qui entoure une personne passe devant ou derrière elle, jamais au travers, bras tendus compris. Le ruban est élargi en ovale ; l'orbite des planètes la respectait déjà ; la boîte du cadeau coupait l'épaule, corrigé.
+> **Test principal de GitHub : 17 min, chaque envoi annule celui en cours** : regrouper les envois, et lire sa conclusion (`cancelled` n'est pas une réussite, la notification ne le dit pas).
+> **« Tu fais la correction et ensuite tu fais ton boulot », « avance un maximum sans autorisation » (2026-12-26)** : planètes corrigées, puis treize modèles de sa vidéo refaits et envoyés, **son avis attendu** :
+> texte géant, fiche, écran-titre, papier, bande-annonce, site 2000, carte de jeu, classement, étiquettes, mot géant et bandeau, notifications, typographie empilée, photos (`docs/decors.md`, notes dans `BILANS.md`). Les derniers (03, 14, 17, 22, 24, téléphone du 02) : ligne « Faire les 5 modèles » plus bas.
+> **« Produit espace inventé » (2026-12-26)** : 07, 08, 21, 23, 25, 28 faits en un film de 25 s, veilleuse « Lunorbe » (`produit.py`, `boite.cjs`, `pub.cjs`), voix Kokoro ; aucune personne filmée n'y paraît (on croirait qu'elle recommande le produit). **« C'est top » (2026-12-27)**, sauf le son des prix, « horrible » : `soft-toggle` (bip aigu) remplacé par un « plop » grave (**« Garder le plop »**), cartes en glissé de tissu ; portique corrigé aussi. Ne plus mettre `soft-toggle` ni `slide-pop` étiré dans ses vidéos. 24 modèles sur 29 faits.
+> **Audit vitesse et qualité (2026-12-27, demandé par lui)** : `docs/review/AUDIT-VITESSE-QUALITE.md`. **« Lancer lots 1 et 2 »** : codés le 2026-12-27, ×1,75 mesuré ici ; restent les mesures sur son PC (une demande groupée : `pnpm bench:render --jobs 1, 2, 4, 6, 8`, halo par la carte), puis le nombre de processus par défaut. Lots 3 et 4 **pas lancés**. Plan :
+> `docs/superpowers/plans/2026-12-27-vitesse-qualite.md`, 12 tâches en 4 lots (gains rapides ; rendu par morceaux ; contrôle qualité et modèles ; définition et couleurs).
+> Avant le lot 4, lui demander avec quoi il filme et s'il veut 1440p ou 4K. Chaîne 10 bits repoussée : gain mesuré faible.
+> **« Faire les 5 modèles » (2026-12-27) : les 29 modèles de sa vidéo sont faits.** `appli.cjs` (17, 22, 24 : « Lunorbe, l'appli », 22 s), `icones.py` (03, 8 s), `telephone.py` (14 et téléphone du 02, 7 s), en 1080p avec sons,
+> **son avis attendu**. Contours des personnes lissés (`lisse.py`), à passer aussi sur cadeau, ruban et texte géant s'il veut les refaire. Suite : microscope (74) et imprimante (78), les plus faibles, puis versions verticales.
+> **« Peux tu augmenter la qualité du rendu » (2026-12-26)** : tout sort désormais en **vrai 1080p** (réglages dans `docs/decors.md`). Onze scènes dessinées envoyées ; calendrier envoyé aussi. Cadeau, microscope, imprimante, anneau, ruban, portique, texte géant et fiche : **« Utiliser mon PC »** ; `rendus-3d/LANCER.bat` les fait dans une fenêtre visible (`pc_tout.py`), films dans `rendus-3d/videos` (1 h 45 pour les huit : 45 min de découpes, puis 3 à 17 min par film). **Finis et regardés le 2026-12-27.**
+> **Ses défauts relevés (2026-12-26)** : « ça rentre dans le soleil, c'est pas normal » → **rien ne traverse rien**, objets entre eux compris ; « une transition moche à souhait » → c'était l'habillage de la vidéo NASA :
+> **la vidéo finit avec la scène**, et le rush se vérifie image par image à ses deux bouts (cercles, volets, carrés de couleur).
+> **« Sons plus variés » (2026-12-26) : « c'est pas mal les sons »**, à étendre aux autres scènes : `docs/research/scenes/son.py` donne à chaque chose son bruit (carton, papier, souffle grave, objet posé), calé sur les mêmes mots, sans refaire les images ;
+> il dit si un son est caché par la voix. Woosh gardé pour les grands mouvements, ni métal ni ressort. 12 sons CC0 dans `sons/`. Fait sur cadeau, ruban, anneau, portique les treize nouvelles, microscope, calendrier et imprimante : partout.
+> Reste à faire : la même idée de détourage dans les filtres.
+> Rushs d'essai NASA (images-api.nasa.gov, ne pas publier : musique de fond pas forcément libre) : « How Do We Do Research in Zero Gravity » (68,0 à 73,8 s ; 105,2 à 111 ; 122,2 à 127,0) et « Why Does the
+> Moon Look Larger on the Horizon » (68,3 à 74,3). Prises de 4 à 6 s au plus : des volets animés les coupent, invisibles pour la détection de coupes ; vérifier une prise sur une planche à 10 images/s.
+> Microscope : Objaverse 9562226299a045bab13c3d66f8593208, Eugen Vahrushin, CC BY 4.0, crédit à garder avec la vidéo.
 > **« Passe sur mon GPU » (2026-12-26)** : pas de carte graphique en session cloud. `stage.py` prend seul la carte de la machine ; `pc.py` range une scène dans un dossier à double-cliquer sous
-> Windows (pas encore essayé sur une vraie carte). Son PC « MSI » (RTX 4060 portable, 8 Go, 16 cœurs) est **accessible depuis le 2026-12-26**, dossier « CutKiller » ;
-> chaque commande y affiche une demande d'autorisation : ne pas l'utiliser quand il veut être tranquille. Une autre session y a son dossier `rendus-3d` : ne pas y toucher.
+> Windows (pas encore essayé sous Windows ni sur une vraie carte). **Il a déjà Blender sur son PC** : `pc.py` s'en sert s'il est en 5.0 ou plus, essayé avec de vrais Blender 5.0 et 5.3 sous Linux.
+> Son PC « MSI » (Windows, RTX 4060 8 Go, 16 cœurs, 32 Go, **Blender 5.3**) est ouvert aux sessions cloud depuis le 2026-12-26. **Sa règle : ne rien regarder ni toucher hors du projet** : se connecter au seul dossier
+> `CutKiller` (jamais Projet fusee, Downloads, Jeu, SkyNet), et n'y travailler que dans le sous-dossier `rendus-3d` ; le reste est sa propre copie du projet. Un rappel programmé bloque la connexion au PC ;
+> écrire un fichier ou lancer un programme y affiche une demande d'autorisation : ne pas s'en servir quand il veut être tranquille.
 > Appris : une personne filmée en largeur, bras entiers, avec un geste à chaque choc, fait la moitié de l'effet : à lui demander pour ses propres images.
 > Pas faisable ainsi : ses costumes et visages transformés (retouche IA de la personne).
 > **Ses 8 sons retenus lui sont envoyés (2026-12-25)** en un dossier prêt à glisser dans `%APPDATA%` ; son avis à l'usage attendu. **Petits défauts corrigés le même jour** : la tête ne passe plus devant
@@ -294,6 +335,14 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-28 | **Rendu ×2,9 sur son PC** (3,8 → 11,0 images/s) : la RTX fait les couleurs, la taille, le halo, le grain et l'encodage. Trouvé en passant : `gl@8` n'avait pas de module pour Node 24, donc ni 3D, ni filtres, ni transitions par shader chez lui ; réglé avec `gl@10` (préversion). **Les 18 polices étaient remplacées sous Windows** : réglé (`windows-fonts.ts`), `doctor` et la CI Windows le contrôlent. Avis critique demandé : 58/100 face à l'objectif, faute de vraie vidéo de lui montée de bout en bout ; il a choisi « **Partir de ma vidéo** ». **README refait** (avec `/council`), vraie démo d'aujourd'hui, chiffres vérifiés par un test. Filtres sur une simple photo réparés. | PR #26 |
+| 2026-12-27 (3) | **Rendu 1,75 fois plus rapide** ici, mêmes images : halo et grain en un passage, grain posé une fois sur les images floues, film découpé en morceaux gardés d'un rendu à l'autre. Écoute de la musique réparée sur carte NVIDIA (non essayée sur son PC), son à 384 kb/s. Film du téléphone envoyé (86/100). | PR #26, bâtie sur #20 |
+| 2026-12-27 (2) | **Audit vitesse et qualité** : rendu cinéma mesuré à 5,9 images/s ici, halo = 45 % du temps de dessin, un seul fil d'images, sortie 8 bits en 1080p ; cinq étapes proposées. | PR #26, bâtie sur #20 |
+| 2026-12-27 | **Les 29 modèles de sa vidéo sont faits** : film de l'appli « Lunorbe », icônes qui se rangent, téléphone et néon. Huit scènes 3D en 1080p sur son PC. Son « horrible » des prix remplacé. Contours des personnes lissés. | PR #26, bâtie sur #20 |
+| 2026-12-26 (6) | **Publicité pour un produit inventé** (« Lunorbe ») : les six derniers modèles à produit de sa vidéo, en un film de 25 s. **Vrai 1080p** pour les scènes dessinées, réglage trois fois plus rapide pour la 3D. | PR #26, bâtie sur #20 |
+| 2026-12-26 (5) | **Planètes et fins de vidéo corrigées** d'après ses deux captures. **Treize autres modèles de sa vidéo refaits** : texte géant, fiche tamponnée, écran-titre de jeu, monde en papier, bande-annonce, site de l'an 2000, carte de jeu, classement, étiquettes, mot géant, notifications, typographie empilée, photos, tous sonorisés et calés sur les mots. | PR #26, bâtie sur #20 |
+| 2026-12-26 (4) | **Filtres** d'image et de personne (18 styles, commande `filter`, posés aussi dans un montage). **Cinq modèles tirés de sa vidéo de 29 techniques** : objets qui tournent autour de la personne, ruban, portique routier, équation en images, chiffre géant ; tous calés sur les mots, à juger par lui. | PR #26, bâtie sur #20 |
+| 2026-12-26 (3) | **Quatre scènes 3D pilotées par les mots** (cadeau, objet qui vole, calendrier, imprimante), personne en une prise calée sur la voix, à juger par lui ; dossier PC qui se sert du Blender installé. **Début des mots corrigé** quand une musique couvre la voix (jusqu'à 0,6 s de retard, sous-titres et coupes compris). | PR #26, bâtie sur #20 |
 | 2026-12-26 (2) | **Autres passages 3D** (« Oui, fais les autres ») : calendrier **validé** ; imprimante envoyée, à juger par lui. Détourage sur mur clair refait (reflets de la peau gardés, creux du bras vidés, masques gardés). Scènes prêtes pour une carte graphique, jamais essayées sur la sienne. Essai calé sur les mots d'une voix de synthèse envoyé, à juger. **Conversation close à sa demande** : reste son avis sur l'imprimante, cet essai et les deux edits voiture ; calcul en 1080p sur son PC s'il le veut (il faut lui envoyer les images, puis ses autorisations). | PR #20 |
 | 2026-12-26 | **Petits défauts** : 3D des titres demandée à la main (`in3d`), encre foncée dans les calques DaVinci, sous-titre qui répétait un titre commencé juste après lui, nombres dits en plusieurs mots faux dans les titres (« mille deux cents » → 100200), courbe qui barrait les chiffres d'un graphique. | PR #20 |
 | 2026-12-25 (3) | **Décors et gags** : module écrit, premier rendu refusé (« je veux des animations de haut niveau ») ; passages du cadeau puis de l'objet qui vole refaits en scènes 3D entières avec Blender, à juger par lui. | PR #20 |

@@ -301,10 +301,7 @@ export async function objectViews(path: string, turns: readonly number[]): Promi
   const { Space } = await import("./space");
   const [W, H] = [640, 440];
   const space = await Space.open(W, H);
-  if (!space)
-    throw new Error(
-      tr("no OpenGL here (on Linux: xvfb-run -a)", "pas d'OpenGL ici (sous Linux : xvfb-run -a)"),
-    );
+  if (!space) throw new Error(tr("no OpenGL here", "pas d'OpenGL ici"));
   try {
     const { T } = space;
     const model = await readModel(T, path, around(T, new Uint8Array([150, 160, 170, 255]), 1, 1));

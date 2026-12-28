@@ -1,0 +1,12 @@
+[
+  { "on": "board", "use": "carton", "db": -8, "pan": [-0.4, -0.4] },
+  { "on": "heads", "use": "pose-1", "db": -5, "rate": 1.0, "pan": [-0.4, -0.4] },
+  { "on": "heads", "plus": 13, "use": "glisse-4", "db": -9, "pan": [-0.3, -0.9] },
+  { "on": "everest", "use": "pose-1", "db": -5, "rate": 0.92, "pan": [-0.4, -0.4] },
+  { "on": "everest", "plus": 13, "use": "glisse-1", "db": -9, "pan": [-0.3, -0.9] },
+  { "on": "planes", "use": "pose-1", "db": -5, "rate": 0.84, "pan": [-0.4, -0.4] },
+  { "on": "planes", "plus": 13, "use": "glisse-4", "db": -9, "pan": [-0.3, -0.9] },
+  { "on": "last", "use": "air-short", "db": -10, "pan": [-0.8, -0.2] },
+  { "on": "up", "use": "choc-sourd", "db": -5 },
+  { "on": "up", "use": "pop", "db": -8, "pan": [-0.4, -0.4] }
+]

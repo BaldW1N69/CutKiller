@@ -1,0 +1,19 @@
+[
+  { "on": "card", "plus": -5, "use": "air-quick", "db": -11, "pan": [0.8, 0.4] },
+  { "on": "card", "use": "carton", "db": -7, "pan": [0.4, 0.4] },
+  { "on": "m1", "plus": 3, "use": "glisse-4", "db": -8, "pan": [0.3, 0.6] },
+  { "on": "m2", "plus": 3, "use": "glisse-1", "db": -8, "pan": [0.3, 0.6] },
+  { "on": "m1", "use": "plop", "db": -11, "rate": 0.7 },
+  { "on": "stamp", "use": "pose-3", "db": 0, "rate": 0.8, "pan": [0.3, 0.3] },
+  { "on": "stamp", "use": "choc-sourd", "db": -2, "rate": 0.8 },
+  { "on": "stamp", "plus": 7, "use": "tissu-1", "db": -9 },
+  { "on": "clock", "plus": -4, "use": "air-short", "db": -11, "pan": [-0.5, -0.5] },
+  { "on": "clock", "use": "pose-1", "db": -6, "rate": 0.8, "pan": [-0.4, -0.4] },
+  { "on": "in", "plus": 0, "use": "soft-click", "db": -9.0, "rate": 0.8 },
+  { "on": "in", "plus": 5, "use": "soft-click", "db": -9.5, "rate": 0.9 },
+  { "on": "in", "plus": 10, "use": "soft-click", "db": -10.0, "rate": 0.8 },
+  { "on": "in", "plus": 15, "use": "soft-click", "db": -10.5, "rate": 0.9 },
+  { "on": "in", "plus": 20, "use": "soft-click", "db": -11.0, "rate": 0.8 },
+  { "on": "in", "plus": 25, "use": "soft-click", "db": -11.5, "rate": 0.9 },
+  { "on": "in", "plus": 30, "use": "soft-click", "db": -12.0, "rate": 0.8 }
+]

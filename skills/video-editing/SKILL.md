@@ -5,7 +5,7 @@ description: Use when the user wants a video edited, cut, cleaned up or turned i
 
 # Video editing with CutKiller
 
-CutKiller edits real footage and returns a **quality report** (26 measured rules, score /100). Your job is the loop a good editor runs: **edit → read the report → fix → render again**, then hand over the file and, if asked, a timeline for a pro editor.
+CutKiller edits real footage and returns a **quality report** (53 measured rules, score /100). Your job is the loop a good editor runs: **edit → read the report → fix → render again**, then hand over the file and, if asked, a timeline for a pro editor.
 
 ## 0. Which interface
 

@@ -428,7 +428,8 @@ export async function renderAudio(
       outPath,
     ]);
     result = await measureLoudness(outPath);
-    if (!Number.isFinite(result.integrated)) break;
+    // Silence, which FFmpeg reads as -70: no gain brings it anywhere.
+    if (!(result.integrated > -70)) break;
     const lufsOff = target.targetLufs - result.integrated;
     const peakOver = result.truePeak - target.truePeakDbtp;
     if (Math.abs(lufsOff) <= 0.2 && peakOver <= 0) break;

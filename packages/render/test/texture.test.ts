@@ -59,6 +59,32 @@ describe("texture film", () => {
     expect(Buffer.from(paint(3)).equals(Buffer.from(paint(4)))).toBe(false);
   });
 
+  it("look complet : bandes noires pures, mêmes octets à chaque passage pour la même graine", () => {
+    const W = 320;
+    const H = 240;
+    const look = { grain: 0.1, vignette: 0.5, halation: 0.6, bloom: 0.4, letterbox: 2 };
+    const bar = letterboxBar(W, H, look.letterbox);
+    const painter = new TexturePainter(look, W, H);
+    const paint = (p: TexturePainter, seed: number) => {
+      const { c, ctx } = scene(W, H);
+      // A light that runs under the top bar: its glow must not show on the bar.
+      ctx.fillRect(100, 0, 40, bar + 10);
+      p.paint(ctx, seed);
+      return c.toBuffer("raw");
+    };
+    const first = paint(painter, 7);
+    paint(painter, 8);
+    expect(paint(painter, 7).equals(first)).toBe(true);
+    expect(paint(new TexturePainter(look, W, H), 7).equals(first)).toBe(true);
+
+    const row = 4 * W;
+    const black = Buffer.from(new Uint32Array(W * bar).fill(0xff000000).buffer);
+    expect(first.subarray(0, bar * row).equals(black)).toBe(true);
+    expect(first.subarray((H - bar) * row).equals(black)).toBe(true);
+    // The picture itself starts right after them.
+    expect(first.subarray(bar * row, (bar + 1) * row).some((v, i) => i % 4 < 3 && v > 0)).toBe(true);
+  });
+
   it("letterbox : hauteur des bandes", () => {
     expect(letterboxBar(1920, 1080, 2.39)).toBe(138);
     expect(letterboxBar(1080, 1920, undefined)).toBe(0);

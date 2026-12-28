@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "@cutkiller/render/windows-fonts";
 import "@cutkiller/render/preload";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -35,6 +36,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
                                             graphismes en calques transparents (--no-layers : sans eux)
+  filter <image|vidéo|edl.json> --with <filtre[:person|background][@début-fin]>… [-o sortie]
+                                            filtres d'image ou de personne (docs/filtres.md) ; sans --with, la planche de tous les filtres
   object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
   decor <edl.json> <decors.json>            place la personne dans un décor filmé, avec des gags sur les mots choisis (docs/decors.md)
   check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
@@ -54,6 +57,7 @@ const USAGE_FR = `cutkiller <commande> [options]
 Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), tutorial (captures d’écran 16:9), ou chemin vers un .yaml.
 --music : « <recherche> » ajoute une musique libre trouvée sur Openverse (CC0 / CC BY), crédit dans credits.txt.
 --draft : encodage rapide (preset veryfast) pour itérer.
+--jobs n : processus de rendu en parallèle (par défaut : selon le processeur et la mémoire ; 1 = un seul).
 --lang  : langue parlée (fr, en, es, de, it, pt, nl…) ; par défaut détectée automatiquement.
 --target: <secondes> garde seulement les phrases les plus fortes jusqu'à cette durée (version courte d'une vidéo longue).
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
@@ -78,6 +82,8 @@ const USAGE_EN = `cutkiller <command> [options]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
+  filter <picture|video|edl.json> --with <filter[:person|background][@from-to]>… [-o out]
+                                            filters over the picture or the person (docs/filtres.md); without --with, a board of them all
   object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
   decor <edl.json> <decors.json>            sets the person in a filmed place, with gags on the words you choose (docs/decors.md)
   check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
@@ -107,6 +113,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --ai    : Claude picks the clips (shorts, --target) and the animations (auto, plan, shorts); needs Anthropic credentials.
 --music : "<query>" adds free music found on Openverse (CC0 / CC BY), credit in credits.txt.
 --draft : fast encode (veryfast preset) to iterate.
+--jobs n : processes that render at once (default: from the processor and the memory; 1 = only one).
 --fast  : no speech or beat analysis (raw assembly).
 --look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
@@ -165,6 +172,8 @@ async function main(argv: string[]): Promise<void> {
     options: {
       profile: { type: "string", short: "p" },
       out: { type: "string", short: "o" },
+      with: { type: "string", multiple: true },
+      at: { type: "string" },
       edl: { type: "string" },
       json: { type: "string" },
       md: { type: "string" },
@@ -174,6 +183,7 @@ async function main(argv: string[]): Promise<void> {
       "no-motion": { type: "boolean" },
       "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
+      jobs: { type: "string" },
       fast: { type: "boolean", default: false },
       /** Accepted for compatibility: stems are always kept (the quality check needs the voice alone). */
       "keep-stems": { type: "boolean", default: true },
@@ -231,6 +241,7 @@ async function main(argv: string[]): Promise<void> {
     return v;
   };
 
+  if (values.jobs) process.env.CUTKILLER_JOBS = values.jobs;
   if (values["no-images"]) process.env.CUTKILLER_NO_IMAGES = "1";
   if (values["no-motion"]) process.env.CUTKILLER_NO_MOTION = "1";
   switch (command) {
@@ -268,6 +279,17 @@ async function main(argv: string[]): Promise<void> {
       const asks = await readAsks(need(positionals[1], "decors.json"));
       const profile = values.profile ? await profileOf() : undefined;
       console.log(decorText(await placeDecor(edlPath, profile, asks), asks.length, edlPath));
+      return;
+    }
+    case "filter": {
+      const input = need(positionals[0], "input");
+      const { filterFile, filterText, placeFilters, readFilterAsks } = await import("./filter");
+      const asks = readFilterAsks(values.with ?? []);
+      if (input.endsWith(".json")) {
+        console.log(filterText(await placeFilters(input, asks), input));
+        return;
+      }
+      console.log(await filterFile(input, asks, { out: values.out, at: Number(values.at ?? 0) }));
       return;
     }
     case "object": {

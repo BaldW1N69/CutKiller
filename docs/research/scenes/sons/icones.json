@@ -1,0 +1,18 @@
+[
+  { "on": "window", "use": "tissu-1", "db": -3, "plus": -4 },
+  { "on": "window", "use": "pose-1", "db": -4 },
+  { "on": "click", "use": "plop", "db": -4 },
+  { "on": "out", "use": "glisse-1", "db": -8, "pan": [0, 0.6] },
+  { "on": "i1", "use": "plop", "db": -7, "rate": 0.85, "pan": [-0.5, -0.5] },
+  { "on": "i2", "use": "plop", "db": -7, "rate": 0.95, "pan": [0.5, 0.5] },
+  { "on": "i3", "use": "plop", "db": -6, "rate": 1.05, "pan": [-0.5, -0.5] },
+  { "on": "i4", "use": "plop", "db": -6, "rate": 1.12, "pan": [0.5, 0.5] },
+  { "on": "cloud", "use": "glisse-1", "db": -6, "rate": 0.85, "pan": [-0.5, 0.5] },
+  { "on": "near", "use": "air-short", "db": -9 },
+  { "on": "go", "use": "glisse-2", "db": -5 },
+  { "on": "home", "use": "pose-3", "db": -4, "plus": -14, "pan": [-0.4, -0.4] },
+  { "on": "home", "use": "pose-1", "db": -5, "plus": -7, "pan": [0.4, 0.4] },
+  { "on": "home", "use": "pose-3", "db": -3 },
+  { "on": "light", "use": "glisse-4", "db": -9, "plus": -4 },
+  { "on": "light", "use": "choc-sourd", "db": -4 }
+]
