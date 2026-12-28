@@ -30,6 +30,9 @@
         },
         "ownLight": {
           "type": "boolean"
+        },
+        "evenLight": {
+          "type": "boolean"
         }
       }
     },
