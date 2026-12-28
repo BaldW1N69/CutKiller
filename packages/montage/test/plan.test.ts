@@ -194,6 +194,15 @@ describe("un plan qui ouvre", () => {
     expect(second?.recipe).toBe("burst");
     expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
   });
+  it("tous les lieux passent avant qu'un seul revienne", () => {
+    const seen = board.steps.flatMap((s) => s.shots.map((x) => x.source));
+    expect(new Set(seen).size).toBe(Math.min(seen.length, 30));
+    // Places that go badly with the song are places all the same.
+    const lot = shots(14, 20);
+    const mood = lot.moments.map((m, i) => ({ ...m, suits: i < 7 ? 0.8 : -0.8 }));
+    const all = plan(options(SONG, mood, { open })).board.steps.flatMap((s) => s.shots.map((x) => x.source));
+    expect(new Set(all).size).toBe(Math.min(all.length, 14));
+  });
   it("ce plan ne revient pas", () =>
     expect(board.steps.slice(1).flatMap((s) => s.shots.map((x) => x.source))).not.toContain("p4"));
   it("sans lui, le même déroulé qu'avant", () =>

@@ -10,8 +10,10 @@ Constat : 58/100 face à l'objectif « niveau d'un monteur pro », surtout faute
 - [x] PR 26 fusionnée dans `main` le 2026-12-28, avec son accord.
 
 ## 2. Monter sa vidéo, telle quelle
-- [ ] Il dépose les rushs dans `CutKiller\rendus-3d\ma-video` ; ils n'entrent jamais dans le dépôt.
-- [ ] `doctor`, puis `auto -p long --draft` sur son PC, sans aucun réglage à la main : on juge l'outil, pas moi.
+Il a choisi un **montage en musique**, sans parole, sur son morceau (reçu).
+- [x] Outil mis au niveau de ses modèles : `--open`, titre en blocs, `night-blue`, `cream` ; essai sur des plans libres envoyé.
+- [ ] Il dépose 10 à 20 plans dans `CutKiller\rendus-3d\ma-video` ; ils n'entrent jamais dans le dépôt.
+- [ ] `doctor`, puis `montage … --open … --draft` sur son PC, sans aucun réglage à la main : on juge l'outil, pas moi.
 - [ ] Je regarde le film en entier (planche toutes les 2 s, plus chaque raccord) et je note mes défauts **avant** de lire les siens.
 - [ ] Il note sur 100 et donne ses défauts avec le moment. Tout va dans `CORRECTIONS.md`.
 
@@ -20,8 +22,7 @@ Constat : 58/100 face à l'objectif « niveau d'un monteur pro », surtout faute
 - [ ] Un défaut = un test qui échoue, la correction, le même passage avant et après.
 - [ ] Remonter la même vidéo, il renote. Sous 80 : un seul autre tour, puis on en parle.
 
-Déjà connus, à confirmer sur la sienne : trous de 12 à 24 s sans rien de neuf, image à côté du sujet (pilote de bateau, cockpit d'avion),
-mots répétés oubliés, tension du récit pas construite.
+Déjà connus en montage musical : tête coupée quand la personne est de dos ou de profil, écarts de lumière entre plans.
 
 ## 4. Brancher trois scènes 3D dans l'outil
 - [ ] Celles que sa vidéo réclame, choisies avec lui ; Blender reste un outil à part, jamais livré.

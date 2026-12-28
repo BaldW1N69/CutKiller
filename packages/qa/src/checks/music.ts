@@ -120,7 +120,11 @@ export function checkDrop(edl: Edl, analysis: Analysis | undefined): CheckResult
     .filter(({ track }) => track !== "cover")
     .map(({ clip }) => clip);
   const near = Math.min(...shots.map((c) => Math.abs(c.at - drop.at)));
-  if (near > CUE_TOLERANCE + 1e-6)
+  // A take chosen for what it shows at that instant needs no cut there.
+  const within = shots.some(
+    (c) => c.why?.kind === "montage-reveal" && c.at < drop.at && clipEnd(c, fps) > drop.at,
+  );
+  if (!within && near > CUE_TOLERANCE + 1e-6)
     violations.push({
       message: tr("no picture lands where the song explodes", "aucune image n'arrive sur l'explosion"),
       frame,
@@ -251,7 +255,7 @@ export function checkVariety(edl: Edl): CheckResult {
   const violations: Violation[] = [];
   order.slice(1).forEach((step, i) => {
     const before = order[i] as typeof step;
-    if (step.recipe !== before.recipe || step.recipe === "long") return;
+    if (step.recipe !== before.recipe || ["long", "passing"].includes(step.recipe)) return;
     if (step.recipe === "mosaic" && shape(step) !== shape(before)) return;
     violations.push({
       message:

@@ -632,8 +632,14 @@ function cast(
   if (!pounding && pool.some((m) => m.suits !== undefined)) {
     const keep = Math.max(wanted + 4, Math.ceil(1.25 * wanted));
     const named = new Set((o.sung ?? []).flatMap((w) => w.sources));
+    // A picture per beat goes round every place: each keeps the moment that goes best with the song.
+    const one = new Map<string, Moment>();
+    for (const m of o.open ? pool : []) {
+      const kept = one.get(m.source);
+      if (!kept || (m.suits ?? 0) > (kept.suits ?? 0)) one.set(m.source, m);
+    }
     const out = pool
-      .filter((m) => !named.has(m.source))
+      .filter((m) => !named.has(m.source) && one.get(m.source) !== m)
       .sort((a, b) => (a.suits ?? 0) - (b.suits ?? 0))
       .slice(0, Math.max(0, pool.length - keep));
     pool = pool.filter((m) => !out.includes(m));
@@ -805,12 +811,14 @@ function cast(
             step.recipe === "burst" && !o.open ? Math.min(0.4, m.motion) : -Math.min(0.4, m.motion);
           // A chorus that comes back brings its places back.
           const recall = again.has(m.source) ? 0.6 : 0;
-          if (pounds(step)) {
+          if (pounds(step) && !o.open) {
             // Better a strong place again than a weak new one, but never twice in a row.
             const next = (before ?? (k === 0 ? steps[i - 1]?.shots.at(-1) : undefined))?.source === m.source;
             return m.score - (next ? 3 : 0.5 * seen) + contrast + strength(m) - 0.4 * times(m.source);
           }
-          return m.score - 2 * seen + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
+          // A picture per beat shows every place before it shows one again.
+          const shown = o.open ? 2 * times(m.source) : 0;
+          return m.score - 2 * seen - shown + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
         };
         const others = window.filter((m) => !chosen.includes(m));
         const m =

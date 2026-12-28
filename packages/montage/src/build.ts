@@ -128,7 +128,7 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
       ...(box ? { box } : {}),
       ...(p.frozen ? { freeze: true } : {}),
       ...(o.keepSound ? { gainDb: KEPT_SOUND_DB } : {}),
-      why: { kind: `montage-${step.recipe}`, note: step.id },
+      why: { kind: `montage-${shownAs(step, board)}`, note: step.id },
     };
   };
 
@@ -289,7 +289,7 @@ function layer(id: string): number {
 }
 
 /** Blocks of a title set around the frame: the top left corner, the bottom right one, then the middle. */
-const BLOCKS = { w: 0.34, h: 0.2, gap: 0.02, big: { w: 0.5, h: 0.3 }, line: 16 };
+const BLOCKS = { w: 0.42, h: 0.27, gap: 0.02, big: { w: 0.6, h: 0.34 }, line: 16, letter: 0.03 };
 
 /** Two lines of about the same length when one is too long for a block. */
 function twoLines(text: string): string[] {
@@ -324,7 +324,11 @@ function blocks(
   // Between the two others, which never touch it.
   const big = { w: BLOCKS.big.w, h: Math.min(BLOCKS.big.h, bottom - top - 2 * (h + gap)) };
   const middle = { x: (left + right - big.w) / 2, y: (top + bottom - big.h) / 2, ...big };
-  const spots: Box[] = [{ x: left, y: top, w, h }, { x: right - w, y: bottom - h, w, h }, middle];
+  // As wide as its words, so that they reach the corner: `letter` is a share of the width in 16:9.
+  const longest = Math.max(...twoLines(lines[1] ?? "").map((t) => t.length));
+  const letter = (BLOCKS.letter * (16 / 9) * edl.output.height) / edl.output.width;
+  const last = Math.min(w, letter * (longest + 1));
+  const spots: Box[] = [{ x: left, y: top, w, h }, { x: right - last, y: bottom - h, w: last, h }, middle];
   const boxes = lines.length === 1 ? [middle] : spots.slice(0, lines.length);
   if (boxes.some((b) => !clearOf(edl, ctx, 0, hit, b))) return undefined;
   return lines.map((text, i) => {
@@ -349,6 +353,10 @@ function blocks(
     };
   });
 }
+
+/** What the rules of quality see: a take the song hits in, and the pictures that pass after it, are no effect. */
+const shownAs = (step: Step, board: Storyboard) =>
+  step.hit !== undefined ? "reveal" : board.open && step.recipe === "burst" ? "passing" : step.recipe;
 
 /** The title, over the first shots, clear of the faces. */
 function title(

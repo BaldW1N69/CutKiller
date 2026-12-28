@@ -4,27 +4,37 @@ import { ffmpegBin, mediaInput } from "@cutkiller/media";
 const LOOK = { fps: 8, w: 32, h: 18 };
 /** The pictures of this long before an instant against those of as long after it. */
 const AROUND_S = 1;
+/** Within this share of the biggest lasting change, the instant is the one where the picture changes fastest. */
+const LASTING = 0.8;
 
 /**
- * The instant a shot shows something else: where the pictures before and after differ most, for good.
- * `rgb`: small pictures in a row. A passer-by changes little; a door that opens on a city, everything.
+ * The instant a shot shows something else: where the pictures before and after differ for good and,
+ * around there, where they change fastest. `rgb`: small pictures in a row. A passer-by changes
+ * little; a door that opens on a city, everything.
  */
 export function biggestChange(rgb: Uint8Array, fps: number, size: number, from: number, to: number): number {
   const count = Math.floor(rgb.length / size);
-  const span = Math.round(AROUND_S * fps);
   const mean = (a: number, b: number) => {
     const out = new Float64Array(size);
     for (let f = a; f < b; f++)
       for (let i = 0; i < size; i++) out[i] = (out[i] as number) + (rgb[f * size + i] as number) / (b - a);
     return out;
   };
-  let best = { at: from, change: -1 };
-  for (let f = Math.ceil(from * fps); f <= Math.min(count - 1, Math.floor(to * fps)); f++) {
-    const [before, after] = [mean(Math.max(0, f - span), f), mean(f, Math.min(count, f + span))];
-    const change = before.reduce((n, v, i) => n + Math.abs(v - (after[i] as number)), 0);
-    if (change > best.change) best = { at: f / fps, change };
-  }
-  return best.at;
+  const change = (f: number, span: number) => {
+    const after = mean(f, Math.min(count, f + span));
+    return mean(Math.max(0, f - span), f).reduce((n, v, i) => n + Math.abs(v - (after[i] as number)), 0);
+  };
+  const first = Math.ceil(from * fps);
+  const last = Math.min(count - 1, Math.floor(to * fps));
+  if (last < first) return from;
+  const span = Math.round(AROUND_S * fps);
+  const spots = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const lasting = new Map(spots.map((f) => [f, change(f, span)]));
+  const top = spots.reduce((a, b) => ((lasting.get(b) as number) > (lasting.get(a) as number) ? b : a));
+  const near = spots.filter(
+    (f) => Math.abs(f - top) <= span && (lasting.get(f) as number) >= LASTING * (lasting.get(top) as number),
+  );
+  return near.reduce((a, b) => (change(b, 2) > change(a, 2) ? b : a)) / fps;
 }
 
 /** `biggestChange` of a film between two of its instants, seconds. */

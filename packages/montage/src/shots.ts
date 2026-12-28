@@ -41,6 +41,8 @@ const BLURRY = 0.5;
 const DARK = 0.08;
 const SHAKY = 0.15;
 /** What races is filmed by a camera that whips after it, blurred behind the subject, often at night. */
+/** Most of the shots darker than this: they were filmed at night, what is dark is not a mistake. */
+const NIGHT = 0.2;
 const ACTION = { blurry: 0.2, dark: 0.03, shaky: 0.6 };
 /** Starting and stopping the camera shakes the first and last instants of a take. */
 const TAKE_EDGE_S = 0.3;
@@ -58,17 +60,22 @@ const median = (values: number[]): number =>
     ? 0
     : ([...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)] as number);
 
-/** Every stretch of the shots worth showing, and the files that have none. `action`: what races is judged as such. */
+/**
+ * Every stretch of the shots worth showing, and the files that have none. `action`: what races is
+ * judged as such; `night`: a lot mostly filmed at night is.
+ */
 export function moments(
   a: Analysis,
-  o: { minS: number; action?: boolean },
+  o: { minS: number; action?: boolean; night?: boolean },
 ): { usable: Moment[]; rejected: Rejected[] } {
   const files = Object.entries(a.sources).filter(([, s]) => s.hasVideo);
   const dated = files.every(([, s]) => s.createdAt !== undefined);
   const ranked = dated
     ? [...files].sort(([, s], [, t]) => ((s.createdAt as string) < (t.createdAt as string) ? -1 : 1))
     : files;
-  const limits = o.action ? ACTION : { blurry: BLURRY, dark: DARK, shaky: SHAKY };
+  const light = files.map(([id]) => median((a.shots?.[id]?.samples ?? []).map((s) => s.luma)));
+  const dark = o.night && median(light) < NIGHT ? ACTION.dark : DARK;
+  const limits = o.action ? ACTION : { blurry: BLURRY, dark, shaky: SHAKY };
   const usable: Moment[] = [];
   const rejected: Rejected[] = [];
   ranked.forEach(([source, probe], order) => {

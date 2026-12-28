@@ -215,6 +215,12 @@ describe("règles du montage musical", () => {
     expect(at(cut.at).status).toBe("pass");
     expect(at(cut.at + 5).violations).toHaveLength(1);
     expect(at(10).violations.length).toBeGreaterThanOrEqual(1);
+    // The song hits inside a take chosen for what it shows there: nothing to cut.
+    const take = edl.video[0]?.clips.find((c) => c.at <= cut.at + 5 && c.at + 6 > cut.at) ?? cut;
+    const why = take.why;
+    take.why = { kind: "montage-reveal", note: "s01" };
+    expect(at(cut.at + 5).status).toBe("pass");
+    take.why = why;
     const heard = { song: { mood: { dark: 0.7, happy: 0.1, intense: 0.2 } } };
     expect(at(cut.at, { heard }).violations.length).toBeGreaterThan(0);
   });

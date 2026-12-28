@@ -245,7 +245,7 @@ async function listen(
       analysis.heard = { ...analysis.heard, [source]: await listenTo(probe.path, range) };
     }
     const at = new Map<string, number[]>();
-    for (const m of moments(analysis, { minS: MOMENT_MIN_S, action }).usable) {
+    for (const m of moments(analysis, { minS: MOMENT_MIN_S, action, night: !!open }).usable) {
       const spots = m.still ? [0] : m.out - m.in > 3 ? [0.25, 0.75] : [0.5];
       const times = spots.map((k) => Math.round(1000 * (m.in + k * (m.still ? 0 : m.out - m.in))) / 1000);
       at.set(m.source, [...(at.get(m.source) ?? []), ...times]);
@@ -316,7 +316,11 @@ export function chooseStoryboard(
       "montage.no-music",
       tr("no music: held shots only, in silence", "sans musique : plans posés seulement, en silence"),
     );
-  const { usable, rejected } = moments(analysis, { minS: MOMENT_MIN_S, action: o.action === true });
+  const { usable, rejected } = moments(analysis, {
+    minS: MOMENT_MIN_S,
+    action: o.action === true,
+    night: !!open,
+  });
   for (const r of rejected)
     warn(
       "montage.shot-left-out",
@@ -705,6 +709,7 @@ export function montageBrief(montage: Montage): string {
   const { usable: rated, rejected } = moments(analysis, {
     minS: MOMENT_MIN_S,
     action: board.action === true,
+    night: !!board.open,
   });
   const heard = sheet.struck && board.music && analysis.heard?.[board.music.source];
   const usable = heard ? suited(rated, heard.mood, analysis.feel ?? {}) : rated;
