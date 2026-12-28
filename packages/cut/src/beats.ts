@@ -29,4 +29,4 @@ export function timelineHits(edl: Edl, analysis: Pick<Analysis, "heard">): numbe
 }
 
 const struckIn = (heard: Heard | undefined): number[] =>
-  heard ? [...heard.hits.map((h) => h.t), ...(heard.licks ?? []).flat()] : [];
+  heard ? [...heard.hits.map((h) => h.t), ...(heard.licks ?? []).flat(), ...(heard.strokes ?? [])] : [];

@@ -46,6 +46,16 @@ demandent une connexion et n'ont pas été vus.
 4. **Nuit sombre avec un seul accent chaud** (5 vidéos). Fait : `night-blue`.
 5. Bandes noires qui se ferment avant une reprise (2 vidéos). Reste à faire.
 
+### Relecture du 2026-12-28, après son 75/100 (« l'intro est exceptionnelle, après c'est un peu bof »)
+
+Six vidéos revues à 5 à 9 images par seconde. Ce qu'elles ont et que nos montages n'avaient pas :
+- **Jamais deux effets pareils** : une mosaïque au plus par vidéo, chaque lieu montré une ou deux fois.
+- **Un creux voulu, puis un coup d'accélérateur** (Prague, 8 à 11 s) : bandes noires qui se ferment sur une rafale, titre dans une autre police à chaque coup,
+  noir, puis reprise sur la frappe. Fait : étape `close`.
+- **Images qui s'empilent** de travers sur le plan qui continue (Japon, 1,2 à 2,2 s). Fait : mosaïque `pile`.
+- Balayage flou d'un plan à l'autre, éclair en négatif de 2 images (vlog, Tokyo). Fait : `whip`, `flash`, une fois chacun.
+- Reste : personne remplie de blanc sur le coup, étiquettes accrochées aux objets, un titre par partie.
+
 ## Mesures
 Part des changements visuels à 50 ms ou moins d'une attaque sonore, comparée au hasard :
 

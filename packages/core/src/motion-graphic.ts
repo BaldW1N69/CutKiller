@@ -18,6 +18,11 @@ const extra = (max: number) => z.string().max(max).default("");
 /** How the accent of a title is drawn. */
 export const TitleMarkSchema = z.enum(["underline", "highlight", "circle"]);
 
+/** Letters a headline may change to while it stays, whatever the theme. */
+export const LETTERINGS = ["poster", "serif", "sans", "italic", "heavy", "display"] as const;
+export const LetteringSchema = z.enum(LETTERINGS);
+export type Lettering = z.infer<typeof LetteringSchema>;
+
 export const MotionContentSchema = z.discriminatedUnion("model", [
   /** A sentence with one slot, filled by each option in turn. */
   z.object({

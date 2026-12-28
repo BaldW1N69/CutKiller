@@ -117,6 +117,12 @@ def _matte(request: dict[str, Any]) -> Any:
     return matte(request)
 
 
+def _clones(request: dict[str, Any]) -> Any:
+    from .clones import clones
+
+    return clones(request)
+
+
 def _cutout(request: dict[str, Any]) -> Any:
     from .cutout import cutout
 
@@ -138,6 +144,7 @@ TASKS: dict[str, Task] = {
     "listen": _listen,
     "follow": _follow,
     "matte": _matte,
+    "clones": _clones,
     "cutout": _cutout,
     "translate": _translate,
 }

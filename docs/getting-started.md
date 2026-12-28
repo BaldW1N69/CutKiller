@@ -82,6 +82,7 @@ The pace comes from the song too: its drums, its bass, how many notes are played
 | `--music` | A file, or a search for a free song. Without it: held shots, in silence |
 | `--title "A \| B"` | One or two lines, 40 characters each. Without it there is no text |
 | `--open train.mp4` | This shot opens the edit in one take, and what it shows lands on the hit of the song: a door that opens, a train that comes in, a corner turned. CutKiller finds the instant; `train.mp4@4.8` gives it, in seconds. A picture per beat follows. The title may then have three parts, `"A \| B \| C"`, set around the frame while the song waits and gone when it hits |
+| `--from-start` | With `--open`: cut from the first note, for a song that waits before it hits. The take opens and stops, every stroke of the intro brings a picture (a mosaic, pictures piled up, a person multiplied when a shot has someone alone before a steady camera), then the take goes on where it was and the song hits in it. After that the cuts follow the thuds, then all the drums, then race ahead: bars close down to black and the song hits again. About 15 s after the hit unless `--duration` says otherwise |
 | `--duration 20` | 8 to 60 s; the edit ends on a beat, so it may differ by a second or two |
 | `--variant 1` | Another edit of the same files (0, 1, 2…) |
 | `--pace soft` | `soft`, `moderate` or `driving`, instead of what the song calls for |

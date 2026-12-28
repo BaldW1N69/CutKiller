@@ -110,6 +110,8 @@ export interface Heard {
   hits: { t: number; kind: "kick" | "snare"; force: number }[];
   /** The notes of each quick phrase of a guitar, a keyboard, between two held notes or rests. */
   licks?: number[][];
+  /** Every note struck by an instrument, drum or not (the voice left out). */
+  strokes?: number[];
   /** Where the song stops for an instant. */
   hushes: [number, number][];
   /** Where someone sings or raps. */

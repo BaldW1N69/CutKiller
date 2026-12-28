@@ -178,6 +178,46 @@ export function excerptOnHit(
   return undefined;
 }
 
+/** From the first note: the song hits after this long at least, this long at most, and goes on after it. */
+const INTRO_S = { min: 4, max: 32, after: 15, least: 6 };
+/** Beats of a phrase: the edit ends with one. */
+const PHRASE = 8;
+
+/**
+ * The song from its first note to well after it hits, up to the end of a phrase. Undefined when it hits
+ * at once, or too late for what waits before it to be watched. `targetS` 0: as long as it takes.
+ */
+export function excerptFromStart(
+  tracked: BeatGrid,
+  o: { targetS: number; maxS: number },
+): { in: number; out: number; hit: number } | undefined {
+  const grid = withLead(tracked);
+  const { beats } = grid;
+  if (beats.length < 2 * PHRASE) return undefined;
+  // The first beat is a little after the first sound.
+  const start = (beats[0] as number) < 30 / grid.tempoBpm ? 0 : (beats[0] as number);
+  const drop = changes(grid)
+    .filter((c) => c.drop && c.at - start >= INTRO_S.min && c.at - start <= INTRO_S.max)
+    .sort((a, b) => b.size - a.size || a.at - b.at)[0];
+  if (!drop) return undefined;
+  const hit = beats.reduce(
+    (k, b, i) => (Math.abs(b - drop.at) < Math.abs((beats[k] as number) - drop.at) ? i : k),
+    0,
+  );
+  const hitS = beats[hit] as number;
+  const target = Math.min(
+    start + o.maxS,
+    Math.max(hitS + INTRO_S.least, o.targetS > 0 ? start + o.targetS : hitS + INTRO_S.after),
+  );
+  let end: number | undefined;
+  for (let i = hit + PHRASE; i < beats.length; i += PHRASE) {
+    const at = beats[i] as number;
+    if (at - start > o.maxS + 1e-6) break;
+    if (end === undefined || Math.abs(at - target) < Math.abs(end - target)) end = at;
+  }
+  return end === undefined ? undefined : { in: start, out: end, hit: hitS };
+}
+
 /** The beats and the parts of `range`, in output frames counted from its start. */
 export function cueSheet(
   tracked: BeatGrid,

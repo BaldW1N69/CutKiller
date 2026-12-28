@@ -36,7 +36,7 @@ interface Layout {
 export function drawHeadline(sc: SceneOf<"headline">): void {
   const { ctx, c, theme } = sc;
   const still = theme.pace === "still";
-  const made = sc.cache.get(sc.g, "layout", () => layout(sc));
+  const made = sc.cache.get(sc.g, sc.g.letters ? `layout-${theme.display.file}` : "layout", () => layout(sc));
   const last = c.lines.length - 1;
   // Its words one after the other, then the caption under the last line.
   const needs = (i: number) =>

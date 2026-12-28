@@ -94,6 +94,12 @@ describe("MotionTimeline", () => {
 });
 
 describe("flash-invert (négatif)", () => {
+  it("applyInvert laisse les bandes noires noires", () => {
+    const frame = Buffer.alloc(4 * 4, 0);
+    applyInvert(frame, 4);
+    expect([0, 4, 8, 12].map((i) => frame[i])).toEqual([0, 255, 255, 0]);
+  });
+
   it("applyInvert : négatif gris exact (BT.709), alpha inchangé", () => {
     // BGRA: white, black, pure red (half transparent).
     const frame = Buffer.from([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 255, 128]);

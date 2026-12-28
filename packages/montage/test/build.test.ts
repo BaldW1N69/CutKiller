@@ -202,3 +202,82 @@ describe("titre d'une ouverture frappée", () => {
     expect(graphics.length).toBe(1);
   });
 });
+
+describe("effets d'un montage parti du début du morceau", () => {
+  const sheet = sheetOf([[24, "strong"]]);
+  const { moments, analysis } = shots(12, 9);
+  const shot = (i: number, at = 1) => ({ source: moments[i]?.source as string, in: at });
+  const board: Storyboard = {
+    version: 1,
+    variant: 0,
+    title: "Dernier métro",
+    open: { ...shot(0), fromStart: true },
+    steps: [
+      { id: "s1", recipe: "opening", fromBeat: 0, toBeat: 4, shots: [shot(0)], every: 1, enter: "cut" },
+      {
+        id: "s2",
+        recipe: "mosaic",
+        fromBeat: 4,
+        toBeat: 8,
+        shots: [shot(1), shot(2), shot(3)],
+        every: 1,
+        on: [4, 5.25, 6],
+        enter: "cut",
+        layout: { kind: "pile", count: 3 },
+      },
+      {
+        id: "s3",
+        recipe: "burst",
+        fromBeat: 8,
+        toBeat: 12,
+        shots: [shot(4), { ...shot(5), tight: true }],
+        every: 1,
+        on: [8, 10],
+        enter: "whip",
+        punch: true,
+      },
+      {
+        id: "s4",
+        recipe: "close",
+        fromBeat: 12,
+        toBeat: 16,
+        shots: [shot(6), shot(7), shot(8), shot(9)],
+        every: 1,
+        on: [12, 13, 14, 15],
+        enter: "cut",
+      },
+      { id: "s5", recipe: "ending", fromBeat: 16, toBeat: 24, shots: [shot(10)], every: 1, enter: "cut" },
+    ],
+  };
+
+  it("images empilées sur le plan d'avant, bandes qui se ferment jusqu'au noir, lettres qui changent", () => {
+    expect(checkStoryboard(board, sheet, analysis)).toEqual([]);
+    const { edl, errors } = build(board, sheet, analysis);
+    expect(errors).toEqual([]);
+    const main = track(edl, "main");
+    // The opening goes on behind the pile, to its end.
+    expect(clipEnd(main[0] as never, 30)).toBe(sheet.beats[8]);
+    expect([1, 2, 3].map((n) => track(edl, `cell-${n}`)[0]?.at)).toEqual([
+      sheet.beats[4],
+      79,
+      sheet.beats[6],
+    ]);
+    const heights = main.filter((c) => c.id.startsWith("s4")).map((c) => c.box?.h ?? 1);
+    expect(heights[1]).toBeLessThan(heights[0] as number);
+    expect(heights[2]).toBeLessThan(heights[1] as number);
+    expect(edl.keyframes.find((k) => k.target === "s4-4.opacity")?.keys.every((k) => k.value === 0)).toBe(
+      true,
+    );
+    const words = edl.graphics.find((g) => g.id === "letters-s4");
+    expect(words).toMatchObject({ fromFrame: sheet.beats[12], toFrame: sheet.beats[15] });
+    const letters = words?.type === "motion" ? (words.letters ?? []) : [];
+    expect(new Set(letters.map((l) => l.in)).size).toBe(3);
+  });
+
+  it("le choc de zoom retombe aussitôt, jamais sur un plan déjà serré ; le balayage est sur la coupe", () => {
+    const { edl } = build(board, sheet, analysis);
+    const punched = edl.keyframes.filter((k) => k.why?.kind === "montage-punch").map((k) => k.target);
+    expect(punched).toEqual(["s3-1.scale"]);
+    expect(edl.transitions).toMatchObject([{ atFrame: sheet.beats[8], preset: "whip-pan@1" }]);
+  });
+});

@@ -138,7 +138,7 @@ export function darkWindows(edl: Edl, registry: PresetRegistry): [number, number
     .flatMap(({ keys }) =>
       keys.slice(1).flatMap((key, i): [number, number][] => {
         const before = keys[i] as (typeof keys)[number];
-        return (key.value === 0) !== (before.value === 0) ? [[before.frame, key.frame + 1]] : [];
+        return key.value === 0 || before.value === 0 ? [[before.frame, key.frame + 1]] : [];
       }),
     );
   const passages = resolveTransitions(edl, registry).flatMap((t) =>

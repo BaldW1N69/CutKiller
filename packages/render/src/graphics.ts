@@ -14,6 +14,7 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  type Lettering,
   type Palette,
   type ThemeParams,
   ThemeParamsSchema,
@@ -77,6 +78,30 @@ const POPPINS: FontRef = {
   weight: 800,
   italic: false,
 };
+const asset = (path: string, family: string, weight: number, italic = false): FontRef => ({
+  file: `assets/fonts/${path}.ttf`,
+  family,
+  weight,
+  italic,
+});
+/** The letters a headline changes to (`letters`). */
+const LETTERINGS: Record<Lettering, FontRef> = {
+  poster: asset("bebas-neue/BebasNeue-Regular", "Bebas Neue", 400),
+  serif: asset("dm-serif-display/DMSerifDisplay-Regular", "DM Serif Display", 400),
+  sans: asset("instrument-sans/InstrumentSans-Medium", "Instrument Sans", 500),
+  italic: asset("instrument-serif/InstrumentSerif-Italic", "Instrument Serif", 400, true),
+  heavy: asset("bricolage-grotesque/BricolageGrotesque-ExtraBold", "Bricolage Grotesque", 800),
+  display: asset("instrument-serif/InstrumentSerif-Regular", "Instrument Serif", 400),
+};
+/** The theme as those letters want it: there at once, set close. */
+const letteredIn = (theme: ThemeParams, lettering: Lettering): ThemeParams => ({
+  ...theme,
+  display: LETTERINGS[lettering],
+  tracking: -0.01,
+  leading: 0.95,
+  pace: "still",
+});
+
 /** What the newer drawings (label of a counter, title over the shot) use in an edit without a theme. */
 const PLAIN: ThemeParams = {
   display: POPPINS,
@@ -217,6 +242,8 @@ export class GraphicsPainter {
     registerFonts(theme ? [theme.display, theme.accentFont] : [POPPINS]);
     if (!theme && this.graphics.some((g) => g.type === "motion"))
       registerFonts([MAGAZINE.display, MAGAZINE.accentFont]);
+    const letters = this.graphics.flatMap((g) => (g.type === "motion" ? (g.letters ?? []) : []));
+    if (letters.length > 0) registerFonts([...new Set(letters.map((l) => LETTERINGS[l.in]))]);
   }
 
   private get stage(): Stage {
@@ -580,7 +607,9 @@ export class GraphicsPainter {
                 ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
                 : undefined;
             const flat = g.zone === "over" && this.onBright(ctx, g, g.box);
-            const theme = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
+            const own = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
+            const lettering = g.letters?.findLast((l) => l.frame <= t)?.in;
+            const theme = lettering ? letteredIn(own, lettering) : own;
             const { under } = this;
             drawMotion({
               ...this.stageOf(g, flat),
@@ -590,7 +619,7 @@ export class GraphicsPainter {
               theme,
               keepOff,
               under,
-              drift: true,
+              drift: !lettering,
               flat,
               ...(image && { image }),
             });

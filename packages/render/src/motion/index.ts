@@ -58,7 +58,7 @@ export function drawMotion(d: MotionDraw): void {
   const s = (t - g.fromFrame) / fps;
   const length = (g.toFrame - g.fromFrame) / fps;
   const exitS = Math.min(EXIT_S, length / 3);
-  const exit = d.aside ? 0 : ease("ease-in-cubic", (s - (length - exitS)) / exitS);
+  const exit = d.aside || g.letters ? 0 : ease("ease-in-cubic", (s - (length - exitS)) / exitS);
   const base = Math.min(W, H);
   const over = g.zone === "over" && !d.aside;
   const box = { x: g.box.x * W, y: g.box.y * H, w: g.box.w * W, h: g.box.h * H };

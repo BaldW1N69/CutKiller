@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
-import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import { type Box, BoxSchema, LetteringSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
 import { PaletteSchema } from "./theme";
 
 export const EDL_VERSION = "1.7.0";
@@ -603,6 +603,11 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** "over": over the shot; "full": in place of it. */
     zone: z.enum(["over", "full"]),
     box: BoxSchema,
+    /** A headline whose letters change on these frames, at once; it stays put, with no way in or out. */
+    letters: z
+      .array(z.object({ frame: Frame, in: LetteringSchema }))
+      .max(24)
+      .optional(),
     /** Still picture behind it: path relative to the EDL, or absolute. */
     background: z.string().min(1).max(1024).optional(),
     origin: z.enum(["rules", "claude", "manual"]),

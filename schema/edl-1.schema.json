@@ -2940,6 +2940,35 @@
                   "h"
                 ]
               },
+              "letters": {
+                "maxItems": 24,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "in": {
+                      "type": "string",
+                      "enum": [
+                        "poster",
+                        "serif",
+                        "sans",
+                        "italic",
+                        "heavy",
+                        "display"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "in"
+                  ]
+                }
+              },
               "background": {
                 "type": "string",
                 "minLength": 1,

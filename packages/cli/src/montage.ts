@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { analyzeSources, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
+import { analyzeSources, clonesOf, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
 import {
@@ -19,15 +19,18 @@ import { outputFps } from "@cutkiller/cut";
 import { usableWord } from "@cutkiller/editorial";
 import { confinePath, probeSource } from "@cutkiller/media";
 import {
+  alone,
   beatAt,
   bestInstants,
   buildMontage,
   type CueSheet,
   checkStoryboard,
   clash,
+  clonesSource,
   cueSheet,
   dropOf,
   excerpt,
+  excerptFromStart,
   excerptOnHit,
   followSpans,
   frameAt,
@@ -37,7 +40,10 @@ import {
   OPEN_AFTER_S,
   PACES,
   type Pace,
+  type People,
+  type PlanOptions,
   paceOf,
+  planFromStart,
   planStoryboard,
   pursued,
   type Rejected,
@@ -47,6 +53,7 @@ import {
   shownWords,
   silentSheet,
   songMood,
+  strokesOn,
   suited,
   titleLines,
   visibleBand,
@@ -77,6 +84,11 @@ export interface MontageOptions {
   keepSound?: boolean;
   /** Opens on this file in one take; « @2.5 »: the instant (s) that falls on the hit of the song, else found. */
   open?: string;
+  /**
+   * With `open`: cut from the first note of the song. The take stops, the strokes of the intro play other
+   * places, mosaics and a person multiplied, then the take goes on and the song hits in it.
+   */
+  fromStart?: boolean;
 }
 
 /** « plan.mp4@2.5 »: the file, and the instant asked for. */
@@ -117,6 +129,10 @@ export function checkOptions(o: MontageOptions): void {
   if (o.pace !== undefined && !(o.pace in PACES))
     throw new Error(
       tr(`--pace: ${Object.keys(PACES).join(", ")}`, `--pace : ${Object.keys(PACES).join(", ")}`),
+    );
+  if (o.fromStart && !o.open)
+    throw new Error(
+      tr("--from-start goes with --open shot.mp4", "--from-start s'utilise avec --open plan.mp4"),
     );
   if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
     throw new Error(
@@ -190,16 +206,28 @@ async function openOn(
   return { source, in: found };
 }
 
-/** The song and the stretch of it an edit of that length is cut on. */
-function songOf(analysis: Analysis, durationS: number, open?: Storyboard["open"]) {
+/** The song and the stretch of it an edit of that length is cut on; no length: the usual one. */
+function songOf(analysis: Analysis, asked: number | undefined, open?: Storyboard["open"]) {
+  const durationS = asked ?? MONTAGE_S.default;
   const song = Object.entries(analysis.sources).find(([, s]) => !s.hasVideo);
   if (!song) return undefined;
   const [source, probe] = song;
   const grid = analysis.beats?.[source];
   const lengths = { targetS: durationS, minS: MONTAGE_S.min, maxS: MONTAGE_S.max };
-  const onHit = grid && open && excerptOnHit(grid, { ...lengths, leadS: open.in });
+  const whole =
+    grid && open?.fromStart
+      ? excerptFromStart(grid, { targetS: asked ?? 0, maxS: MONTAGE_S.max })
+      : undefined;
+  const onHit = whole ?? (grid && open && excerptOnHit(grid, { ...lengths, leadS: open.in }));
   const range = onHit ?? (grid && excerpt(grid, lengths));
-  return { source, probe, grid, range: range && { in: range.in, out: range.out }, hit: onHit?.hit };
+  return {
+    source,
+    probe,
+    grid,
+    range: range && { in: range.in, out: range.out },
+    hit: onHit?.hit,
+    whole: whole !== undefined,
+  };
 }
 
 /** A word sung is trusted from this probability on; this many are looked for in the shots. */
@@ -231,7 +259,7 @@ async function sungThings({ words }: Heard): Promise<string[]> {
  */
 async function listen(
   analysis: Analysis,
-  durationS: number,
+  durationS: number | undefined,
   action = false,
   open?: Storyboard["open"],
 ): Promise<void> {
@@ -285,6 +313,7 @@ export function chooseStoryboard(
   profile: StyleProfile,
   o: MontageOptions = {},
   open?: Storyboard["open"],
+  people?: People,
 ): { board: Storyboard; diagnostics: Diagnostic[] } {
   checkOptions(o);
   const diagnostics: Diagnostic[] = [];
@@ -293,7 +322,7 @@ export function chooseStoryboard(
   let durationS = o.durationS ?? MONTAGE_S.default;
   let music: Storyboard["music"];
   let sheet: CueSheet | undefined;
-  const song = songOf(analysis, durationS, open);
+  const song = songOf(analysis, o.durationS, open);
   const heard = song && analysis.heard?.[song.source];
   if (song) {
     const { source, probe, grid, range } = song;
@@ -344,7 +373,7 @@ export function chooseStoryboard(
     w.shows ? [{ word: w.shows, start: w.start }] : [],
   );
   const rated = mood ? suited(usable, mood, feel) : usable;
-  const planned = planStoryboard({
+  const options: PlanOptions = {
     sheet: {
       ...(sheet ?? silentSheet(durationS, fps)),
       // What races is cut hard whatever the song feels like: from its drop on, a picture on every beat.
@@ -362,7 +391,31 @@ export function chooseStoryboard(
       ? { open: { ...open, hit: Math.round(beatAt(sheet, (song.hit - music.in) * fps)) } }
       : {}),
     frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
-  });
+  };
+  const intro =
+    song?.whole && options.open && music
+      ? planFromStart({
+          ...options,
+          open: options.open,
+          strokes: strokesOn(options.sheet, heard?.strokes ?? [], music.in),
+          lively: (source, from, to) => liveliness(analysis, source, from, to),
+          closer: (source, from, to) => keepsFaces(analysis, source, from, to),
+          ...(people ? { people } : {}),
+        })
+      : undefined;
+  if (open?.fromStart && !intro) {
+    const { fromStart: _, ...plain } = open;
+    const again = chooseStoryboard(analysis, profile, o, plain);
+    warn(
+      "montage.from-start",
+      tr(
+        "--from-start: the song hits too soon or too late, or the shots are too few: ordinary opening",
+        "--from-start : le morceau frappe trop tôt ou trop tard, ou il y a trop peu de plans : ouverture ordinaire",
+      ),
+    );
+    return { board: again.board, diagnostics: [...diagnostics, ...again.diagnostics] };
+  }
+  const planned = intro ?? planStoryboard(options);
   if (!planned)
     throw new Error(tr("no usable shot: nothing to edit", "aucun plan utilisable : rien à monter"));
   if (mood) {
@@ -386,6 +439,126 @@ export function chooseStoryboard(
     ...(o.action ? { action: true } : {}),
   };
   return { board, diagnostics: [...diagnostics, ...planned.diagnostics] };
+}
+
+/** How much happens in a file between two instants: what moves, never what is nearly black. */
+function liveliness(analysis: Analysis, source: string, from: number, to: number): number {
+  const seen = (analysis.shots?.[source]?.samples ?? []).filter((s) => s.t >= from - 0.1 && s.t <= to + 0.1);
+  if (seen.length === 0) return 0;
+  const mean = (of: (s: (typeof seen)[number]) => number) =>
+    seen.reduce((n, s) => n + of(s), 0) / seen.length;
+  return (
+    Math.min(
+      0.5,
+      mean((s) => s.motion),
+    ) +
+    0.5 *
+      Math.min(
+        0.5,
+        mean((s) => s.luma),
+      ) -
+    mean((s) => s.shake)
+  );
+}
+
+/** Closer in by half, the faces stay whole: nobody loses the top of their head. */
+function keepsFaces(analysis: Analysis, source: string, from: number, to: number): boolean {
+  const near = (analysis.subjects?.[source]?.samples ?? []).filter(
+    (s) => s.t >= from - 0.2 && s.t <= to + 0.2,
+  );
+  const [low, high] = [0.5 - 0.5 / 1.5, 0.5 + 0.5 / 1.5];
+  return near.every((s) =>
+    s.faces
+      .filter((f) => f.score >= 0.75 && f.w >= 0.04)
+      .every((f) => f.x >= low && f.x + f.w <= high && f.y - 0.1 * f.h >= low && f.y + f.h <= high),
+  );
+}
+
+/** Longest a person multiplied is shown. */
+const PEOPLE_S = 2.4;
+/** Shots looked at for someone to multiply. */
+const PEOPLE_LOOKED_AT = 3;
+
+/** Someone alone before a steady camera, whole down to the edge of the frame. Nobody is fit for it: undefined. */
+async function peopleIn(analysis: Analysis, profile: StyleProfile): Promise<People | undefined> {
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, night: true });
+  const found = alone(analysis, usable, { runS: PEOPLE_S, band: visibleBand(profile) });
+  try {
+    for (const p of found.slice(0, PEOPLE_LOOKED_AT)) {
+      const path = analysis.sources[p.source]?.path as string;
+      const { men } = await clonesOf({
+        path,
+        shots: p.at.map((at) => ({ in: at, after: 0 })),
+        // As long as they may be seen: none of them walks into the edge meanwhile.
+        frames: Math.ceil(p.runS * outputFps(analysis, profile)),
+        fps: outputFps(analysis, profile),
+      });
+      if (men >= 3) return { ...p, at: p.at.slice(0, men) };
+    }
+  } catch (e) {
+    warnClones(e);
+  }
+  return undefined;
+}
+
+const warnClones = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.clones] nobody multiplied: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.clones] pas de clonage : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
+/** The analysis with the film of each person multiplied, a source like another. */
+async function withPeople(
+  board: Storyboard,
+  sheet: CueSheet,
+  analysis: Analysis,
+  edlPath: string,
+): Promise<Analysis> {
+  let out = analysis;
+  for (const step of board.steps) {
+    const first = step.shots[0];
+    const probe = first && analysis.sources[first.source];
+    if (step.recipe !== "clones" || !step.on || !probe) continue;
+    const start = frameAt(sheet, step.fromBeat);
+    const frames = frameAt(sheet, step.toBeat) - start;
+    console.error(
+      `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
+    );
+    try {
+      const film = await clonesOf(
+        {
+          path: probe.path,
+          shots: step.shots.map((s, i) => ({ in: s.in, after: frameAt(sheet, step.on?.[i] ?? 0) - start })),
+          frames,
+          fps: sheet.fps,
+        },
+        `${edlPath.replace(/(\.edl)?\.json$/, "")}.clones`,
+      );
+      if (!film.path) continue;
+      const id = clonesSource(step.id);
+      const later = <T extends { t: number }>(samples: T[]) =>
+        samples.filter((s) => s.t >= first.in).map((s) => ({ ...s, t: s.t - first.in }));
+      const [shots, subjects] = [analysis.shots?.[first.source], analysis.subjects?.[first.source]];
+      out = {
+        ...out,
+        sources: {
+          ...out.sources,
+          [id]: { ...probe, path: film.path, durationS: frames / sheet.fps, fps: sheet.fps, hasAudio: false },
+        },
+        ...(shots
+          ? { shots: { ...out.shots, [id]: { ...shots, cuts: [], samples: later(shots.samples) } } }
+          : {}),
+        ...(subjects
+          ? { subjects: { ...out.subjects, [id]: { ...subjects, samples: later(subjects.samples) } } }
+          : {}),
+      };
+    } catch (e) {
+      warnClones(e);
+    }
+  }
+  return out;
 }
 
 /** Pictures looked at a second, to know which shots have a subject. */
@@ -459,7 +632,7 @@ async function assemble(
   const errors = problems.filter((d) => d.level === "error");
   if (errors.length > 0) throw new Error(errors.map((d) => d.message).join("\n"));
   const ctx = {
-    analysis,
+    analysis: await withPeople(board, sheet, analysis, edlPath),
     profile: dressed(profile),
     presets: await PresetRegistry.load(),
   };
@@ -486,10 +659,17 @@ export async function musicMontage(
   const all =
     asked && !inputs.some((p) => resolve(p) === resolve(asked.path)) ? [asked.path, ...inputs] : inputs;
   const analysis = await analyzeMontage(all);
-  const open = asked && (await openOn(analysis, asked));
-  await listen(analysis, o.durationS ?? MONTAGE_S.default, o.action, open);
+  const shot = asked && (await openOn(analysis, asked));
+  const open = shot && { ...shot, ...(o.fromStart ? { fromStart: true } : {}) };
+  await listen(analysis, o.durationS, o.action, open);
   if (o.action) await scout(analysis);
-  const { board: chosen, diagnostics } = chooseStoryboard(analysis, profile, o, open);
+  const { board: chosen, diagnostics } = chooseStoryboard(
+    analysis,
+    profile,
+    o,
+    open,
+    open?.fromStart ? await peopleIn(analysis, profile) : undefined,
+  );
   printDiagnostics(diagnostics);
   const board = await pursue(chosen, analysis, profile, true);
   const montage = await assemble(board, analysis, profile, edlPath, o.keepSound ?? false);
@@ -649,7 +829,13 @@ export async function editMontage(
       ...(board.title ? { title: board.title } : {}),
       ...(open ? { open: open.source } : {}),
     };
-    const chosen = chooseStoryboard(analysis, profile, again, open);
+    const chosen = chooseStoryboard(
+      analysis,
+      profile,
+      again,
+      open,
+      open?.fromStart ? await peopleIn(analysis, profile) : undefined,
+    );
     printDiagnostics(chosen.diagnostics);
     board = { ...chosen.board, ...(board.action ? { action: true } : {}) };
   }
@@ -750,19 +936,21 @@ const RECIPES: Record<Storyboard["steps"][number]["recipe"], () => string> = {
   burst: () => tr("burst", "rafale"),
   long: () => tr("held shot", "plan posé"),
   freeze: () => tr("freeze", "image figée"),
+  clones: () => tr("clones", "clonage"),
+  close: () => tr("closing bars", "bandes qui se ferment"),
   ending: () => tr("ending", "fin"),
 };
 const LAYOUTS = {
   columns: () => tr("columns", "colonnes"),
   rows: () => tr("rows", "bandes"),
   grid: () => tr("cells", "cases"),
+  pile: () => tr("piled up", "empilées"),
 };
 
 /** The storyboard in plain words, a line per step. */
 export function storyboardLines(board: Storyboard, sheet: CueSheet): string[] {
   const at = (beat: number) => {
-    const [a, b] = [sheet.beats[Math.floor(beat)] ?? 0, sheet.beats[Math.ceil(beat)] ?? 0];
-    return ((a + b) / 2 / sheet.fps).toFixed(1).padStart(5);
+    return (frameAt(sheet, beat) / sheet.fps).toFixed(1).padStart(5);
   };
   return board.steps.map((s) => {
     const shape = s.layout ? ` ${s.layout.count} ${LAYOUTS[s.layout.kind]()}` : "";

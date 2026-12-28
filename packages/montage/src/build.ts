@@ -4,6 +4,7 @@ import {
   type Edl,
   type EdlInput,
   EdlSchema,
+  type Lettering,
   type PassContext,
   profileSafeArea,
   titleOverBox,
@@ -13,7 +14,7 @@ import { assembleEdl } from "@cutkiller/cut";
 import { clearOf, freeBox } from "@cutkiller/motion";
 import { followKeys, rush } from "./action";
 import { cells } from "./layouts";
-import type { CueSheet } from "./music";
+import { type CueSheet, frameAt } from "./music";
 import { frameIn } from "./shots";
 import {
   type Placement,
@@ -33,8 +34,18 @@ const PASSAGES = {
   center: "gl-circle-open@1",
   squares: "gl-random-squares@1",
   fade: "cross-dissolve@1",
+  whip: "whip-pan@1",
+  flash: "flash-invert@1",
 } as const;
 const PUSH = 1.06;
+/** How much closer a shot arrives on a thud, and the frames it takes to settle. */
+const PUNCH = { scale: 1.1, frames: 7 };
+/** What is left of the light behind pictures piled up, and the frames it takes. */
+const DIMMED = { to: 0.35, frames: 5 };
+/** Share of the picture left between the bars that close in, at the last shot before the black. */
+const CLOSED = 0.3;
+/** Letters of the title while the bars close, one after the other. */
+const LETTERS: Lettering[] = ["display", "poster", "serif", "sans", "italic", "heavy"];
 /** Sound of the shots under the song, when it is kept. */
 const KEPT_SOUND_DB = -20;
 const TITLE = { aspect: 2.2, most: 40, least: 0.45, readS: 2 };
@@ -48,6 +59,12 @@ export interface BuildOptions {
   edlDir: string;
   keepSound?: boolean;
 }
+
+/** Id of the film that shows a person multiplied: without that source, the step shows its shot as it is. */
+export const clonesSource = (stepId: string): string => `clones-${stepId}`;
+
+/** A shot seen closer in; less when there are fewer pixels to spare. */
+const closerBy = (height = 1080) => Math.min(1.5, Math.max(1.25, height / 720));
 
 /** The lines of a title: « A | B », the second in the accent voice, `most` at most. Undefined when one is too long. */
 export function titleLines(title: string, most = 2): string[] | undefined {
@@ -93,7 +110,12 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     const still = analysis.sources[p.source]?.still ?? false;
     const length = (p.to - p.from) / fps;
     const cell = p.role === "cell" && step.layout ? cells(step.layout)[p.cell ?? 0] : undefined;
-    const box = cell && { ...cell, y: (1 - band) / 2 + cell.y * band, h: cell.h * band };
+    const left = step.recipe === "close" ? closing(step.shots.length, p.shot) * band : 0;
+    const box = cell
+      ? { ...cell, y: (1 - band) / 2 + cell.y * band, h: cell.h * band }
+      : left > 0 && left < band
+        ? { x: 0, y: (1 - left) / 2, w: 1, h: left }
+        : undefined;
     const aspect = box ? (full * box.w) / box.h : full;
     // The sliding shot and the same one landed are framed as one: no jump when it lands.
     const lead = p.role === "cover" ? 0 : undefined;
@@ -116,6 +138,15 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
         path: `steps.${step.id}`,
       });
     if (framed?.fill === 0 && !still && !p.frozen) free.set(id, framed.axis);
+    if (step.recipe === "clones" && analysis.sources[clonesSource(step.id)])
+      return {
+        id,
+        source: clonesSource(step.id),
+        in: 0,
+        out: length,
+        at: p.from,
+        why: { kind: "montage-clones", note: step.id },
+      };
     return {
       id,
       source: p.source,
@@ -126,6 +157,7 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
         ? { reframe: { axis: framed.axis, keys: [{ frame: p.from, value: framed.centre }] } }
         : {}),
       ...(box ? { box } : {}),
+      ...(run?.tight && !box ? { transform: { scale: closerBy(analysis.sources[p.source]?.height) } } : {}),
       ...(p.frozen ? { freeze: true } : {}),
       ...(o.keepSound ? { gainDb: KEPT_SOUND_DB } : {}),
       why: { kind: `montage-${shownAs(step, board)}`, note: step.id },
@@ -175,6 +207,44 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     }
   }
 
+  // The shot behind a pile steps back, or the pictures melt into it.
+  for (const step of board.steps) {
+    if (step.layout?.kind !== "pile") continue;
+    const [from, to] = [frameAt(sheet, step.fromBeat), frameAt(sheet, step.toBeat)];
+    const behind = main.find((c) => c.at <= from && c.at + Math.round((c.out - c.in) * fps) >= to);
+    if (!behind) continue;
+    keyframes.push({
+      target: `${behind.id}.opacity`,
+      keys: [
+        { frame: from, value: 1 },
+        { frame: from + DIMMED.frames, value: DIMMED.to, ease: "ease-out" },
+        { frame: to, value: DIMMED.to, ease: "ease-out" },
+      ],
+      why: { kind: "montage-dimmed", note: step.id },
+    });
+  }
+  for (const clip of main) {
+    const step = board.steps.find((s) => s.id === clip.why?.note);
+    if (step?.recipe === "close" && clip.id === `${step.id}-${step.shots.length}`)
+      keyframes.push({
+        target: `${clip.id}.opacity`,
+        keys: [
+          { frame: clip.at, value: 0 },
+          { frame: clip.at + Math.round((clip.out - clip.in) * fps), value: 0, ease: "ease-out" },
+        ],
+        why: { kind: "montage-black" },
+      });
+    if (!step?.punch || clip.freeze || clip.transform) continue;
+    keyframes.push({
+      target: `${clip.id}.scale`,
+      keys: [
+        { frame: clip.at, value: PUNCH.scale },
+        { frame: clip.at + PUNCH.frames, value: 1, ease: "ease-out-cubic" },
+      ],
+      why: { kind: "montage-punch" },
+    });
+  }
+
   // A slow push on what would sit still.
   let pushed = false;
   for (const clip of main) {
@@ -195,7 +265,12 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     pushed = false;
     const held = recipe === "montage-long" || recipe === "montage-opening" || recipe === "montage-ending";
     const still = analysis.sources[clip.source]?.still;
-    if (!held || (!still && cameraMoves(clip.source, clip.in, clip.out) >= STILL_CAMERA)) continue;
+    if (
+      !held ||
+      board.steps.find((s) => s.id === clip.why?.note)?.punch ||
+      (!still && cameraMoves(clip.source, clip.in, clip.out) >= STILL_CAMERA)
+    )
+      continue;
     pushed = true;
     keyframes.push({
       target: `${clip.id}.scale`,
@@ -213,7 +288,7 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     return [
       {
         id: `t${i}`,
-        atFrame: sheet.beats[step.fromBeat] as number,
+        atFrame: frameAt(sheet, step.fromBeat),
         preset: PASSAGES[step.enter as keyof typeof PASSAGES],
         durationFrames,
         why: { kind: `montage-${step.enter}`, note: step.id },
@@ -239,7 +314,14 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
   const { music } = board;
   const draft: EdlInput = {
     ...base,
-    output: { ...base.output, fps },
+    output: {
+      ...base.output,
+      fps,
+      // A swing goes fast: fewer pictures than this in its blur would show as stripes.
+      ...(board.steps.some((s) => s.enter === "whip")
+        ? { motionBlur: { ...base.output.motionBlur, maxSamples: 64 } }
+        : {}),
+    },
     meta: {
       ...base.meta,
       kind: "music-montage",
@@ -277,7 +359,10 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     markers: { beats: music ? sheet.beats.slice(0, -1) : [] },
   };
   const edl = EdlSchema.parse(draft);
-  if (board.title) edl.graphics = title(edl, board, sheet, ctx, diagnostics);
+  if (board.title) {
+    edl.graphics = title(edl, board, sheet, ctx, diagnostics);
+    edl.graphics.push(...letters(board, sheet, band));
+  }
   return { edl, diagnostics };
 }
 
@@ -354,9 +439,49 @@ function blocks(
   });
 }
 
+/** Share of the picture between the bars at each shot of a step that closes; none at the last, the black. */
+const closing = (count: number, k: number): number =>
+  k >= count - 1 ? 0 : 1 - ((1 - CLOSED) * k) / Math.max(1, count - 2);
+
+/** The title again while the bars close, in other letters at each shot, gone with the picture. */
+function letters(board: Storyboard, sheet: CueSheet, band: number): Edl["graphics"] {
+  const text = titleLines(board.title ?? "", 3)?.[0];
+  if (!text) return [];
+  const h = 0.9 * CLOSED * band;
+  return board.steps.flatMap((step) => {
+    if (step.recipe !== "close" || !step.on) return [];
+    const at = step.on.map((beat) => frameAt(sheet, beat));
+    const [fromFrame, toFrame] = [at[0] as number, at.at(-1) as number];
+    return [
+      {
+        id: `letters-${step.id}`,
+        type: "motion" as const,
+        fromFrame,
+        toFrame,
+        content: {
+          model: "headline" as const,
+          lines: [{ text, voice: "display" as const }],
+          align: "center" as const,
+        },
+        cues: [fromFrame],
+        letters: at.slice(0, -1).map((frame, k) => ({ frame, in: LETTERS[k % LETTERS.length] as Lettering })),
+        zone: "over" as const,
+        box: { x: 0.12, y: (1 - h) / 2, w: 0.76, h },
+        origin: "manual" as const,
+        hides: [],
+        why: { kind: "montage-title" },
+      },
+    ];
+  });
+}
+
 /** What the rules of quality see: a take the song hits in, and the pictures that pass after it, are no effect. */
 const shownAs = (step: Step, board: Storyboard) =>
-  step.hit !== undefined ? "reveal" : board.open && step.recipe === "burst" ? "passing" : step.recipe;
+  step.hit !== undefined || (board.open?.fromStart && step === board.steps[0])
+    ? "reveal"
+    : board.open && step.recipe === "burst"
+      ? "passing"
+      : step.recipe;
 
 /** The title, over the first shots, clear of the faces. */
 function title(
@@ -366,8 +491,11 @@ function title(
   ctx: PassContext,
   diagnostics: Diagnostic[],
 ): Edl["graphics"] {
-  const hit = board.steps[0]?.hit;
-  const lines = titleLines(board.title ?? "", hit === undefined ? 2 : 3);
+  const [opening] = board.steps;
+  const hit = opening?.hit;
+  // Gone when the song hits, or when the take stops for the strokes of the intro.
+  const gone = board.open?.fromStart && opening ? frameAt(sheet, opening.toBeat) : hit && sheet.beats[hit];
+  const lines = titleLines(board.title ?? "", gone === undefined ? 2 : 3);
   if (!lines) {
     diagnostics.push({
       level: "error",
@@ -379,16 +507,16 @@ function title(
     });
     return [];
   }
-  if (hit !== undefined) {
-    const set = blocks(edl, sheet.beats[hit] as number, lines, ctx);
+  if (gone !== undefined) {
+    const set = blocks(edl, gone, lines, ctx);
     if (set) return set;
     lines.splice(2);
   }
   // Over the next step too, unless pictures pop up under the words; an opening too short to be read has no choice.
-  const read = (sheet.beats[board.steps[0]?.toBeat ?? 0] as number) >= TITLE.readS * sheet.fps;
+  const read = frameAt(sheet, opening?.toBeat ?? 0) >= TITLE.readS * sheet.fps;
   const busy = read && ["mosaic", "burst"].includes(board.steps[1]?.recipe ?? "");
-  const ends = board.steps.slice(0, busy || hit !== undefined ? 1 : 2).map((s, i) => {
-    if (hit !== undefined) return sheet.beats[hit] as number;
+  const ends = board.steps.slice(0, busy || gone !== undefined ? 1 : 2).map((s, i) => {
+    if (gone !== undefined) return gone;
     // Gone before the next shot slides over it.
     const covered = board.steps[i + 1]?.enter === "cover" ? SLIDE_FRAMES : 0;
     return (sheet.beats[s.toBeat] as number) - covered;

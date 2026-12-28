@@ -1,6 +1,7 @@
 export * from "./action";
 export * from "./build";
 export * from "./heard";
+export * from "./intro";
 export * from "./layouts";
 export * from "./music";
 export * from "./plan";

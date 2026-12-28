@@ -46,7 +46,8 @@ const ANALYZER_VERSION = {
   prosody: "1",
   subjects: "3",
   shots: "2",
-  listen: "2",
+  listen: "3",
+  clones: "2",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -168,6 +169,34 @@ export async function followIn(
     `${await contentKey(path)}.follow-${ANALYZER_VERSION.follow}-${at}`,
     () => runWorker("follow", { path, spans, fps }),
   );
+}
+
+/** A person multiplied in their own shot: another instant of it for each, one appearing after the other. */
+export interface ClonesRequest {
+  path: string;
+  /** `in`: second of the file each one starts at, on picture `after` of the film (0 for the first). */
+  shots: { in: number; after: number }[];
+  frames: number;
+  fps: number;
+}
+
+/**
+ * How many people fit in the shot side by side; 0: it is not fit for it. With `film`, the start of a
+ * path, their film is made there, once for the same request.
+ */
+export async function clonesOf(
+  request: ClonesRequest,
+  film?: string,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<{ men: number; path?: string }> {
+  const { path, ...rest } = request;
+  const at = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  const key = `${await contentKey(path)}.clones-${ANALYZER_VERSION.clones}-${at}`;
+  if (film === undefined) return cached(cacheDir, key, () => runWorker("clones", { ...request }));
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (existsSync(out)) return { men: request.shots.length, path: out };
+  const { men } = await runWorker<{ men: number }>("clones", { ...request, out });
+  return men > 0 ? { men, path: out } : { men };
 }
 
 async function cached<T>(dir: string, key: string, compute: () => Promise<T>): Promise<T> {

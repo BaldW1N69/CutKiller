@@ -138,10 +138,16 @@ const Pace = z.enum(["soft", "moderate", "driving"]).optional();
 const RECIPES = [
   "A step is { id, recipe, fromBeat, toBeat, shots: [{ source, in }], every, enter, layout, under, title }. Steps follow each other without a gap, from beat 0 to the last beat; halves of a beat are allowed.",
   "- opening, long, ending: one shot, full frame. 2 to 5 s reads best; a shot that does not move gets a slow push. An opening with `hit` (the beat the song hits on, inside it) carries a title in up to three parts, « A | B | C », gone on that beat.",
-  "- mosaic: layout { kind: columns | rows, count: 3 to 6 } or { kind: grid, count: 4 }, one shot per cell, a cell every beat (every: 1) or half beat (every: 0.5), then a beat or two to look at it. Two in a row at most, never the same shape. Columns in 16:9, rows in 9:16. As the first step it needs `under`, the shot behind it.",
+  "- mosaic: layout { kind: columns | rows, count: 3 to 6 } or { kind: grid, count: 4 } or { kind: pile, count: 3 to 5 } (pictures dropped one on the other), one shot per cell, a cell every beat (every: 1) or half beat (every: 0.5), then a beat or two to look at it. Two in a row at most, never the same shape. Columns in 16:9, rows in 9:16. As the first step it needs `under`, the shot behind it.",
   "- burst: shots.length × every = its length in beats; 0.2 s a shot at least, 2 s in all at most. For the strong part, on shots that move. To follow the drums, `on` lists the beat each shot arrives on instead (fractions allowed, the first is fromBeat).",
+  "- mosaic and burst take `on` alike; in a shot, `tight: true` shows it closer in, for one just seen whole.",
+  "- clones: 2 to 5 instants of ONE file where a person stands alone before a steady camera, `on` giving the beat each of them appears on; about 2 s, once per edit. Its film takes a minute or two to make.",
+  "- close: 4 to 12 shots with `on`, black bars closing in at each, the last one black (the title comes back in other letters each time): a breath of 2 s at most, just before the song hits again. Once per edit, on shots without a face.",
+  "- In an edit made with fromStart, steps may start on any fraction of a beat (the strokes), and the held shot that takes the opening up again carries `hit`.",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
-  "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares. One visible passage per change of part at most. A mosaic and the first step take cut.",
+  "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares, whip (the camera swings to it), flash (two pictures in negative): once each. One visible passage per change of part at most. A mosaic and the first step take cut.",
+  "- punch: true makes each full-frame shot of a step arrive closer and settle at once: for cuts on a thud.",
+  "- Rhythm: let the thuds lead a bar, then all the drums, then the thuds again, then race ahead of both. Never two bars alike in a row, one or two mosaics per edit, each place as rarely as the shots allow.",
   "- `in` is the second of the file that shows on the beat the shot arrives on; stay inside a moment of the list, and never show the same instant twice.",
 ].join("\n");
 
@@ -385,7 +391,18 @@ export function createServer(): McpServer {
           .describe(
             "A shot that hides then shows something (a door, a train that leaves, a corner turned): it opens the edit in one take and what it shows lands on the hit of the song. « shot.mp4 », or « shot.mp4@2.5 » to give the instant, seconds",
           ),
-        durationS: z.number().min(MONTAGE_S.min).max(MONTAGE_S.max).default(MONTAGE_S.default),
+        fromStart: z
+          .boolean()
+          .default(false)
+          .describe(
+            "With open: cut from the first note of the song, for one that waits (voice, then percussion) before it hits. The take opens, stops for the strokes of the intro (a picture on each, a mosaic, pictures piled up, a person multiplied when a shot allows it), then goes on where it was as the song hits. After that the cuts follow the thuds and the drums in turn",
+          ),
+        durationS: z
+          .number()
+          .min(MONTAGE_S.min)
+          .max(MONTAGE_S.max)
+          .optional()
+          .describe(`Left out: ${MONTAGE_S.default} s, or as long as the song needs with fromStart`),
         variant: z.number().int().min(0).default(0).describe("Another edit of the same files: 0, 1, 2…"),
         pace: Pace.describe("Left out: read from the drums, bass, notes and tempo of the song"),
         action: z
@@ -405,6 +422,7 @@ export function createServer(): McpServer {
       music,
       title,
       open,
+      fromStart,
       durationS,
       variant,
       pace,
@@ -419,7 +437,8 @@ export function createServer(): McpServer {
       const options = {
         ...(title ? { title } : {}),
         ...(open ? { open } : {}),
-        durationS,
+        ...(fromStart ? { fromStart } : {}),
+        ...(durationS !== undefined ? { durationS } : {}),
         variant,
         ...(pace ? { pace } : {}),
         action,

@@ -27,6 +27,8 @@ FAINT_DB = -18
 HUSH_DB, HUSH_S = -14, 0.2
 
 #: A quick phrase: this many notes, none waiting longer than `gap_s`, over this share of the time at most.
+# Two notes closer than this are one stroke.
+STROKES_APART_S = 0.14
 LICK = {"notes": 4, "note_s": 0.08, "gap_s": 0.4, "quick_s": 0.3, "share": 0.65}
 
 #: Asked of any song, the model leans to « happy » and « dark »: its mean answer over 37 songs edits are cut on.
@@ -140,6 +142,19 @@ def hits(drums: np.ndarray) -> list[dict[str, Any]]:
     ]
 
 
+def strokes(instruments: np.ndarray) -> list[float]:
+    """Every note struck, whatever strikes it: an intro of marimba or claps has no kick and no snare."""
+    import librosa
+
+    if not np.any(np.abs(instruments) > 1e-4):
+        return []
+    # The median over the bands: a note rings in many of them, what leaks from the voice in few.
+    env = librosa.onset.onset_strength(y=instruments, sr=RATE, hop_length=HOP, fmax=2500, aggregate=np.median)
+    wait = round(STROKES_APART_S * RATE / HOP)
+    found = librosa.onset.onset_detect(onset_envelope=env, sr=RATE, hop_length=HOP, delta=0.1, wait=wait)
+    return [round(float(f) * HOP / RATE, 3) for f in found]
+
+
 def licks(melody: np.ndarray) -> list[list[float]]:
     """The notes of each quick phrase of a guitar, a keyboard, a synth, between two held notes or rests.
 
@@ -249,6 +264,7 @@ def listen(request: dict[str, Any]) -> dict[str, Any]:
         "out": round(start + y.shape[1] / RATE, 3),
         "hits": [{**h, "t": round(h["t"] + start, 3)} for h in hits(parts["drums"])],
         "licks": [[round(t + start, 3) for t in p] for p in licks(parts["other"])],
+        "strokes": [round(t + start, 3) for t in strokes(parts["drums"] + parts["bass"] + parts["other"])],
         "hushes": shift(hushes(whole)),
         "sung": shift(sung(parts["vocals"], whole)),
         "mood": mood(whole),
