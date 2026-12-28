@@ -4,6 +4,7 @@
  * moment, end), the overviews to show, and a film of the twelve in a row.
  *
  *   pnpm tsx fixtures/motion-board.ts --out out/motion-board [--only swap,ring] [--no-film]
+ *   pnpm tsx fixtures/motion-board.ts --readme animations.png
  */
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -471,6 +472,48 @@ const TWELVE: Animation[] = [
   ),
 ];
 
+/** Six of them in English, for the README. */
+const inEnglish = (content: MotionContent) => motion(content.model, "", { short: content, long: content });
+const README: Animation[] = [
+  title("phrase", "", {
+    short: [
+      ["And then", false],
+      ["it clicked", true],
+    ],
+    long: [],
+  }),
+  inEnglish({
+    model: "chart",
+    kind: "bars",
+    items: [
+      { label: "Filming", value: 2 },
+      { label: "Sorting", value: 3 },
+      { label: "Editing", value: 8 },
+    ],
+    unit: "h",
+    emphasize: 2,
+  }),
+  inEnglish({
+    model: "checklist",
+    title: "Before you film",
+    items: ["Battery full", "Mic tested", "Card empty"],
+  }),
+  inEnglish({ model: "ring", percent: 42, label: "of the time spent listening" }),
+  inEnglish({
+    model: "annotate",
+    text: "The hard part is sorting",
+    emphasis: "sorting",
+    note: "watching all you filmed",
+  }),
+  inEnglish({
+    model: "quote",
+    quote: "Cut when the emotion has passed, never before.",
+    name: "Camille Example",
+    role: "film editor",
+    emphasis: "never before",
+  }),
+];
+
 /** Drawn on the detailed sheets only: the other face of two models. */
 const OTHERS: Animation[] = [
   motion("courbe", "Graphique en courbe", {
@@ -742,8 +785,23 @@ async function main(): Promise<void> {
       out: { type: "string", default: "out/motion-board" },
       only: { type: "string" },
       "no-film": { type: "boolean", default: false },
+      readme: { type: "string" },
     },
   });
+  if (values.readme) {
+    const pictures = README.map((a, i) => {
+      const tone = (i + Math.floor(i / 3)) % 2 ? "dark" : "light";
+      return frames(a, HORIZONTAL, "short", tone, "magazine", (best) => [best])[0] as Canvas;
+    });
+    const [w, h, gap] = [640, 360, 12];
+    const canvas = createCanvas(3 * w + 2 * gap, 2 * h + gap);
+    const ctx = canvas.getContext("2d");
+    ctx.quality = "best";
+    pictures.forEach((p, i) => {
+      ctx.drawImage(p, (i % 3) * (w + gap), Math.floor(i / 3) * (h + gap), w, h);
+    });
+    return save(resolve(values.readme), canvas);
+  }
   const out = resolve(values.out);
   await mkdir(out, { recursive: true });
   registerFonts([LABEL]);

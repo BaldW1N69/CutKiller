@@ -28,6 +28,6 @@ Les styles de couleur d'une vidéo entière (film, noir, néon 80…) sont aille
 ## Limites
 
 - Une main très rapide ou tout près de l'objectif est mal détourée : placer les filtres de personne sur un geste calme.
-- Il faut OpenGL ; sous Linux sans écran, lancer avec `xvfb-run -a`.
+- Il faut OpenGL, installé avec CutKiller (`doctor` le vérifie).
 - Un filtre ne se superpose pas à un autre, ni à un décor (`docs/decors.md`) quand il a besoin de la personne.
 - Ajouter un filtre : son nom dans `packages/core/src/edl.ts`, son dessin dans `packages/render/src/filters.ts`.

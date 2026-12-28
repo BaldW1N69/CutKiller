@@ -14,7 +14,7 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 52 règles** (score /100 :
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 53 règles** (score /100 :
 **moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
@@ -170,6 +170,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
+> **D'abord (2026-12-28, « Partir de ma vidéo »)** : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Attendu : ses rushs dans `CutKiller\rendus-3d\ma-video`.
 > **Demande du 2026-12-22** : mettre à niveau chaque catégorie en retard sur DaVinci et améliorer les correctes, avec le plus d'open source
 > possible (§ 4). Ordre proposé : (1) motion design et Claude directeur artistique ; (2) détourage ; (3) son ; (4) vitesse, stabilisation,
 > fond vert ; (5) étalonnage par zones ; (6) recadrage sur la personne qui parle ; (7) suivi et 3D ;
@@ -334,7 +335,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
-| 2026-12-28 | **Rendu ×2,9 sur son PC** (3,8 → 11,0 images/s) : la RTX fait les couleurs, la taille, le halo, le grain et l'encodage. Trouvé en passant : `gl@8` n'avait pas de module pour Node 24, donc ni 3D, ni filtres, ni transitions par shader chez lui ; réglé avec `gl@10` (préversion). **À corriger : Poppins ne se charge pas sous Windows.** Avis critique demandé : 58/100 face à l'objectif, faute de vraie vidéo de lui montée de bout en bout ; plan proposé, son choix attendu. | PR #26 |
+| 2026-12-28 | **Rendu ×2,9 sur son PC** (3,8 → 11,0 images/s) : la RTX fait les couleurs, la taille, le halo, le grain et l'encodage. Trouvé en passant : `gl@8` n'avait pas de module pour Node 24, donc ni 3D, ni filtres, ni transitions par shader chez lui ; réglé avec `gl@10` (préversion). **Les 18 polices étaient remplacées sous Windows** : réglé (`windows-fonts.ts`), `doctor` et la CI Windows le contrôlent. Avis critique demandé : 58/100 face à l'objectif, faute de vraie vidéo de lui montée de bout en bout ; il a choisi « **Partir de ma vidéo** ». **README refait** (avec `/council`), vraie démo d'aujourd'hui, chiffres vérifiés par un test. Filtres sur une simple photo réparés. | PR #26 |
 | 2026-12-27 (3) | **Rendu 1,75 fois plus rapide** ici, mêmes images : halo et grain en un passage, grain posé une fois sur les images floues, film découpé en morceaux gardés d'un rendu à l'autre. Écoute de la musique réparée sur carte NVIDIA (non essayée sur son PC), son à 384 kb/s. Film du téléphone envoyé (86/100). | PR #26, bâtie sur #20 |
 | 2026-12-27 (2) | **Audit vitesse et qualité** : rendu cinéma mesuré à 5,9 images/s ici, halo = 45 % du temps de dessin, un seul fil d'images, sortie 8 bits en 1080p ; cinq étapes proposées. | PR #26, bâtie sur #20 |
 | 2026-12-27 | **Les 29 modèles de sa vidéo sont faits** : film de l'appli « Lunorbe », icônes qui se rangent, téléphone et néon. Huit scènes 3D en 1080p sur son PC. Son « horrible » des prix remplacé. Contours des personnes lissés. | PR #26, bâtie sur #20 |

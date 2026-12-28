@@ -1,151 +1,93 @@
+<div align="center">
+
 # CutKiller
 
-**The open-source video editor that grades its own work.**
+**You talk to the camera. CutKiller does the edit, then tells you what is still wrong with it.**
 
-Raw footage in → a publish-ready YouTube video, Short, TikTok or Reel out — edited locally, for free, and delivered with a **quality report scored on 26 measurable rules**.
+Cuts, vertical framing, captions, titles, pictures and sound, on your own computer, for free.
 
 [![CI](https://github.com/BaldW1N69/CutKiller/actions/workflows/ci.yml/badge.svg)](https://github.com/BaldW1N69/CutKiller/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Docker](https://img.shields.io/badge/docker-ghcr.io%2Fbaldw1n69%2Fcutkiller-2496ED?logo=docker&logoColor=white)](https://github.com/BaldW1N69/CutKiller/pkgs/container/cutkiller)
 
-[**Documentation**](https://baldw1n69.github.io/CutKiller/) · [Français](README.fr.md) · [Roadmap](ROADMAP.md) · [Benchmark vs auto-editor](docs/BENCHMARK.md) · [EDL reference](docs/EDL.md) · [Architecture](docs/AUDIT.md)
+[Try it](#try-it) · [What it does](#what-it-does) · [Limits](#what-it-does-not-do-yet) · [Documentation](docs/getting-started.md) · [Français](README.fr.md)
+
+<img src="docs/media/demo.webp" alt="Left: a raw interview, dark against a window. Right: the vertical edit, brighter, with animated titles and captions" width="100%">
+
+<sub>A real one-minute interview and the Short made from it by <code>cutkiller auto interview.mp4 -p short</code>. Nothing retouched by hand.</sub>
+
+</div>
+
+## Try it
+
+With [Docker](https://docs.docker.com/get-docker/), from the folder of your video. The same line works in PowerShell, on macOS and on Linux:
 
 ```sh
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -v cutkiller-models:/models \
-  ghcr.io/baldw1n69/cutkiller auto interview.mp4 music.mp3 -p short -o out
+docker run --rm -v "${PWD}:/work" -v cutkiller-models:/models ghcr.io/baldw1n69/cutkiller auto myvideo.mp4 -p short -o out
 ```
 
-<p align="center"><img src="docs/media/demo.gif" alt="Before: raw 16:9 interview. After: 9:16 Short with face tracking, matched exposure and word-by-word captions" width="100%"></p>
-<p align="center"><sub>Real run on a 60 s CC BY interview (Global Lives Project, 640×360): <code>cutkiller auto interview.mp4 music.mp3 -p short</code>, no manual step.</sub></p>
+You get `out/final.mp4`, its subtitles, and `out/quality.md`, the report.
+
+**Be patient the first time**: 3 GB or more of speech models to download. After that, the minute of video above took 18 minutes on 4 processor cores without a graphics card.
+
+For a horizontal video, write `-p long`. To add music, put a second file after the first. To install without Docker, and use an NVIDIA card: [getting started](docs/getting-started.md).
+
+## What it does
+
+- **Cuts** silences, "um", false starts and repeated takes, without clipping a word.
+- **Reframes** to vertical by following the face, and evens out the light from shot to shot.
+- **Writes** captions word by word, away from the mouth and from the buttons of TikTok, Reels and Shorts.
+- **Shows** what you say: titles, figures, and free pictures found for your keywords, credited in `credits.txt`.
+- **Mixes** your voice at the level YouTube expects, with the music lowered under it.
+
+It understands 16 languages, detected by itself. Animated titles are chosen in English and French only.
+
+<img src="docs/media/animations.webp" alt="Six animations beside a drawn speaker: key phrase, chart, checklist, ring, annotated word, quote" width="100%">
+<sub>Six of the twelve animations. They only show what was said, and never cover a face.</sub>
+
+### It marks its own work
+
+Each edit comes with a report: 53 measurable rules, each with the exact moment to look at. The one of the Short above:
 
 ```
-ℹ [language] fr
-ℹ [cut.summary] 1 hesitation(s) and 0 false-start word(s) removed, 6.3 s cut, 23 shot(s)
-ℹ [reframe.summary] 23 shot(s) reframed on the face, 0 camera move(s)
-ℹ [captions.summary] 72 caption screen(s), 145 word(s), style karaoke-pop@1.0.0
-ℹ [audio.summary] 1 ducking zone(s), 5 SFX, target -14 LUFS
-# Quality check — 97.8/100
+Quality check: 90.7/100      Technique: 99.6 · Editorial: 82.3
+
+❌ Hesitations and loud breaths removed: 2 left, 00:20.08 « j'ai » (repeat)
+✅ Hook: the voice comes in within the first seconds
+✅ Animations clear of faces, captions and interface
 ```
 
-The 2.2 points lost are honest: the source is 640×360, so the report flags the ×5 upscale (`image.sharpness`) and two caption words 4 frames off.
+A good score means a clean edit, not a good story. That part stays yours: change anything and render again, only what changed is redrawn.
 
-## Why CutKiller
+### Also, when you ask for it
 
-Other AI video tools generate clips or cut silences. CutKiller edits **your real footage** like an editor would, then **proves** the result meets broadcast and platform standards:
-
-| | CutKiller |
+| | |
 |---|---|
-| **Cuts** | Silences, hesitations (« um », « euh », « äh »…), false starts and repeated takes, word-accurate (forced alignment, ~20 ms) |
-| **Rhythm** | Free cuts snapped to the music's beats, zoom cuts and animated punch-ins on emphasised words, motion blur on fast moves |
-| **Vertical** | 16:9 → 9:16 with a virtual camera that follows the face (dead zone, anticipated glides, bounded acceleration) |
-| **Captions** | Word-by-word karaoke captions inside each platform's safe zones, WCAG contrast, plus an `.srt` file |
-| **Motion design** | Animations drawn on the words they go with (key phrase, figure, ring, chart, checklist, quote, headline), one theme per profile; nothing shown that was not said, never over a face; chosen by rules or by Claude; exported as transparent layers |
-| **Sound** | Voice at -14 LUFS, true peak ≤ -1 dBTP after AAC encoding, music ducked under speech, SFX synced to the frame |
-| **Image** | Skin matched shot to shot, six looks (film-print, bleach-grit, neon-80s, teal-orange, noir, clean), grain, letterbox |
-| **B-roll** | Cutaways placed over speech, framed for vertical, or a music-driven montage when there is no speech |
-| **Edits cut on music** | `cutkiller montage`: shots and a song, no speech. Mosaics, bursts and held shots on the beat; the pace follows the drums, bass, notes and tempo of the song |
-| **Tutorials** | `-p tutorial`: on screen recordings the camera zooms on where the screen changes (cursor, typing, a menu) and pulls back when the window changes |
-| **Shorts** | `cutkiller shorts`: a long recording becomes N Shorts that open on their strongest line, ranked by hook and quality score — offline, or chosen by Claude with `--ai` |
-| **Proof** | `quality.md` / `quality.json`: every rule's threshold, measurement, violations with timecodes, a score out of 100 |
-| **Control** | Everything goes through an [EDL in JSON](docs/EDL.md) you (or an AI agent) can edit by hand and re-render |
-| **Languages** | Auto-detected: 16 languages: English, French, Spanish, German, Italian, Portuguese, Dutch, Polish, Russian, Arabic, Chinese, Japanese, Finnish, Greek, Hungarian, Persian (others: transcription and universal fillers) |
+| Several Shorts from a long video, ranked | `cutkiller shorts podcast.mp4 -p short -o shorts --count 5` |
+| Shots cut on a song, without speech | `cutkiller montage beach.mp4 city.mp4 --music song.mp3 -p cinematic -o edit.mp4` |
+| Edit by unticking sentences, in your browser | `cutkiller studio interview.mp4 -p short -o out` |
+| 18 filters for a picture, a video or only the person | `cutkiller filter video.mp4 --with comic` |
 
-The QA is calibrated, not decorative: for each rule, one defect is injected into a clean edit and must be caught, while clean controls must pass ([calibration report](docs/phases/phase-7.md)). On real CC-licensed interviews the pipeline scores 97.5–99.9/100 ([phase 8 report](docs/phases/phase-8.md)).
+<img src="docs/media/filters.webp" alt="The same night view of Quebec City with eleven filters: comic, paint, sketch, print, pixel, vhs, neon, duotone, thermal, prism, dream" width="100%">
 
-## Install
+## What it does not do yet
 
-### Docker (recommended: nothing else to install)
+- **Several cameras**: it edits one camera at a time.
+- **More than 1080p**, and HDR or "log" footage, which comes out washed out.
+- **Go fast**: 11 frames per second in the cinematic look on a laptop RTX 4060, about 3 minutes of rendering per minute of video. Slower without a card.
+- **Always pick the right picture**: in the interview above, a ship's pilot got an aeroplane cockpit. Look before you publish, or add `--no-images`.
+- **Replace your eye**: it has been tested on free interviews, not yet on a creator's full video. [Tell us](https://github.com/BaldW1N69/CutKiller/issues) what it gets wrong on yours.
 
-```sh
-docker run --rm ghcr.io/baldw1n69/cutkiller doctor
-```
+**Your footage stays on your computer.** Only keywords go online, to look for pictures (`--no-images` stops it). The optional `--ai` sends the transcript to Claude and needs a paid key.
 
-Mount your folder on `/work` and a volume on `/models` so speech models (downloaded on first use) are kept between runs.
+## For editors, developers and AI agents
 
-### From source
+- **Finish it elsewhere**: `cutkiller export` opens the edit in DaVinci Resolve, Premiere Pro or Final Cut, animations on their own layers. [Export](docs/export.md)
+- **Let an agent drive**: a built-in MCP server for Claude, Cursor or Codex. [AI agents](docs/agents.md)
+- **Every decision is in one JSON file** you can read, change and render again. [Format, in French](docs/EDL.md)
+- [The 53 rules](docs/rules.md) · [Measurements](docs/BENCHMARK.md) · [Contributing](CONTRIBUTING.md) · [Roadmap, in French](ROADMAP.md)
 
-Requirements: Node 22+, pnpm 10 (`corepack enable`), FFmpeg 6+, [uv](https://docs.astral.sh/uv/).
+## Licence and credits
 
-```sh
-git clone https://github.com/BaldW1N69/CutKiller && cd CutKiller
-pnpm install && (cd workers && uv sync)
-pnpm cutkiller doctor
-```
+[Apache-2.0](LICENSE). Models, fonts and sounds used: [LICENSES.md](LICENSES.md).
 
-First run downloads Whisper `large-v3-turbo` (~1.6 GB) and the aligner of the spoken language (~1.3 GB) into `~/.cache/cutkiller`; the first edit with keyword pictures adds CLIP (~600 MB), which checks that they show what is said. On a CPU, analysis takes about 1× real time; results are cached by content. Lighter model: `CUTKILLER_WHISPER_MODEL=small`.
-
-## Usage
-
-```sh
-# One command: EDL + render + quality report in out/
-cutkiller auto rushes/*.mp4 music.wav -p short -o out --min-score 90
-
-# Cinematic: interview + B-roll + music, neon look
-cutkiller auto interview.mp4 music.wav --broll street.mp4 --broll hands.mp4 -p cinematic --look neon-80s -o out
-
-# Step by step, editing the EDL in between
-cutkiller plan rushes/*.mp4 -p long -o out/edit.edl.json      # analysis + planning → editable EDL
-cutkiller render out/edit.edl.json -o out/final.mp4 --draft   # fast encode to iterate
-cutkiller check out/final.mp4 --edl out/edit.edl.json -p long --md out/quality.md
-
-# A 60 s version of a long video: strongest sentences, strongest hook first (--ai: chosen by Claude)
-cutkiller auto talk.mp4 music.mp3 -p long -o recap --target 60
-
-# Edit by transcript in your browser: untick sentences, render, see the score
-cutkiller studio interview.mp4 music.mp3 -p short -o out   # open the printed link (it carries the session key)
-
-# One long video → the 5 best Shorts, each edited, scored and ranked (--ai: Claude picks the clips)
-cutkiller shorts podcast.mp4 music.mp3 -p short -o shorts --count 5 [--ai]
-
-# Compare your render with a reference video (rhythm, image, sound)
-cutkiller reference reference.mp4 --against out/final.mp4
-```
-
-| Option | |
-|---|---|
-| `-p short\|long\|cinematic\|cinematic-short\|tutorial` | Style profile (9:16 or 16:9), or a path to your own `.yaml` ([profiles/](profiles)) |
-| `--lang en` | Force the spoken language (default: detected per rush) |
-| `--look <name>` | Image style; `cutkiller looks` lists them |
-| `--broll <file>` | Cutaway footage (repeatable) |
-| `--broll-search "<query>"` | Free cutaways found online (Pexels with a key, else Wikimedia Commons PD/CC0/CC BY), credited |
-| `--draft` | Fast x264 preset for iterations |
-| `--fast` | No speech or beat analysis (assembly and zoom cuts only) |
-| `--min-score 90` | Exit code 1 if the quality score is lower (CI-friendly) |
-| `CUTKILLER_LANG=fr` | Messages and reports in French (English by default) |
-
-## How it works
-
-```
-rushes ─► analyze ─► plan passes (pure EDL → EDL) ─► render ─► quality-check
-          Whisper     cut → broll → reframe → color    FFmpeg      52 rules,
-          CTC align   → motion → captions → audio      + Cairo     score /100
-          VAD, beats,
-          faces, skin
-```
-
-| Stage | Package | Role |
-|---|---|---|
-| Analysis | `@cutkiller/analyze` + `workers/` (Python) | Probe; word-level transcription and forced alignment per language, VAD, prosody, beats, faces and skin colour |
-| EDL | `@cutkiller/core` | Schema, validator, integer frame times ([reference](docs/EDL.md), [JSON Schema](schema/edl-1.schema.json)) |
-| Planning | `cut`, `broll`, `reframe`, `color`, `motion`, `captions`, `audio` | Pure `EDL → EDL` passes in a fixed order |
-| Render | `@cutkiller/render` | Per-clip FFmpeg decode, 3D LUT grading, Cairo compositor (animations, motion blur, captions), CFR encode; stem mix with EBU R128 loudness and limiter |
-| QA | `@cutkiller/qa` | 52 rules, each measured on the render, the EDL or the render log |
-
-## Development
-
-```sh
-pnpm check && pnpm typecheck && pnpm test     # lint, types, unit + FFmpeg integration + end-to-end
-(cd workers && uv run pytest && uv run ruff check .)
-pnpm fixtures                                  # synthetic test media (needs espeak-ng)
-pnpm run docs:rules                                      # regenerates docs/rules.md from the rule table
-```
-
-Test media are generated on the fly (FFmpeg test patterns, espeak-ng voices in French and English with word-level ground truth). No media is committed except OFL fonts.
-
-Contributions are welcome: see the [roadmap](ROADMAP.md) for what comes next.
-
-## License
-
-[Apache-2.0](LICENSE). Third-party sources, models and assets: [LICENSES.md](LICENSES.md).
-
-Demo footage: Global Lives Project, « Pierre Vallee, Trois-Rivières » ([archive.org](https://archive.org/details/globallivesproject_Pierre_Vallee_2013_fra_Trois_Rivieres_CA-QC-010004-013005_life_story_interview)), CC BY 3.0, edited by CutKiller. Music: Cely Grande, « Thunder », CC0.
+Interview: Global Lives Project, « [Pierre Vallee, Trois-Rivières](https://archive.org/details/globallivesproject_Pierre_Vallee_2013_fra_Trois_Rivieres_CA-QC-010004-013005_life_story_interview) », CC BY 3.0, edited by CutKiller. Photo of the filters: « Chateau Frontenac illuminated at night in Quebec City », Wilfredo Rodríguez, CC0.

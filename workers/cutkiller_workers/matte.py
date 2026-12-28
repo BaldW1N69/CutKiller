@@ -57,9 +57,11 @@ def _frames(span: dict[str, Any], fps: float, w: int, h: int) -> Iterator[np.nda
     count = int(span["frames"])
     held = bool(span.get("freeze"))
     seconds = (1 if held else count) / fps + 0.5 / fps
+    # A still picture has nothing left after a seek, even to its start.
+    seek = ["-ss", f"{start:.6f}"] if (start := float(span["start"])) > 0 else []
     command = [
         os.environ.get("CUTKILLER_FFMPEG", "ffmpeg"),
-        *["-v", "error", "-nostdin", "-ss", f"{float(span['start']):.6f}"],
+        *["-v", "error", "-nostdin", *seek],
         *media_input(span["path"]),
         *["-t", f"{seconds:.6f}", "-map", "0:v:0", "-vf"],
         f"fps={fps}:start_time=0:round=near,scale={w}:{h}:flags=area,format=bgr24",
