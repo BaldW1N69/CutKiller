@@ -31,6 +31,7 @@ export const StepSchema = z.object({
     "close",
     "black",
     "sky",
+    "object",
     "ending",
   ]),
   /** Beats of the cue sheet, halves allowed; any fraction in an edit that follows the strokes of an intro. */
@@ -46,6 +47,8 @@ export const StepSchema = z.object({
    * black: the breath before the song hits again. Clones: for each person, `shots` being instants of the same file.
    * Black: the beat the title comes on, then those its letters roll on, right at the last.
    * Sky: the beat of each `show`.
+   * Object, whose shots are a place and the take of an object: the beat the object comes alone over the place,
+   * then the one the rest of its picture comes on.
    */
   on: z.array(z.number().nonnegative()).min(1).max(64).optional(),
   /**
@@ -166,7 +169,7 @@ export const MELT_S = 0.24;
 const isRun = (step: Step): boolean => step.recipe === "burst" || step.recipe === "close";
 
 /** A picture made of several shots, a film of its own. */
-export const isMade = (step: Step): boolean => step.recipe === "clones" || step.recipe === "sky";
+export const isMade = (step: Step): boolean => ["clones", "sky", "object"].includes(step.recipe);
 
 const isMosaic = (step: Step | undefined): boolean => step?.recipe === "mosaic";
 
@@ -375,6 +378,22 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           "« on » needs beats rising from fromBeat and under toBeat",
           "« on » veut des temps croissants, de fromBeat jusqu'avant toBeat",
         );
+    } else if (step.recipe === "object") {
+      const [alone = -1, whole = -1, ...more] = step.on ?? [];
+      if (n !== 2 || more.length > 0 || step.shots[0]?.source === step.shots[1]?.source)
+        err(
+          "montage.shots",
+          step,
+          "takes a place and the take of an object, and two beats « on »",
+          "prend un lieu et le plan d'un objet, et deux temps « on »",
+        );
+      else if (alone <= step.fromBeat || whole <= alone || whole >= step.toBeat)
+        err(
+          "montage.beat",
+          step,
+          "« on »: the object alone, then its whole picture, inside the step",
+          "« on » : l'objet seul, puis toute son image, dans l'étape",
+        );
     } else if (step.recipe === "close") {
       if (!step.on || n < 4)
         err("montage.shots", step, "takes 4 shots at least, and « on »", "prend au moins 4 plans, et « on »");
@@ -413,7 +432,7 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           "« on » of a black: the beats of a title, rising, inside the step",
           "« on » d'un noir : les temps d'un titre, croissants, dans l'étape",
         );
-    } else if (step.on && step.recipe !== "sky") {
+    } else if (step.on && step.recipe !== "sky" && step.recipe !== "object") {
       const { on } = step;
       const grows = on.every((b, k) => k === 0 || b > (on[k - 1] as number));
       if (on.length !== n || on[0] !== step.fromBeat || !grows || (on.at(-1) as number) >= step.toBeat)

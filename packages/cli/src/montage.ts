@@ -10,6 +10,8 @@ import {
   runWorker,
   skyFilm,
   skyLook,
+  thingFilm,
+  thingLook,
 } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
@@ -114,6 +116,11 @@ export interface MontageOptions {
    * people who appear one by one.
    */
   sky?: string[];
+  /**
+   * With `postcards`: the take of an object (« flower.mp4@2 »). It comes alone over a place, already moving,
+   * then the rest of its picture around it.
+   */
+  object?: string;
 }
 
 /** « plan.mp4@2.5 »: the file, and the instant asked for. */
@@ -170,6 +177,8 @@ export function checkOptions(o: MontageOptions): void {
     throw new Error(
       tr("--sky goes with --postcards, twice at most", "--sky s'utilise avec --postcards, deux fois au plus"),
     );
+  if (o.object && !o.postcards)
+    throw new Error(tr("--object goes with --postcards", "--object s'utilise avec --postcards"));
   if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
     throw new Error(
       tr(
@@ -354,7 +363,7 @@ export function chooseStoryboard(
   o: MontageOptions = {},
   open?: Storyboard["open"],
   people?: People,
-  skies?: PostcardOptions["skies"],
+  made: Pick<PostcardOptions, "skies" | "object"> = {},
 ): { board: Storyboard; diagnostics: Diagnostic[] } {
   checkOptions(o);
   const diagnostics: Diagnostic[] = [];
@@ -442,7 +451,8 @@ export function chooseStoryboard(
         person,
         hit: person.hit,
         title: o.title ?? "",
-        ...(skies ? { skies } : {}),
+        ...(made.skies ? { skies: made.skies } : {}),
+        ...(made.object ? { object: made.object } : {}),
       });
     if (!board)
       throw new Error(
@@ -627,6 +637,43 @@ async function skiesIn(
   return undefined;
 }
 
+/** Seconds of its take an object needs, and the instants looked at when none is given. */
+const OBJECT = { needS: 1.2, tried: 5 } as const;
+
+/** Where the object asked for is cut out the best: at the instant given, or the best of a few in its take. */
+async function objectIn(analysis: Analysis, asked: string): Promise<Shot | undefined> {
+  const { path, at } = parseOpen(asked);
+  const [source, probe] =
+    Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+  const last = (probe?.durationS ?? 0) - OBJECT.needS;
+  if (!source || !probe?.hasVideo || probe.still || (at ?? 0) > last)
+    throw new Error(
+      tr(
+        `--object: a video of ${OBJECT.needS} s at least from there, not « ${basename(path)} »`,
+        `--object : une vidéo d'au moins ${OBJECT.needS} s à partir de là, pas « ${basename(path)} »`,
+      ),
+    );
+  const at5 = Array.from({ length: OBJECT.tried }, (_, k) => round3(((k + 0.5) / OBJECT.tried) * last));
+  try {
+    const best = await thingLook({ path: probe.path, at: at === undefined ? at5 : [at] });
+    if (best.worth > 0) return { source, in: best.in };
+    warnObject(new Error(tr("nothing stands out clearly in its take", "rien ne se détache nettement")));
+  } catch (e) {
+    warnObject(e);
+  }
+  return undefined;
+}
+
+const round3 = (x: number) => Math.round(x * 1000) / 1000;
+
+const warnObject = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.object] no object alone: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.object] pas d'objet seul : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
 const warnSky = (e: unknown) =>
   console.error(
     tr(
@@ -643,12 +690,13 @@ const warnClones = (e: unknown) =>
     ),
   );
 
-/** The analysis with the film of each step made of several shots (someone multiplied, another sky), a source like another. */
+/** The analysis with the film of each step made of several shots (someone multiplied, another sky, an object), a source like another. */
 async function withFilms(
   board: Storyboard,
   sheet: CueSheet,
   analysis: Analysis,
   edlPath: string,
+  size: [number, number],
 ): Promise<Analysis> {
   let out = analysis;
   for (const step of board.steps) {
@@ -658,47 +706,70 @@ async function withFilms(
     const start = frameAt(sheet, step.fromBeat);
     const frames = frameAt(sheet, step.toBeat) - start;
     const isSky = step.recipe === "sky";
+    const isObject = step.recipe === "object";
     console.error(
-      isSky
-        ? `… ${tr(`another sky behind ${first.source}…`, `un autre ciel derrière ${first.source}…`)}`
-        : `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
+      isObject
+        ? `… ${tr(`the object of ${step.shots[1]?.source} alone…`, `l'objet de ${step.shots[1]?.source} seul…`)}`
+        : isSky
+          ? `… ${tr(`another sky behind ${first.source}…`, `un autre ciel derrière ${first.source}…`)}`
+          : `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
     );
     const stem = edlPath.replace(/(\.edl)?\.json$/, "");
     const other = step.shots[1];
     const sky = other && analysis.sources[other.source];
+    const beat = (i: number) => frameAt(sheet, step.on?.[i] ?? 0) - start;
     try {
-      const film = isSky
+      const film = isObject
         ? {
             path:
               other &&
               sky &&
-              (await skyFilm(
+              (await thingFilm(
                 {
-                  path: probe.path,
-                  in: first.in,
+                  path: sky.path,
+                  in: other.in,
+                  under: { path: probe.path, in: first.in },
                   frames,
                   fps: sheet.fps,
-                  sky: { path: sky.path, in: other.in },
-                  states: (step.show ?? []).map((show, i) => ({
-                    after: frameAt(sheet, step.on?.[i] ?? 0) - start,
-                    show,
-                  })),
+                  size,
+                  alone: beat(0),
+                  whole: beat(1),
                 },
-                `${stem}.sky`,
+                `${stem}.object`,
               )),
           }
-        : await clonesOf(
-            {
-              path: probe.path,
-              shots: step.shots.map((s, i) => ({
-                in: s.in,
-                after: frameAt(sheet, step.on?.[i] ?? 0) - start,
-              })),
-              frames,
-              fps: sheet.fps,
-            },
-            `${stem}.clones`,
-          );
+        : isSky
+          ? {
+              path:
+                other &&
+                sky &&
+                (await skyFilm(
+                  {
+                    path: probe.path,
+                    in: first.in,
+                    frames,
+                    fps: sheet.fps,
+                    sky: { path: sky.path, in: other.in },
+                    states: (step.show ?? []).map((show, i) => ({
+                      after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+                      show,
+                    })),
+                  },
+                  `${stem}.sky`,
+                )),
+            }
+          : await clonesOf(
+              {
+                path: probe.path,
+                shots: step.shots.map((s, i) => ({
+                  in: s.in,
+                  after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+                })),
+                frames,
+                fps: sheet.fps,
+              },
+              `${stem}.clones`,
+            );
       if (!film.path) continue;
       const id = madeSource(step);
       const later = <T extends { t: number }>(samples: T[]) =>
@@ -708,7 +779,14 @@ async function withFilms(
         ...out,
         sources: {
           ...out.sources,
-          [id]: { ...probe, path: film.path, durationS: frames / sheet.fps, fps: sheet.fps, hasAudio: false },
+          [id]: {
+            ...probe,
+            path: film.path,
+            durationS: frames / sheet.fps,
+            fps: sheet.fps,
+            hasAudio: false,
+            ...(isObject ? { width: size[0], height: size[1] } : {}),
+          },
         },
         ...(shots
           ? { shots: { ...out.shots, [id]: { ...shots, cuts: [], samples: later(shots.samples) } } }
@@ -718,7 +796,7 @@ async function withFilms(
           : {}),
       };
     } catch (e) {
-      (isSky ? warnSky : warnClones)(e);
+      (isObject ? warnObject : isSky ? warnSky : warnClones)(e);
     }
   }
   return out;
@@ -795,7 +873,7 @@ async function assemble(
   const errors = problems.filter((d) => d.level === "error");
   if (errors.length > 0) throw new Error(errors.map((d) => d.message).join("\n"));
   const ctx = {
-    analysis: await withFilms(board, sheet, analysis, edlPath),
+    analysis: await withFilms(board, sheet, analysis, edlPath, [profile.format.width, profile.format.height]),
     profile: dressed(profile),
     presets: await PresetRegistry.load(),
   };
@@ -863,7 +941,10 @@ export async function musicMontage(
   const profile =
     o.postcards && !given.color.lookChosen ? withLook(given, await PresetRegistry.load(), "postcard") : given;
   const asked = o.open === undefined ? undefined : parseOpen(o.open);
-  const wanted = [...(asked ? [asked.path] : []), ...(o.sky ?? []).map((s) => parseOpen(s).path)];
+  const wanted = [
+    ...(asked ? [asked.path] : []),
+    ...[...(o.sky ?? []), ...(o.object ? [o.object] : [])].map((s) => parseOpen(s).path),
+  ];
   const all = [
     ...wanted.filter((w, i) => ![...inputs, ...wanted.slice(0, i)].some((p) => resolve(p) === resolve(w))),
     ...inputs,
@@ -879,7 +960,10 @@ export async function musicMontage(
     o,
     open,
     open?.fromStart && !o.postcards ? await peopleIn(analysis, profile) : undefined,
-    open && o.sky ? await skiesIn(analysis, profile, open, skyShots(analysis, o.sky)) : undefined,
+    {
+      skies: open && o.sky ? await skiesIn(analysis, profile, open, skyShots(analysis, o.sky)) : undefined,
+      object: o.object ? await objectIn(analysis, o.object) : undefined,
+    },
   );
   printDiagnostics(diagnostics);
   const board = await pursue(chosen, analysis, profile, true);
@@ -1047,14 +1131,17 @@ export async function editMontage(
       again,
       open,
       open?.fromStart && !board.model ? await peopleIn(analysis, profile) : undefined,
-      // The same skies: they come after the take they are put behind.
+      // The same skies, which come after the take they are put behind, and the same object.
       open && board.model
-        ? await skiesIn(
-            analysis,
-            profile,
-            open,
-            board.steps.flatMap((s) => (s.recipe === "sky" ? s.shots.slice(1) : [])),
-          )
+        ? {
+            skies: await skiesIn(
+              analysis,
+              profile,
+              open,
+              board.steps.flatMap((s) => (s.recipe === "sky" ? s.shots.slice(1) : [])),
+            ),
+            object: board.steps.find((s) => s.recipe === "object")?.shots[1],
+          }
         : undefined,
     );
     printDiagnostics(chosen.diagnostics);
@@ -1161,6 +1248,7 @@ const RECIPES: Record<Storyboard["steps"][number]["recipe"], () => string> = {
   close: () => tr("closing bars", "bandes qui se ferment"),
   black: () => tr("black", "noir"),
   sky: () => tr("another sky", "autre ciel"),
+  object: () => tr("object alone", "objet seul"),
   ending: () => tr("ending", "fin"),
 };
 const LAYOUTS = {

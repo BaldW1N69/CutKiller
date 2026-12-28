@@ -123,6 +123,12 @@ def _sky(request: dict[str, Any]) -> Any:
     return sky(request)
 
 
+def _thing(request: dict[str, Any]) -> Any:
+    from .thing import thing
+
+    return thing(request)
+
+
 def _clones(request: dict[str, Any]) -> Any:
     from .clones import clones
 
@@ -152,6 +158,7 @@ TASKS: dict[str, Task] = {
     "matte": _matte,
     "clones": _clones,
     "sky": _sky,
+    "thing": _thing,
     "cutout": _cutout,
     "translate": _translate,
 }

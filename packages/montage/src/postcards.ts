@@ -15,6 +15,8 @@ export interface PostcardOptions extends Omit<PlanOptions, "open"> {
    * Each is a take, and the sky put behind it.
    */
   skies?: { land: SkyShot; people: SkyShot };
+  /** The take of an object, laid alone over the last place before the end, then in its own picture. */
+  object?: Shot;
 }
 
 export interface SkyShot {
@@ -55,6 +57,8 @@ const APART_S = 0.5;
 /** Places, one a beat, when the song never hits; beats struck after the hit, then what goes on (s). */
 const PLACES = 12;
 const END = { struck: 4, mostS: 4.2, leastS: 1.4 };
+/** The object, in beats after the hit: the place it is laid on, itself alone, the rest of its picture. */
+const OBJECT = { place: 2, on: [3, 3.5] } as const;
 /** Beats before the hit where there are two places a beat. */
 const FASTER = 2;
 
@@ -77,7 +81,10 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
       [skies.people, SKIES.people.on[0], SKIES.to],
     ] as const)
       taken.push({ source: take.source, from: take.in, to: take.in + sec(to) - sec(from) });
-  const behind = skies ? [skies.land.sky.source, skies.people.sky.source] : [];
+  const behind = [
+    ...(skies ? [skies.land.sky.source, skies.people.sky.source] : []),
+    ...(o.object ? [o.object.source] : []),
+  ];
   const free = (source: string, from: number, to: number) =>
     taken.every((t) => t.source !== source || to + 0.1 <= t.from || from >= t.to + 0.1);
   const take = (source: string, from: number, lastsS: number): Shot => {
@@ -126,6 +133,9 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
     (b) => sec(last) - sec(b + 1) >= END.leastS,
   );
   const settles = hit + struck.length;
+  // The object takes the last two beats struck, when they are all there.
+  const object = struck.length === END.struck ? o.object : undefined;
+  if (object) struck.length = OBJECT.place;
   // First: it is the strongest, and seen nowhere before when the files are enough.
   const [ending] = pick(
     1,
@@ -151,11 +161,13 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
   const ons = Array.from({ length: hit - first }, (_, k) => first + k).flatMap((b) =>
     b >= hit - FASTER ? [b, b + 0.5] : [b],
   );
-  const arrivals = [...ons, ...struck, settles];
+  const arrivals = [...ons, ...struck, ...(object ? [hit + OBJECT.place] : []), settles];
   const lasts = (k: number) => sec(arrivals[k + 1] as number) - sec(arrivals[k] as number);
   const shown = [ending.source, ...cells.shots.map((x) => x.source)];
-  const places = pick(ons.length + struck.length, lasts, () => true, { not: shown });
-  if (places.length < ons.length + struck.length) return undefined;
+  const needed = arrivals.length - 1;
+  const places = pick(needed, lasts, () => true, { not: shown });
+  if (places.length < needed) return undefined;
+  const hits = places.slice(ons.length, ons.length + struck.length);
 
   // The rush takes all that is left, a file after the other: no place twice in a row.
   const lengthS = sec(AT.places) - sec(AT.rush);
@@ -246,10 +258,18 @@ export function planPostcards(o: PostcardOptions): Storyboard | undefined {
       : []),
     { ...step("places", "burst", first, hit, places.slice(0, ons.length)), on: ons },
     ...(struck.length > 1
-      ? [{ ...step("struck", "burst", hit, settles, places.slice(ons.length)), on: struck, punch: true }]
+      ? [{ ...step("struck", "burst", hit, hit + struck.length, hits), on: struck, punch: true }]
       : struck.length === 1
-        ? [step("struck", "long", hit, settles, places.slice(ons.length))]
+        ? [step("struck", "long", hit, settles, hits)]
         : []),
+    ...(object
+      ? [
+          {
+            ...step("object", "object", hit + OBJECT.place, settles, [places.at(-1) as Shot, object]),
+            on: OBJECT.on.map((b) => hit + b),
+          },
+        ]
+      : []),
     step("last", "ending", settles, last, [ending]),
   ];
   return {

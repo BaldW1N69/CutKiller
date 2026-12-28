@@ -71,7 +71,7 @@ Six vidéos revues à 5 à 9 images par seconde. Ce qu'elles ont et que nos mont
 | 6 à 13,4 s | Rafale de plans sous le titre fixe, bandes qui s'ouvrent d'un trait à l'image entière | **Oui** (`bars: open`, titre gardé par-dessus) |
 | 13,5 à 15,3 s | Rochers vides, deux personnes apparaissent d'un coup, le ciel change | Oui, ciel remplacé et sol éclairé (`--sky`) ; les personnes qui surgissent dans leur propre décor : non, il faut deux prises sur trépied |
 | 15,4 à 16,7 s | Décor seul, puis une personne, puis l'autre, puis leur vrai ciel | Oui (`--sky`) : la plus proche arrive avec le sol, les autres ensuite |
-| 19,7 à 20 s | Une fleur détourée se pose sur la forêt, puis raccord sur la main qui la tient, au même endroit | Non |
+| 19,7 à 20 s | Une fleur détourée se pose sur la forêt, puis raccord sur la main qui la tient, au même endroit |Oui (`--object`) : la fleur vient du plan suivant, déjà en mouvement, un temps après le paysage ; le reste de son image un demi-temps plus tard |
 | Partout | Crème et bleu canard, noirs bleutés | Proche : `cream` |
 
 ## Mesures

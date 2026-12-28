@@ -418,4 +418,35 @@ describe("effets d'un montage parti du début du morceau", () => {
       "montage.shots",
     ]);
   });
+
+  it("cartes postales avec un objet : seul sur un lieu, puis dans son image", () => {
+    const song = sheetOf([[44, "strong"]], 0.48);
+    const { moments, analysis } = shots(30, 9);
+    const plan = (object?: { source: string; in: number }) =>
+      planPostcards({
+        ...options(song, moments.slice(1)),
+        person: { source: "p0", in: 0.5 },
+        title: "a | b",
+        hit: 36,
+        ...(object ? { object } : {}),
+      });
+    const board = plan({ source: "p28", in: 2 });
+    if (!board) throw new Error("aucun montage");
+    expect(checkStoryboard(board, song, analysis)).toEqual([]);
+    const step = board.steps.find((s) => s.recipe === "object");
+    expect(step).toMatchObject({ fromBeat: 38, toBeat: 40, on: [39, 39.5] });
+    expect(step?.shots[1]).toEqual({ source: "p28", in: 2 });
+    // Seen there only; the end keeps its beat.
+    const others = board.steps.filter((s) => s !== step).flatMap((s) => s.shots);
+    expect(others.some((x) => x.source === "p28")).toBe(false);
+    expect(board.steps.at(-1)?.fromBeat).toBe(plan()?.steps.at(-1)?.fromBeat);
+    const film = { ...analysis.sources.p3, path: "object.mp4" } as Analysis["sources"][string];
+    const made = { ...analysis, sources: { ...analysis.sources, "object-object": film } };
+    const clip = track(build(board, song, made).edl, "main").find((c) => c.source === "object-object");
+    expect(clip).toMatchObject({ in: 0 });
+    const wrong = board.steps.map((s) => (s === step ? { ...s, on: [39.5, 39] } : s));
+    expect(checkStoryboard({ ...board, steps: wrong }, song, analysis).map((d) => d.code)).toEqual([
+      "montage.beat",
+    ]);
+  });
 });

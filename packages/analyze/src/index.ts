@@ -49,6 +49,7 @@ const ANALYZER_VERSION = {
   listen: "3",
   clones: "2",
   sky: "2",
+  thing: "1",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -241,6 +242,39 @@ export async function skyFilm(request: SkyRequest, film: string): Promise<string
   ]);
   const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
   if (!existsSync(out)) await runWorker("sky", { ...request, out });
+  return out;
+}
+
+/** An object of a take laid alone over the shot before (`alone`: from which picture), then the rest of its own picture (`whole`). */
+export interface ThingRequest {
+  path: string;
+  in: number;
+  under: { path: string; in: number };
+  frames: number;
+  fps: number;
+  size: [number, number];
+  alone: number;
+  whole: number;
+}
+
+/** The instant, among `at`, an object is the most cleanly cut out on, and what it is worth (0: there is none). */
+export async function thingLook(
+  request: { path: string; at: number[] },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<{ in: number; worth: number }> {
+  const at = createHash("sha256").update(JSON.stringify(request.at)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(request.path)}.thing-${ANALYZER_VERSION.thing}-${at}`, () =>
+    runWorker("thing", { ...request }),
+  );
+}
+
+/** Its film, at `film` followed by a mark of what it shows; made once for the same request. */
+export async function thingFilm(request: ThingRequest, film: string): Promise<string> {
+  const { path, under, ...rest } = request;
+  const files = [await contentKey(path), await contentKey(under.path), under.in];
+  const key = JSON.stringify([ANALYZER_VERSION.thing, ...files, rest]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("thing", { ...request, out });
   return out;
 }
 

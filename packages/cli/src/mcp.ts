@@ -147,6 +147,7 @@ const RECIPES = [
   "- bars on any step: { way: close, on: [beats] } black bars closing in jerks down to black, { way: open } from black to the whole picture along the step.",
   "- black: nothing but the title « small words | NAME », `on` = the beat it comes on, then those its letters roll on, right at the last; one shot is still named, unseen. `title: true` on the steps after keeps it over them.",
   "- sky: `shots` = [a take whose skyline is clear, a shot of another sky], `show` = what is seen from each beat of `on`: own (as filmed), all (under the other sky, which lights the ground), first (the nearest person alone, those who stand before the sky still missing), sky (the other sky alone). 2 to 4 beats; its film takes a minute to make.",
+  "- object: `shots` = [a place, the take of an object that stands out], `on` = [the beat the object comes alone over the place, the beat the rest of its picture comes]: the object does not move from one to the other. 2 beats; the hand that holds it is left out.",
   "- In an edit made with fromStart or postcards, steps may start on any fraction of a beat (the strokes), and the held shot that takes the opening up again carries `hit`.",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
   "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares, whip (the camera swings to it), flash (two pictures in negative): once each. One visible passage per change of part at most. A mosaic and the first step take cut.",
@@ -415,6 +416,12 @@ export function createServer(): McpServer {
           .describe(
             "With postcards: one or two shots of a fine sky (sunset, storm; « @6 »: the second they start on). After the rush, a landscape changes sky on the beat, then people appear one by one before the second one, then under their own sky. Fake skies: tell the user, who may have to say so when publishing",
           ),
+        object: z
+          .string()
+          .optional()
+          .describe(
+            "With postcards: the take of a small thing that stands out by its colour, near the camera (a flower, a cup, a map; held in a hand is fine; « @2 »: the second it starts on). Just before the last place it comes alone over a landscape, then its own picture around it",
+          ),
         durationS: z
           .number()
           .min(MONTAGE_S.min)
@@ -443,6 +450,7 @@ export function createServer(): McpServer {
       fromStart,
       postcards,
       sky,
+      object,
       durationS,
       variant,
       pace,
@@ -452,7 +460,7 @@ export function createServer(): McpServer {
       look,
     }) => {
       edlPath = confineMontage(edlPath);
-      if (open) confinePath(parseOpen(open).path);
+      for (const asked of [open, object, ...(sky ?? [])]) if (asked) confinePath(parseOpen(asked).path);
       inputs = inputs.map((i) => confinePath(i));
       const options = {
         ...(title ? { title } : {}),
@@ -460,6 +468,7 @@ export function createServer(): McpServer {
         ...(fromStart ? { fromStart } : {}),
         ...(postcards ? { postcards } : {}),
         ...(sky ? { sky } : {}),
+        ...(object ? { object } : {}),
         ...(durationS !== undefined ? { durationS } : {}),
         variant,
         ...(pace ? { pace } : {}),
