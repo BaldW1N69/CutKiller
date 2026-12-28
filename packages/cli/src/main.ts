@@ -63,7 +63,7 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
 --look  : polices (editorial, modern, classic, clean) et/ou style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
-          teal-orange, night-blue (ville de nuit), cream (voyage), noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
+          teal-orange, night-blue (ville de nuit), cream (voyage), postcard (montagne, celui de --postcards), noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
           Couleurs des titres et des mots forts : tirées des images ; "#RRGGBB" pour en imposer une, "#RRGGBB,#RRGGBB" pour deux.
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
@@ -115,7 +115,7 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --draft : fast encode (veryfast preset) to iterate.
 --jobs n : processes that render at once (default: from the processor and the memory; 1 = only one).
 --fast  : no speech or beat analysis (raw assembly).
---look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, noir, clean; "cutkiller looks" describes them.
+--look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, postcard, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).

@@ -44,7 +44,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Diagnostic | `pnpm cutkiller doctor` |
 | Piloté par Claude | `pnpm cutkiller mcp` (15 outils, dont `find_sound`, `motion_brief`, `place_motion`, `plan_montage`, `edit_montage`) |
 
-Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, night-blue (ville de nuit), cream (voyage de jour), noir, clean.
+Profils (`profiles/*.yaml`) : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, night-blue (ville de nuit), cream (voyage de jour), postcard (montagne, d'office avec `--postcards`), noir, clean.
 Transitions GL : `presets/gl-transitions.json` (collection gl-transitions, MIT/BSD) rendue par headless-gl (`packages/render/src/gl.ts`).
 Sous Linux sans écran : `xvfb-run -a` (sinon repli en fondu enchaîné, signalé). `gl` doit être chargé avant `canvas` (`render/preload`).
 Docker : affichage lancé par `docker/with-display.sh` (**jamais `xvfb-run` en PID 1 : il bloque**). Sources GLSL passées en ASCII.
@@ -175,8 +175,8 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
 > **Fiche par effet : filtres FAITS** (18 anciens identiques au bit près, 12 neufs tirés de ses vidéos, un dossier chacun). Reste : les 8 modèles de motion design, puis les recettes de montage.
 > **« Viser Himachal » (sa vidéo cible du 2026-12-28) : jusqu'à 16,8 s sur 21,8 FAIT**, `montage --postcards --open personne.mp4 --title "petits mots | NOM" --sky couchant.mp4 [--sky autre.mp4]` : personne gardée devant les
-> colonnes puis effacée en blanc, bandes en 3 à-coups, lettres qui défilent, rafale, puis **ciel remplacé et personnes qui arrivent une à une** (`workers/cutkiller_workers/sky.py`, étape `sky`). **Avis attendu.** Reste : objet détouré
-> puis raccord (la fleur), couleurs crème et bleu canard (`cream` approche). Pour ses plans : trépied, personnes debout sur une crête devant le ciel. Rafale à 8 images/s : prévenir pour les flashs.
+> colonnes puis effacée en blanc, bandes en 3 à-coups, lettres qui défilent, rafale, puis **ciel remplacé et personnes qui arrivent une à une** (`workers/cutkiller_workers/sky.py`, étape `sky`). **Avis attendu.** **Couleurs FAITES** : style `postcard`,
+> réglé sur des mesures de l'original. Reste : objet détouré puis raccord (la fleur). Pour ses plans : trépied, personnes debout sur une crête devant le ciel. Rafale à 8 images/s : prévenir pour les flashs.
 > Il veut (28/12) : **tout enchaîner, un seul résultat à la fin, le moins de tokens possible**.
 > **Contrôle Mac** (son accord du 28/12) : seulement sur `main` et à la demande (Actions > Platforms > Run workflow), faute de Mac libres chez GitHub ; Windows et Linux restent sur chaque PR. Le lancer avant une fusion qui touche l'installation.
 > Plans libres de montagne : archive.org, série `Flickr-…` (CC BY / BY-SA) ; Wikimedia Commons refuse vite (429).
@@ -353,6 +353,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-28 (6) | **Style `postcard`** : nuages crème, bleus canard, verts olive, lumière basse, réglé sur la vidéo Himachal et mis d'office par `--postcards` (`--look` en choisit un autre). Contrôle Mac limité à `main`. | [#27](https://github.com/BaldW1N69/CutKiller/pull/27) |
 | 2026-12-28 (5) | **`--sky`** : un autre ciel derrière un paysage (il suit la caméra et éclaire le sol), puis des personnes qui arrivent une à une. Modèle du ciel : `JianyuanWang/skyseg` (MIT, 0,25 s par image). L'outil choisit seul le paysage et l'instant. | [#27](https://github.com/BaldW1N69/CutKiller/pull/27) |
 | 2026-12-28 (4) | **`montage --postcards`** : la première moitié de sa vidéo cible « Himachal » sort seule de plans libres, mêmes instants que l'original (tempo égal). 3 graphismes neufs (`cutout`, `bars`, `wordmark`), étape `black`, options `ahead` et `bars`. 300 montages ordinaires identiques. Contrôle qualité : le noir voulu et les suites régulières au quart de temps ne sont plus des défauts. | [#27](https://github.com/BaldW1N69/CutKiller/pull/27) |
 | 2026-12-28 (2) | **`montage --from-start`** : intro coupée sur chaque coup, personne multipliée, puis bruits sourds, batterie et accélérateur qui ferme l'image jusqu'au noir. 300 montages au hasard identiques à `main` sans l'option. **Phase 0 de sa feuille de route** : `ARCHITECTURE_AUDIT.md`. | PR #27 |

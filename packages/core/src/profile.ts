@@ -101,6 +101,8 @@ export const StyleProfileSchema = z.object({
       enabled: z.boolean().default(true),
       /** Look preset (`presets/look/`). */
       look: z.string().default("clean@1"),
+      /** The look was asked for by name: no model of edit puts its own instead. */
+      lookChosen: z.boolean().optional(),
       maxExposureEv: z.number().positive().default(1.5),
       /** Largest white-balance gain change per channel (fraction). */
       maxBalance: z.number().positive().default(0.3),

@@ -72,7 +72,7 @@ import {
   titleLines,
   visibleBand,
 } from "@cutkiller/montage";
-import { PresetRegistry, withFontLook } from "@cutkiller/style";
+import { PresetRegistry, withFontLook, withLook } from "@cutkiller/style";
 import { cutPerson, type Matte, without } from "./depth";
 import { editPalette } from "./palette";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
@@ -854,11 +854,14 @@ const saveBoard = (edlPath: string, board: Storyboard) =>
 /** Shots, a song, a title if any → an edit that follows the song, with its analysis and its storyboard. */
 export async function musicMontage(
   inputs: readonly string[],
-  profile: StyleProfile,
+  given: StyleProfile,
   edlPath: string,
   o: MontageOptions = {},
 ): Promise<Montage> {
   checkOptions(o);
+  // Postcards have their own light, unless another one is asked for.
+  const profile =
+    o.postcards && !given.color.lookChosen ? withLook(given, await PresetRegistry.load(), "postcard") : given;
   const asked = o.open === undefined ? undefined : parseOpen(o.open);
   const wanted = [...(asked ? [asked.path] : []), ...(o.sky ?? []).map((s) => parseOpen(s).path)];
   const all = [

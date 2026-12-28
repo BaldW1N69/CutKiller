@@ -214,7 +214,7 @@ export function withLook(profile: StyleProfile, registry: PresetRegistry, ref: s
   const texture = LookTextureSchema.parse(preset.params.texture ?? {});
   return {
     ...profile,
-    color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}` },
+    color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}`, lookChosen: true },
     texture: { ...profile.texture, ...texture },
   };
 }

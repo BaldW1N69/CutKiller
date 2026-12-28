@@ -50,7 +50,7 @@ describe("looks: one pair of fonts per video", () => {
     expect(modern.graphics.motion).toMatchObject({ theme: "modern@1", themeChosen: true });
     expect(modern.color).toEqual(short.color);
     const both = applyLooks(short, registry, ["neon-80s,classic"]);
-    expect(both.color.look).toBe("neon-80s@1");
+    expect(both.color).toMatchObject({ look: "neon-80s@1", lookChosen: true });
     expect(both.graphics.motion.theme).toBe("classic@1");
     // « clean » is both a grade and a pair of fonts.
     const clean = applyLooks(short, registry, "clean");

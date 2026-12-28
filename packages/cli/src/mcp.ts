@@ -405,7 +405,7 @@ export function createServer(): McpServer {
           .boolean()
           .default(false)
           .describe(
-            "A travel edit on a model of its own, about 22 s. Needs open, the shot of ONE person alone and whole before the camera (« @2.5 »: the second it starts on; 1.5 s are used), a title « small words | NAME » (a place), and a dozen shots of places or more, twenty-five for the full rush. The person stays before columns that come up behind them, turns white and melts; bars close in jerks; on black the letters of the name roll until they are right; bars open on a rush of places under it; then a place a beat until the song hits. The rush flashes up to 8 pictures a second: say so to the user, some viewers cannot watch that",
+            "A travel edit on a model of its own, about 22 s. Needs open, the shot of ONE person alone and whole before the camera (« @2.5 »: the second it starts on; 1.5 s are used), a title « small words | NAME » (a place), and a dozen shots of places or more, twenty-five for the full rush. The person stays before columns that come up behind them, turns white and melts; bars close in jerks; on black the letters of the name roll until they are right; bars open on a rush of places under it; then a place a beat until the song hits. It comes in its own image style, `postcard` (cream whites, teal blues, late light), unless look names another. The rush flashes up to 8 pictures a second: say so to the user, some viewers cannot watch that",
           ),
         sky: z
           .array(z.string())

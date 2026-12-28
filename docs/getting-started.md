@@ -89,7 +89,7 @@ The pace comes from the song too: its drums, its bass, how many notes are played
 | `--variant 1` | Another edit of the same files (0, 1, 2…) |
 | `--pace soft` | `soft`, `moderate` or `driving`, instead of what the song calls for |
 | `--keep-sound` | Keeps the sound of the shots, low, under the song |
-| `--look modern` | Fonts of the title, or an image style: `night-blue` for a city at night, `cream` for a trip by day |
+| `--look modern` | Fonts of the title, or an image style: `night-blue` for a city at night, `cream` for a trip by day, `postcard` for mountains (cream clouds, teal blues, late light; the one `--postcards` takes by itself) |
 
 `lisbon.storyboard.json` says what happens on which beats; `lisbon.edl.json` is the edit, ready for `render` and `export`.
 
