@@ -93,7 +93,7 @@ function textsOf(value: unknown): Set<string> {
 }
 
 /** Fields that hold a frame of the edit, and those that are heard or read, never seen. */
-const PLACES = new Set(["at", "atFrame", "frame", "fromFrame", "toFrame", "rightFrame"]);
+const PLACES = new Set(["at", "atFrame", "frame", "fromFrame", "toFrame", "rightFrame", "gone"]);
 const UNSEEN = new Set(["why", "gainDb", "audioSplitFrames"]);
 
 /** What the files read so far hold, by path. */
@@ -177,7 +177,7 @@ export async function pieceKeys(edl: Edl, o: KeyOptions): Promise<PieceKey> {
     for (let f = from; f < to && !tied; f++) tied = timeline.glitchAt(f) !== undefined;
     const shown = JSON.stringify({ ...seen, output: { ...seen.output, audio: undefined } }, (name, v) => {
       if (UNSEEN.has(name)) return undefined;
-      if (name === "cues") return v.map((f: number) => f - from);
+      if (name === "cues" || name === "rolls") return v.map((f: number) => f - from);
       return PLACES.has(name) && typeof v === "number" ? v - from : v;
     });
     const parts = [

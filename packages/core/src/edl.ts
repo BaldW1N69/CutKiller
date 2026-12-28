@@ -605,6 +605,39 @@ export const GraphicSchema = z.discriminatedUnion("type", [
   }),
   DecorSchema,
   FilterSchema,
+  /** The person of the shot, kept before the pictures that come to cover it. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("cutout"),
+    stand: StandSchema,
+    /** Frame they turn white on, to melt away in a quarter of a second. */
+    gone: Frame.optional(),
+  }),
+  /** Black bars over the pictures, under what is written: `value` is the share of the height left between them. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("bars"),
+    keys: z.array(KeyframeSchema).min(1).max(64),
+  }),
+  /** A name set wide across the frame, small words spread above it; there at once, gone at once. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("wordmark"),
+    text: z.string().min(1).max(24),
+    above: z.string().max(60).optional(),
+    box: BoxSchema,
+    /** Its letters are drawn at random and change on these frames, as on a departure board: right at the last. */
+    rolls: z.array(Frame).max(64).default([]),
+  }),
   z.object({
     id: GraphicBase.id,
     fromFrame: GraphicBase.fromFrame,

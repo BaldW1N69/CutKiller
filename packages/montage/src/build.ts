@@ -11,12 +11,13 @@ import {
   tr,
 } from "@cutkiller/core";
 import { assembleEdl } from "@cutkiller/cut";
-import { clearOf, freeBox } from "@cutkiller/motion";
+import { clearOf, freeBox, matteName } from "@cutkiller/motion";
 import { followKeys, rush } from "./action";
 import { cells } from "./layouts";
 import { type CueSheet, frameAt } from "./music";
 import { frameIn } from "./shots";
 import {
+  MELT_S,
   type Placement,
   passageFrames,
   placements,
@@ -46,6 +47,10 @@ const DIMMED = { to: 0.35, frames: 5 };
 const CLOSED = 0.3;
 /** Letters of the title while the bars close, one after the other. */
 const LETTERS: Lettering[] = ["display", "poster", "serif", "sans", "italic", "heavy"];
+/** Length of a jerk of the bars that close (s). */
+const JERK_S = 0.22;
+/** A name on black: its length, and its width in a wide and in a tall frame. */
+const NAME = { most: 24, wide: 0.5, tall: 0.68 };
 /** Sound of the shots under the song, when it is kept. */
 const KEPT_SOUND_DB = -20;
 const TITLE = { aspect: 2.2, most: 40, least: 0.45, readS: 2 };
@@ -225,7 +230,10 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
   }
   for (const clip of main) {
     const step = board.steps.find((s) => s.id === clip.why?.note);
-    if (step?.recipe === "close" && clip.id === `${step.id}-${step.shots.length}`)
+    if (
+      step?.recipe === "black" ||
+      (step?.recipe === "close" && clip.id === `${step.id}-${step.shots.length}`)
+    )
       keyframes.push({
         target: `${clip.id}.opacity`,
         keys: [
@@ -359,11 +367,114 @@ export function buildMontage(o: BuildOptions): { edl: Edl; diagnostics: Diagnost
     markers: { beats: music ? sheet.beats.slice(0, -1) : [] },
   };
   const edl = EdlSchema.parse(draft);
-  if (board.title) {
+  if (board.steps.some((s) => s.recipe === "black" && s.on))
+    edl.graphics = nameOnBlack(edl, board, sheet, diagnostics);
+  else if (board.title) {
     edl.graphics = title(edl, board, sheet, ctx, diagnostics);
     edl.graphics.push(...letters(board, sheet, band));
   }
+  edl.graphics.push(...barsOver(board, sheet, band), ...inFront(edl, board, sheet));
   return { edl, diagnostics };
+}
+
+/** Black bars that close by jerks, on the strokes, or open steadily. */
+function barsOver(board: Storyboard, sheet: CueSheet, band: number): Edl["graphics"] {
+  return board.steps.flatMap((step): Edl["graphics"] => {
+    if (!step.bars) return [];
+    const [fromFrame, toFrame] = [frameAt(sheet, step.fromBeat), frameAt(sheet, step.toBeat)];
+    const id = { id: `bars-${step.id}`, type: "bars" as const, why: { kind: "montage-bars", note: step.id } };
+    if (step.bars.way === "open")
+      return [
+        {
+          ...id,
+          fromFrame,
+          toFrame,
+          keys: [
+            { frame: fromFrame, value: 0 },
+            { frame: toFrame, value: band, ease: "linear" },
+          ],
+        },
+      ];
+    const on = (step.bars.on ?? [step.fromBeat]).map((beat) => frameAt(sheet, beat));
+    const keys: { frame: number; value: number; ease?: "ease-in-out" }[] = [
+      { frame: fromFrame, value: band },
+    ];
+    on.forEach((frame, k) => {
+      const before = keys.at(-1) as (typeof keys)[number];
+      const next = on[k + 1] ?? toFrame;
+      const land = Math.min(
+        next,
+        frame + Math.max(1, Math.round((on.length > 1 ? JERK_S : 0.9) * sheet.fps)),
+      );
+      if (frame > before.frame) keys.push({ frame, value: before.value, ease: "ease-in-out" });
+      keys.push({ frame: land, value: band * (1 - ((k + 1) / on.length) ** 1.6), ease: "ease-in-out" });
+    });
+    return [{ ...id, fromFrame, toFrame, keys }];
+  });
+}
+
+/** The people kept before a mosaic. Their outline is drawn afterwards (`cutPerson`), in the file named here. */
+function inFront(edl: Edl, board: Storyboard, sheet: CueSheet): Edl["graphics"] {
+  return board.steps.flatMap((step): Edl["graphics"] => {
+    if (!step.ahead) return [];
+    const [fromFrame, end] = [frameAt(sheet, step.fromBeat), frameAt(sheet, step.toBeat)];
+    const gone = step.ahead.gone === undefined ? undefined : frameAt(sheet, step.ahead.gone);
+    const toFrame = gone === undefined ? end : Math.min(end, gone + Math.ceil(MELT_S * sheet.fps));
+    const matte = matteName(edl, fromFrame, toFrame);
+    if (!matte) return [];
+    return [
+      {
+        id: `ahead-${step.id}`,
+        type: "cutout",
+        fromFrame,
+        toFrame,
+        stand: { matte: `mattes/${matte}`, shift: 0, scale: 1, x: 0 },
+        ...(gone === undefined ? {} : { gone }),
+        why: { kind: "montage-ahead", note: step.id },
+      },
+    ];
+  });
+}
+
+/** The title on black, « small words | NAME », its letters rolling; it stays over the steps after it that ask for it. */
+function nameOnBlack(
+  edl: Edl,
+  board: Storyboard,
+  sheet: CueSheet,
+  diagnostics: Diagnostic[],
+): Edl["graphics"] {
+  const lines = titleLines(board.title ?? "", 2);
+  const text = lines?.at(-1);
+  if (!lines || !text || text.length > NAME.most) {
+    diagnostics.push({
+      level: "error",
+      code: "montage.title",
+      message: tr(
+        `title on black: « small words | NAME », the name of ${NAME.most} characters at most`,
+        `titre sur noir : « petits mots | NOM », le nom de ${NAME.most} caractères au plus`,
+      ),
+    });
+    return [];
+  }
+  const i = board.steps.findIndex((s) => s.recipe === "black" && s.on);
+  let last = i;
+  while (board.steps[last + 1]?.title) last++;
+  const on = (board.steps[i]?.on ?? []).map((beat) => frameAt(sheet, beat));
+  // As wide on a tall picture as on a wide one, for the eye.
+  const w = edl.output.width > edl.output.height ? NAME.wide : NAME.tall;
+  return [
+    {
+      id: "title",
+      type: "wordmark",
+      fromFrame: on[0] as number,
+      toFrame: frameAt(sheet, board.steps[last]?.toBeat ?? 0),
+      text,
+      ...(lines.length > 1 ? { above: lines[0] } : {}),
+      box: { x: (1 - w) / 2, y: 0.35, w, h: 0.3 },
+      rolls: on.slice(1),
+      why: { kind: "montage-title" },
+    },
+  ];
 }
 
 /** Bottom first: the main track, the cells of a mosaic, those of the next one, what slides over all. */

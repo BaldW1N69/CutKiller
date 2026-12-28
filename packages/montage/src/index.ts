@@ -5,5 +5,6 @@ export * from "./intro";
 export * from "./layouts";
 export * from "./music";
 export * from "./plan";
+export * from "./postcards";
 export * from "./shots";
 export * from "./storyboard";

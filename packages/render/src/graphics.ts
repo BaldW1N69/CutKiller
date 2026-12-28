@@ -14,6 +14,7 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  keysValue,
   type Lettering,
   type Palette,
   type ThemeParams,
@@ -70,6 +71,7 @@ import {
   type TitleGraphic,
   wordText,
 } from "./motion/title-over";
+import { drawWordmark } from "./motion/wordmark";
 import { Space } from "./space";
 
 const POPPINS: FontRef = {
@@ -119,6 +121,8 @@ const PLAIN: ThemeParams = {
 /** The theme of the `motion` graphics of an edit that has none. */
 const MAGAZINE = ThemeParamsSchema.parse(magazine.params);
 
+/** How long a person takes to melt away, white (s). */
+const GONE_S = 0.24;
 /** Entry and exit lengths (s), shortened for a graphic shorter than three times that. */
 const ENTER_S = 0.35;
 const EXIT_S = 0.25;
@@ -230,8 +234,9 @@ export class GraphicsPainter {
     /** What it is drawn over: « shot » the running shot, « veil » nothing, for a layer; else a plain panel. */
     private readonly under?: Under,
   ) {
-    // The shot first, in another place or through a filter: all the rest goes over it.
-    const order = (g: Graphic) => (g.type === "decor" ? 2 : g.type === "filter" ? 1 : 0);
+    // The shot first, in another place, its person kept in front, through a filter, between bars: all the rest goes over it.
+    const order = (g: Graphic) =>
+      ({ decor: 4, cutout: 3, filter: 2, bars: 1 })[g.type as "decor" | "cutout" | "filter" | "bars"] ?? 0;
     this.graphics = [...edl.graphics].sort((a, b) => order(b) - order(a));
     this.language = edl.output.language;
     this.springy = !theme || theme.pace === "lively";
@@ -243,6 +248,7 @@ export class GraphicsPainter {
     if (!theme && this.graphics.some((g) => g.type === "motion"))
       registerFonts([MAGAZINE.display, MAGAZINE.accentFont]);
     const letters = this.graphics.flatMap((g) => (g.type === "motion" ? (g.letters ?? []) : []));
+    if (this.graphics.some((g) => g.type === "wordmark")) registerFonts([LETTERINGS.sans]);
     if (letters.length > 0) registerFonts([...new Set(letters.map((l) => LETTERINGS[l.in]))]);
   }
 
@@ -274,7 +280,10 @@ export class GraphicsPainter {
     this.warn = warn;
     if (
       pictures &&
-      (this.theme || this.graphics.some((g) => g.type === "decor" || (g.type === "filter" && g.stand)))
+      (this.theme ||
+        this.graphics.some(
+          (g) => g.type === "decor" || (g.type === "filter" && g.stand) || g.type === "cutout",
+        ))
     )
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
     const solid = (g: Graphic) =>
@@ -437,6 +446,24 @@ export class GraphicsPainter {
     ctx.putImageData(shot, 0, 0);
   }
 
+  /** The person over what covers their shot; white then clear once `gone`. */
+  private cutout(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "cutout" }>, t: number): void {
+    const person = this.films?.of(g);
+    const s = g.gone === undefined ? -1 : (t - g.gone) / this.fps;
+    if (!person || s >= GONE_S) return;
+    if (s < 0) {
+      person(ctx, t);
+      return;
+    }
+    const white = createCanvas(this.W, this.H).getContext("2d");
+    person(white, t);
+    white.globalCompositeOperation = "source-in";
+    white.fillStyle = "#FBF8F0";
+    white.fillRect(0, 0, this.W, this.H);
+    ctx.globalAlpha *= 1 - ease("ease-in-out", Math.max(0, s - 0.04) / (GONE_S - 0.04));
+    ctx.drawImage(white.canvas, 0, 0);
+  }
+
   /** Whether a cutaway is in place of the shot: the place around the person is not seen then. */
   private away(g: Graphic, t: number): boolean {
     const f = Math.min(g.toFrame - 1, Math.max(g.fromFrame, Math.floor(t)));
@@ -535,6 +562,7 @@ export class GraphicsPainter {
     // Among people cut out of the shot only: on its own, a layer has none.
     if (g.type === "space") return this.screens.has(g);
     if (g.type === "decor") return this.decors.has(g);
+    if (g.type === "cutout") return !!this.films;
     if (g.type === "filter") return !!this.filters;
     return g.type !== "lottie" || this.lotties.has(g);
   }
@@ -564,6 +592,20 @@ export class GraphicsPainter {
         switch (g.type) {
           case "filter":
             this.filter(ctx, g, t);
+            break;
+          case "cutout":
+            this.cutout(ctx, g, t);
+            break;
+          case "bars": {
+            const left = Math.min(1, Math.max(0, keysValue(g.keys, t, this.fps)));
+            const bar = ((1 - left) / 2) * this.H;
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, this.W, bar);
+            ctx.fillRect(0, this.H - bar, this.W, bar);
+            break;
+          }
+          case "wordmark":
+            drawWordmark(ctx, g, t, { W: this.W, H: this.H, font: LETTERINGS.sans });
             break;
           case "counter":
             this.counter(ctx, g, ph);

@@ -86,7 +86,8 @@ function changes(grid: BeatGrid): { at: number; drop: boolean; size: number }[] 
 }
 
 /** The grid with the beats of the rise before the first tracked one. A bar starts where the song gets strong. */
-function withLead(grid: BeatGrid): BeatGrid {
+/** The beats, with those of a quiet start the tracker had left out. */
+export function withLead(grid: BeatGrid): BeatGrid {
   const { lead = [], ...rest } = grid;
   if (lead.length === 0) return grid;
   const beats = [...lead, ...grid.beats];

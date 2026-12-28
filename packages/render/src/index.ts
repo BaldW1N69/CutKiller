@@ -30,6 +30,7 @@ export { LottieFile } from "./lottie";
 export { modelShape, objectViews } from "./model";
 export { inkOfLine, PERSON_DRIFT } from "./motion/depth";
 export { formatCount, formatNumber } from "./motion/kit";
+export { rolledText } from "./motion/wordmark";
 export { type Piece, planPieces } from "./pieces";
 
 export { letterboxBar, TexturePainter } from "./texture";

@@ -13,6 +13,7 @@ import {
   buildMontage,
   type CueSheet,
   checkStoryboard,
+  planPostcards,
   planStoryboard,
   SLIDE_FRAMES,
   type Storyboard,
@@ -279,5 +280,108 @@ describe("effets d'un montage parti du début du morceau", () => {
     const punched = edl.keyframes.filter((k) => k.why?.kind === "montage-punch").map((k) => k.target);
     expect(punched).toEqual(["s3-1.scale"]);
     expect(edl.transitions).toMatchObject([{ atFrame: sheet.beats[8], preset: "whip-pan@1" }]);
+  });
+
+  it("personne gardée devant la mosaïque, bandes par à-coups, nom sur noir dont les lettres défilent, bandes qui s'ouvrent", () => {
+    const { analysis } = shots(12);
+    const song = sheetOf([[20, "strong"]]);
+    const sources = Object.keys(analysis.sources);
+    const at = (i: number) => ({ source: sources[i] as string, in: 1 });
+    const steps: Storyboard["steps"] = [
+      { id: "walker", recipe: "opening", fromBeat: 0, toBeat: 1, shots: [at(0)], every: 1, enter: "cut" },
+      {
+        ...{ id: "wall", recipe: "mosaic", fromBeat: 1, toBeat: 8, every: 0.5, enter: "cut" },
+        shots: [at(1), at(2), at(3)],
+        layout: { kind: "columns", count: 3 },
+        ahead: { gone: 3 },
+        bars: { way: "close", on: [5, 6, 7] },
+      },
+      {
+        id: "name",
+        recipe: "black",
+        fromBeat: 8,
+        toBeat: 12,
+        shots: [at(4)],
+        every: 1,
+        enter: "cut",
+        on: [9, 10, 10.5, 11],
+      },
+      {
+        ...{ id: "rush", recipe: "burst", fromBeat: 12, toBeat: 14, every: 0.5, enter: "cut", title: true },
+        shots: [at(5), at(6), at(7), at(8)],
+        bars: { way: "open" },
+      },
+      { id: "end", recipe: "ending", fromBeat: 14, toBeat: 20, shots: [at(9)], every: 1, enter: "cut" },
+    ];
+    const board: Storyboard = { version: 1, variant: 0, title: "moving postcards from | Himachal", steps };
+    expect(checkStoryboard(board, song, analysis)).toEqual([]);
+    const { edl, errors, diagnostics } = build(board, song, analysis);
+    expect([errors, diagnostics]).toEqual([[], []]);
+    const f = (beat: number) => song.beats[beat] as number;
+    const of = <T extends Edl["graphics"][number]["type"]>(type: T) =>
+      edl.graphics.filter((g): g is Extract<Edl["graphics"][number], { type: T }> => g.type === type);
+    expect(of("cutout")).toMatchObject([{ fromFrame: f(1), gone: f(3) }]);
+    // The shot they are cut out of goes on behind, as long as they are seen.
+    expect(track(edl, "main").some((c) => c.at <= f(1) && !c.freeze && clipEnd(c, 30) >= f(3) + 7)).toBe(
+      true,
+    );
+    const [closes, opens] = of("bars");
+    expect(closes?.keys.map((k) => Number(k.value.toFixed(2)))).toEqual([1, 1, 0.83, 0.83, 0.48, 0.48, 0]);
+    expect(opens?.keys).toMatchObject([
+      { frame: f(12), value: 0 },
+      { frame: f(14), value: 1 },
+    ]);
+    expect(of("wordmark")).toMatchObject([
+      { text: "Himachal", above: "moving postcards from", fromFrame: f(9), toFrame: f(14) },
+    ]);
+    expect(of("wordmark")[0]?.rolls).toHaveLength(3);
+    const wrong = (step: number, change: Partial<Storyboard["steps"][number]>) =>
+      checkStoryboard(
+        { ...board, steps: steps.with(step, { ...(steps[step] as (typeof steps)[number]), ...change }) },
+        song,
+        analysis,
+      ).map((d) => d.code);
+    expect(wrong(3, { ahead: {} })).toContain("montage.ahead");
+    expect(wrong(1, { bars: { way: "close", on: [6, 5] } })).toContain("montage.beat");
+    expect(wrong(2, { on: [13] })).toContain("montage.beat");
+  });
+
+  it("cartes postales : le modèle entier, valide avec beaucoup ou peu de plans, refusé quand il en manque", () => {
+    const song = sheetOf([[44, "strong"]], 0.48);
+    for (const [count, lengthS, across] of [
+      [30, 9, true],
+      [14, 12, false],
+      [12, 14, true],
+    ] as const) {
+      const { moments, analysis } = shots(count, lengthS);
+      const [, ...places] = moments;
+      const board = planPostcards({
+        ...options(song, places, { wide: across }),
+        person: { source: "p0", in: 0.5 },
+        title: "cartes postales des | sommets",
+        hit: 38,
+      });
+      const where = `${count} plans`;
+      expect(board, where).toBeDefined();
+      if (!board) continue;
+      expect(checkStoryboard(board, song, analysis), where).toEqual([]);
+      const { edl, errors, diagnostics } = build(board, song, analysis, across ? wide : tall);
+      expect([errors, diagnostics], where).toEqual([[], []]);
+      expect(edl.graphics.map((g) => g.type).sort(), where).toEqual(["bars", "bars", "cutout", "wordmark"]);
+      // Never the same place twice in a row.
+      const seen = board.steps.filter((s) => s.recipe === "burst").flatMap((s) => s.shots);
+      seen.forEach((shot, i) => {
+        expect(shot.source, `${where}, ${i}`).not.toBe(seen[i - 1]?.source);
+      });
+    }
+    const few = shots(5, 5);
+    expect(
+      planPostcards({
+        ...options(song, few.moments),
+        person: { source: "p0", in: 0.5 },
+        title: "a | b",
+        hit: 38,
+      }),
+    ).toBeUndefined();
   });
 });

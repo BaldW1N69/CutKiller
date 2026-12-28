@@ -6,6 +6,7 @@ import {
   clipUpscale,
   type Edl,
   edlDurationFrames,
+  keysValue,
   maxAnimatedScale,
   type StyleProfile,
   tr,
@@ -130,7 +131,10 @@ export async function checkBlackFrames(ctx: VideoContext): Promise<CheckResult> 
   );
 }
 
-/** Timeline windows [start, end) of the dip-to-black and negative flash transitions, and of a fade to black. */
+/** Under this share of the height left between black bars, the picture is black on purpose. */
+const SHUT = 0.1;
+
+/** Timeline windows [start, end) of the dip-to-black and negative flash transitions, of a fade to black, of bars shut. */
 export function darkWindows(edl: Edl, registry: PresetRegistry): [number, number][] {
   const main = new Set(edl.video[0]?.clips.map((c) => `${c.id}.opacity`));
   const fades = edl.keyframes
@@ -146,7 +150,14 @@ export function darkWindows(edl: Edl, registry: PresetRegistry): [number, number
       ? [t.window]
       : [],
   );
-  return [...passages, ...fades];
+  const shut = edl.graphics.flatMap((g): [number, number][] =>
+    g.type === "bars"
+      ? Array.from({ length: g.toFrame - g.fromFrame }, (_, i) => g.fromFrame + i)
+          .filter((f) => keysValue(g.keys, f, edl.output.fps) <= SHUT)
+          .map((f) => [f, f + 1])
+      : [],
+  );
+  return [...passages, ...fades, ...shut];
 }
 
 /** Luma MAD under which two consecutive frames count as the same picture. */

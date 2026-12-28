@@ -143,7 +143,10 @@ const RECIPES = [
   "- mosaic and burst take `on` alike; in a shot, `tight: true` shows it closer in, for one just seen whole.",
   "- clones: 2 to 5 instants of ONE file where a person stands alone before a steady camera, `on` giving the beat each of them appears on; about 2 s, once per edit. Its film takes a minute or two to make.",
   "- close: 4 to 12 shots with `on`, black bars closing in at each, the last one black (the title comes back in other letters each time): a breath of 2 s at most, just before the song hits again. Once per edit, on shots without a face.",
-  "- In an edit made with fromStart, steps may start on any fraction of a beat (the strokes), and the held shot that takes the opening up again carries `hit`.",
+  "- mosaic with `ahead: { gone: beat }`: the person of the shot behind (alone, whole) stays in front of the cells, turns white on that beat and melts away; without `gone` they stay to the end of the step. Once per edit.",
+  "- bars on any step: { way: close, on: [beats] } black bars closing in jerks down to black, { way: open } from black to the whole picture along the step.",
+  "- black: nothing but the title « small words | NAME », `on` = the beat it comes on, then those its letters roll on, right at the last; one shot is still named, unseen. `title: true` on the steps after keeps it over them.",
+  "- In an edit made with fromStart or postcards, steps may start on any fraction of a beat (the strokes), and the held shot that takes the opening up again carries `hit`.",
   "- freeze: the picture before is held, a beat or two, just before a strong part; once per edit.",
   "- enter: cut (default), fade (melts in, for soft songs), cover (slides over the picture and lands on the beat), center, squares, whip (the camera swings to it), flash (two pictures in negative): once each. One visible passage per change of part at most. A mosaic and the first step take cut.",
   "- punch: true makes each full-frame shot of a step arrive closer and settle at once: for cuts on a thud.",
@@ -397,6 +400,12 @@ export function createServer(): McpServer {
           .describe(
             "With open: cut from the first note of the song, for one that waits (voice, then percussion) before it hits. The take opens, stops for the strokes of the intro (a picture on each, a mosaic, pictures piled up, a person multiplied when a shot allows it), then goes on where it was as the song hits. After that the cuts follow the thuds and the drums in turn",
           ),
+        postcards: z
+          .boolean()
+          .default(false)
+          .describe(
+            "A travel edit on a model of its own, about 22 s. Needs open, the shot of ONE person alone and whole before the camera (« @2.5 »: the second it starts on; 1.5 s are used), a title « small words | NAME » (a place), and a dozen shots of places or more, twenty-five for the full rush. The person stays before columns that come up behind them, turns white and melts; bars close in jerks; on black the letters of the name roll until they are right; bars open on a rush of places under it; then a place a beat until the song hits. The rush flashes up to 8 pictures a second: say so to the user, some viewers cannot watch that",
+          ),
         durationS: z
           .number()
           .min(MONTAGE_S.min)
@@ -423,6 +432,7 @@ export function createServer(): McpServer {
       title,
       open,
       fromStart,
+      postcards,
       durationS,
       variant,
       pace,
@@ -438,6 +448,7 @@ export function createServer(): McpServer {
         ...(title ? { title } : {}),
         ...(open ? { open } : {}),
         ...(fromStart ? { fromStart } : {}),
+        ...(postcards ? { postcards } : {}),
         ...(durationS !== undefined ? { durationS } : {}),
         variant,
         ...(pace ? { pace } : {}),

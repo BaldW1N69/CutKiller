@@ -554,7 +554,10 @@ const inTheme = (g: GraphicInput, theme: Theme): GraphicInput =>
   g.type === "lottie" ||
   g.type === "space" ||
   g.type === "decor" ||
-  g.type === "filter"
+  g.type === "filter" ||
+  g.type === "cutout" ||
+  g.type === "bars" ||
+  g.type === "wordmark"
     ? g
     : { ...g, color: params(theme).text, accent: params(theme).accent };
 

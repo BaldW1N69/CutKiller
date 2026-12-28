@@ -348,7 +348,10 @@ export function validateEdl(edl: Edl): Diagnostic[] {
   const captionIds = new Set(edl.captions.map((c) => c.id));
   edl.graphics.forEach((g, k) => {
     const path = `graphics.${k}`;
-    const box = g.type === "motion" || g.type === "title" || g.type === "lottie" ? g.box : undefined;
+    const box =
+      g.type === "motion" || g.type === "title" || g.type === "lottie" || g.type === "wordmark"
+        ? g.box
+        : undefined;
     if (box && (box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9))
       err(
         "graphics.box",
@@ -372,6 +375,23 @@ export function validateEdl(edl: Edl): Diagnostic[] {
         tr(
           `graphic « ${g.id} »: this filter needs the person cut out (place it with « cutkiller filter »)`,
           `graphique « ${g.id} » : ce filtre a besoin du détourage de la personne (le poser avec « cutkiller filter »)`,
+        ),
+        path,
+      );
+    const inside =
+      g.type === "bars"
+        ? g.keys.map((k) => k.frame)
+        : g.type === "wordmark"
+          ? g.rolls
+          : g.type === "cutout"
+            ? [g.gone ?? g.fromFrame]
+            : [];
+    if (inside.some((f, i) => f < g.fromFrame || f > g.toFrame || f < (inside[i - 1] ?? 0)))
+      err(
+        "graphics.range",
+        tr(
+          `graphic « ${g.id} »: its frames must be in order, inside the graphic`,
+          `graphique « ${g.id} » : ses images doivent être dans l'ordre, pendant le graphique`,
         ),
         path,
       );

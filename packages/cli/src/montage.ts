@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { analyzeSources, clonesOf, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
@@ -44,7 +44,9 @@ import {
   type PlanOptions,
   paceOf,
   planFromStart,
+  planPostcards,
   planStoryboard,
+  postcardRange,
   pursued,
   type Rejected,
   type Step,
@@ -59,6 +61,7 @@ import {
   visibleBand,
 } from "@cutkiller/montage";
 import { PresetRegistry, withFontLook } from "@cutkiller/style";
+import { cutPerson, type Matte, without } from "./depth";
 import { editPalette } from "./palette";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
 import { revealOf } from "./reveal";
@@ -89,6 +92,11 @@ export interface MontageOptions {
    * places, mosaics and a person multiplied, then the take goes on and the song hits in it.
    */
   fromStart?: boolean;
+  /**
+   * With `open`, the shot of someone alone (« @2.5 »: where it starts), and a title « small words | NAME »:
+   * moving postcards, from the first note of the song.
+   */
+  postcards?: boolean;
 }
 
 /** « plan.mp4@2.5 »: the file, and the instant asked for. */
@@ -133,6 +141,13 @@ export function checkOptions(o: MontageOptions): void {
   if (o.fromStart && !o.open)
     throw new Error(
       tr("--from-start goes with --open shot.mp4", "--from-start s'utilise avec --open plan.mp4"),
+    );
+  if (o.postcards && (!o.open || (titleLines(title ?? "", 2)?.length ?? 0) < 2))
+    throw new Error(
+      tr(
+        '--postcards goes with --open person.mp4 and --title "small words | NAME"',
+        '--postcards s\'utilise avec --open personne.mp4 et --title "petits mots | NOM"',
+      ),
     );
   if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
     throw new Error(
@@ -181,9 +196,11 @@ export async function analyzeMontage(inputs: readonly string[]): Promise<Analysi
 async function openOn(
   analysis: Analysis,
   { path, at }: { path: string; at?: number },
+  postcards = false,
 ): Promise<NonNullable<Storyboard["open"]>> {
   const [source, probe] =
     Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+  if (postcards && source && probe?.hasVideo) return { source, in: at ?? 0 };
   const last = (probe?.durationS ?? 0) - OPEN_AFTER_S;
   if (!source || !probe?.hasVideo || probe.still || last < LEAD_S.min)
     throw new Error(
@@ -207,7 +224,7 @@ async function openOn(
 }
 
 /** The song and the stretch of it an edit of that length is cut on; no length: the usual one. */
-function songOf(analysis: Analysis, asked: number | undefined, open?: Storyboard["open"]) {
+function songOf(analysis: Analysis, asked: number | undefined, open?: Storyboard["open"], postcards = false) {
   const durationS = asked ?? MONTAGE_S.default;
   const song = Object.entries(analysis.sources).find(([, s]) => !s.hasVideo);
   if (!song) return undefined;
@@ -218,14 +235,15 @@ function songOf(analysis: Analysis, asked: number | undefined, open?: Storyboard
     grid && open?.fromStart
       ? excerptFromStart(grid, { targetS: asked ?? 0, maxS: MONTAGE_S.max })
       : undefined;
+  const cards = postcards && grid ? postcardRange(grid, probe.durationS) : undefined;
   const onHit = whole ?? (grid && open && excerptOnHit(grid, { ...lengths, leadS: open.in }));
-  const range = onHit ?? (grid && excerpt(grid, lengths));
+  const range = cards ?? onHit ?? (grid && excerpt(grid, lengths));
   return {
     source,
     probe,
     grid,
     range: range && { in: range.in, out: range.out },
-    hit: onHit?.hit,
+    hit: (cards ?? onHit)?.hit,
     whole: whole !== undefined,
   };
 }
@@ -262,8 +280,9 @@ async function listen(
   durationS: number | undefined,
   action = false,
   open?: Storyboard["open"],
+  postcards = false,
 ): Promise<void> {
-  const song = songOf(analysis, durationS, open);
+  const song = songOf(analysis, durationS, open, postcards);
   if (!song?.range || process.env.CUTKILLER_NO_LISTEN === "1") return;
   const { source, range, probe } = song;
   const known = analysis.heard?.[source];
@@ -322,7 +341,7 @@ export function chooseStoryboard(
   let durationS = o.durationS ?? MONTAGE_S.default;
   let music: Storyboard["music"];
   let sheet: CueSheet | undefined;
-  const song = songOf(analysis, o.durationS, open);
+  const song = songOf(analysis, o.durationS, open, o.postcards);
   const heard = song && analysis.heard?.[song.source];
   if (song) {
     const { source, probe, grid, range } = song;
@@ -392,6 +411,18 @@ export function chooseStoryboard(
       : {}),
     frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
   };
+  if (o.postcards) {
+    const { open: person, ...rest } = options;
+    const board = person && planPostcards({ ...rest, person, hit: person.hit, title: o.title ?? "" });
+    if (!board)
+      throw new Error(
+        tr(
+          "--postcards: the song is too short (24 s), or the shots are too few (a dozen places or more)",
+          "--postcards : le morceau est trop court (24 s), ou il y a trop peu de plans (une douzaine de lieux ou plus)",
+        ),
+      );
+    return { board, diagnostics };
+  }
   const intro =
     song?.whole && options.open && music
       ? planFromStart({
@@ -641,7 +672,31 @@ async function assemble(
   const palette = board.title ? await editPalette(edl, ctx, ctx.profile.graphics.motion, edlPath) : undefined;
   if (palette) edl.output.palette = palette;
   printDiagnostics([...problems, ...built.diagnostics, ...diagnostics]);
-  return { edl, board, sheet, analysis };
+  return { edl: await withOutlines(edl, edlPath), board, sheet, analysis };
+}
+
+/** Cuts out the people kept before a mosaic; one whose outline is not sure stays behind it. */
+async function withOutlines(edl: Edl, edlPath: string): Promise<Edl> {
+  const base = dirname(resolve(edlPath));
+  let out = edl;
+  for (const g of edl.graphics) {
+    if (g.type !== "cutout") continue;
+    console.error(
+      `… ${tr("cutting out the person kept in front…", "détourage de la personne gardée devant…")}`,
+    );
+    const cut = await cutPerson(edl, g, join(base, g.stand.matte), base, (r) =>
+      runWorker<Matte>("matte", r),
+    ).catch((e) => (e as Error).message.split("\n")[0] ?? "");
+    if (typeof cut !== "string") continue;
+    console.error(
+      tr(
+        `⚠ [montage.ahead] nobody kept in front: ${cut}`,
+        `⚠ [montage.ahead] personne gardée devant la mosaïque : non, ${cut}`,
+      ),
+    );
+    out = without(out, g.id);
+  }
+  return out;
 }
 
 const saveBoard = (edlPath: string, board: Storyboard) =>
@@ -659,9 +714,9 @@ export async function musicMontage(
   const all =
     asked && !inputs.some((p) => resolve(p) === resolve(asked.path)) ? [asked.path, ...inputs] : inputs;
   const analysis = await analyzeMontage(all);
-  const shot = asked && (await openOn(analysis, asked));
-  const open = shot && { ...shot, ...(o.fromStart ? { fromStart: true } : {}) };
-  await listen(analysis, o.durationS, o.action, open);
+  const shot = asked && (await openOn(analysis, asked, o.postcards));
+  const open = shot && { ...shot, ...(o.fromStart || o.postcards ? { fromStart: true } : {}) };
+  await listen(analysis, o.durationS, o.action, open, o.postcards);
   if (o.action) await scout(analysis);
   const { board: chosen, diagnostics } = chooseStoryboard(
     analysis,
@@ -819,7 +874,7 @@ export async function editMontage(
       Math.max(MONTAGE_S.min, Math.round(edlDurationFrames(before) / before.output.fps)),
     );
     const { open } = board;
-    await listen(analysis, durationS, action ?? board.action, open);
+    await listen(analysis, durationS, action ?? board.action, open, board.model === "postcards");
     if (action ?? board.action) await scout(analysis);
     const again: MontageOptions = {
       variant: variant ?? board.variant,
@@ -828,6 +883,7 @@ export async function editMontage(
       durationS,
       ...(board.title ? { title: board.title } : {}),
       ...(open ? { open: open.source } : {}),
+      ...(board.model ? { postcards: true } : {}),
     };
     const chosen = chooseStoryboard(
       analysis,
@@ -938,6 +994,7 @@ const RECIPES: Record<Storyboard["steps"][number]["recipe"], () => string> = {
   freeze: () => tr("freeze", "image figée"),
   clones: () => tr("clones", "clonage"),
   close: () => tr("closing bars", "bandes qui se ferment"),
+  black: () => tr("black", "noir"),
   ending: () => tr("ending", "fin"),
 };
 const LAYOUTS = {

@@ -60,13 +60,15 @@ Six vidéos revues à 5 à 9 images par seconde. Ce qu'elles ont et que nos mont
 
 « Es-tu capable d'avoir exactement le même rendu si je te fournis les footages ? » Regardée image par image.
 
+`--postcards` refait la première moitié toute seule (2026-12-28).
+
 | Passage | Ce qu'on y voit | Dans CutKiller |
 |---|---|---|
-| 0 à 1,2 s | 6 colonnes posées une à une ; le randonneur, détouré, reste devant elles | Colonnes : oui. Personne devant : non |
-| 1,2 à 1,5 s | Il devient blanc, puis s'efface ; les colonnes restent | Blanc : `person-flash`. S'effacer : non |
-| 2 à 3,5 s | Bandes noires qui se ferment jusqu'au noir | Oui (`close`, `bars-close`) |
-| 4 à 5,3 s | Lettres et chiffres qui défilent, puis « HIMACHAL » | Non |
-| 6 à 13,4 s | Rafale de plans sous le titre fixe, bandes qui s'ouvrent d'un trait à l'image entière | Rafale, titre : oui. Bandes : `bars-open`, à la main |
+| 0 à 1,2 s | 6 colonnes posées une à une ; le randonneur, détouré, reste devant elles | **Oui** (`ahead`) |
+| 1,2 à 1,5 s | Il devient blanc, puis s'efface ; les colonnes restent | **Oui** (`ahead.gone`) |
+| 2 à 3,5 s | Bandes noires qui se ferment jusqu'au noir | **Oui**, en 3 à-coups sur les temps (`bars: close`) |
+| 4 à 5,3 s | Lettres et chiffres qui défilent, puis « HIMACHAL » | **Oui** (`black`, graphisme `wordmark`) |
+| 6 à 13,4 s | Rafale de plans sous le titre fixe, bandes qui s'ouvrent d'un trait à l'image entière | **Oui** (`bars: open`, titre gardé par-dessus) |
 | 13,5 à 15,3 s | Rochers vides, deux personnes apparaissent d'un coup, le ciel change | Non (ciel à détourer) |
 | 15,4 à 16,7 s | Décor seul, puis une personne, puis l'autre, puis leur vrai ciel | Non |
 | 19,7 à 20 s | Une fleur détourée se pose sur la forêt, puis raccord sur la main qui la tient, au même endroit | Non |

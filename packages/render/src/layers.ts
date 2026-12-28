@@ -184,7 +184,7 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
               `filtre « ${g.id} » laissé de côté : il change le plan, il n'a pas de calque à lui`,
             ),
           );
-        if (g.type === "space" || g.type === "decor")
+        if (g.type === "space" || g.type === "decor" || g.type === "cutout")
           warn(
             tr(
               `graphic « ${g.id} » left out: it is around the person, it has no layer of its own`,

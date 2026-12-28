@@ -21,20 +21,36 @@ export const ShotSchema = z.object({
 
 export const StepSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
-  recipe: z.enum(["opening", "mosaic", "burst", "long", "freeze", "clones", "close", "ending"]),
+  recipe: z.enum(["opening", "mosaic", "burst", "long", "freeze", "clones", "close", "black", "ending"]),
   /** Beats of the cue sheet, halves allowed; any fraction in an edit that follows the strokes of an intro. */
   fromBeat: z.number(),
   toBeat: z.number(),
   /** Shots in order of appearance. */
-  shots: z.array(ShotSchema).min(1).max(12),
+  shots: z.array(ShotSchema).min(1).max(64),
   /** Mosaic and burst: one shot every beat, or every half beat. */
   every: z.union([z.literal(0.5), z.literal(1)]).default(1),
   /**
    * Burst that follows the drums: the beat each shot arrives on (any fraction), the first on `fromBeat`.
    * Mosaic: the same for its cells. Close: the same, black bars closing in at each shot, the last one
    * black: the breath before the song hits again. Clones: for each person, `shots` being instants of the same file.
+   * Black: the beat the title comes on, then those its letters roll on, right at the last.
    */
-  on: z.array(z.number().nonnegative()).min(2).max(12).optional(),
+  on: z.array(z.number().nonnegative()).min(1).max(64).optional(),
+  /**
+   * Mosaic: the person of the shot behind stays in front of the cells. `gone`: the beat they turn white on and
+   * melt away; left out, they stay to the end of the step.
+   */
+  ahead: z.object({ gone: z.number().nonnegative().optional() }).optional(),
+  /**
+   * Black bars over the step. `close`: down to black, a part of the way on each beat of `on` (left out: in one go).
+   * `open`: from black to the whole picture, steadily, all along the step.
+   */
+  bars: z
+    .object({
+      way: z.enum(["close", "open"]),
+      on: z.array(z.number().nonnegative()).min(1).max(8).optional(),
+    })
+    .optional(),
   /**
    * How the step arrives. `cover`: its first shot slides over the picture and lands on the beat. `fade`: melts in.
    * `whip`: the camera swings to it. `flash`: two pictures in negative.
@@ -45,7 +61,7 @@ export const StepSchema = z.object({
   layout: LayoutSchema.optional(),
   /** Mosaic: the shot seen behind while it fills, when the one before cannot last that long. */
   under: ShotSchema.optional(),
-  /** Opening: carries the title. */
+  /** Opening: carries the title. After a black, a step it goes on over. */
   title: z.boolean().optional(),
   /**
    * Opening in one take: the beat the song hits on, while the shot goes on. The title is gone by then.
@@ -58,6 +74,8 @@ export const StepSchema = z.object({
 export const StoryboardSchema = z.object({
   version: z.literal(1),
   variant: z.number().int().min(0).default(0),
+  /** The model it was planned on, when it is not the usual one. */
+  model: z.literal("postcards").optional(),
   /** Pace asked for; left out, the one the song calls for. */
   pace: z.enum(["soft", "moderate", "driving"]).optional(),
   /**
@@ -119,6 +137,9 @@ export interface Placement {
   layer?: 0 | 1;
 }
 
+/** A person kept in front takes this long to melt away (s). */
+export const MELT_S = 0.24;
+
 /** Shots one after the other, full frame. */
 const isRun = (step: Step): boolean => step.recipe === "burst" || step.recipe === "close";
 
@@ -143,8 +164,10 @@ export function placements(board: Storyboard, sheet: CueSheet): Placement[] {
     const next = steps[i + 1];
     if (step.recipe === "mosaic") {
       layer = isMosaic(steps[i - 1]) && layer === 0 ? 1 : 0;
-      // Behind a pile, the shot stays in sight to the end.
-      const full = step.layout?.kind === "pile" ? to : at(fullBeat(step));
+      // Behind a pile the shot goes on to the end; for its person, as long as they are seen.
+      const gone = step.ahead?.gone;
+      const seen = gone === undefined ? to : Math.min(to, at(gone) + Math.ceil(MELT_S * sheet.fps));
+      const full = step.layout?.kind === "pile" ? to : Math.max(at(fullBeat(step)), step.ahead ? seen : 0);
       // Cells play on while a second mosaic fills over them.
       const end = next && isMosaic(next) && layer === 0 ? at(fullBeat(next)) : to;
       if (layer === 0) {
@@ -322,7 +345,33 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
           `${n} plans ne remplissent pas ${length} temps`,
         );
     } else if (n !== 1) err("montage.shots", step, "takes one shot", "prend un seul plan");
-    if (step.on) {
+    if (step.ahead && (step.recipe !== "mosaic" || (b.steps[i - 1] && isMosaic(b.steps[i - 1]))))
+      err(
+        "montage.ahead",
+        step,
+        "« ahead » is for a mosaic with a shot behind it",
+        "« ahead » sert à une mosaïque avec un plan derrière",
+      );
+    const inside = [...(step.bars?.on ?? []), ...(step.ahead?.gone !== undefined ? [step.ahead.gone] : [])];
+    const later = (step.bars?.on ?? []).every((x, k, on) => k === 0 || x > (on[k - 1] as number));
+    if (!later || inside.some((x) => x < step.fromBeat || x >= step.toBeat))
+      err(
+        "montage.beat",
+        step,
+        "« bars » and « ahead » take beats of the step, in order",
+        "« bars » et « ahead » prennent des temps de l'étape, dans l'ordre",
+      );
+    if (step.on && step.recipe === "black") {
+      const { on } = step;
+      const grows = on.every((x, k) => k === 0 || x > (on[k - 1] as number));
+      if (!b.title || !grows || (on[0] as number) < step.fromBeat || (on.at(-1) as number) >= step.toBeat)
+        err(
+          "montage.beat",
+          step,
+          "« on » of a black: the beats of a title, rising, inside the step",
+          "« on » d'un noir : les temps d'un titre, croissants, dans l'étape",
+        );
+    } else if (step.on) {
       const { on } = step;
       const grows = on.every((b, k) => k === 0 || b > (on[k - 1] as number));
       if (on.length !== n || on[0] !== step.fromBeat || !grows || (on.at(-1) as number) >= step.toBeat)
@@ -336,8 +385,8 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
         err(
           "montage.beat",
           step,
-          "« on » is for a burst, a mosaic, clones or a close",
-          "« on » sert à une rafale, une mosaïque, un clonage ou une fermeture",
+          "« on » is for a burst, a mosaic, clones, a close or a black",
+          "« on » sert à une rafale, une mosaïque, un clonage, une fermeture ou un noir",
         );
     }
     const takesUp = free && step.recipe === "long" && (step.hit ?? 0) >= step.fromBeat;
@@ -373,8 +422,8 @@ export function checkStoryboard(b: Storyboard, sheet: CueSheet, a: Analysis): Di
   // Each shot lasts as long as it is shown, and no instant shows twice.
   const spans: { p: Placement; from: number; to: number }[] = [];
   for (const p of placements(b, sheet)) {
-    if (p.role === "hold" || p.frozen) continue;
     const step = b.steps[p.step] as Step;
+    if (p.role === "hold" || p.frozen || step.recipe === "black") continue;
     const probe = a.sources[p.source];
     const to = p.in + (p.to - p.from) / sheet.fps;
     if (p.in < -1e-6 || (!probe?.still && to > (probe?.durationS ?? 0) + 1.5 / sheet.fps)) {
