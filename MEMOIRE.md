@@ -373,6 +373,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (13) | **Mouvement, étape 7** : `particles` (Blender) : braises, neige, poussière, derrière la personne. Vidéo de 9 s montrée ; rendu sur son PC à faire. | 27 |
 | 2026-12-29 (12) | Les passages vifs **coupent plus vite** (étape `pace`). Avant/après montré (4 → 8 plans). | 27 |
 | 2026-12-29 (11) | **Mouvement, étape 5** : `--passage` (7 comportements). Comparaison avec et sans montrée. | 27 |
 | 2026-12-29 (10) | **Mouvement, étape 6** : `motion-check` (chaque défaut à part, `--fix`). Vidéo avant/après montrée. | 27 |
