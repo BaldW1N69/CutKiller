@@ -31,6 +31,17 @@ export const BehaviourSchema = z.strictObject({
     .strictObject({ maxPerMin: z.number().positive(), minSpacingS: z.number().nonnegative() })
     .partial()
     .default({}),
+  /** A faster cut: pauses tightened, long shots cut again in alternating framings. */
+  montage: z
+    .strictObject({
+      maxSilenceMs: z.number().int().positive(),
+      wordMarginMs: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+      maxStaticShotS: z.number().positive(),
+      minShotS: z.number().positive(),
+      zoomCutLevels: z.array(z.number().min(1)).min(2),
+    })
+    .partial()
+    .default({}),
 });
 export type Behaviour = z.infer<typeof BehaviourSchema>;
 

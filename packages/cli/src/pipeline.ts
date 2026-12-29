@@ -30,7 +30,7 @@ import {
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
-import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
+import { assembleEdl, brollPass, cutPass, outputFps, pacePass } from "@cutkiller/cut";
 import {
   applySelection,
   type ClaudeLike,
@@ -71,6 +71,7 @@ import { userSounds, withUserSounds } from "./sounds";
 
 export const PASSES = [
   cutPass,
+  pacePass,
   brollPass,
   cleanEdgesPass,
   reframePass,

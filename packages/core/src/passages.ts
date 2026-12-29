@@ -19,16 +19,18 @@ export function profileAt(profile: StyleProfile, edl: Passages, frame: number): 
   const style = name === undefined ? undefined : profile.styles[name];
   if (!style) return profile;
   const { transitions, ...motion } = style.motion;
+  const levels = [...(style.motion.punchLevels ?? []), ...(style.montage.zoomCutLevels ?? [])];
   const [low, high] = profile.montage.punchInScale;
+  const [margin, widest] = profile.montage.wordMarginMs;
   return {
     ...profile,
-    // Its punch-ins are judged by its own levels too, not only by those of the video.
+    // Its cuts and punch-ins are judged by its own limits, and by those of the video where
+    // it keeps what was already there.
     montage: {
       ...profile.montage,
-      punchInScale: [
-        Math.min(low, ...(style.motion.punchLevels ?? [])),
-        Math.max(high, ...(style.motion.punchLevels ?? [])),
-      ],
+      ...(style.montage as Partial<StyleProfile["montage"]>),
+      punchInScale: [Math.min(low, ...levels), Math.max(high, ...levels)],
+      wordMarginMs: [Math.min(margin, style.montage.wordMarginMs?.[0] ?? margin), widest],
     },
     motion: {
       ...profile.motion,

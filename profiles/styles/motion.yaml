@@ -1,6 +1,6 @@
-# Comportements de mouvement qu'un passage peut prendre (`--passage 12-20=dynamic`), quel que soit le profil
-# de la vidéo. Ils règlent les zooms, les raccords et le nombre d'animations ; rien d'autre (format, couleurs,
-# son et sous-titres restent ceux de la vidéo).
+# Comportements qu'un passage peut prendre (`--passage 12-20=dynamic`), quel que soit le profil de la vidéo.
+# Ils règlent les zooms, les raccords, le nombre d'animations et, pour les plus vifs (`montage`), le rythme
+# des coupes ; rien d'autre (format, couleurs, son et sous-titres restent ceux de la vidéo).
 cinematic: # mouvements subtils, fondus, peu d'animations
   motion:
     punchPreset: push-in@1
@@ -9,7 +9,8 @@ cinematic: # mouvements subtils, fondus, peu d'animations
     punchMinSpacingS: 10
     transitions: { sameSource: [dip-to-black@1], crossSource: [cross-dissolve@1], minSpacingS: 20, minRemovedS: 2.5 }
   graphics: { maxPerMin: 3, minSpacingS: 10 }
-dynamic: # YouTube : zooms francs et rapprochés, raccords vifs, animations serrées
+dynamic: # YouTube : coupes serrées, zooms francs et rapprochés, raccords vifs, animations serrées
+  montage: { maxSilenceMs: 150, wordMarginMs: [40, 80], maxStaticShotS: 1.4, minShotS: 0.6, zoomCutLevels: [1.1, 1.18] }
   motion:
     punchPreset: zoom-punch@1
     punchLevels: [1.1, 1.18, 1.14]
@@ -27,6 +28,7 @@ documentary: # posé : zooms rares, fondus, les animations expliquent
     transitions: { sameSource: [cross-dissolve@1], crossSource: [cross-dissolve@1], minSpacingS: 15, minRemovedS: 2 }
   graphics: { maxPerMin: 5, minSpacingS: 6 }
 shorts: # rythme maximal
+  montage: { maxSilenceMs: 120, wordMarginMs: [30, 60], maxStaticShotS: 1.1, minShotS: 0.5, zoomCutLevels: [1.12, 1.22] }
   motion:
     punchPreset: zoom-punch@1
     punchLevels: [1.12, 1.22, 1.17]
@@ -53,6 +55,7 @@ corporate: # sobre et propre : glissés et fondus
     transitions: { sameSource: [cross-dissolve@1], crossSource: [smooth-slide@1, cross-dissolve@1], minSpacingS: 12, minRemovedS: 2 }
   graphics: { maxPerMin: 5, minSpacingS: 6 }
 experimental: # accidents voulus : glitchs et éclairs (pas de déformation ni de morphing : l'outil ne sait pas)
+  montage: { maxSilenceMs: 200, wordMarginMs: [40, 80], maxStaticShotS: 2.5, minShotS: 0.8, zoomCutLevels: [1.15, 1.25] }
   motion:
     punchPreset: zoom-punch@1
     punchLevels: [1.15, 1.25]

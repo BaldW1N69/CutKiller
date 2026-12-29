@@ -105,9 +105,10 @@ export interface Pass {
   run(edl: Edl, ctx: PassContext): PassResult;
 }
 
-/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), caption-room once the captions are written (it raises the shots they would hide a mouth in), graphics after them (they read the spoken words), audio last (SFX follow transitions and graphics). */
+/** Fixed order: faster passages right after the cut, B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), caption-room once the captions are written (it raises the shots they would hide a mouth in), graphics after them (they read the spoken words), audio last (SFX follow transitions and graphics). */
 export const PASS_ORDER = [
   "cut",
+  "pace",
   "broll",
   "clean-edges",
   "reframe",

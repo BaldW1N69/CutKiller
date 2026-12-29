@@ -128,13 +128,15 @@ la lisibilité d'une carte plein cadre n'est pas mesurée ; les éléments autou
 pnpm cutkiller auto rush.mp4 -p cinematic -o out --passage 0:12-0:20=dynamic
 ```
 
-- La vidéo garde **son profil** (format, couleurs, son, sous-titres, coupes). Un passage change seulement **les zooms, les raccords et la densité des animations**.
-- Temps de la **vidéo finie** : monter une fois, regarder, puis relancer avec `--passage` (les coupes ne bougent pas). Répétable ; deux passages ne se chevauchent pas.
+- La vidéo garde **son profil** (format, couleurs, son, sous-titres). Un passage change **les zooms, les raccords et la densité des animations**.
+- `dynamic`, `shorts` et `experimental` **coupent aussi plus vite** : pauses resserrées autour des mots, plans longs refaits en cadrages alternés (1,4 s, 1,1 s, 2,5 s au plus). Aucun mot n'est rogné. Les autres gardent les coupes de la vidéo.
+- Temps de la vidéo montée **sans passage** : monter une fois, regarder, puis relancer avec `--passage` ; un passage plus vif se raccourcit, ce qui suit avance. Répétable ; deux passages ne se chevauchent pas.
 - Styles : `cinematic`, `dynamic`, `documentary`, `shorts`, `storytelling`, `corporate`, `experimental` (réglages dans `profiles/styles/motion.yaml`).
 - Le contrôle de qualité juge chaque passage avec ses propres limites. Par le serveur MCP : champ `passages`.
 
 **Limites** : un zoom demande un mot marqué au milieu d'un plan large (une voix plate en donne peu) ; `experimental` n'a ni déformation ni morphing ;
-`documentary` ne pose pas de carte tout seul ; le profil n'active pas les animations s'il les a coupées ; le montage en musique (`montage`) n'a pas de passages.
+`documentary` ne pose pas de carte tout seul ; le profil n'active pas les animations s'il les a coupées ; sur une musique, les pauses ne sont pas resserrées (les coupes restent sur le temps) ;
+un plan refait en cadrages courts laisse moins de place aux zooms animés ; le montage en musique (`montage`) n'a pas de passages.
 
 ## Étapes proposées, une à la fois
 
