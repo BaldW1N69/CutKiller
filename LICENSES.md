@@ -76,6 +76,7 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 | silero-vad 6 | détection de parole | MIT | pip (modèle inclus) | 🔎 |
 | librosa 0.11, soundfile, numpy | beats, onsets | ISC / BSD-3-Clause / BSD-3-Clause | pip | 🔎 |
 | opencolorio 2.6 | log vers Rec.709 (configuration ACES incluse) | BSD-3-Clause | pip | ✅ (fichier LICENSE) |
+| scenedetect-headless 0.7 (avec click, platformdirs, tqdm) | coupes d'une vidéo, pour le rapport de couleur | BSD-3-Clause ; BSD-3-Clause, MIT, MPL-2.0 et MIT | pip | ✅ (PyPI) |
 | opencv-python-headless 5.0 | détection de visages (`FaceDetectorYN`) | Apache-2.0 ; la wheel embarque FFmpeg (LGPL-2.1+) et d'autres bibliothèques sous licences permissives | pip | ✅ (PyPI, phase 6) |
 | Modèle YuNet `face_detection_yunet_2023mar.onnx` (opencv_zoo) | détecteur de visages et 5 points (yeux, nez, bouche) | **MIT**, © 2020 Shiqi Yu (`models/face_detection_yunet/LICENSE`) | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ (fichier LICENSE, phase 6) |
 | Modèle MODNet (`Xenova/modnet`, ONNX, 25 Mo) | détourage de la personne, pour les titres et animations dans le plan (tâche `matte`) | **Apache-2.0** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |

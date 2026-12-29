@@ -165,6 +165,12 @@ def _to_rec709(request: dict[str, Any]) -> Any:
     return convert(request)
 
 
+def _colour_report(request: dict[str, Any]) -> Any:
+    from .colour_report import report
+
+    return report(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -187,6 +193,7 @@ TASKS: dict[str, Task] = {
     "points": _points,
     "colour-of": _colour_of,
     "to-rec709": _to_rec709,
+    "colour-report": _colour_report,
     "cutout": _cutout,
     "translate": _translate,
 }

@@ -372,6 +372,75 @@ export const COLOUR_SPACES = [
 
 export const colourOf = (path: string): Promise<ColourOf> => runWorker("colour-of", { path });
 
+export interface ShotColour {
+  shot_id: string;
+  /** Seconds. */
+  from: number;
+  to: number;
+  exposure: {
+    status: "balanced" | "underexposed" | "overexposed" | "high_contrast" | "low_key" | "high_key";
+    /** 0 to 1. */
+    severity: number;
+    /** Shares of the picture where nothing is left. */
+    shadow_clipping: number;
+    highlight_clipping: number;
+    largest_highlight_clipping: number;
+    /** Stops, then 0 to 1. */
+    recommendation: { exposure_compensation: number; shadow_recovery: number; highlight_recovery: number };
+    confidence: number;
+  };
+  white_balance: {
+    status: "neutral" | "warm" | "cool" | "green" | "magenta";
+    /** `uncertain`: figures cannot tell, someone has to look. Only `accidental` is advised to be corrected. */
+    kind: "none" | "accidental" | "natural" | "artistic" | "uncertain";
+    severity: number;
+    /** b and a of Lab, as a middle grey shows them: above 0, warm and magenta. */
+    temperature: number;
+    tint: number;
+    shadows: [number, number];
+    highlights: [number, number];
+    neutral_share: number;
+    /** Linear gains, red, green, blue: the advised ones, and those that would make the greys grey. */
+    recommendation: { gains: [number, number, number]; gains_to_neutral: [number, number, number] };
+    confidence: number;
+  };
+  saturation: {
+    status: "black_and_white" | "muted" | "natural" | "vivid" | "excessive";
+    severity: number;
+    mean_chroma: number;
+    vivid_chroma: number;
+    colour_clipping: number;
+    dominant: { hue: string; share: number }[];
+    recommendation: { saturation: number };
+    confidence: number;
+  };
+  contrast: {
+    status: "flat" | "normal" | "strong";
+    spread: number;
+    dynamic_range_stops: number;
+    black_level: number;
+    white_level: number;
+  };
+  skin: {
+    seen_in: number;
+    lightness: number;
+    hue: number;
+    natural_hue: boolean;
+    clipping: number;
+    backlit: boolean;
+  } | null;
+  levels: Record<string, number>;
+  /** Luma, 32 bars, shares of the picture. */
+  histogram: number[];
+  stability: { status: "too_short" | "steady" | "light_change" | "flicker"; drift: number; flicker: number };
+  /** Its sheet: picture, lost zones, RGB parade, vectorscope. */
+  scopes?: string;
+}
+
+/** What each shot of a Rec.709 film measures; `scopes`: where to write their sheets. */
+export const colourReport = (path: string, scopes?: string): Promise<{ shots: ShotColour[] }> =>
+  runWorker("colour-report", { path, ...(scopes ? { scopes } : {}) });
+
 /** The same film in Rec.709, 10 bits, with its sound; made once. Its LUT (`.cube`) is next to it. */
 export async function toRec709(path: string, space: string, dir: string): Promise<string> {
   const key = [ANALYZER_VERSION.colour, await contentKey(path), space].join("-");

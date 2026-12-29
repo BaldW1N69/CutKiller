@@ -50,6 +50,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards [--sky ciel.mp4]… [--object fleur.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
+  colour-report <vidéo> [--from slog3…] [-o rapport.html]   mesure chaque plan : exposition, dominante, couleurs, peau, courbes (docs/couleur.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
@@ -104,6 +105,7 @@ const USAGE_EN = `cutkiller <command> [options]
   doctor                                    checks the installation (FFmpeg, workers, models, GPU)
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
   colour <video> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   tells where its colour comes from; with -o, brings it to Rec.709 (docs/couleur.md)
+  colour-report <video> [--from slog3…] [-o report.html]   measures each shot: exposure, cast, colours, skin, scopes (docs/couleur.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
   probe <files…>                            rush metadata
@@ -313,6 +315,11 @@ async function main(argv: string[]): Promise<void> {
     case "colour": {
       const { colourText } = await import("./colour");
       console.log(await colourText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "colour-report": {
+      const { colourReportText } = await import("./colour-report");
+      console.log(await colourReportText(need(positionals[0], "video"), values));
       return;
     }
     case "track": {
