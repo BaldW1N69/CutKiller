@@ -7,6 +7,7 @@ if (mustStartAgain()) Object.assign(process.env, fontEnv());
 export default defineConfig({
   test: {
     include: ["packages/*/test/**/*.test.ts"],
+    globalSetup: ["vitest.tmp.ts"],
     // headless-gl before canvas (see packages/render/src/preload.ts).
     setupFiles: ["packages/render/src/preload.ts"],
     testTimeout: 120_000,
