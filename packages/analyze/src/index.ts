@@ -569,6 +569,23 @@ export const checkColour = (request: {
 }): Promise<{ shots: CheckedShot[]; output: Record<string, Mark>; issues: ColourIssue[] }> =>
   runWorker("colour-check", request);
 
+/** One step of a shot that goes wrong on the film: the picture jumps, or stops while it was moving. */
+export interface Jolt {
+  span: string;
+  frame: number;
+  kind: "jump" | "stutter";
+  size: number;
+  /** The same instant of the rush does it too. */
+  already_there?: boolean;
+}
+
+export const checkMotion = async (request: {
+  video: string;
+  fps: number;
+  spans: readonly { id: string; from: number; to: number; source?: { path: string; at: number } }[];
+}): Promise<Jolt[]> =>
+  request.spans.length === 0 ? [] : (await runWorker<{ jolts: Jolt[] }>("motion-check", request)).jolts;
+
 export const CAMERA_MOVES = [
   "parallax",
   "travel-right",

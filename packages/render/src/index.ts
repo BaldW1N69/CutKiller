@@ -25,7 +25,7 @@ export { type FilterAsk, FilterPainter, pictureFile } from "./filters";
 export { FrameReader } from "./frames";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
 export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
-export { type LayerOptions, renderGraphicLayers } from "./layers";
+export { type Ink, inkGraphics, type LayerOptions, renderGraphicLayers } from "./layers";
 export { LottieFile } from "./lottie";
 export { modelShape, objectViews } from "./model";
 export { inkOfLine, PERSON_DRIFT } from "./motion/depth";

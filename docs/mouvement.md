@@ -41,7 +41,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
 | ParticleEngine | 🟡 confettis, étincelles, poussière à l'arrivée d'un objet | Fumée, poussière d'ambiance, simulations (Blender) |
 | MotionSync | ✅ temps, mesures et énergie de la musique ; mots au centième ; pauses ; coupes | Qui parle ; mouvement de l'image comme repère |
-| MotionQualityControl | 🟡 53 règles, dont durée, lisibilité, rythme, zones sûres, agrandissement, flashs | Raccord contrarié (deux mouvements opposés), saut de position ou de vitesse mesuré sur l'image rendue |
+| MotionQualityControl | ✅ 53 règles, et `motion-check` sur l'image rendue : sauts, saccades, raccords, textes | Comparaison à une prévisualisation de référence |
 
 ## Les bibliothèques conseillées
 
@@ -104,6 +104,24 @@ Trois modèles de plus dans la piste `graphics` (`model: "map" | "timeline" | "d
 
 En plein cadre ou posés en bas sur le plan (`over`). Une image de carte se dessine en 0,2 à 0,4 s. Pas encore : cartes de ville ou de rue, interfaces, et le montage automatique ne les choisit que par Claude (`place_motion`).
 
+## Contrôle du mouvement (étape 6)
+
+```bash
+pnpm cutkiller motion-check out/edit.edl.json --video out/film.mp4 --fix
+```
+
+- Sans `--video`, le montage est rendu d'abord. Chaque défaut est donné à part, avec son instant : **aucune note d'ensemble**. `accepted` seulement après `--eye ok`.
+- Mesuré sur le film : **saut** d'image et **saccade** dans un plan. Ce que le rush fait déjà est « à regarder », pas un défaut du montage (un zoom demandé avec sa raison est voulu).
+- Sur le montage : transition qui **balaie à contre-sens** du mouvement, transition **sans image à fondre**, élément **parti trop tôt** après son dernier mot.
+- Sur les calques, chaque texte ou carte dessiné seul : **coupé par le bord**, **l'un sur l'autre**, **illisible** sur l'image.
+- `--fix` reprend **les seuls fautifs**, dans un nouveau montage (`…-repris.edl.json`), trois passes au plus, et recontrôle.
+
+Essais : sept défauts posés dans un montage, sept trouvés et réparés ; trois montages sains, aucune faute grave.
+Sur 12 vrais plans isolés, aucune fausse alerte ; sauts trouvés 10 sur 12, zooms d'un coup 10 sur 12, images répétées 10 sur 12.
+
+**Limites** : un plan où tout bouge en tous sens, ou presque noir, ne se suit pas ; une image répétée sur un plan immobile ne se voit pas et n'est pas signalée ;
+la lisibilité d'une carte plein cadre n'est pas mesurée ; les éléments autour d'une personne (décors, objets) ne sont pas regardés.
+
 ## Étapes proposées, une à la fois
 
 | # | Étape | Preuve |
@@ -113,7 +131,7 @@ En plein cadre ou posés en bas sur le plan (`over`). Une image de carte se dess
 | 3 | **Texte** : trajectoire, vidéo dans les lettres, transformation | Une fiche par effet, comme les 39 déjà faites |
 | 4 | **Cartes et schémas** : FAIT, voir plus bas | Un passage de documentaire : carte, frise et schéma calés sur la voix |
 | 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) | Une vidéo, deux styles, une identité |
-| 6 | **Contrôle sur l'image rendue**, puis correction ciblée | Défauts posés exprès, tous trouvés |
+| 6 | **Contrôle sur l'image rendue** : FAIT, voir plus haut | Défauts posés exprès, tous trouvés |
 | 7 | **Blender** : particules, caméras 3D | Une scène calculée sur son PC |
 
 ## Pas de dossier `motion-engine/` à part

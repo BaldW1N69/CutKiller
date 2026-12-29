@@ -29,6 +29,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Correction de couleur plan par plan, avec avant/après et réglages à retoucher ; une vidéo entière, avant ou après montage | `cutkiller colour-correct film.mp4 -o corrige.mp4`, puis `--plan corrige.json` |
 | Look posé après la correction, choisi pour le film ou plan par plan (19 looks, une fiche chacun, peau et nuit surveillées) | `cutkiller colour-correct film.mp4 --look auto`, **regarder la page**, changer `creative` dans le `.json`, relancer avec `--plan` ; `docs/couleur.md` |
 | Contrôle du film étalonné tel qu'il est écrit, chaque défaut à part, reprise des seuls plans fautifs | `cutkiller colour-check corrige.mp4 --against original.mp4 --plan corrige.json [--fix]`, **regarder la page**, puis `--eye ok` ; `docs/couleur.md` |
+| Contrôle du mouvement sur le film rendu (saut, saccade, transition à contre-sens ou sans image, texte coupé, superposé, illisible, parti trop tôt), reprise des seuls fautifs | `cutkiller motion-check edit.edl.json [--video film.mp4] [--fix]`, **regarder le film**, puis `--eye ok` ; `docs/mouvement.md` |
 | Carte animée, frise, schéma calés sur la voix | modèles `map`, `timeline`, `diagram` de la piste `graphics` (MCP `place_motion`) ; atlas Natural Earth dans le dépôt ; `docs/mouvement.md` |
 | Plans d'une même scène accordés à un plan de référence, choisi seul ou désigné | `cutkiller colour-correct film.mp4 --match`, **regarder la page**, changer `match` dans le `.json`, relancer avec `--match --plan` ; `docs/couleur.md` |
 | Plan fixe ou photo mis en mouvement, en relief (parallaxe, travelling, montée, avancée, recul, dolly zoom) | `cutkiller camera plan.mp4 --move parallax -o x.mp4` ; `docs/mouvement.md` |
@@ -181,7 +182,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étapes 1 (raccords), 2 (caméra d'un plan fixe) et 3 (trois titres) : FAITES, avis attendu.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. **Étape 4 (cartes et schémas) : FAITE le 29/12**, avis attendu. Suite : 5 (profils combinables) ou 6 (contrôle sur l'image rendue) ; et laisser le montage automatique poser lui-même les mouvements de caméra, si les essais lui plaisent.
+> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étapes 1 (raccords), 2 (caméra d'un plan fixe) et 3 (trois titres) : FAITES, avis attendu.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. **Étape 4 (cartes et schémas) : FAITE le 29/12**, avis attendu. **Étape 6 (`motion-check`) : FAITE le 29/12**, avis attendu. Suite : 5 (profils combinables) ou 7 (Blender, sur son PC) ; et laisser le montage automatique poser lui-même les mouvements de caméra, si les essais lui plaisent.
 >
 > **Feuille de route reçue le 2026-12-28 (6 phases), Phase 0 faite : `ARCHITECTURE_AUDIT.md`.** « Ne réécris pas tout immédiatement. » 17 critères sur 26 faits, 7 partiels, 2 absents (Blender relié,
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
@@ -369,6 +370,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (10) | **Mouvement, étape 6** : `motion-check` (chaque défaut à part, `--fix`). Vidéo avant/après montrée. | 27 |
 | 2026-12-29 (9) | **Couleur, étape 6** : `colour-check` (chaque défaut à part, `--fix`, `--eye`), banc `fixtures/colour-faults.py`. **Mouvement, étape 4** : `map`, `timeline`, `diagram`. Vidéo « grande roue » montrée. | 27 |
 | 2026-12-29 (8) | **Mouvement, étape 3** : modèles `curve`, `window`, `morph`, champ `lettering`. **Couleur, étape 5** : `colour-correct --match`, un plan de référence par scène. |
 | 2026-12-29 (7) | **Mouvement, étape 2** : commande `camera` (Depth Anything V2 Small). **Couleur, étape 4** : `colour-correct --look`, dix looks neufs, une fiche par look, saturation de pellicule. |

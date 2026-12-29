@@ -183,6 +183,12 @@ def _camera(request: dict[str, Any]) -> Any:
     return camera(request)
 
 
+def _motion_check(request: dict[str, Any]) -> Any:
+    from .motion_check import check
+
+    return check(request)
+
+
 def _colour_check(request: dict[str, Any]) -> Any:
     from .colour_check import check
 
@@ -221,6 +227,7 @@ TASKS: dict[str, Task] = {
     "colour-report": _colour_report,
     "camera": _camera,
     "colour-check": _colour_check,
+    "motion-check": _motion_check,
     "colour-correct": _colour_correct,
     "cutout": _cutout,
     "translate": _translate,
