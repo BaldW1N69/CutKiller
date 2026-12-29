@@ -10,13 +10,14 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from .colour_in import _LUMA_709, _ffmpeg, _matrix, _stream
-from .colour_report import each_shot, judge, scopes
+from .colour_report import Shot, each_shot, judge, scopes
 
 LINEAR, SHOWN = "linear Rec.709", "Rec.709, gamma 2.4"
 # In the order they are applied. `neutral` changes nothing.
@@ -331,14 +332,57 @@ def _write(path: Path, out: Path, shots: list[dict[str, Any]], luts: dict[str, n
     os.replace(part, out)
 
 
+def harmonised(
+    found: list[tuple[Shot, dict[str, Any], dict[str, float], dict[str, Any]]], asked: dict[str, Any]
+) -> dict[str, tuple[dict[str, float], dict[str, Any], dict[str, Any]]]:
+    """Les plans de chaque scène rapprochés de leur référence : réglages, mesures, et ce qui a été décidé."""
+    from .colour_match import alike, apart, matched, reference, scenes
+
+    names = [shot.name for shot, *_ in found]
+    lost = set(asked) - set(names)
+    if lost:
+        raise ValueError(f"plan inconnu : {', '.join(sorted(lost))}")
+    seen = [after for *_, after in found]
+    own = scenes(alike([shot.frames for shot, *_ in found]), seen)
+    called = [
+        str((asked.get(n) or {}).get("scene") or f"scene_{k + 1:02d}")
+        for n, k in zip(names, own, strict=True)
+    ]
+    out = {}
+    for scene in dict.fromkeys(called):
+        inside = [i for i, name in enumerate(called) if name == scene]
+        chosen = [i for i in inside if (asked.get(names[i]) or {}).get("reference")]
+        if len(chosen) > 1:
+            raise ValueError(f"deux plans de référence pour {scene}")
+        lengths = [found[i][0].end - found[i][0].start for i in inside]
+        to = (
+            chosen[0]
+            if chosen
+            else inside[reference([seen[i] for i in inside], lengths, [found[i][2] for i in inside])]
+        )
+        for i in inside:
+            shot, _, c, after = found[i]
+            match: dict[str, Any] = {"scene": scene, "reference": names[to], "base": c}
+            if i != to:
+                match["apart"] = apart(after, seen[to])
+                made = matched(shot.frames.astype(np.float32) / 255, c, after, seen[to], found[to][2])
+                if made:
+                    c, after = made
+                match["left"] = apart(after, seen[to])
+                match["moved"] = made is not None
+            out[names[i]] = (c, after, match)
+    return out
+
+
 def correct(request: dict[str, Any]) -> dict[str, Any]:
-    """`{path, out?, scopes?, given?, looks?}` -> `{operations, shots}`, et le film corrigé dans `out`.
+    """`{path, out?, scopes?, given?, looks?, match?}` -> `{operations, shots}`, et le film corrigé dans `out`.
 
     `given` : des réglages par plan (`{shot_001: {...}}`), retouchés à la main ou par l'agent, qui passent avant ceux d'ici.
+    `match` : accorde les plans d'une même scène. `{shot_001: {scene?, reference?}}`, vide pour tout laisser choisir.
     """
     given = request.get("given") or {}
     luts = {name: _read_cube(path) for name, path in (request.get("looks") or {}).items()}
-    shots = []
+    found = []
     for shot in each_shot(request["path"]):
         before = judge(shot.frames)
         if shot.name in given:
@@ -346,6 +390,13 @@ def correct(request: dict[str, Any]) -> dict[str, Any]:
             after = judge(apply(c, shot.frames)) if touches(c) else before
         else:
             c, after = decide(shot.frames, before)
+        # Kept as they were read, in a byte: a long film holds hundreds of shots.
+        found.append((replace(shot, frames=(shot.frames * 255).round().astype(np.uint8)), before, c, after))
+    said = harmonised(found, request["match"]) if request.get("match") is not None else {}
+    shots = []
+    for shot, before, own, seen in found:
+        shot = replace(shot, frames=shot.frames.astype(np.float32) / 255)
+        c, after, match = said.get(shot.name, (own, seen, None))
         one = {
             "shot_id": shot.name,
             "from": round(shot.start, 4),
@@ -359,6 +410,8 @@ def correct(request: dict[str, Any]) -> dict[str, Any]:
             "suggested": {} if shot.name in given else suggested(after),
             "quality_report": checked(before, after, shot.stability),
         }
+        if match:
+            one["match"] = match
         lut = luts.get(shot.name)
         if lut is not None:
             one["look_report"] = kept(after, judge(looked(lut, apply(c, shot.frames))))

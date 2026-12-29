@@ -101,6 +101,10 @@ const SCRIPT = asset("pinyon-script/PinyonScript-Regular", "Pinyon Script", 400)
 const lettersOf = (g: Extract<Graphic, { type: "label" }>): FontRef =>
   g.letters === "script" ? SCRIPT : LETTERINGS[g.letters];
 /** The theme as those letters want it: there at once, set close. */
+/** The letters a title asks for in what it says, rather than from one moment to the next. */
+const letteringOf = (g: Graphic): Lettering | undefined =>
+  g.type === "motion" && "lettering" in g.content ? g.content.lettering : undefined;
+
 const letteredIn = (theme: ThemeParams, lettering: Lettering): ThemeParams => ({
   ...theme,
   display: LETTERINGS[lettering],
@@ -257,6 +261,8 @@ export class GraphicsPainter {
       registerFonts([LETTERINGS.sans]);
     registerFonts([...new Set(this.graphics.flatMap((g) => (g.type === "label" ? [lettersOf(g)] : [])))]);
     if (letters.length > 0) registerFonts([...new Set(letters.map((l) => LETTERINGS[l.in]))]);
+    const set = edl.graphics.flatMap((g) => letteringOf(g) ?? []);
+    if (set.length > 0) registerFonts([...new Set(set.map((l) => LETTERINGS[l]))]);
   }
 
   private get stage(): Stage {
@@ -671,7 +677,12 @@ export class GraphicsPainter {
             const flat = g.zone === "over" && this.onBright(ctx, g, g.box);
             const own = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
             const lettering = g.letters?.findLast((l) => l.frame <= t)?.in;
-            const theme = lettering ? letteredIn(own, lettering) : own;
+            const set = letteringOf(g);
+            const theme = lettering
+              ? letteredIn(own, lettering)
+              : set
+                ? { ...own, display: LETTERINGS[set], tracking: -0.01 }
+                : own;
             const { under } = this;
             drawMotion({
               ...this.stageOf(g, flat),

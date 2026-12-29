@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CARDS } from "../../../effects/motion/cards";
-import { type Card, extra, text } from "./card";
+import { type Card, extra, LETTERINGS, LetteringSchema, text } from "./card";
 
 export { onlyStops } from "./card";
 export { CARDS };
@@ -14,8 +14,7 @@ export { CARDS };
 export const TitleMarkSchema = z.enum(["underline", "highlight", "circle"]);
 
 /** Letters a headline may change to while it stays, whatever the theme. */
-export const LETTERINGS = ["poster", "serif", "sans", "italic", "heavy", "display"] as const;
-export const LetteringSchema = z.enum(LETTERINGS);
+export { LETTERINGS, LetteringSchema };
 export type Lettering = z.infer<typeof LetteringSchema>;
 
 type Contents = (typeof CARDS)[keyof typeof CARDS]["content"];

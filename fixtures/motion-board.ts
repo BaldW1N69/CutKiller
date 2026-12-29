@@ -516,6 +516,23 @@ const README: Animation[] = [
 
 /** Drawn on the detailed sheets only: the other face of two models. */
 const OTHERS: Animation[] = [
+  motion("texte-courbe", "Texte sur une courbe", {
+    short: { model: "curve", text: "au fil de l'eau", shape: "wave" },
+    long: { model: "curve", text: "et tout recommence ici", shape: "arch" },
+  }),
+  motion(
+    "fenetre",
+    "Vidéo dans les lettres",
+    {
+      short: { model: "window", lines: ["Tokyo"], ground: "dark", lettering: "poster" },
+      long: { model: "window", lines: ["Bord", "de mer"], ground: "light", lettering: "heavy" },
+    },
+    { zone: "full" },
+  ),
+  motion("mot-change", "Un mot en devient un autre", {
+    short: { model: "morph", words: ["Doute", "Route"] },
+    long: { model: "morph", words: ["Comprendre", "Construire", "Recommencer"] },
+  }),
   motion("courbe", "Graphique en courbe", {
     short: {
       model: "chart",

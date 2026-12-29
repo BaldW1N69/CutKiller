@@ -35,7 +35,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 | Partie | Aujourd'hui | Manque |
 |---|---|---|
 | TransitionEngine | 🟡 5 transitions maison, `flash-invert`, 212 shaders GL Transitions ; durée réglable ; **choix et direction selon le raccord** | Formes et masques tirés de l'image |
-| KineticTypography | ✅ titres mot à mot, sous-titres, bandeaux, mots derrière la personne, titres en volume | Texte qui suit une courbe, lettres qui se transforment, vidéo dans les lettres |
+| KineticTypography | ✅ titres mot à mot, sous-titres, bandeaux, mots derrière la personne, titres en volume | Texte sur une courbe, vidéo dans les lettres, mot qui se transforme : faits (étape 3) |
 | MotionGraphics | 🟡 8 modèles (graphique, anneau, liste, citation…), compteurs, flèches, écran « A vs B » | Cartes géographiques, schémas à étapes, interfaces |
 | CameraMotion | ✅ parallaxe, travelling, montée, avancée, recul et dolly zoom en relief (`camera`) ; zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Posés tout seuls par le montage automatique |
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
@@ -77,6 +77,21 @@ cutkiller camera plan.mp4 --move parallax --at 1 --duration 4 -o plan-bouge.mp4
 - L'image est agrandie juste ce qu'il faut pour ne jamais montrer un bord : 5 % en général, 16 % au plus. Au-delà, le mouvement est réduit, et c'est dit. Une source plus grande que la vidéo en permet davantage.
 - La commande prévient si le plan bouge déjà. Le son est gardé. Une photo marche aussi.
 - **Limites** : des câbles très fins devant le ciel ondulent un peu ; un fond très marqué tout contre le sujet (carrelage, barreaux) peut se courber. Environ 26 s de calcul pour 4 s en 1080p, sur 4 cœurs.
+
+## Trois titres (étape 3)
+
+Trois modèles de plus, choisis comme les autres (`docs/modeles.md`), chacun dans son dossier `effects/motion/` :
+
+| Modèle | Ce qu'on voit | Quand |
+|---|---|---|
+| `window` | La vidéo dans un ou deux mots géants, qui se referment sur elle au moment où le mot est dit, puis s'ouvrent | Ouvrir une vidéo ou un chapitre sur un beau plan qui bouge |
+| `curve` | Quelques mots sur un arc, une vague qui bouge ou un cercle qui tourne ; les lettres arrivent une à une sans jamais se toucher | Une ambiance, une forme ronde dans le plan |
+| `morph` | Les lettres d'un mot deviennent celles du suivant : les communes glissent, les autres maigrissent et repoussent | Une chose qui en devient une autre |
+
+- `window` est **refusé dès qu'un visage est à l'écran** ou que les visages n'ont pas été analysés, et le contrôle le signale dans un montage fait à la main.
+- `lettering` choisit les lettres. Pour `window`, `poster` ou `heavy` : des lettres fines ne montrent presque rien du plan.
+- Fond `dark` autour d'un plan clair, `light` autour d'un plan sombre : c'est à l'agent de le choisir en regardant le plan.
+- **Limites** : pendant la transformation, quatre ou cinq images montrent des traits un peu irréguliers ; 24 lettres au plus sur une courbe, au-delà elles seraient trop petites.
 
 ## Étapes proposées, une à la fois
 

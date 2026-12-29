@@ -17,6 +17,9 @@ const PlanSchema = z.object({
       shot_id: z.string(),
       corrections: z.record(z.string(), z.number()),
       creative: CreativeSchema.optional(),
+      match: z
+        .object({ scene: z.string().min(1), reference: z.string(), base: z.record(z.string(), z.number()) })
+        .optional(),
     }),
   ),
 });
@@ -76,6 +79,27 @@ export function lookSaid(c: Creative, report: CorrectedShot["look_report"]): Fin
   ];
 }
 
+/** Which scene a shot is of, and what was done for it to go with the others. */
+export function matchSaid(s: Pick<CorrectedShot, "shot_id" | "match">, alone: boolean): Finding[] {
+  const m = s.match;
+  if (!m || alone) return [];
+  const [scene, to] = [m.scene.replace(/_0*/, " "), m.reference.replace(/^shot_0*/, "")];
+  if (m.reference === s.shot_id)
+    return [
+      {
+        level: "fine",
+        text: tr(`${scene}: the reference`, `${scene.replace("scene", "scène")} : référence`),
+      },
+    ];
+  const text = m.moved
+    ? tr(
+        `${scene}: brought towards shot ${to}`,
+        `${scene.replace("scene", "scène")} : rapproché du plan ${to}`,
+      )
+    : tr(`${scene}: left as it is`, `${scene.replace("scene", "scène")} : laissé tel quel`);
+  return [{ level: m.moved ? "done" : "fine", text }];
+}
+
 export function beforeAfter(
   title: string,
   shots: readonly (CorrectedShot & { creative?: Creative | undefined })[],
@@ -99,8 +123,9 @@ export function beforeAfter(
     const did = s.corrected
       ? done(s.corrections)
       : [{ level: "fine" as const, text: tr("not touched", "pas touché") }];
+    const alone = shots.filter((o) => o.match?.scene === s.match?.scene).length < 2;
     const drawn = s.creative ? lookSaid(s.creative, s.look_report) : [];
-    return `<section>${heading(i, s)}\n${tags(findings(s.before).filter((f) => f.level === "fix"))}${pictures.join("\n")}\n${tags([...did, ...drawn, ...left])}</section>`;
+    return `<section>${heading(i, s)}\n${tags(findings(s.before).filter((f) => f.level === "fix"))}${pictures.join("\n")}\n${tags([...matchSaid(s, alone), ...did, ...drawn, ...left])}</section>`;
   });
   return page(
     title,
@@ -118,6 +143,7 @@ export async function colourCorrectText(
     force?: boolean | undefined;
     plan?: string | undefined;
     look?: readonly string[] | undefined;
+    match?: boolean | undefined;
   },
 ): Promise<string> {
   const { path, seen, space, pale } = await measurable(film, ask);
@@ -129,7 +155,18 @@ export async function colourCorrectText(
   const asked = ask.plan
     ? PlanSchema.parse(JSON.parse(await readFile(confinePath(ask.plan), "utf8"))).shots
     : undefined;
-  const given = asked && Object.fromEntries(asked.map((s) => [s.shot_id, s.corrections]));
+  // Matched again, a shot starts from its own settings, not from those it was already brought to.
+  const given =
+    asked && Object.fromEntries(asked.map((s) => [s.shot_id, (ask.match && s.match?.base) || s.corrections]));
+  const match = ask.match
+    ? Object.fromEntries(
+        (asked ?? []).flatMap((s) =>
+          s.match
+            ? [[s.shot_id, { scene: s.match.scene, reference: s.match.reference === s.shot_id }] as const]
+            : [],
+        ),
+      )
+    : undefined;
   if (ask.look && ask.look.length > 1)
     throw new Error(
       tr(
@@ -145,7 +182,7 @@ export async function colourCorrectText(
     let creative: Record<string, Creative> | undefined;
     const looks = ask.look || asked?.some((s) => s.creative) ? looksOf(await PresetRegistry.load()) : [];
     if (ask.look) {
-      const seen = await correctColour({ path, ...(given ? { given } : {}) });
+      const seen = await correctColour({ path, ...(given ? { given } : {}), ...(match ? { match } : {}) });
       const picked = propose(
         seen.shots.map((s) => s.after),
         looks,
@@ -161,6 +198,7 @@ export async function colourCorrectText(
       out,
       scopes: dir,
       ...(given ? { given } : {}),
+      ...(match ? { match } : {}),
       ...(creative ? { looks: await writeLooks(creative, looks, dir) } : {}),
     });
     const shots = measured.map((s) => (creative?.[s.shot_id] ? { ...s, creative: creative[s.shot_id] } : s));

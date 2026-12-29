@@ -52,7 +52,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
   colour-report <vidéo> [--from slog3…] [-o rapport.html]   mesure chaque plan : exposition, dominante, couleurs, peau, courbes (docs/couleur.md)
   joins <edit.edl.json> [-o autre.edl.json]   choisit chaque transition selon ce qui bouge de part et d'autre de la coupe, et dit pourquoi (docs/mouvement.md)
-  colour-correct <vidéo> [--from slog3…] [--look auto|nom[:0.6]] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), puis pose un look si demandé, avec un avant/après (docs/couleur.md)
+  colour-correct <vidéo> [--from slog3…] [--match] [--look auto|nom[:0.6]] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), accorde les plans d'une même scène (--match), puis pose un look si demandé, avec un avant/après (docs/couleur.md)
   camera <vidéo|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   met en mouvement un plan fixe ou une photo, en relief (docs/mouvement.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -110,7 +110,7 @@ const USAGE_EN = `cutkiller <command> [options]
   colour <video> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   tells where its colour comes from; with -o, brings it to Rec.709 (docs/couleur.md)
   colour-report <video> [--from slog3…] [-o report.html]   measures each shot: exposure, cast, colours, skin, scopes (docs/couleur.md)
   joins <edit.edl.json> [-o other.edl.json]   chooses each transition from what moves on each side of the cut, and says why (docs/mouvement.md)
-  colour-correct <video> [--from slog3…] [--look auto|name[:0.6]] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), then lays a look if asked, with a before and after (docs/couleur.md)
+  colour-correct <video> [--from slog3…] [--match] [--look auto|name[:0.6]] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), matches the shots of a scene (--match), then lays a look if asked, with a before and after (docs/couleur.md)
   camera <video|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   sets a still shot or a photo in motion, in depth (docs/mouvement.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
@@ -211,6 +211,7 @@ async function main(argv: string[]): Promise<void> {
       truth: { type: "string" },
       broll: { type: "string", multiple: true },
       look: { type: "string", multiple: true },
+      match: { type: "boolean" },
       lang: { type: "string" },
       music: { type: "string" },
       count: { type: "string" },

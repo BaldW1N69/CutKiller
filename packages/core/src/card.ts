@@ -3,6 +3,12 @@ import { z } from "zod";
 
 export { z };
 
+/** Letters a title may be set in, whatever the theme. */
+export const LETTERINGS = ["poster", "serif", "sans", "italic", "heavy", "display"] as const;
+export const LetteringSchema = z.enum(LETTERINGS);
+/** Those of a title whose letters are the subject; left out, those of the theme. */
+export const lettering = LetteringSchema.optional();
+
 /** Never blank: what is made of spaces only would hold a place, and the time to come in, for nothing. */
 export const text = (max: number) =>
   z
@@ -50,6 +56,8 @@ export interface Card<C> {
   room(c: C): { aspect: number; w: number; h: number };
   /** Only drawn over the shot: it points at it, or names who is in it. */
   overOnly?: boolean;
+  /** It lays its own ground, and shows the shot through it: nothing is put between them. */
+  ownGround?: boolean;
   /** At the bottom of the shot, under the face, rather than wherever there is room. */
   low?: boolean;
   /** A part of its text to bring out. */

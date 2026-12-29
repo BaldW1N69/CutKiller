@@ -88,7 +88,7 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 | 6. Correction primaire | ✅ exposition, température, teinte, point noir et blanc, ombres, contraste, saturation, douceur des blancs | Courbes libres ; lift, gamma et gain séparés |
 | 7. Correction secondaire | 🟡 peau protégée, teinte par teinte dans le look | Une zone suivie (ciel, peau, végétation) ; les masques existent déjà |
 | 8. Looks | ✅ 19 looks réglables, une fiche chacun ; choix par film ou par plan ; grain et halo à part | Partir d'une image de référence |
-| 9. Raccord des plans | 🟡 par la peau, par la lumière en musique | Plan de référence, raccord par scène |
+| 9. Raccord des plans | ✅ plan de référence et accord par scène (`--match`) ; dans un montage : par la peau, par la lumière en musique | Le poser tout seul dans un montage |
 | 10. Stabilité dans le temps | ✅ un réglage par plan ; lumière qui change ou scintille signalée | Corriger une lumière qui change |
 | 11. Contrôle qualité | 🟡 remesure de chaque plan corrigé, courbes de contrôle, avant et après ; étalonnage cohérent, peau, éclairs, débit | Plans d'essai par genre ; œil de l'agent |
 | 12. Rendu | ✅ Rec.709, son, 8 ou 10 bits | HDR, 4K |
@@ -99,9 +99,30 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 2. **Analyse** : faite (visages : peu de plans d'essai).
 3. **Correction automatique** : faite.
 4. **Intention artistique** : faite (choix de l’agent sur images ; partir d’une image de référence reste à faire).
-5. **Harmonisation** : plan de référence par scène, raccord des autres.
+5. **Harmonisation** : faite, en commande ; pas encore dans le montage automatique.
 6. **Validation** : chaque mesure à part, jamais une note unique qui cache un défaut grave ; plans d'essai par genre.
 7. **DaVinci Resolve** : LUT et réglages par plan, par son interface officielle.
+
+## Étape 5 : accorder les plans d'une scène (`colour-correct --match`)
+
+```
+cutkiller colour-correct film.mp4 --match -o film-accorde.mp4
+cutkiller colour-correct film.mp4 --match --plan film-accorde.json -o film-accorde.mp4
+```
+
+Ordre : correction de chaque plan, puis accord, puis look s'il y en a un.
+
+1. **Scènes** : deux plans vont ensemble s'ils montrent la même chose (comparés en gris, sans leurs couleurs, à six plans d'écart au plus) **sous la même lumière**. La nuit et le jour,
+   le couchant et midi, le noir et blanc et la couleur ne sont jamais réunis.
+2. **Référence** : le plan le moins retouché, le plus neutre et le plus proche des autres.
+3. **Accord** : les autres font 70 % du chemin au plus (lumière, couleur de la lumière, contraste, saturation), pas à pas, dans des limites. Chaque pas est remesuré ; ce qui n'a pas rapproché est défait.
+   Cohérents, pas identiques.
+4. **Peau** : garde-fou, pas guide (la nuit, sa teinte se mesure trop mal). Un pas qui change son teint ou l'éloigne de l'autre visage est refusé. Deux visages d'une même scène reçoivent à peu près la même exposition.
+5. **À retoucher** : dans le `.json`, `match.scene` réunit ou sépare des plans, `match.reference` désigne la référence ; relancer avec `--match --plan`. Avec `--plan` seul, les réglages sont rejoués tels quels.
+   Chaque écart est donné à part, avant (`apart`) et après (`left`) : pas de note unique.
+
+Essayé sur 12 plans : trois pneus fumants de trois tournages (bleu de 18,7 ramené à 3,1), un homme filmé la nuit dont une prise a été bleuie exprès, des lanternes, des routes de nuit, un couchant laissé seul.
+**Limites** : une coupe entre deux plans de nuit très proches peut ne pas être vue, ils sont alors traités comme un seul ; une scène de couleurs vives sans aucun gris est à peine rapprochée ; pas essayé en plein jour avec un visage.
 
 ## Étape 4 : le look (`colour-correct --look`)
 

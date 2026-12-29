@@ -64,6 +64,9 @@ const contents: MotionContent[] = [
     caption: "May 30",
     align: "center",
   },
+  { model: "curve", text: "around the world", shape: "arch" },
+  { model: "window", lines: ["Tokyo"], ground: "dark", lettering: "poster" },
+  { model: "morph", words: ["Doubt", "Route"] },
 ];
 
 const motion = (content: MotionContent, patch: Partial<MotionGraphic> = {}): MotionGraphic => ({
@@ -120,9 +123,9 @@ describe("motion graphic", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("covers the eight models", () => {
-    expect(contents.map((c) => c.model)).toHaveLength(8);
-    expect(MotionContentSchema.options).toHaveLength(8);
+  it("covers the eleven models", () => {
+    expect(contents.map((c) => c.model)).toHaveLength(11);
+    expect(MotionContentSchema.options).toHaveLength(11);
   });
 
   test.each(contents.map((c) => [c.model, motion(c)] as const))("%s: JSON round trip", (_, g) => {
@@ -131,7 +134,7 @@ describe("motion graphic", () => {
   });
 
   it("counts cues per model", () => {
-    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2]);
+    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2, 1, 1, 2]);
   });
 
   it("lists every displayed text, in order", () => {
@@ -144,6 +147,9 @@ describe("motion graphic", () => {
       ["Life is good", "Ada", "Engineer"],
       ["Doug Hurley", "Astronaut"],
       ["New", "Launch", "day", "May 30"],
+      ["around the world"],
+      ["Tokyo"],
+      ["Doubt", "Route"],
     ]);
   });
 
@@ -162,6 +168,9 @@ describe("motion graphic", () => {
       "card",
       "card",
       "card",
+      "text",
+      "card",
+      "text",
     ]);
   });
 
@@ -276,7 +285,7 @@ describe("the first thing drawn", () => {
       contents.find((c) => c.model === "swap"),
       contents.find((c) => c.model === "headline"),
     ] as MotionContent[];
-    for (const c of contents) expect(at(c), c.model).toBe(10);
+    for (const c of contents) expect(at(c), c.model).toBe(["curve", "morph"].includes(c.model) ? 40 : 10);
     expect(at({ ...headline, kicker: undefined } as MotionContent)).toBe(40);
     expect(at({ ...swap, prefix: "" } as MotionContent)).toBe(10);
     expect(at({ ...swap, prefix: " ", suffix: "" } as MotionContent)).toBe(40);

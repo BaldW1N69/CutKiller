@@ -428,6 +428,17 @@ function drawings(edl: Edl, ctx: PassContext, d: Draft, language: string | undef
   const motion = { ...base, type: "motion", content: c, cues: d.cues, origin: d.origin, hides };
   const card = cardOf(c);
   const room = card.room(c);
+  if (card.ownGround) {
+    const faces = ctx.analysis && faceBoxes(edl, ctx.analysis, d.fromFrame, d.toFrame);
+    if (!faces || faces.length > 0)
+      return no(
+        "it would cut a face, or faces not analysed",
+        "il couperait un visage, ou visages non analysés",
+      );
+    if (captionZone(seen, ctx, d.fromFrame, d.toFrame))
+      return no("captions are on at that moment", "des sous-titres sont à l'écran à ce moment");
+    return parse([{ ...motion, zone: "full", box: fullBox(ctx.profile) }]);
+  }
   const box = card.low ? lowerThird(seen, ctx, d) : roomFor(seen, ctx, d, room);
   if (box) return parse([{ ...motion, zone: "over", box }]);
   if (card.overOnly) return noRoom;

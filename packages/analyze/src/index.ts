@@ -488,7 +488,24 @@ export interface CorrectedShot {
   quality_report: Record<string, Verdict>;
   /** What the look must not spoil: skin, blacks, whites, a night that can be read. */
   look_report?: Record<string, Verdict>;
+  /** The scene it was matched in, when asked. */
+  match?: ShotMatch;
   scopes?: { before: string; after?: string };
+}
+
+/** How far two shots are: light (stops), colour of the light (Lab), contrast and saturation (log2). */
+export type ShotGap = Record<"exposure" | "colour" | "contrast" | "saturation", number>;
+
+export interface ShotMatch {
+  scene: string;
+  /** The shot the others of the scene were brought towards. */
+  reference: string;
+  /** Its own settings, before it was matched: matched again, it starts from these. */
+  base: Corrections;
+  /** From the reference, before and after; absent on the reference itself. */
+  apart?: ShotGap;
+  left?: ShotGap;
+  moved?: boolean;
 }
 
 export interface CorrectionPlan {
@@ -505,6 +522,8 @@ export const correctColour = (request: {
   given?: Record<string, Partial<Corrections>>;
   /** The `.cube` laid over each corrected shot. */
   looks?: Record<string, string>;
+  /** Matches the shots of a scene; empty, scenes and references are chosen. */
+  match?: Record<string, { scene?: string; reference?: boolean }>;
 }): Promise<CorrectionPlan> => runWorker("colour-correct", request);
 
 export const CAMERA_MOVES = [

@@ -263,11 +263,13 @@ export function checkMotionPlacement(
       bottom > 1 - safe.bottom + 1e-6
     )
       problems.push(tr("under the platform's interface", "sous l'interface de la plateforme"));
-    // A "full" animation takes the frame on purpose.
-    if (g.type !== "motion" || g.zone === "over") {
+    // A "full" animation takes the frame on purpose; one the shot is seen through would cut the face.
+    const through = g.type === "motion" && cardOf(g.content).ownGround === true;
+    if (g.type !== "motion" || g.zone === "over" || through) {
       const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
       if (!faces) unchecked++;
-      else if (faces.some((f) => meets(box, f))) problems.push(tr("on a face", "sur un visage"));
+      else if (through ? faces.length > 0 : faces.some((f) => meets(box, f)))
+        problems.push(tr("on a face", "sur un visage"));
     }
     // Captions step aside for a title.
     if (g.type !== "title") {

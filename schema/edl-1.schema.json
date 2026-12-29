@@ -2900,6 +2900,120 @@
                       "lines",
                       "align"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "const": "curve"
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "shape": {
+                        "type": "string",
+                        "enum": [
+                          "arch",
+                          "wave",
+                          "ring"
+                        ]
+                      },
+                      "lettering": {
+                        "type": "string",
+                        "enum": [
+                          "poster",
+                          "serif",
+                          "sans",
+                          "italic",
+                          "heavy",
+                          "display"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "text",
+                      "shape"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "const": "window"
+                      },
+                      "lines": {
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 14
+                        }
+                      },
+                      "ground": {
+                        "type": "string",
+                        "enum": [
+                          "dark",
+                          "light"
+                        ]
+                      },
+                      "lettering": {
+                        "type": "string",
+                        "enum": [
+                          "poster",
+                          "serif",
+                          "sans",
+                          "italic",
+                          "heavy",
+                          "display"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "lines",
+                      "ground"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "const": "morph"
+                      },
+                      "words": {
+                        "minItems": 2,
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 14
+                        }
+                      },
+                      "lettering": {
+                        "type": "string",
+                        "enum": [
+                          "poster",
+                          "serif",
+                          "sans",
+                          "italic",
+                          "heavy",
+                          "display"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "words"
+                    ]
                   }
                 ]
               },
