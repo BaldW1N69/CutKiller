@@ -107,12 +107,16 @@ export function particleGraph(o: {
   first: number;
   person: boolean;
   faces?: boolean;
+  /** A halo around each: embers and lit dust have one, snow does not. */
+  glow?: boolean;
 }): string {
   // Black before the stretch and after it: screened or as a matte, it does nothing.
   const placed = `fps=${o.fps},scale=${o.width}:${o.height},tpad=start=${o.first}:color=black:stop=-1:stop_mode=add`;
   const glow = (from: number, name: string) =>
-    `[${from}:v]${placed},format=gbrp,split[${name}a][${name}b];` +
-    `[${name}b]gblur=sigma=${(o.height / 110).toFixed(1)}[${name}g];[${name}a][${name}g]blend=all_mode=addition[${name}]`;
+    o.glow === false
+      ? `[${from}:v]${placed},format=gbrp[${name}]`
+      : `[${from}:v]${placed},format=gbrp,split[${name}a][${name}b];` +
+        `[${name}b]gblur=sigma=${(o.height / 110).toFixed(1)}[${name}g];[${name}a][${name}g]blend=all_mode=addition[${name}]`;
   const screen = "blend=all_mode=screen:shortest=1";
   const near = o.faces ? "spared" : "near";
   return [
@@ -195,6 +199,7 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
         first,
         person: shown,
         faces: holes !== undefined,
+        glow: kind !== "snow",
       }),
       ...["-map", "[out]", "-map", "0:a?", "-c:a", "copy"],
       ...["-c:v", "libx264", "-preset", "medium", "-crf", "17", out],

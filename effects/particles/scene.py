@@ -26,8 +26,8 @@ LENS, SENSOR = 35.0, 36.0
 # count, radius (m), colours (sRGB), glow, rise (m/s, up), drift (m/s, right), sway (m), stretch along the way
 KINDS = {
     "embers": (520, (0.004, 0.011), ["#FFB347", "#FF7A1A", "#FFC870", "#FF5A14"], (1.0, 3.2), 0.55, 0.10, 0.10, 2.2),
-    "snow": (900, (0.004, 0.012), ["#FFFFFF", "#E8F1FF"], (0.7, 1.4), -0.45, 0.08, 0.14, 1.0),
-    "dust": (700, (0.002, 0.006), ["#FFF2D6", "#FFE6B8"], (0.8, 2.2), 0.03, 0.05, 0.07, 1.0),
+    "snow": (1100, (0.003, 0.008), ["#FFFFFF", "#E8F1FF"], (0.2, 0.7), -0.75, 0.3, 0.12, 1.0),
+    "dust": (450, (0.003, 0.008), ["#FFF2D6", "#FFE6B8"], (0.25, 0.9), 0.03, 0.05, 0.07, 1.0),
 }
 if KIND not in KINDS:
     sys.exit(f"kind={KIND}: one of {', '.join(KINDS)}")
@@ -121,28 +121,44 @@ for _ in range(COUNT):
     particles.append(p)
 
 
-def wrap(v, half):
-    return (v + half) % (2 * half) - half
+def turns(v, half):
+    """How many times a way has gone past the box: it comes back in on the other side."""
+    return math.floor((v + half) / (2 * half))
 
 
-for f in range(1, FRAMES + 1):
+def way(p, t):
+    s = p["rate"] * t * 2 + p["phase"]
+    x = p["x"] + p["u"] * t + p["sway"] * math.sin(s)
+    z = p["z"] + p["v"] * t + 0.4 * p["sway"] * math.sin(1.7 * s)
+    return x, z
+
+
+# Straight from one key to the next: the blur of the movement follows the keys.
+bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+
+for f in range(1, FRAMES + 2):  # one more: the last picture is blurred towards it
     t = (f - 1) / FPS
     for p in particles:
-        s = p["rate"] * t * 2 + p["phase"]
-        vx = p["u"] + p["sway"] * p["rate"] * 2 * math.cos(s)
-        vz = p["v"]
-        x = wrap(p["x"] + p["u"] * t + p["sway"] * math.sin(s), p["wide"])
-        z = wrap(p["z"] + p["v"] * t + 0.4 * p["sway"] * math.sin(1.7 * s), p["high"])
+        x, z = way(p, t)
+        kx, kz = turns(x, p["wide"]), turns(z, p["high"])
         o = p["o"]
-        o.location = (x, p["d"], z)
+        o.location = (x - kx * 2 * p["wide"], p["d"], z - kz * 2 * p["high"])
         flicker = 0.75 + 0.25 * math.sin(p["phase"] * 3 + t * 11 * p["rate"]) if KIND == "embers" else 1
         o.scale = (p["r"] * flicker, p["r"] * flicker, p["r"] * flicker * STRETCH)
         # An ember is drawn longer along its way.
-        o.rotation_euler = (0, math.atan2(vx, vz), 0) if STRETCH != 1 else (0, 0, 0)
+        vx = p["u"] + p["sway"] * p["rate"] * 2 * math.cos(p["rate"] * t * 2 + p["phase"])
+        o.rotation_euler = (0, math.atan2(vx, p["v"]), 0) if STRETCH != 1 else (0, 0, 0)
         o.keyframe_insert("location", frame=f)
         if KIND == "embers":
             o.keyframe_insert("scale", frame=f)
             o.keyframe_insert("rotation_euler", frame=f)
+        # About to come back in on the other side (out of the picture, where it goes): not drawn for
+        # that picture, or the blur of the movement would draw a line right across.
+        nx, nz = way(p, t + 1 / FPS)
+        jumps = (turns(nx, p["wide"]), turns(nz, p["high"])) != (kx, kz)
+        if f == 1 or jumps != o.hide_render:
+            o.hide_render = jumps
+            o.keyframe_insert("hide_render", frame=f)
     eye.location = (0, float(A.get("dolly", 0.6)) * t / max(FRAMES / FPS, 1e-6), 0)
     eye.keyframe_insert("location", frame=f)
 
@@ -177,7 +193,8 @@ cy.adaptive_threshold = 0.03
 cy.use_denoising = False
 cy.max_bounces = 0
 R.resolution_x, R.resolution_y = W, H
-R.use_motion_blur, R.motion_blur_shutter = True, 0.5
+# Snow falls fast enough to be drawn as short streaks, not as round dots.
+R.use_motion_blur, R.motion_blur_shutter = True, 1.0 if KIND == "snow" else 0.5
 R.use_persistent_data = True
 S.view_settings.view_transform = "Standard"
 R.image_settings.file_format = "PNG"
