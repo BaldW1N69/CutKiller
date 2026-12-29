@@ -80,17 +80,46 @@ describe("words, names and lines set over a shot", () => {
 
   it("hangs a name on a point that moves, and never lets it out of the frame", () => {
     const path = [
-      { frame: 10, x: 0.2, y: 0.5 },
-      { frame: 30, x: 0.96, y: 0.05 },
+      { frame: 10, x: 0.2, y: 0.5, size: 1 },
+      { frame: 30, x: 0.96, y: 0.05, size: 1 },
     ];
-    expect(placeAt(path, 0)).toEqual({ x: 0.2, y: 0.5 });
+    expect(placeAt(path, 0)).toEqual({ x: 0.2, y: 0.5, size: 1 });
     expect(placeAt(path, 20).x).toBeCloseTo(0.58, 5);
-    expect(placeAt(path, 99)).toEqual({ x: 0.96, y: 0.05 });
+    expect(placeAt(path, 99)).toEqual({ x: 0.96, y: 0.05, size: 1 });
     const g = { type: "tracker", marks: [{ as: "tag", path, text: "RAINBOW BRIDGE", dx: 0.1, dy: -0.1 }] };
     const [first, last] = [lit(g, 18), lit(g, 38)];
     expect(first.x[0]).toBeLessThan(0.55);
     expect(last.x[1]).toBeLessThan(0.985);
     expect(last.y[0]).toBeGreaterThan(0.01);
+  });
+
+  it("locks its corners on a thing, then draws its line, then types its name", () => {
+    const path = [{ frame: 0, x: 0.3, y: 0.7 }];
+    const tag = {
+      as: "tag",
+      path,
+      text: "TAIL LIGHTS",
+      below: "TWIN ROUND",
+      number: "01",
+      box: { w: 0.1, h: 0.1 },
+    };
+    const g = (more: object = {}) => ({ type: "tracker", marks: [{ ...tag, dx: 0.2, dy: -0.4, ...more }] });
+    const n = (t: number, more?: object) => lit(g(more), t).n;
+    expect(n(10)).toBeGreaterThan(20);
+    expect(lit(g(), 10).x[1]).toBeLessThan(0.42);
+    const steps = [10, 13, 16, 19, 28].map((t) => n(t));
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    // One after the other.
+    expect(n(15, { delay: 6 })).toBe(0);
+    // The way of the line changes, not where the name stands.
+    expect(lit(g({ line: "drop" }), 35).x[1]).toBeCloseTo(lit(g(), 35).x[1], 2);
+    // What goes away gets smaller, and its corners with it.
+    const far = [...path, { frame: 30, x: 0.3, y: 0.7, size: 0.4 }];
+    const frame = (p: object[]) =>
+      lit({ type: "tracker", marks: [{ as: "frame", path: p, w: 0.4, h: 0.4 }] }, 35);
+    expect(frame(far).x[1]).toBeLessThan(frame(path).x[1] - 0.05);
+    const link = { as: "link", paths: [path, [{ frame: 0, x: 0.8, y: 0.7 }]] };
+    expect(lit({ type: "tracker", marks: [link] }, 30).y[0]).toBeLessThan(0.55);
   });
 
   it("frames a thing, wires points, and draws a viewfinder inside its box", () => {

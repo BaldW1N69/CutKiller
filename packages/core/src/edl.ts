@@ -327,35 +327,59 @@ export function titleOverBox(
     : TITLE_OVER_BOX;
 }
 
-/** Place of something followed in the picture: frame of the timeline, then fractions of the frame. */
+/** Place of something followed in the picture: frame of the timeline, fractions of the frame, size against the first. */
 const PathSchema = z
-  .array(z.object({ frame: z.number().nonnegative(), x: z.number(), y: z.number() }))
+  .array(
+    z.object({
+      frame: z.number().nonnegative(),
+      x: z.number(),
+      y: z.number(),
+      size: z.number().positive().default(1),
+    }),
+  )
   .min(1)
   .max(2000);
+/** Frames after the start of the graphic. */
+const Delay = z.number().int().min(0).max(1000).default(0);
+const ThingBoxSchema = z.object({ w: z.number().positive().max(1), h: z.number().positive().max(1) });
 /** What a `tracker` hangs on what it follows. */
 const TrackedMarkSchema = z.discriminatedUnion("as", [
-  /** A point, a bent line, and a name at the end of it. */
+  /** Corners that lock on a thing, a line that leaves it, then its name, typed. */
   z.object({
     as: z.literal("tag"),
     path: PathSchema,
     text: z.string().min(1).max(40),
-    /** A smaller line over the name. */
-    above: z.string().min(1).max(40).optional(),
+    /** A smaller line under the name. */
+    below: z.string().min(1).max(40).optional(),
+    /** After the name, small: 01, 02… */
+    number: z.string().min(1).max(6).optional(),
+    /** Corners around the thing, centred on the point (fractions of the frame, on the first place of its path). */
+    box: ThingBoxSchema.optional(),
     /** Where the name stands from the point (fractions of the frame): to the left of it when `dx` < 0. */
     dx: z.number().min(-0.8).max(0.8).default(0.1),
     dy: z.number().min(-0.8).max(0.8).default(-0.1),
+    /** The way of the line: a curve, or straight up (or down) then bent at 45°. */
+    line: z.enum(["curve", "drop"]).default("curve"),
     dashed: z.boolean().default(false),
+    delay: Delay,
   }),
-  /** A frame around a thing, centred on the point, with its name on the edge. */
+  /** Corners around a thing, centred on the point; `full`: the whole outline, and a bar that sweeps it once. */
   z.object({
     as: z.literal("frame"),
     path: PathSchema,
-    w: z.number().positive().max(1),
-    h: z.number().positive().max(1),
-    text: z.string().min(1).max(40).optional(),
+    ...ThingBoxSchema.shape,
+    full: z.boolean().default(false),
+    delay: Delay,
   }),
-  /** Small squares on the points, wired to their nearest neighbours. */
-  z.object({ as: z.literal("web"), paths: z.array(PathSchema).min(2).max(40) }),
+  /** A dashed curve from a thing to another; `bend`: how high it goes over (or under) the straight line. */
+  z.object({
+    as: z.literal("link"),
+    paths: z.tuple([PathSchema, PathSchema]),
+    bend: z.number().min(-1).max(1).default(0.25),
+    delay: Delay,
+  }),
+  /** The view of a machine: squares of all sizes with their numbers, wired together. Each lives as long as its path. */
+  z.object({ as: z.literal("web"), paths: z.array(PathSchema).min(2).max(120) }),
 ]);
 
 /** What is in space around the person. */
@@ -716,8 +740,10 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     toFrame: GraphicBase.toFrame,
     why: GraphicBase.why,
     type: z.literal("tracker"),
-    marks: z.array(TrackedMarkSchema).min(1).max(12),
+    marks: z.array(TrackedMarkSchema).min(1).max(24),
     color: z.string().min(1).max(64).default("#FFFFFF"),
+    /** The corners and the points. */
+    accent: z.string().min(1).max(64).default("#FF2B3D"),
     sizeRel: z.number().positive().max(0.2).default(0.026),
     /** Frames its lines take to be drawn; 0: there at once. */
     drawFrames: z.number().int().min(0).max(200).default(6),

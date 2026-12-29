@@ -44,7 +44,10 @@ export const PartsAskSchema = z.strictObject({
 });
 const TrackAskSchema = z.strictObject({
   ...Take,
-  at: z.array(Point).min(1).max(40),
+  /** Followed from the first picture. */
+  at: z.array(Point).max(40).default([]),
+  /** So many more, found on their own. */
+  find: z.number().int().min(0).max(40).default(0),
   reach: z.number().min(0.005).max(0.3).optional(),
 });
 
@@ -84,10 +87,17 @@ export async function makeParts(file: string, out: string): Promise<string> {
 /** `cutkiller track demande.json`: where the points go, ready for the `path` of a `tracker`, from the frame 0. */
 export async function trackText(file: string): Promise<string> {
   const { asked, at } = await read(file, TrackAskSchema);
-  const { paths, held } = await trackPoints({ ...asked, path: at(asked.path) } as Parameters<
+  if (asked.at.length + asked.find === 0)
+    throw new Error(
+      tr("give points (at) or how many to find", "donner des points (at) ou combien en trouver (find)"),
+    );
+  const { paths, sizes, from, held } = await trackPoints({ ...asked, path: at(asked.path) } as Parameters<
     typeof trackPoints
   >[0]);
   return JSON.stringify(
-    paths.map((path, i) => ({ held: held[i], path: path.map(([x, y], frame) => ({ frame, x, y })) })),
+    paths.map((path, i) => ({
+      held: held[i],
+      path: path.map(([x, y], n) => ({ frame: (from[i] ?? 0) + n, x, y, size: sizes[i]?.[n] ?? 1 })),
+    })),
   );
 }

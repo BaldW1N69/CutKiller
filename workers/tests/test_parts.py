@@ -86,3 +86,16 @@ def test_points_are_followed(tmp_path):
     seen = p.points({"path": path, "in": 0, "frames": 15, "fps": 30, "at": [[0.3, 0.5]]})
     x, y = seen["paths"][0][-1]
     assert abs(x - (0.3 + 28 / W)) < 0.01 and abs(y - 0.5) < 0.01 and seen["held"][0] > 0.9
+
+
+def test_points_are_found_and_what_goes_away_gets_smaller(tmp_path):
+    path = str(tmp_path / "zooms.mkv")
+    noise = np.random.default_rng(2).integers(0, 255, (H, W, 3), np.uint8)
+    noise = cv2.GaussianBlur(noise, (0, 0), 2)
+    away = [cv2.getRotationMatrix2D((W / 2, H / 2), 0, 1.6 - 0.04 * n) for n in range(12)]
+    film(path, [cv2.warpAffine(noise, m, (W, H), borderMode=cv2.BORDER_REFLECT) for m in away])
+    ask = {"path": path, "in": 0, "frames": 12, "fps": 30, "at": [[0.5, 0.5]], "reach": 0.1, "find": 8}
+    seen = p.points(ask)
+    assert abs(seen["sizes"][0][-1] - (1.6 - 0.44) / 1.6) < 0.05
+    assert len(seen["paths"]) > 4 and all(len(x) >= 4 for x in seen["paths"][1:])
+    assert all(n + len(x) <= 12 for n, x in zip(seen["from"], seen["paths"], strict=True))

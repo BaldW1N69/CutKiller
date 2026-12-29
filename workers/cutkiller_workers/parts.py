@@ -239,10 +239,20 @@ def parts(request: dict[str, Any]) -> dict[str, Any]:
     return {"width": w, "height": h, "shares": seen}
 
 
-def points(request: dict[str, Any]) -> dict[str, Any]:
-    """`{path, in, frames, fps, at: [[x, y], ...], reach?}` -> `{paths: [[[x, y], ...], ...], held: [...]}` (0 à 1).
+def _spread(before: np.ndarray, after: np.ndarray) -> float:
+    """De combien ces points se sont écartés les uns des autres : ce qui s'éloigne rapetisse."""
+    gap = lambda q: np.linalg.norm(q[:, None] - q[None], axis=2)[np.triu_indices(len(q), 1)]
+    was, now = gap(before.reshape(-1, 2)), gap(after.reshape(-1, 2))
+    far = was > 3
+    return float(np.clip(np.median(now[far] / was[far]), 0.9, 1.1)) if far.sum() >= 3 else 1.0
 
-    Un point est suivi avec ce qui l'entoure (`reach`, part de l'image) ; `held` : la part des images où il est resté tenu.
+
+def points(request: dict[str, Any]) -> dict[str, Any]:
+    """`{path, in, frames, fps, at?: [[x, y], ...], find?, reach?}` -> `{paths, sizes, from, held}`.
+
+    Un point est suivi avec ce qui l'entoure (`reach`, part de l'image) ; `sizes` : sa taille à chaque image (1 au
+    départ) ; `held` : la part des images où il est resté tenu (0 à 1). `find` : autant de points trouvés tout seuls,
+    remplacés par d'autres quand ils se perdent ; `from` : l'image où chacun commence.
     """
     import cv2
 
@@ -250,28 +260,64 @@ def points(request: dict[str, Any]) -> dict[str, Any]:
     pw, ph = _probe_size(request["path"])
     w, h = 960, _even(960 * ph / pw)
     reach = float(request.get("reach", 0.035)) * w
-    at = [np.float32([x * w, y * h]) for x, y in request["at"]]
-    paths: list[list[list[float]]] = [[[float(x), float(y)]] for x, y in request["at"]]
-    good = [0] * len(at)
+    find = int(request.get("find", 0))
+
+    def born(x: float, y: float, n: int, found: bool) -> dict[str, Any]:
+        at = np.float32([x, y])
+        return {"at": at, "path": [at], "size": 1.0, "sizes": [1.0], "from": n, "held": 0, "found": found}
+
+    all_ = [born(x * w, y * h, 0, False) for x, y in request.get("at", [])]
+    live = list(all_)
     before = None
     lk = {"winSize": (25, 25), "maxLevel": 4}
-    for f in _frames({"path": request["path"], "start": float(request["in"]), "frames": count}, fps, w, h):
+
+    def step(grey: np.ndarray, feats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        there, ok, _ = cv2.calcOpticalFlowPyrLK(before, grey, feats, None, **lk)
+        back, ok2, _ = cv2.calcOpticalFlowPyrLK(grey, before, there, None, **lk)
+        return there, (ok & ok2).ravel().astype(bool) & (np.linalg.norm(back - feats, axis=2).ravel() < 1)
+
+    for n, f in enumerate(
+        _frames({"path": request["path"], "start": float(request["in"]), "frames": count}, fps, w, h)
+    ):
         grey = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-        if before is not None:
-            for k, p in enumerate(at):
+        for one in list(live) if before is not None else []:
+            p = one["at"]
+            if one["found"]:
+                there, fine = step(grey, p.reshape(1, 1, 2))
+                q = there.ravel()
+                if not fine[0] or not (0 < q[0] < w and 0 < q[1] < h):
+                    live = [o for o in live if o is not one]
+                    continue
+                one["at"] = q
+            else:
                 mask = np.zeros_like(before)
-                cv2.circle(mask, (int(p[0]), int(p[1])), int(reach), 255, -1)
+                cv2.circle(mask, (int(p[0]), int(p[1])), max(6, int(reach * one["size"])), 255, -1)
                 feats = cv2.goodFeaturesToTrack(before, 40, 0.01, 4, mask=mask)
                 if feats is not None:
-                    there, ok, _ = cv2.calcOpticalFlowPyrLK(before, grey, feats, None, **lk)
-                    back, ok2, _ = cv2.calcOpticalFlowPyrLK(grey, before, there, None, **lk)
-                    fine = (ok & ok2).ravel().astype(bool) & (
-                        np.linalg.norm(back - feats, axis=2).ravel() < 1
-                    )
+                    there, fine = step(grey, feats)
                     if fine.sum() >= 3:
-                        at[k] = p + np.median((there - feats)[fine], axis=0).ravel()
-                        good[k] += 1
-                paths[k].append([round(float(at[k][0] / w), 5), round(float(at[k][1] / h), 5)])
+                        one["at"] = p + np.median((there - feats)[fine], axis=0).ravel()
+                        one["size"] *= _spread(feats[fine], there[fine])
+                        one["held"] += 1
+            one["path"].append(one["at"])
+            one["sizes"].append(one["size"])
+        # As many as asked, never two on the same thing.
+        if find and n % 3 == 0 and (free := find - sum(o["found"] for o in live)) > 0:
+            mask = np.full_like(grey, 255)
+            for one in live:
+                cv2.circle(mask, tuple(int(v) for v in one["at"]), int(0.07 * w), 0, -1)
+            new = cv2.goodFeaturesToTrack(grey, free, 0.02, int(0.07 * w), mask=mask)
+            for x, y in [] if new is None else new.reshape(-1, 2):
+                one = born(x, y, n, True)
+                all_.append(one)
+                live.append(one)
         before = grey
-    n = max(1, len(paths[0]) - 1) if paths else 1
-    return {"paths": paths, "held": [round(g / n, 3) for g in good]}
+    # A point lost at once is noise.
+    kept = [o for o in all_ if not o["found"] or len(o["path"]) >= 4]
+    share = lambda o: 1.0 if o["found"] else o["held"] / max(1, len(o["path"]) - 1)
+    return {
+        "paths": [[[round(float(x / w), 5), round(float(y / h), 5)] for x, y in o["path"]] for o in kept],
+        "sizes": [[round(v, 4) for v in o["sizes"]] for o in kept],
+        "from": [o["from"] for o in kept],
+        "held": [round(share(o), 3) for o in kept],
+    }

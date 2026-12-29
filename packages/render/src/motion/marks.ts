@@ -4,7 +4,7 @@ import type { CanvasRenderingContext2D } from "canvas";
 import { capHeight, clamp01, drawText, ease, strokeReveal, textWidth } from "./kit";
 
 type Of<T extends Graphic["type"]> = Extract<Graphic, { type: T }>;
-type Path = { frame: number; x: number; y: number }[];
+type Path = { frame: number; x: number; y: number; size: number }[];
 interface Frame {
   W: number;
   H: number;
@@ -123,14 +123,50 @@ export function drawLabel(
   }
 }
 
-/** Where a followed point is at a time, between the frames it is known on. */
-export function placeAt(path: Path, t: number): { x: number; y: number } {
+/** Where a followed thing is at a time, and its size, between the frames it is known on. */
+export function placeAt(path: Path, t: number): { x: number; y: number; size: number } {
   const after = path.findIndex((p) => p.frame >= t);
   const b = path[after === -1 ? path.length - 1 : after] as Path[number];
   const a = path[Math.max(0, after === -1 ? path.length - 1 : after - 1)] as Path[number];
   const k = b.frame === a.frame ? 1 : clamp01((t - a.frame) / (b.frame - a.frame));
-  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+  const mix = (of: "x" | "y" | "size") => a[of] + (b[of] - a[of]) * k;
+  return { x: mix("x"), y: mix("y"), size: mix("size") };
 }
+
+type Spot = readonly [number, number];
+/** A curve from `a` to `b` pulled towards `c`, as short straight lines: it can be drawn little by little. */
+const curve = (a: Spot, c: Spot, b: Spot): Spot[] =>
+  Array.from({ length: 25 }, (_, i) => {
+    const u = i / 24;
+    const [p, q, r] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
+    return [p * a[0] + q * c[0] + r * b[0], p * a[1] + q * c[1] + r * b[1]];
+  });
+
+/** The four corners of a box. */
+function corners(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  arm: number,
+): void {
+  const [ax, ay] = [Math.min(arm, w * 0.45), Math.min(arm, h * 0.45)];
+  ctx.beginPath();
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1]) {
+      const [cx, cy] = [x + (sx * w) / 2, y + (sy * h) / 2];
+      ctx.moveTo(cx - sx * ax, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy - sy * ay);
+    }
+  ctx.stroke();
+}
+
+/** Frames the corners take to close on a thing. */
+const LOCK = 4;
+/** Letters that come at each frame. */
+const TYPED = 2.5;
 
 export function drawTracker(
   ctx: CanvasRenderingContext2D,
@@ -139,80 +175,224 @@ export function drawTracker(
   { W, H, font }: Frame & { font: FontRef },
 ): void {
   const px = g.sizeRel * H;
-  const line = Math.max(1, H / 720);
-  // The first frame shows a part of it already: nothing of it is lost on a short shot.
-  const drawn = g.drawFrames === 0 ? 1 : ease("ease-out-cubic", (t - g.fromFrame + 1) / g.drawFrames);
-  const at = (path: Path) => {
-    const p = placeAt(path, t);
-    return [p.x * W, p.y * H] as const;
+  const line = Math.max(1, H / 600);
+  const dot = (x: number, y: number, r: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fill();
   };
-  const style = { font, px, tracking: 0.04, fill: g.color };
-  ctx.strokeStyle = g.color;
-  ctx.fillStyle = g.color;
-  ctx.lineWidth = line;
-  halo(ctx, 0.45, px);
+  const at = (path: Path, when = t) => {
+    const p = placeAt(path, when);
+    return { x: p.x * W, y: p.y * H, size: p.size };
+  };
+  /** The corners come from wide, blink once, white, then stay in their colour. */
+  const lock = (x: number, y: number, w: number, h: number, age: number) => {
+    if (age < 0 || age === 1) return;
+    const wide = 1 + 0.9 * (1 - ease("ease-out-cubic", clamp01(age / LOCK)));
+    ctx.strokeStyle = age < 3 ? g.color : g.accent;
+    ctx.lineWidth = 1.5 * line;
+    corners(ctx, x, y, w * wide, h * wide, 0.28 * Math.min(w, h) + 5 * line);
+  };
+  halo(ctx, 0.5, px);
   for (const m of g.marks) {
     if (m.as === "web") {
-      const all = m.paths.map(at);
-      const s = 3.2 * line;
-      ctx.beginPath();
-      for (const [i, a] of all.entries()) {
-        const near = all
-          .map((b, j) => ({ b, j, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }))
-          .filter(({ j }) => j !== i)
-          .sort((p, q) => p.d - q.d)
-          .slice(0, 2);
-        for (const { b } of near) {
-          ctx.moveTo(a[0], a[1]);
-          ctx.lineTo(a[0] + (b[0] - a[0]) * drawn, a[1] + (b[1] - a[1]) * drawn);
-        }
-      }
-      ctx.stroke();
-      for (const [x, y] of all) ctx.strokeRect(x - s, y - s, 2 * s, 2 * s);
+      drawWeb(ctx, m.paths, t, g, { W, H, font });
       continue;
     }
-    const [x, y] = at(m.path);
+    const age = Math.floor(t - g.fromFrame - m.delay);
+    if (age < 0) continue;
+    if (m.as === "link") {
+      const [a, b] = [at(m.paths[0]), at(m.paths[1])];
+      const over = m.bend * Math.hypot(b.x - a.x, b.y - a.y);
+      const way = curve([a.x, a.y], [(a.x + b.x) / 2, (a.y + b.y) / 2 - 2 * over], [b.x, b.y]);
+      ctx.setLineDash([5 * line, 4 * line]);
+      strokeReveal(ctx, way, g.drawFrames === 0 ? 1 : (age + 1) / g.drawFrames, line, g.color);
+      ctx.setLineDash([]);
+      continue;
+    }
+    const { x, y, size } = at(m.path);
     if (m.as === "frame") {
-      const [w, h] = [m.w * W, m.h * H];
-      const corners = [
-        [x - w / 2, y - h / 2],
-        [x + w / 2, y - h / 2],
-        [x + w / 2, y + h / 2],
-        [x - w / 2, y + h / 2],
-        [x - w / 2, y - h / 2],
-      ] as const;
-      strokeReveal(ctx, corners, drawn, line * 1.4, g.color);
-      if (m.text && drawn > 0.6) drawText(ctx, m.text, x - w / 2, y - h / 2 - 0.45 * px, style);
+      const [w, h] = [m.w * W * size, m.h * H * size];
+      if (!m.full) {
+        lock(x, y, w, h, age);
+        continue;
+      }
+      const p = g.drawFrames === 0 ? 1 : ease("ease-out-cubic", clamp01((age + 1) / g.drawFrames));
+      const [l, r, u, d] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2];
+      // From two opposite corners at once.
+      strokeReveal(
+        ctx,
+        [
+          [l, u],
+          [r, u],
+          [r, d],
+        ],
+        p,
+        1.4 * line,
+        g.color,
+      );
+      strokeReveal(
+        ctx,
+        [
+          [r, d],
+          [l, d],
+          [l, u],
+        ],
+        p,
+        1.4 * line,
+        g.color,
+      );
+      const sweep = (age - 2) / Math.max(1, 2 * g.drawFrames);
+      if (sweep > 0 && sweep < 1) {
+        const bar = l + w * ease("ease-in-out-cubic", sweep);
+        strokeReveal(
+          ctx,
+          [
+            [bar, u - 0.12 * h],
+            [bar, d + 0.12 * h],
+          ],
+          1,
+          1.2 * line,
+          g.color,
+        );
+      }
       continue;
     }
+    const [w, h] = m.box ? [m.box.w * W * size, m.box.h * H * size] : [0, 0];
+    if (m.box) lock(x, y, w, h, age);
+    // Its name comes after it, a little late, as if on a spring.
+    const trail = [0, 1, 2, 3, 4].map((n) => at(m.path, Math.max(g.fromFrame, t - n)));
+    const late = (of: "x" | "y") => trail.reduce((s, p) => s + p[of], 0) / trail.length;
     const side = m.dx < 0 ? -1 : 1;
-    const wide = Math.max(
-      textWidth(ctx, m.text, font, px, style.tracking),
-      m.above ? textWidth(ctx, m.above, font, 0.7 * px, style.tracking) : 0,
-    );
-    // Its name never leaves the frame: the line bends to where it can stand.
+    const up = m.dy < 0 ? -1 : 1;
+    const small = 0.58 * px;
+    const looks = { font, px, tracking: 0.05, fill: g.color };
+    const little = { ...looks, px: small };
+    const wide = textWidth(ctx, m.text, font, px, looks.tracking);
+    const mark = m.number ? textWidth(ctx, m.number, font, small, little.tracking) + 0.35 * px : 0;
+    const under = m.below ? textWidth(ctx, m.below, font, small, little.tracking) : 0;
+    const reach = Math.max(wide, under);
+    // It never leaves the frame: the line goes to where it can stand.
     const edge = 0.02 * W;
-    const reach = wide + 0.4 * px;
-    const ex = Math.min(
-      side > 0 ? W - edge - reach : W - edge,
-      Math.max(side > 0 ? edge : edge + reach, x + m.dx * W),
-    );
-    const ey = Math.min(H - edge - 0.5 * px, Math.max(edge + 2 * px, y + m.dy * H));
-    ctx.beginPath();
-    ctx.arc(x, y, 2.6 * line, 0, 2 * Math.PI);
-    ctx.fill();
-    if (m.dashed) ctx.setLineDash([5 * line, 4 * line]);
-    const wire = [
-      [x, y],
-      [ex, ey],
-      [ex + side * reach, ey],
-    ] as const;
-    strokeReveal(ctx, wire, drawn, line, g.color);
+    const [lo, hi] = [edge + (side < 0 ? reach + mark : 0), W - edge - (side > 0 ? reach + mark : 0)];
+    const ex = Math.min(hi, Math.max(lo, late("x") + m.dx * W));
+    const ey = Math.min(H - edge - 1.2 * px, Math.max(edge + 1.4 * px, late("y") + m.dy * H));
+    const from: Spot = [x, y + (up * h) / 2];
+    const begin = m.box ? 2 : 0;
+    if (age >= begin) {
+      dot(from[0], from[1], (m.box ? 1.8 : 2.6) * line, m.box ? g.accent : g.color);
+      const ring = (age - begin) / 9;
+      if (!m.box && ring < 1) {
+        ctx.save();
+        ctx.globalAlpha *= 1 - ring;
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = line;
+        ctx.beginPath();
+        ctx.arc(from[0], from[1], (3 + 13 * ring) * line, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    const [run, rise] = [Math.abs(ex - from[0]), Math.abs(ey - from[1])];
+    const bulge = 0.35 * Math.max(0, rise - run);
+    const elbow = Math.min(run, rise);
+    const way: Spot[] =
+      m.line === "drop"
+        ? [from, [from[0], ey - up * elbow], [from[0] + Math.sign(ex - from[0]) * elbow, ey], [ex, ey]]
+        : curve(from, [from[0] - side * bulge, ey + (from[1] - ey) * (bulge > 0 ? 0.3 : 0)], [ex, ey]);
+    way.push([ex + side * reach, ey]);
+    const p = g.drawFrames === 0 ? 1 : (age - begin + 1) / g.drawFrames;
+    if (m.dashed) ctx.setLineDash([5 * line, 3.5 * line]);
+    strokeReveal(ctx, way, ease("ease-out-cubic", clamp01(p)), line, g.color);
     ctx.setLineDash([]);
-    if (drawn < 0.5) continue;
-    const left = side > 0 ? ex + 0.2 * px : ex - reach + 0.2 * px;
-    drawText(ctx, m.text, left, ey - 0.35 * px, style);
-    if (m.above) drawText(ctx, m.above, left, ey - 1.35 * px, { ...style, px: 0.7 * px });
+    // Letters once the line is under them, then the smaller ones.
+    const left = side > 0 ? ex : ex - reach;
+    const words = age - begin - Math.round(0.6 * g.drawFrames);
+    const shown = (text: string, since: number) =>
+      lettersOf(text)
+        .slice(0, Math.max(0, Math.floor((since + 1) * TYPED)))
+        .join("");
+    const put = (text: string, since: number, tx: number, ty: number, look: typeof looks) => {
+      const some = shown(text, since);
+      if (some) drawText(ctx, some, tx, ty, look);
+    };
+    const own = side > 0 ? left : left + reach - wide;
+    put(m.text, words, own, ey - 0.3 * px, looks);
+    if (m.below)
+      put(m.below, words - 3, side > 0 ? left : left + reach - under, ey + 0.3 * px + 0.72 * small, little);
+    const last = words - Math.ceil(m.text.length / TYPED);
+    if (m.number && last >= 0 && last !== 1)
+      drawText(ctx, m.number, side > 0 ? own + wide + 0.35 * px : own - mark, ey - 0.3 * px, little);
+  }
+}
+
+/** What a machine sees: squares on all it follows, each with its number, wired to the next and to one of them in turn. */
+function drawWeb(
+  ctx: CanvasRenderingContext2D,
+  paths: readonly Path[],
+  t: number,
+  g: Of<"tracker">,
+  { W, H, font }: Frame & { font: FontRef },
+): void {
+  const line = Math.max(1, H / 1080);
+  const birth = (p: Path) => Math.max(g.fromFrame, p[0]?.frame ?? 0);
+  const end = (p: Path) => p.at(-1)?.frame ?? 0;
+  // A path of one place is there for good.
+  const lives = (p: Path, when: number) => when >= birth(p) && (p.length === 1 || when <= end(p));
+  const all = paths.flatMap((path, i) => {
+    if (!lives(path, t)) return [];
+    const p = placeAt(path, t);
+    return [{ i, path, x: p.x * W, y: p.y * H, age: Math.floor(t - birth(path)) }];
+  });
+  ctx.lineWidth = line;
+  ctx.strokeStyle = g.color;
+  // Another one holds the wires every ten frames.
+  const turn = Math.floor((t - g.fromFrame) / 10);
+  const since = (t - g.fromFrame) % 10;
+  const start = g.fromFrame + 10 * turn;
+  const held = paths
+    .map((p, i) => ({ i, worth: Math.min(10, end(p) - start) + 4 * chance(i, turn) }))
+    .filter(({ i }) => lives(paths[i] as Path, start) || turn === 0)
+    .sort((a, b) => b.worth - a.worth)[0]?.i;
+  const hub = all.find((n) => n.i === held);
+  ctx.beginPath();
+  if (hub)
+    for (const n of all) {
+      if (n === hub || chance(n.i, 50 + turn) > 0.45) continue;
+      const u = ease("ease-out-cubic", clamp01((since + 1 - 2 * chance(n.i, 90)) / 5));
+      ctx.moveTo(hub.x, hub.y);
+      ctx.lineTo(hub.x + (n.x - hub.x) * u, hub.y + (n.y - hub.y) * u);
+    }
+  for (const a of all) {
+    const b = all
+      .filter((n) => n !== a)
+      .sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
+    const u = clamp01((a.age - 1) / 4);
+    if (!b || u === 0) continue;
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
+  }
+  ctx.stroke();
+  const small = Math.max(8, 0.0115 * H);
+  const look = { font, px: small, tracking: 0.02, fill: g.color };
+  for (const n of all) {
+    // It blinks as it is found.
+    if (n.age === 1 || n.age === 3) continue;
+    const kind = chance(n.i, 1);
+    const half = (kind < 0.45 ? 9 : kind < 0.75 ? 16 : 30) * line * (1 + 0.6 * Math.max(0, 1 - n.age / 4));
+    const red = chance(n.i, 2) < 0.2;
+    ctx.strokeStyle = red ? g.accent : g.color;
+    ctx.fillStyle = g.color;
+    ctx.lineWidth = (kind > 0.75 ? 2 : 1.3) * line;
+    if (kind > 0.75) corners(ctx, n.x, n.y, 2 * half, 2 * half, 0.45 * half);
+    else ctx.strokeRect(n.x - half, n.y - half * 0.85, 2 * half, 1.7 * half);
+    ctx.fillRect(n.x - 1.5 * line, n.y - 1.5 * line, 3 * line, 3 * line);
+    const [tx, ty] = [n.x + half + 5 * line, n.y - half * 0.85 + 0.8 * small];
+    if (chance(n.i, 3) < 0.4) {
+      drawText(ctx, `X:${n.x.toFixed(1)} Y:${n.y.toFixed(1)}`, tx, ty, look);
+      drawText(ctx, `TRK ${100 + Math.floor(900 * chance(n.i, 4))}`, tx, ty + 1.25 * small, look);
+    } else drawText(ctx, String(18000 + Math.floor(1300 * chance(n.i, 5))), tx, ty, look);
   }
 }
 

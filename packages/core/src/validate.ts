@@ -375,7 +375,7 @@ export function validateEdl(edl: Edl): Diagnostic[] {
           );
     if (g.type === "tracker")
       for (const [i, m] of g.marks.entries())
-        for (const path_ of m.as === "web" ? m.paths : [m.path])
+        for (const path_ of "paths" in m ? m.paths : [m.path])
           if (path_.some((p, j) => j > 0 && p.frame <= (path_[j - 1]?.frame ?? 0)))
             err(
               "graphics.range",

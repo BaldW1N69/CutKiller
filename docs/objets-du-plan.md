@@ -40,7 +40,10 @@ Suit des points (`{ path, in, frames, fps, at: [[x, y]…] }`) et rend leur chem
 
 - `label` : un texte posé où l'on veut (`letters` : `sans`, `heavy`, `poster`, `serif`, `italic`, `display`, `script`), en colonne avec `vertical`,
   lettre après lettre avec `typedFrames` (dans le désordre avec `scattered`), chacune découpée en bandes qui se rejoignent avec `slicedFrames`. Les caractères chinois et japonais sont ceux de la police de l'ordinateur.
-- `tracker` : `tag` (un nom relié à une chose par un trait), `frame` (un carré qui la suit), `web` (des fils entre plusieurs), d'après les chemins de `track`.
+- `tracker` : `tag` (des coins rouges qui se referment sur une chose, une courbe en pointillés ou un trait `drop` qui en part, puis son nom tapé lettre
+  après lettre, avec `below`, `number`), `link` (une courbe entre deux choses), `frame` (les coins seuls ; `full` : un cadre entier balayé d'une barre), `web`
+  (des carrés numérotés reliés entre eux, comme la vue d'une machine). `delay` les fait venir l'un après l'autre. Les chemins viennent de `track` : `at` pour
+  des points donnés (leur `size` suit la chose qui s'éloigne), `find` pour en trouver tout seul.
 - `viewfinder` : les lignes d'un viseur ou d'une grille (`cells`, `corners`, `crosses`, `dots`), dans toute l'image ou dans une case (`box`).
 
 Une mosaïque où chaque case est un petit montage : une piste vidéo par case, chaque plan avec le même `box`.

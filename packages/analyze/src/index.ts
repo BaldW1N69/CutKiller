@@ -50,7 +50,7 @@ const ANALYZER_VERSION = {
   clones: "2",
   sky: "2",
   thing: "1",
-  parts: "1",
+  parts: "2",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -329,13 +329,25 @@ export async function partsFilm(request: PartsRequest, film: string): Promise<st
 export interface TrackedPoints {
   /** One place per picture for each point (fractions of the frame). */
   paths: [number, number][][];
+  /** Its size at each of them, 1 at the first: what goes away gets smaller. */
+  sizes: number[][];
+  /** The picture each starts on: 0, but for those found on the way. */
+  from: number[];
   /** Share of the pictures each was held on: under 0.9, do not hang a name on it. */
   held: number[];
 }
 
-/** Points of a take followed from its first picture. */
+/** Points of a take followed from its first picture (`at`), or found on their own (`find`: so many at a time). */
 export async function trackPoints(
-  request: { path: string; in: number; frames: number; fps: number; at: [number, number][]; reach?: number },
+  request: {
+    path: string;
+    in: number;
+    frames: number;
+    fps: number;
+    at?: [number, number][];
+    find?: number;
+    reach?: number;
+  },
   cacheDir = resolve(".cache/analysis"),
 ): Promise<TrackedPoints> {
   const { path, ...rest } = request;
