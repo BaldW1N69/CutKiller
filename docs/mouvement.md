@@ -122,6 +122,20 @@ Sur 12 vrais plans isolés, aucune fausse alerte ; sauts trouvés 10 sur 12, zoo
 **Limites** : un plan où tout bouge en tous sens, ou presque noir, ne se suit pas ; une image répétée sur un plan immobile ne se voit pas et n'est pas signalée ;
 la lisibilité d'une carte plein cadre n'est pas mesurée ; les éléments autour d'une personne (décors, objets) ne sont pas regardés.
 
+## Profils combinables (étape 5)
+
+```bash
+pnpm cutkiller auto rush.mp4 -p cinematic -o out --passage 0:12-0:20=dynamic
+```
+
+- La vidéo garde **son profil** (format, couleurs, son, sous-titres, coupes). Un passage change seulement **les zooms, les raccords et la densité des animations**.
+- Temps de la **vidéo finie** : monter une fois, regarder, puis relancer avec `--passage` (les coupes ne bougent pas). Répétable ; deux passages ne se chevauchent pas.
+- Styles : `cinematic`, `dynamic`, `documentary`, `shorts`, `storytelling`, `corporate`, `experimental` (réglages dans `profiles/styles/motion.yaml`).
+- Le contrôle de qualité juge chaque passage avec ses propres limites. Par le serveur MCP : champ `passages`.
+
+**Limites** : un zoom demande un mot marqué au milieu d'un plan large (une voix plate en donne peu) ; `experimental` n'a ni déformation ni morphing ;
+`documentary` ne pose pas de carte tout seul ; le profil n'active pas les animations s'il les a coupées ; le montage en musique (`montage`) n'a pas de passages.
+
 ## Étapes proposées, une à la fois
 
 | # | Étape | Preuve |
@@ -130,7 +144,7 @@ la lisibilité d'une carte plein cadre n'est pas mesurée ; les éléments autou
 | 2 | **Caméra** : FAIT, voir « Mettre un plan fixe en mouvement » | Trois plans fixes animés, regardés en grand |
 | 3 | **Texte** : trajectoire, vidéo dans les lettres, transformation | Une fiche par effet, comme les 39 déjà faites |
 | 4 | **Cartes et schémas** : FAIT, voir plus bas | Un passage de documentaire : carte, frise et schéma calés sur la voix |
-| 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) | Une vidéo, deux styles, une identité |
+| 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) : FAIT, voir plus haut | Une vidéo, deux styles, une identité |
 | 6 | **Contrôle sur l'image rendue** : FAIT, voir plus haut | Défauts posés exprès, tous trouvés |
 | 7 | **Blender** : particules, caméras 3D | Une scène calculée sur son PC |
 

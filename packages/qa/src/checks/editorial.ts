@@ -12,8 +12,10 @@ import {
   type Graphic,
   metaTalkIn,
   openingStrength,
+  profileAt,
   type StyleProfile,
   sortedClips,
+  styleAt,
   tr,
 } from "@cutkiller/core";
 import { modelOf } from "@cutkiller/motion";
@@ -25,16 +27,18 @@ import { type CheckResult, notEvaluated, pass, type Violation } from "../report"
  */
 function counted(edl: Edl, profile: StyleProfile | undefined): Graphic[] {
   if (!profile) return edl.graphics;
-  const { maxPerMin, minSpacingS } = profile.graphics.motion;
   const fps = edl.output.fps;
-  const most = Math.max(1, Math.floor(maxPerMin));
   const kept: Graphic[] = [];
   return [...edl.graphics]
     .sort((a, b) => a.fromFrame - b.fromFrame)
     .filter((g) => {
       if (!modelOf(g)) return true;
+      const { maxPerMin, minSpacingS } = profileAt(profile, edl, g.fromFrame).graphics.motion;
+      const style = styleAt(edl, g.fromFrame);
       const prev = kept.at(-1);
-      const back = kept[kept.length - most];
+      const back = kept
+        .filter((x) => styleAt(edl, x.fromFrame) === style)
+        .at(-Math.max(1, Math.floor(maxPerMin)));
       const extra =
         g.type === "motion" &&
         ((prev !== undefined && g.fromFrame - prev.toFrame < Math.round(minSpacingS * fps)) ||

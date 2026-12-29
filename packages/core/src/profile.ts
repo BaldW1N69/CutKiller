@@ -7,7 +7,36 @@ const Range = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b, "inte
  * Style profile: every threshold of the quality standards lives here, never in code.
  * Defaults are the values of <standards_qualite>; profiles/*.yaml override them.
  */
+/**
+ * A behaviour a passage can take over the profile of the video: how it punches in, joins its shots
+ * and how many animations it brings. Format, colour, sound and captions stay those of the video.
+ */
+export const BehaviourSchema = z.strictObject({
+  motion: z
+    .strictObject({
+      punchPreset: z.string(),
+      punchLevels: z.array(z.number().min(1)).min(2),
+      punchMinSpacingS: z.number().nonnegative(),
+      emphasisMinScore: z.number(),
+      transitions: z.strictObject({
+        sameSource: z.array(z.string()),
+        crossSource: z.array(z.string()),
+        minSpacingS: z.number().nonnegative(),
+        minRemovedS: z.number().nonnegative(),
+      }),
+    })
+    .partial()
+    .default({}),
+  graphics: z
+    .strictObject({ maxPerMin: z.number().positive(), minSpacingS: z.number().nonnegative() })
+    .partial()
+    .default({}),
+});
+export type Behaviour = z.infer<typeof BehaviourSchema>;
+
 export const StyleProfileSchema = z.object({
+  /** Behaviours a passage can take (`--passage 12-20=dynamic`), by name: `profiles/styles/motion.yaml`. */
+  styles: z.record(z.string(), BehaviourSchema).default({}),
   id: z.string(),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   description: z.string().optional(),

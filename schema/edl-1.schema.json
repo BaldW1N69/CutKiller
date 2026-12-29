@@ -393,6 +393,32 @@
         "audio"
       ]
     },
+    "passages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fromFrame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "toFrame": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "style": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromFrame",
+          "toFrame",
+          "style"
+        ]
+      }
+    },
     "sources": {
       "type": "object",
       "propertyNames": {

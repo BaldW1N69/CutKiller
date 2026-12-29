@@ -270,10 +270,16 @@ export function createServer(): McpServer {
           .default(true)
           .describe("Fast encode (iterate first, final render with draft=false)"),
         fast: z.boolean().default(false).describe("Skip speech and beat analysis"),
+        passages: z
+          .array(z.string())
+          .default([])
+          .describe(
+            'Stretches of the finished video that behave otherwise, "12-20=dynamic": cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental',
+          ),
         ...common,
       },
     },
-    async ({ inputs, outDir, broll, music, lang, draft, fast, profile, look }) => {
+    async ({ inputs, outDir, broll, music, lang, draft, fast, passages, profile, look }) => {
       inputs = inputs.map((i) => confinePath(i));
       broll = broll.map((b) => confinePath(b));
       outDir = confinePath(outDir);
@@ -281,7 +287,7 @@ export function createServer(): McpServer {
       if (music) inputs = [...inputs, (await fetchMusic(music, outDir, { minDurationS: 60 })).path];
       const edlPath = join(outDir, "edit.edl.json");
       const video = join(outDir, "final.mp4");
-      const edl = await plan(inputs, p, edlPath, !fast, broll, lang);
+      const edl = await plan(inputs, p, edlPath, !fast, broll, lang, undefined, false, passages);
       await doRender(edl, edlPath, video, draft, true);
       const report = await check(video, p, edlPath, {
         json: join(outDir, "quality.json"),
@@ -310,10 +316,16 @@ export function createServer(): McpServer {
         broll: z.array(z.string()).default([]),
         lang: z.string().optional(),
         fast: z.boolean().default(false),
+        passages: z
+          .array(z.string())
+          .default([])
+          .describe(
+            'Stretches of the finished video that behave otherwise, "12-20=dynamic": cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental',
+          ),
         ...common,
       },
     },
-    async ({ inputs, edlPath, broll, lang, fast, profile, look }) => {
+    async ({ inputs, edlPath, broll, lang, fast, passages, profile, look }) => {
       edlPath = confinePath(edlPath);
       const edl = await plan(
         inputs.map((i) => confinePath(i)),
@@ -322,6 +334,9 @@ export function createServer(): McpServer {
         !fast,
         broll.map((b) => confinePath(b)),
         lang,
+        undefined,
+        false,
+        passages,
       );
       const clips = edl.video[0]?.clips ?? [];
       const cuts = clips.map((c) => c.why?.note).filter(Boolean);

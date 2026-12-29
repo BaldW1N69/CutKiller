@@ -944,6 +944,16 @@ export const EdlSchema = z.object({
     })
     .default({}),
   output: OutputSchema,
+  /** Stretches that behave otherwise than the profile of the video (`profiles/styles/`). */
+  passages: z
+    .array(
+      z.object({
+        fromFrame: z.number().int().nonnegative(),
+        toFrame: z.number().int().positive(),
+        style: z.string(),
+      }),
+    )
+    .optional(),
   sources: z.record(Id, SourceSchema),
   /** First track is the main (continuous) track; the following ones are overlays. */
   video: z

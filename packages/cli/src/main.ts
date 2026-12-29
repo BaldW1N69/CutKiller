@@ -46,7 +46,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
-  auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  auto <entrées…> -p <profil> -o <dossier> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
   montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards [--sky ciel.mp4]… [--object fleur.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
@@ -74,6 +74,8 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --look  : polices (editorial, modern, classic, clean) et/ou style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
           teal-orange, night-blue (ville de nuit), cream (voyage), postcard (montagne, celui de --postcards), noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
           Couleurs des titres et des mots forts : tirées des images ; "#RRGGBB" pour en imposer une, "#RRGGBB,#RRGGBB" pour deux.
+--passage : <début>-<fin>=<style> (temps de la vidéo finie, secondes ou m:ss), répétable avec plan et auto : ce passage seul zoome, raccorde
+          et anime autrement. Styles : cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental.
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
@@ -83,7 +85,7 @@ Animations (profils short et long) : listes, graphiques, chiffres et phrases dit
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
 
-  auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  auto <inputs…> -p <profile> -o <dir> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
   montage <shots…> --music <file|query> [--open shot.mp4[@2.5] [--from-start | --postcards [--sky sky.mp4]… [--object flower.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
@@ -135,6 +137,8 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --fast  : no speech or beat analysis (raw assembly).
 --look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, postcard, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
+--passage : <from>-<to>=<style> (times of the finished video, seconds or m:ss), repeatable with plan and auto: that passage alone punches
+          in, joins and animates its own way. Styles: cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
@@ -215,6 +219,7 @@ async function main(argv: string[]): Promise<void> {
       video: { type: "string" },
       truth: { type: "string" },
       broll: { type: "string", multiple: true },
+      passage: { type: "string", multiple: true },
       look: { type: "string", multiple: true },
       match: { type: "boolean" },
       lang: { type: "string" },
@@ -298,6 +303,7 @@ async function main(argv: string[]): Promise<void> {
         values.lang,
         ranges,
         values.ai,
+        values.passage,
       );
       console.log(`✔ ${out} : ${edl.video[0]?.clips.length ?? 0} clip(s)`);
       return;
@@ -404,6 +410,7 @@ async function main(argv: string[]): Promise<void> {
         values.lang,
         ranges,
         values.ai,
+        values.passage,
       );
       await doRender(edl, edlPath, video, values.draft, true);
       const report = await check(video, profile, edlPath, {

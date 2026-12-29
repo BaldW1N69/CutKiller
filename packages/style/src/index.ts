@@ -38,8 +38,10 @@ export function userPresetsDir(env: NodeJS.ProcessEnv = process.env): string {
 export async function loadProfile(idOrPath: string): Promise<StyleProfile> {
   const path = existsSync(idOrPath) ? idOrPath : join(PROFILES_DIR, `${idOrPath}.yaml`);
   if (!existsSync(path)) throw new Error(`profil introuvable : ${idOrPath}`);
-  const raw = parseYaml(await readFile(path, "utf8")) as unknown;
-  const parsed = StyleProfileSchema.safeParse(raw);
+  const raw = parseYaml(await readFile(path, "utf8")) as Record<string, unknown>;
+  // Every profile can lend a passage to any behaviour; its own `styles` win over the shared ones.
+  const shared = parseYaml(await readFile(join(PROFILES_DIR, "styles", "motion.yaml"), "utf8")) as object;
+  const parsed = StyleProfileSchema.safeParse({ ...raw, styles: { ...shared, ...(raw?.styles as object) } });
   if (!parsed.success) {
     throw new Error(
       `profil invalide (${path}) : ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,

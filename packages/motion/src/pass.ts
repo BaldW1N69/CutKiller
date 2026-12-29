@@ -8,8 +8,10 @@ import {
   type Pass,
   type PassContext,
   type PresetResolver,
+  profileAt,
   secondsToFrames,
   sortedClips,
+  styleAt,
   tr,
   type VideoClip,
 } from "@cutkiller/core";
@@ -46,7 +48,8 @@ export const motionPass: Pass = {
   run(edl: Edl, ctx: PassContext) {
     const presets = resolver(ctx);
     const fps = edl.output.fps;
-    const m = ctx.profile.motion;
+    // Each passage punches in its own way (`profileAt`).
+    const at = (frame: number) => profileAt(ctx.profile, edl, frame).motion;
     const diagnostics: Diagnostic[] = [];
     const clips = sortedClips(edl.video[0]?.clips ?? []);
     const keyframes: EdlInput["keyframes"] = [...edl.keyframes];
@@ -57,9 +60,11 @@ export const motionPass: Pass = {
     const hidden = (from: number, to: number) => overlays.some((o) => o.at < to && clipEnd(o, fps) > from);
 
     // Punch-ins.
-    const punchPreset = presets.resolve(m.punchPreset);
-    const punch = MotionParamsSchema.parse(punchPreset.params);
-    const punchFrames = Math.max(1, secondsToFrames(punch.durationMs / 1000, fps));
+    const punchOf = (frame: number) => {
+      const preset = presets.resolve(at(frame).punchPreset);
+      const params = MotionParamsSchema.parse(preset.params);
+      return { preset, params, frames: Math.max(1, secondsToFrames(params.durationMs / 1000, fps)) };
+    };
     const scores = new Map<string, number[]>();
     let lastPunchLevel: number | undefined;
     let lastPunchFrame = Number.NEGATIVE_INFINITY;
@@ -84,19 +89,23 @@ export const motionPass: Pass = {
       for (const id of ids) {
         const w = transcript.words[id];
         const score = sc[id] ?? Number.NEGATIVE_INFINITY;
-        if (!w || score < m.emphasisMinScore) continue;
+        if (!w) continue;
         const frame = clip.at + secondsToFrames(w.start - clip.in, fps) - LEAD_FRAMES;
-        if (frame < clip.at + EDGE_HEAD_FRAMES || frame + punchFrames > end - EDGE_TAIL_FRAMES) continue;
-        if ((frame - lastPunchFrame) / fps < m.punchMinSpacingS) continue;
-        if (hidden(frame, frame + punchFrames)) continue;
+        if (score < at(frame).emphasisMinScore) continue;
+        const length = punchOf(frame).frames;
+        if (frame < clip.at + EDGE_HEAD_FRAMES || frame + length > end - EDGE_TAIL_FRAMES) continue;
+        if ((frame - lastPunchFrame) / fps < at(frame).punchMinSpacingS) continue;
+        if (hidden(frame, frame + length)) continue;
         if (!best || score > best.score) best = { id, frame, score };
       }
       if (!best) return;
       // Never the level of the previous punch-in, nor of the next static one.
       const nextStatic = clips.slice(k + 1).find(tight)?.transform.scale;
       let level: number | undefined;
-      for (let tries = 0; tries < m.punchLevels.length; tries++) {
-        const candidate = m.punchLevels[(levelIndex + tries) % m.punchLevels.length] as number;
+      const levels = at(best.frame).punchLevels;
+      const { preset: punchPreset, params: punch, frames: punchFrames } = punchOf(best.frame);
+      for (let tries = 0; tries < levels.length; tries++) {
+        const candidate = levels[(levelIndex + tries) % levels.length] as number;
         if (candidate !== lastPunchLevel && candidate !== nextStatic) {
           level = candidate;
           levelIndex += tries + 1;
@@ -127,7 +136,12 @@ export const motionPass: Pass = {
 
     // Transitions at section breaks.
     const passages = ctx.joins
-      ? joinTransitions({ ...edl, transitions }, ctx, joinCandidates(edl, ctx), m.transitions.minSpacingS)
+      ? joinTransitions(
+          { ...edl, transitions },
+          ctx,
+          joinCandidates(edl, ctx),
+          ctx.profile.motion.transitions.minSpacingS,
+        )
       : inTurn({ ...edl, transitions }, ctx, joinCandidates(edl, ctx));
     const placed = passages.length;
     transitions.push(...passages);
@@ -156,7 +170,8 @@ const removedS = ([prev, cur]: Cut) =>
 export function joinCandidates(edl: Edl, ctx: PassContext): Cut[] {
   const clips = sortedClips(edl.video[0]?.clips ?? []);
   const cuts = clips.slice(1).map((c, k) => [clips[k] as VideoClip, c] as Cut);
-  return cuts.filter((c) => isBack(c) || removedS(c) >= ctx.profile.motion.transitions.minRemovedS);
+  const least = (c: Cut) => profileAt(ctx.profile, edl, c[1].at).motion.transitions.minRemovedS;
+  return cuts.filter((c) => isBack(c) || removedS(c) >= least(c));
 }
 
 /** The preset as a transition on this cut; undefined where there is no room, or it would not be seen. */
@@ -195,11 +210,12 @@ const breakNote = (cut: Cut) =>
 
 /** Without a look at the pictures: the presets of the profile, one after the other. */
 function inTurn(edl: Edl, ctx: PassContext, cuts: readonly Cut[]): Passage[] {
-  const { sameSource, crossSource, minSpacingS } = ctx.profile.motion.transitions;
   const placed = backToStart(edl, ctx, cuts);
   let last = placed[0]?.atFrame ?? Number.NEGATIVE_INFINITY;
   const used = { same: 0, cross: 0 };
   for (const cut of cuts) {
+    const { sameSource, crossSource, minSpacingS } = profileAt(ctx.profile, edl, cut[1].at).motion
+      .transitions;
     if (isBack(cut) || (cut[1].at - last) / edl.output.fps < minSpacingS) continue;
     const same = cut[0].source === cut[1].source;
     const list = same ? sameSource : crossSource;
@@ -227,7 +243,6 @@ export function joinTransitions(
   minSpacingS: number,
   report?: (cut: Cut, join: Join) => void,
 ): Passage[] {
-  const { sameSource, crossSource } = ctx.profile.motion.transitions;
   const typeOf = (ref: string) => TransitionParamsSchema.parse(resolver(ctx).resolve(ref).params).type;
   const placed = backToStart(edl, ctx, cuts);
   const wanted: { t: Passage; strength: number }[] = [];
@@ -238,6 +253,7 @@ export function joinTransitions(
     const join = joinOf(seen, [enlarged(cut[0], edl, ctx), enlarged(cut[1], edl, ctx)]);
     report?.(cut, join);
     if (join.kind === "clash") continue;
+    const { sameSource, crossSource } = profileAt(ctx.profile, edl, cut[1].at).motion.transitions;
     const list = cut[0].source === cut[1].source ? sameSource : crossSource;
     const travels =
       join.kind === "carry"
@@ -258,9 +274,11 @@ export function joinTransitions(
     }
   }
   // The best carried first: the others make room for them.
-  const apart = minSpacingS * edl.output.fps;
+  const apart = (frame: number) =>
+    (styleAt(edl, frame) ? profileAt(ctx.profile, edl, frame).motion.transitions.minSpacingS : minSpacingS) *
+    edl.output.fps;
   for (const { t } of wanted.sort((a, b) => b.strength - a.strength))
-    if ([...edl.transitions, ...placed].every((o) => Math.abs(o.atFrame - t.atFrame) >= apart))
+    if ([...edl.transitions, ...placed].every((o) => Math.abs(o.atFrame - t.atFrame) >= apart(t.atFrame)))
       placed.push(t);
   return numbered(edl, placed);
 }

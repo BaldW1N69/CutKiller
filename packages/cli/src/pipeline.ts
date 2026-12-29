@@ -25,6 +25,7 @@ import {
   motionText,
   type PassContext,
   parseEdl,
+  readPassages,
   runPasses,
   type StyleProfile,
   tr,
@@ -130,7 +131,11 @@ export async function plan(
   ranges?: readonly Range[],
   /** --ai: Claude chooses the animations of the planned edit. */
   ai = false,
+  /** --passage: stretches that behave otherwise (`12-20=dynamic`), in times of the finished video. */
+  passages: readonly string[] = [],
 ): Promise<Edl> {
+  // A passage wrongly written is said before the long work, not after.
+  readPassages(passages, profile, 30);
   const all = [...inputs, ...broll.filter((b) => !inputs.includes(b))];
   const t0 = performance.now();
   const analysis = await analyzeSources(all, {
@@ -213,8 +218,12 @@ export async function plan(
   };
   // Once it is cut and framed, what moves on each side of its cuts decides how they join.
   const motionAt = PASSES.indexOf(motionPass);
+  const styled =
+    passages.length > 0
+      ? { ...assembled, passages: readPassages(passages, profile, assembled.output.fps) }
+      : assembled;
   const framed = runPasses(
-    palette ? { ...assembled, output: { ...assembled.output, palette } } : assembled,
+    palette ? { ...styled, output: { ...styled.output, palette } } : styled,
     PASSES.slice(0, motionAt),
     ctx,
   );
