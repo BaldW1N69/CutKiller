@@ -3,13 +3,31 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpeg } from "@cutkiller/media";
 import { describe, expect, it } from "vitest";
-import { blenderPlaces, particleGraph } from "../src/particles";
+import { blenderPlaces, faceHoles, particleGraph } from "../src/particles";
 
 describe("particles", () => {
   it("runs the Blender the user names, and no other", async () => {
     expect(await blenderPlaces({ CUTKILLER_BLENDER: "/x/blender" }, "linux")).toEqual(["/x/blender"]);
     expect(await blenderPlaces({}, "linux")).toEqual(["blender"]);
     expect((await blenderPlaces({}, "darwin")).at(-1)).toContain("Blender.app");
+  });
+
+  it("leaves a hole over each face, where it is at that moment", () => {
+    const samples = [
+      { t: 0, faces: [{ x: 0.1, y: 0.2, w: 0.2, h: 0.3, score: 0.9 }] },
+      { t: 1, faces: [{ x: 0.7, y: 0.2, w: 0.2, h: 0.3, score: 0.9 }] },
+    ];
+    const size = { from: 0, fps: 10, width: 640, height: 320 };
+    const holes = faceHoles(samples, { ...size, frames: 11 });
+    if (!holes) throw new Error("no holes");
+    const at = (frame: number, x: number, y: number) =>
+      holes.data[
+        (frame * holes.height + Math.floor(y * holes.height)) * holes.width + Math.floor(x * holes.width)
+      ];
+    expect([at(0, 0.2, 0.35), at(0, 0.8, 0.35), at(10, 0.8, 0.35), at(10, 0.2, 0.35)]).toEqual([
+      0, 255, 0, 255,
+    ]);
+    expect(faceHoles([{ t: 0, faces: [] }], { ...size, frames: 1 })).toBeUndefined();
   });
 
   it("hides the far particles behind the person, not the near ones, and only in the stretch", async () => {
@@ -24,14 +42,16 @@ describe("particles", () => {
     await colour("0xC00000", "far%04d.png", 4);
     await colour("black", "near%04d.png", 4, "drawbox=w=64:h=16:color=0x00C000:t=fill");
     await colour("black", "matte.mkv", 4, "format=gray,drawbox=w=32:h=32:color=white:t=fill");
+    // A face at the top right: no near particle there.
+    await colour("white", "faces.mkv", 4, "format=gray,drawbox=x=48:y=0:w=16:h=8:color=black:t=fill");
     const out = join(dir, "out.rgb");
     await ffmpeg([
       ...["-v", "error", "-y", "-i", join(dir, "video.mkv")],
       ...["-framerate", "10", "-i", join(dir, "far%04d.png")],
       ...["-framerate", "10", "-i", join(dir, "near%04d.png")],
-      ...["-i", join(dir, "matte.mkv")],
+      ...["-i", join(dir, "matte.mkv"), "-i", join(dir, "faces.mkv")],
       "-filter_complex",
-      particleGraph({ width: 64, height: 32, fps: 10, first: 1, person: true }),
+      particleGraph({ width: 64, height: 32, fps: 10, first: 1, person: true, faces: true }),
       ...["-map", "[out]", "-f", "rawvideo", "-pix_fmt", "rgb24", out],
     ]);
     const data = await readFile(out);
@@ -48,6 +68,7 @@ describe("particles", () => {
     close(at(2, 8, 24), [64, 64, 64]);
     expect(at(2, 56, 24)[0]).toBeGreaterThan(180);
     expect(at(2, 8, 6)[1]).toBeGreaterThan(180);
-    expect(at(2, 56, 6)[1]).toBeGreaterThan(180);
+    expect(at(2, 40, 6)[1]).toBeGreaterThan(180);
+    expect(at(2, 56, 4)[1]).toBeLessThan(80);
   });
 });

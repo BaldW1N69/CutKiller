@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { runWorker } from "@cutkiller/analyze";
@@ -55,10 +55,50 @@ async function blender(): Promise<string> {
   );
 }
 
+/** Faces seen at moments of the video, as the `subjects` task gives them (boxes in fractions). */
+export interface FaceSample {
+  t: number;
+  faces: { x: number; y: number; w: number; h: number; score: number }[];
+}
+const HOLES = 8; // the mask is this many times smaller than the picture, then softened by the scaling
+const SEEN = 0.7;
+
+/**
+ * Grey pictures of the stretch, white everywhere but over the faces: the near particles are
+ * multiplied by them, so that none of them lands on a face. Undefined when no face is seen.
+ */
+export function faceHoles(
+  samples: readonly FaceSample[],
+  o: { from: number; fps: number; frames: number; width: number; height: number },
+): { data: Buffer; width: number; height: number } | undefined {
+  const [w, h] = [Math.max(2, Math.round(o.width / HOLES)), Math.max(2, Math.round(o.height / HOLES))];
+  const data = Buffer.alloc(w * h * o.frames, 255);
+  let any = false;
+  for (let f = 0; f < o.frames; f++) {
+    const t = o.from + f / o.fps;
+    // Every place a face takes around this moment: it moves between two looks.
+    const faces = samples.filter((s) => Math.abs(s.t - t) <= 0.25).flatMap((s) => s.faces);
+    for (const face of faces) {
+      if (face.score < SEEN) continue;
+      any = true;
+      const [cx, cy, rx, ry] = [face.x + face.w / 2, face.y + face.h / 2, face.w * 0.8, face.h * 0.75];
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const d = Math.hypot(((x + 0.5) / w - cx) / rx, ((y + 0.5) / h - cy) / ry);
+          const v = Math.round(255 * Math.min(1, Math.max(0, (d - 1) / 0.35)));
+          const i = (f * h + y) * w + x;
+          if (v < (data[i] as number)) data[i] = v;
+        }
+    }
+  }
+  return any ? { data, width: w, height: h } : undefined;
+}
+
 /**
  * The stretch, the particles and the person cut out, as one FFmpeg graph. Particles are light, so
  * they are screened on the picture: black changes nothing. The far ones pass behind the person.
- * Inputs: the video, the far pictures, the near ones, and the matte of the stretch if there is one.
+ * Inputs: the video, the far pictures, the near ones, then the matte of the stretch and the mask
+ * of the faces, if there are some.
  */
 export function particleGraph(o: {
   height: number;
@@ -66,6 +106,7 @@ export function particleGraph(o: {
   fps: number;
   first: number;
   person: boolean;
+  faces?: boolean;
 }): string {
   // Black before the stretch and after it: screened or as a matte, it does nothing.
   const placed = `fps=${o.fps},scale=${o.width}:${o.height},tpad=start=${o.first}:color=black:stop=-1:stop_mode=add`;
@@ -73,9 +114,16 @@ export function particleGraph(o: {
     `[${from}:v]${placed},format=gbrp,split[${name}a][${name}b];` +
     `[${name}b]gblur=sigma=${(o.height / 110).toFixed(1)}[${name}g];[${name}a][${name}g]blend=all_mode=addition[${name}]`;
   const screen = "blend=all_mode=screen:shortest=1";
+  const near = o.faces ? "spared" : "near";
   return [
     glow(1, "far"),
     glow(2, "near"),
+    ...(o.faces
+      ? [
+          `[${o.person ? 4 : 3}:v]${placed},format=gbrp[faces]`,
+          "[near][faces]blend=all_mode=multiply:shortest=1[spared]",
+        ]
+      : []),
     `[0:v]fps=${o.fps},format=gbrp${o.person ? ",split[picture][self]" : "[picture]"}`,
     ...(o.person
       ? [
@@ -83,9 +131,9 @@ export function particleGraph(o: {
           "[self][matte]alphamerge[person]",
           `[picture][far]${screen}[behind]`,
           "[behind][person]overlay=format=gbrp:shortest=1[middle]",
-          `[middle][near]${screen},format=yuv420p[out]`,
+          `[middle][${near}]${screen},format=yuv420p[out]`,
         ]
-      : [`[picture][far]${screen}[behind]`, `[behind][near]${screen},format=yuv420p[out]`]),
+      : [`[picture][far]${screen}[behind]`, `[behind][${near}]${screen},format=yuv420p[out]`]),
   ].join(";");
 }
 
@@ -126,14 +174,28 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
     const minutes = ((performance.now() - t0) / 60000).toFixed(1);
     await mkdir(dirname(resolve(out)), { recursive: true });
     const shown = person.cover > 0.005;
+    const { samples } = await runWorker<{ samples: FaceSample[] }>("subjects", { path, fps: 5 });
+    const holes = faceHoles(samples, { from, fps, frames, width: probe.width, height: probe.height });
+    const mask = join(work, "faces.raw");
+    if (holes) await writeFile(mask, holes.data);
     const rate = ["-framerate", String(fps)];
     await ffmpeg([
       ...["-v", "error", "-y", "-i", path],
       ...[...rate, "-i", join(work, "back", "%04d.png")],
       ...[...rate, "-i", join(work, "front", "%04d.png")],
       ...(shown ? ["-i", matte] : []),
+      ...(holes
+        ? ["-f", "rawvideo", "-pix_fmt", "gray", "-s", `${holes.width}x${holes.height}`, ...rate, "-i", mask]
+        : []),
       "-filter_complex",
-      particleGraph({ width: probe.width, height: probe.height, fps, first, person: shown }),
+      particleGraph({
+        width: probe.width,
+        height: probe.height,
+        fps,
+        first,
+        person: shown,
+        faces: holes !== undefined,
+      }),
       ...["-map", "[out]", "-map", "0:a?", "-c:a", "copy"],
       ...["-c:v", "libx264", "-preset", "medium", "-crf", "17", out],
     ]);
@@ -146,6 +208,7 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
       shown
         ? tr("the far ones pass behind the person", "les plus lointaines passent derrière la personne")
         : tr("no person seen: all in front", "aucune personne vue : tout passe devant"),
+      ...(holes ? [tr("the near ones spare the faces", "les proches épargnent les visages")] : []),
     ].join("\n");
   } finally {
     await rm(work, { recursive: true, force: true });
