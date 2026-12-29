@@ -524,7 +524,50 @@ export const correctColour = (request: {
   looks?: Record<string, string>;
   /** Matches the shots of a scene; empty, scenes and references are chosen. */
   match?: Record<string, { scene?: string; reference?: boolean }>;
+  /** The shots to work on: the others keep their settings to the figure. */
+  only?: readonly string[];
 }): Promise<CorrectionPlan> => runWorker("colour-correct", request);
+
+/** One measure of a graded film, on its own: never a mark for the whole, which would hide a serious fault. */
+export interface Mark {
+  status: Verdict | "not_seen";
+  value: number | string | null;
+  limit: number | string | null;
+  /** What of it is at fault, when it can be several things. */
+  what?: string;
+  /** The shot it was compared with. */
+  reference?: string;
+}
+
+export interface CheckedShot {
+  shot_id: string;
+  from: number;
+  to: number;
+  scene: string;
+  reference: string;
+  seen: ShotColour;
+  quality_report: Record<string, Mark>;
+  scopes?: { before?: string; after: string };
+}
+
+export interface ColourIssue extends Mark {
+  /** Null: the file itself. */
+  shot_id: string | null;
+  type: string;
+  severity: "high" | "medium";
+  /** The settings that would answer for it, when figures can tell. */
+  correction?: Partial<Corrections>;
+}
+
+/** Measures a graded film as it was written, against the film before it was and against what was decided. */
+export const checkColour = (request: {
+  path: string;
+  source?: string;
+  given?: Record<string, Partial<Corrections>>;
+  looks?: Record<string, string>;
+  scopes?: string;
+}): Promise<{ shots: CheckedShot[]; output: Record<string, Mark>; issues: ColourIssue[] }> =>
+  runWorker("colour-check", request);
 
 export const CAMERA_MOVES = [
   "parallax",

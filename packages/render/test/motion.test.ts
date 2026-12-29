@@ -530,9 +530,11 @@ describe("in place of the shot, with captions", () => {
           const ctx = guarded(W, H);
           paint(ctx, g, 145, { theme, keepOff: band });
           const px = ctx.getImageData(0, y0, W, y1 - y0).data;
+          // The ground of a map goes on under them, never its names.
+          const least = c.model === "map" ? 225 : 90;
           let bright = 0;
           for (let i = 0; i < px.length; i += 4)
-            if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) > 90) bright++;
+            if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) > least) bright++;
           expect(bright, `${theme} ${W}x${H} ${nameOf(c)}`).toBe(0);
         }
     }
@@ -896,7 +898,7 @@ describe.each([
 
   it("fills the width it is given, or the height, and writes nothing smaller than the captions", async () => {
     for (const theme of THEMES)
-      for (const c of [...DRAWN.filter((one) => one.model !== "ring"), ...LISTS]) {
+      for (const c of [...DRAWN.filter((one) => !["ring", "map"].includes(one.model)), ...LISTS]) {
         const { w, h, out, sizes } = ink(c, theme);
         const name = `${theme} ${nameOf(c)}`;
         expect(W < H ? w : Math.max(w, h), name).toBeGreaterThan(0.8);

@@ -2,7 +2,7 @@
  * What the drawings of the `motion` graphics share: where they may draw, how they move, text
  * made once and laid many times. Everything is in pixels of the frame and seconds.
  */
-export { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
+export { type Canvas, type CanvasRenderingContext2D, createCanvas, Image } from "canvas";
 
 import {
   type Box,

@@ -80,6 +80,9 @@ describe("claudeMotion", () => {
       "curve",
       "window",
       "morph",
+      "map",
+      "timeline",
+      "diagram",
     ])
       expect(schema).toContain(`"const":"${m}"`);
     for (const m of ["phrase", "number"]) expect(schema).toContain(`"const":"${m}"`);

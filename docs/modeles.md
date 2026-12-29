@@ -1,6 +1,6 @@
 # Modèles de motion design
 
-11 modèles, choisis par les règles ou par Claude (`motion_brief`, puis `place_motion`). Leurs champs dans l'EDL : `docs/EDL.md`. Rien ne s'affiche qui ne soit dit.
+14 modèles, choisis par les règles ou par Claude (`motion_brief`, puis `place_motion`). Leurs champs dans l'EDL : `docs/EDL.md`. Rien ne s'affiche qui ne soit dit.
 
 | Modèle | Ce qu'il montre |
 |---|---|
@@ -15,6 +15,9 @@
 | `curve` | quelques mots posés sur une courbe : un arc, une vague, un cercle qui tourne |
 | `window` | la vidéo vue à travers un ou deux mots géants, qui s'ouvrent ensuite sur elle ; jamais sur un visage |
 | `morph` | un mot dont les lettres deviennent celles du suivant |
+| `map` | un globe qui tourne jusqu'à chaque lieu quand il est dit, et le trajet de l'un à l'autre |
+| `timeline` | des dates le long d'une ligne, écartées comme dans le temps |
+| `diagram` | ce qui mène à quoi : une chaîne, ou un cercle qui se referme |
 
 Les voir tous : `pnpm tsx fixtures/motion-board.ts --out out/planche --no-film`.
 

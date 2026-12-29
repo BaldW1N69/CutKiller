@@ -333,9 +333,14 @@ def _write(path: Path, out: Path, shots: list[dict[str, Any]], luts: dict[str, n
 
 
 def harmonised(
-    found: list[tuple[Shot, dict[str, Any], dict[str, float], dict[str, Any]]], asked: dict[str, Any]
+    found: list[tuple[Shot, dict[str, Any], dict[str, float], dict[str, Any]]],
+    asked: dict[str, Any],
+    only: set[str] | None = None,
 ) -> dict[str, tuple[dict[str, float], dict[str, Any], dict[str, Any]]]:
-    """Les plans de chaque scène rapprochés de leur référence : réglages, mesures, et ce qui a été décidé."""
+    """Les plans de chaque scène rapprochés de leur référence : réglages, mesures, et ce qui a été décidé.
+
+    `only` : les seuls plans qui bougent ; la référence est alors prise parmi les autres, tant qu'il y en a.
+    """
     from .colour_match import alike, apart, matched, reference, scenes
 
     names = [shot.name for shot, *_ in found]
@@ -354,16 +359,17 @@ def harmonised(
         chosen = [i for i in inside if (asked.get(names[i]) or {}).get("reference")]
         if len(chosen) > 1:
             raise ValueError(f"deux plans de référence pour {scene}")
-        lengths = [found[i][0].end - found[i][0].start for i in inside]
+        sound = [i for i in inside if only is not None and names[i] not in only] or inside
+        lengths = [found[i][0].end - found[i][0].start for i in sound]
         to = (
             chosen[0]
             if chosen
-            else inside[reference([seen[i] for i in inside], lengths, [found[i][2] for i in inside])]
+            else sound[reference([seen[i] for i in sound], lengths, [found[i][2] for i in sound])]
         )
         for i in inside:
             shot, _, c, after = found[i]
             match: dict[str, Any] = {"scene": scene, "reference": names[to], "base": c}
-            if i != to:
+            if i != to and (only is None or names[i] in only):
                 match["apart"] = apart(after, seen[to])
                 made = matched(shot.frames.astype(np.float32) / 255, c, after, seen[to], found[to][2])
                 if made:
@@ -379,8 +385,10 @@ def correct(request: dict[str, Any]) -> dict[str, Any]:
 
     `given` : des réglages par plan (`{shot_001: {...}}`), retouchés à la main ou par l'agent, qui passent avant ceux d'ici.
     `match` : accorde les plans d'une même scène. `{shot_001: {scene?, reference?}}`, vide pour tout laisser choisir.
+    `only` : les plans à reprendre ; les autres gardent leurs réglages au chiffre près.
     """
     given = request.get("given") or {}
+    only = set(request["only"]) if request.get("only") is not None else None
     luts = {name: _read_cube(path) for name, path in (request.get("looks") or {}).items()}
     found = []
     for shot in each_shot(request["path"]):
@@ -388,11 +396,13 @@ def correct(request: dict[str, Any]) -> dict[str, Any]:
         if shot.name in given:
             c = settled(given[shot.name])
             after = judge(apply(c, shot.frames)) if touches(c) else before
+        elif only is not None and shot.name not in only:
+            c, after = settled({}), before
         else:
             c, after = decide(shot.frames, before)
         # Kept as they were read, in a byte: a long film holds hundreds of shots.
         found.append((replace(shot, frames=(shot.frames * 255).round().astype(np.uint8)), before, c, after))
-    said = harmonised(found, request["match"]) if request.get("match") is not None else {}
+    said = harmonised(found, request["match"], only) if request.get("match") is not None else {}
     shots = []
     for shot, before, own, seen in found:
         shot = replace(shot, frames=shot.frames.astype(np.float32) / 255)

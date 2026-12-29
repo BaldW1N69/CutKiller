@@ -514,7 +514,7 @@ const README: Animation[] = [
   }),
 ];
 
-/** Drawn on the detailed sheets only: the other face of two models. */
+/** Drawn on the detailed sheets only: other models, and the other face of some. */
 const OTHERS: Animation[] = [
   motion("texte-courbe", "Texte sur une courbe", {
     short: { model: "curve", text: "au fil de l'eau", shape: "wave" },
@@ -532,6 +532,35 @@ const OTHERS: Animation[] = [
   motion("mot-change", "Un mot en devient un autre", {
     short: { model: "morph", words: ["Doute", "Route"] },
     long: { model: "morph", words: ["Comprendre", "Construire", "Recommencer"] },
+  }),
+  motion("carte", "Carte", {
+    short: { model: "map", places: [{ name: "Japon" }], route: false },
+    long: {
+      model: "map",
+      places: [{ name: "Chicago" }, { name: "Londres" }, { name: "Dubaï" }],
+      route: true,
+    },
+  }),
+  motion("frise", "Frise", {
+    short: {
+      model: "timeline",
+      items: [
+        { when: "1893", label: "Chicago" },
+        { when: "2000", label: "Londres" },
+      ],
+    },
+    long: {
+      model: "timeline",
+      items: [
+        { when: "1893", label: "80 mètres" },
+        { when: "2000", label: "135 mètres" },
+        { when: "2021", label: "250 mètres" },
+      ],
+    },
+  }),
+  motion("schema", "Schéma", {
+    short: { model: "diagram", shape: "chain", parts: ["Le moteur", "La roue"] },
+    long: { model: "diagram", shape: "cycle", parts: ["Évaporation", "Nuages", "Pluie", "Rivières"] },
   }),
   motion("courbe", "Graphique en courbe", {
     short: {

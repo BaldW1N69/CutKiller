@@ -76,6 +76,34 @@ Mesuré : de vrais plans de jour abîmés exprès, puis corrigés ; écart de co
 
 Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tunnel, filtre turquoise).
 
+## Se servir de l'étape 6 : le contrôle
+
+```bash
+pnpm cutkiller colour-check corrige.mp4 --against original.mp4 --plan corrige.json -o controle.html
+```
+
+- Il relit **le fichier étalonné tel qu'il est écrit**, et compare chaque plan à ce qui a été filmé. `--plan` : les réglages demandés (le rapport `.json` d'un contrôle convient aussi).
+- Chaque défaut est donné à part, avec son plan et quoi faire. **Aucune note d'ensemble.** Mesuré : exposition, blancs brûlés, noirs bouchés, dominante, peau, couleurs, contraste,
+  écart avec les réglages, scintillement, détail perdu (compression), dégradés en marches, plans d'une même scène trop différents, et le fichier lui-même (espace de couleur, taille, cadence, son, durée).
+- Trois réponses : `needs_revision` (un défaut grave vient de l'étalonnage), `to_look_at` (déjà là au tournage, ou à juger), `accepted` **seulement** après `--eye ok`.
+  `--eye "2: ciel trop vert"` note ce que l'œil a vu : l'agent regarde la page, les chiffres ne voient pas tout.
+- `--fix` refait **les seuls plans fautifs**, d'abord tels que filmés (avec leur accord de scène s'ils en avaient un), deux passes au plus, dans un nouveau fichier.
+- Ce qui ne peut pas être mesuré est dit `not_seen`, jamais « réussi ».
+
+Banc de défauts posés exprès sur 12 vrais plans, un sur trois abîmé : `fixtures/colour-faults.py`.
+
+| Défaut posé | Trouvés (3 tours, 12 plans chacun) | Ce qui échappe est alors |
+|---|---|---|
+| Trop sombre, brûlé, voile, scintillement | 12 sur 12 chacun | |
+| Dominante verte, noirs bouchés | 11 sur 12 | « à regarder » ; des noirs juste sous la limite |
+| Compression trop forte | 10 sur 12 | « à regarder » une fois, manquée une fois |
+| Dominante froide, couleurs criardes, dégradés en marches | 9 sur 12 | « à regarder » ; marches : souvent aucun dégradé où les voir |
+
+Aucune fausse alerte grave sur les plans sains. Environ 1,4 s de calcul par seconde de film.
+
+**Limites** : une dominante chaude ou froide reste « à regarder » si elle peut être voulue ; des marches ne se voient que dans un dégradé ; sans l'original, on ne sait pas qui a abîmé quoi ;
+un film avec titres ou zooms n'est pas comparable à ses rushs ; pas essayé sur du HDR ni du log. **Références validées par un étalonneur humain : il n'y en a pas**, et je ne peux pas les fabriquer.
+
 ## Les douze parties demandées
 
 | Partie | Aujourd'hui | Manque |
@@ -90,7 +118,7 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 | 8. Looks | ✅ 19 looks réglables, une fiche chacun ; choix par film ou par plan ; grain et halo à part | Partir d'une image de référence |
 | 9. Raccord des plans | ✅ plan de référence et accord par scène (`--match`) ; dans un montage : par la peau, par la lumière en musique | Le poser tout seul dans un montage |
 | 10. Stabilité dans le temps | ✅ un réglage par plan ; lumière qui change ou scintille signalée | Corriger une lumière qui change |
-| 11. Contrôle qualité | 🟡 remesure de chaque plan corrigé, courbes de contrôle, avant et après ; étalonnage cohérent, peau, éclairs, débit | Plans d'essai par genre ; œil de l'agent |
+| 11. Contrôle qualité | ✅ `colour-check` : le fichier relu, chaque défaut à part, reprise des seuls plans fautifs, avis de l'agent sur images | Références d'un étalonneur ; plans d'essai par genre |
 | 12. Rendu | ✅ Rec.709, son, 8 ou 10 bits | HDR, 4K |
 
 ## Étapes
@@ -100,7 +128,7 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 3. **Correction automatique** : faite.
 4. **Intention artistique** : faite (choix de l’agent sur images ; partir d’une image de référence reste à faire).
 5. **Harmonisation** : faite, en commande ; pas encore dans le montage automatique.
-6. **Validation** : chaque mesure à part, jamais une note unique qui cache un défaut grave ; plans d'essai par genre.
+6. **Validation** : faite (`colour-check`) ; plans d'essai par genre et références d'un étalonneur restent à faire.
 7. **DaVinci Resolve** : LUT et réglages par plan, par son interface officielle.
 
 ## Étape 5 : accorder les plans d'une scène (`colour-correct --match`)

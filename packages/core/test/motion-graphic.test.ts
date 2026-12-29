@@ -67,6 +67,15 @@ const contents: MotionContent[] = [
   { model: "curve", text: "around the world", shape: "arch" },
   { model: "window", lines: ["Tokyo"], ground: "dark", lettering: "poster" },
   { model: "morph", words: ["Doubt", "Route"] },
+  { model: "map", places: [{ name: "Chicago" }, { name: "London" }], route: true },
+  {
+    model: "timeline",
+    items: [
+      { when: "1893", label: "Chicago" },
+      { when: "2000", label: "London" },
+    ],
+  },
+  { model: "diagram", shape: "chain", parts: ["The motor", "The wheel"] },
 ];
 
 const motion = (content: MotionContent, patch: Partial<MotionGraphic> = {}): MotionGraphic => ({
@@ -124,8 +133,8 @@ describe("motion graphic", () => {
   });
 
   it("covers the eleven models", () => {
-    expect(contents.map((c) => c.model)).toHaveLength(11);
-    expect(MotionContentSchema.options).toHaveLength(11);
+    expect(contents.map((c) => c.model)).toHaveLength(14);
+    expect(MotionContentSchema.options).toHaveLength(14);
   });
 
   test.each(contents.map((c) => [c.model, motion(c)] as const))("%s: JSON round trip", (_, g) => {
@@ -134,7 +143,7 @@ describe("motion graphic", () => {
   });
 
   it("counts cues per model", () => {
-    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2, 1, 1, 2]);
+    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2, 1, 1, 2, 2, 4, 2]);
   });
 
   it("lists every displayed text, in order", () => {
@@ -150,6 +159,9 @@ describe("motion graphic", () => {
       ["around the world"],
       ["Tokyo"],
       ["Doubt", "Route"],
+      ["Chicago", "London"],
+      ["1893", "Chicago", "2000", "London"],
+      ["The motor", "The wheel"],
     ]);
   });
 
@@ -171,6 +183,9 @@ describe("motion graphic", () => {
       "text",
       "card",
       "text",
+      "card",
+      "list",
+      "list",
     ]);
   });
 

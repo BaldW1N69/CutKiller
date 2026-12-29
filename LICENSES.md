@@ -107,6 +107,7 @@ Assets :
   | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
   | Pinyon Script (écriture à la main des étiquettes) | `PinyonScript-Regular.ttf` | npm `@expo-google-fonts/pinyon-script` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Pinyon Project Authors | `0f816f50…5cdb0e` |
 
+- atlas et relief du modèle `map` (`effects/motion/map/atlas.json.gz`, `relief.jpg`) : Natural Earth 1:50m et 1:10m, **domaine public** ; réduits par `fixtures/atlas.py` ;
 - texture de la Terre `assets/3d/earth.jpg` (sha256 `86afca72…0cb6e3`) : « Blue Marble », NASA Earth Observatory, **domaine public** ; copiée du paquet npm `three-globe` (MIT, © Vasco Asturiano), réduite à 2048 × 1024. Les autres objets en 3D sont construits par le code du dépôt ;
 - SFX **générés procéduralement** par le repo ;
 - LUT **générées** par le repo, aucun pack commercial ;

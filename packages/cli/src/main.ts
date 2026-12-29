@@ -53,6 +53,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   colour-report <vidéo> [--from slog3…] [-o rapport.html]   mesure chaque plan : exposition, dominante, couleurs, peau, courbes (docs/couleur.md)
   joins <edit.edl.json> [-o autre.edl.json]   choisit chaque transition selon ce qui bouge de part et d'autre de la coupe, et dit pourquoi (docs/mouvement.md)
   colour-correct <vidéo> [--from slog3…] [--match] [--look auto|nom[:0.6]] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), accorde les plans d'une même scène (--match), puis pose un look si demandé, avec un avant/après (docs/couleur.md)
+  colour-check <étalonné> [--against original.mp4] [--plan corrige.json] [--fix] [--eye ok|"2: ciel trop vert"] [-o controle.html]   contrôle le film étalonné tel qu'il est écrit, chaque défaut à part ; --fix reprend les seuls plans fautifs (docs/couleur.md)
   camera <vidéo|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   met en mouvement un plan fixe ou une photo, en relief (docs/mouvement.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -111,6 +112,7 @@ const USAGE_EN = `cutkiller <command> [options]
   colour-report <video> [--from slog3…] [-o report.html]   measures each shot: exposure, cast, colours, skin, scopes (docs/couleur.md)
   joins <edit.edl.json> [-o other.edl.json]   chooses each transition from what moves on each side of the cut, and says why (docs/mouvement.md)
   colour-correct <video> [--from slog3…] [--match] [--look auto|name[:0.6]] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), matches the shots of a scene (--match), then lays a look if asked, with a before and after (docs/couleur.md)
+  colour-check <graded> [--against original.mp4] [--plan fixed.json] [--fix] [--eye ok|"2: sky too green"] [-o check.html]   checks the graded film as written, each fault on its own; --fix redoes only the faulty shots (docs/couleur.md)
   camera <video|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   sets a still shot or a photo in motion, in depth (docs/mouvement.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
@@ -229,6 +231,8 @@ async function main(argv: string[]): Promise<void> {
       action: { type: "boolean", default: false },
       from: { type: "string" },
       plan: { type: "string" },
+      fix: { type: "boolean", default: false },
+      eye: { type: "string", multiple: true },
       force: { type: "boolean", default: false },
       move: { type: "string" },
       amount: { type: "string" },
@@ -347,6 +351,11 @@ async function main(argv: string[]): Promise<void> {
     case "colour-correct": {
       const { colourCorrectText } = await import("./colour-correct");
       console.log(await colourCorrectText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "colour-check": {
+      const { colourCheckText } = await import("./colour-check");
+      console.log(await colourCheckText(need(positionals[0], "video"), values));
       return;
     }
     case "track": {

@@ -11,7 +11,7 @@ import { type Creative, CreativeSchema, looksOf, propose, writeLooks } from "./c
 import { type Finding, findings, heading, inlined, measurable, page, sheetKey, tags } from "./colour-report";
 
 /** What is read back of a plan: its settings alone, the rest was for reading. */
-const PlanSchema = z.object({
+export const PlanSchema = z.object({
   shots: z.array(
     z.object({
       shot_id: z.string(),

@@ -394,9 +394,12 @@ class Shot:
     fades: tuple[bool, bool]
     frames: np.ndarray
     stability: dict[str, Any]
+    # The same pictures of the other film, when there is one.
+    beside: np.ndarray | None = None
 
 
-def each_shot(path: str) -> Iterator[Shot]:
+def each_shot(path: str, beside: str | None = None) -> Iterator[Shot]:
+    """Les plans d'une vidéo ; `beside` : une autre version du même montage, dont les mêmes images sont prises."""
     info = _stream(path)
     watched = shots({"path": path})
     samples = watched["samples"]
@@ -416,7 +419,7 @@ def each_shot(path: str) -> Iterator[Shot]:
     # Pixels as they are, not averaged: a mean of white and grey would hide what is lost.
     scaling = f"flags=neighbor:in_color_matrix={_matrix(info)}"
 
-    def shot(k: int, held: list[np.ndarray]) -> Shot:
+    def shot(k: int, held: list[np.ndarray], other: list[np.ndarray]) -> Shot:
         start, end = spans[k]
         part = samples[start:end]
         return Shot(
@@ -426,21 +429,31 @@ def each_shot(path: str) -> Iterator[Shot]:
             (start in fades, end in fades),
             np.stack(held),
             stability([s["luma"] for s in part], [s["motion"] for s in part]),
+            np.stack(other) if other else None,
         )
 
     held: list[np.ndarray] = []
+    other: list[np.ndarray] = []
     now = 0
-    for i, frame in enumerate(_frames(path, w, h, scaling)):
+    second = f"flags=neighbor:in_color_matrix={_matrix(_stream(beside))}" if beside else ""
+    pairs = (
+        zip(_frames(path, w, h, scaling), _frames(beside, w, h, second), strict=False)
+        if beside
+        else ((frame, None) for frame in _frames(path, w, h, scaling))
+    )
+    for i, (frame, theirs) in enumerate(pairs):
         k = wanted.get(i)
         if k is None:
             continue
         if k != now and held:
-            yield shot(now, held)
-            held = []
+            yield shot(now, held, other)
+            held, other = [], []
         now = k
         held.append(frame[..., ::-1].astype(np.float32) / 255)
+        if theirs is not None:
+            other.append(theirs[..., ::-1].astype(np.float32) / 255)
     if held:
-        yield shot(now, held)
+        yield shot(now, held, other)
 
 
 def report(request: dict[str, Any]) -> dict[str, Any]:

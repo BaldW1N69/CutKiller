@@ -36,7 +36,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 |---|---|---|
 | TransitionEngine | 🟡 5 transitions maison, `flash-invert`, 212 shaders GL Transitions ; durée réglable ; **choix et direction selon le raccord** | Formes et masques tirés de l'image |
 | KineticTypography | ✅ titres mot à mot, sous-titres, bandeaux, mots derrière la personne, titres en volume | Texte sur une courbe, vidéo dans les lettres, mot qui se transforme : faits (étape 3) |
-| MotionGraphics | 🟡 8 modèles (graphique, anneau, liste, citation…), compteurs, flèches, écran « A vs B » | Cartes géographiques, schémas à étapes, interfaces |
+| MotionGraphics | 🟡 14 modèles (graphique, anneau, liste, citation, **carte, frise, schéma**…), compteurs, flèches, écran « A vs B » | Interfaces |
 | CameraMotion | ✅ parallaxe, travelling, montée, avancée, recul et dolly zoom en relief (`camera`) ; zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Posés tout seuls par le montage automatique |
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
 | ParticleEngine | 🟡 confettis, étincelles, poussière à l'arrivée d'un objet | Fumée, poussière d'ambiance, simulations (Blender) |
@@ -93,6 +93,17 @@ Trois modèles de plus, choisis comme les autres (`docs/modeles.md`), chacun dan
 - Fond `dark` autour d'un plan clair, `light` autour d'un plan sombre : c'est à l'agent de le choisir en regardant le plan.
 - **Limites** : pendant la transformation, quatre ou cinq images montrent des traits un peu irréguliers ; 24 lettres au plus sur une courbe, au-delà elles seraient trop petites.
 
+## Cartes et schémas (étape 4)
+
+Trois modèles de plus dans la piste `graphics` (`model: "map" | "timeline" | "diagram"`, détails dans `docs/modeles.md`) :
+
+- **Carte** : un globe qui part de loin, vole jusqu'à chaque lieu quand il est dit, trace le trajet et pose le nom. Données Natural Earth (domaine public) dans le dépôt, sans réseau.
+  **Un lieu absent de l'atlas est refusé**, jamais placé au hasard.
+- **Frise** : 2 à 5 dates à leur vraie distance ; la date puis son libellé, chacun à son mot.
+- **Schéma** : 2 à 5 parties en chaîne ou en cycle ; la lumière passe à la partie dite.
+
+En plein cadre ou posés en bas sur le plan (`over`). Une image de carte se dessine en 0,2 à 0,4 s. Pas encore : cartes de ville ou de rue, interfaces, et le montage automatique ne les choisit que par Claude (`place_motion`).
+
 ## Étapes proposées, une à la fois
 
 | # | Étape | Preuve |
@@ -100,7 +111,7 @@ Trois modèles de plus, choisis comme les autres (`docs/modeles.md`), chacun dan
 | 1 | **Raccords** : FAIT, voir plus haut | Six vrais plans montés avant et après, sens vérifié image par image |
 | 2 | **Caméra** : FAIT, voir « Mettre un plan fixe en mouvement » | Trois plans fixes animés, regardés en grand |
 | 3 | **Texte** : trajectoire, vidéo dans les lettres, transformation | Une fiche par effet, comme les 39 déjà faites |
-| 4 | **Cartes et schémas** | Un passage de documentaire |
+| 4 | **Cartes et schémas** : FAIT, voir plus bas | Un passage de documentaire : carte, frise et schéma calés sur la voix |
 | 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) | Une vidéo, deux styles, une identité |
 | 6 | **Contrôle sur l'image rendue**, puis correction ciblée | Défauts posés exprès, tous trouvés |
 | 7 | **Blender** : particules, caméras 3D | Une scène calculée sur son PC |

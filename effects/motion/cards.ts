@@ -4,12 +4,15 @@ import annotate from "./annotate/card";
 import chart from "./chart/card";
 import checklist from "./checklist/card";
 import curve from "./curve/card";
+import diagram from "./diagram/card";
 import headline from "./headline/card";
 import lowerThird from "./lower-third/card";
+import map from "./map/card";
 import morph from "./morph/card";
 import quote from "./quote/card";
 import ring from "./ring/card";
 import swap from "./swap/card";
+import timeline from "./timeline/card";
 import window from "./window/card";
 
 export const CARDS = {
@@ -24,4 +27,7 @@ export const CARDS = {
   curve,
   window,
   morph,
+  map,
+  timeline,
+  diagram,
 };

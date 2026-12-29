@@ -183,6 +183,12 @@ def _camera(request: dict[str, Any]) -> Any:
     return camera(request)
 
 
+def _colour_check(request: dict[str, Any]) -> Any:
+    from .colour_check import check
+
+    return check(request)
+
+
 def _colour_correct(request: dict[str, Any]) -> Any:
     from .colour_correct import correct
 
@@ -214,6 +220,7 @@ TASKS: dict[str, Task] = {
     "to-rec709": _to_rec709,
     "colour-report": _colour_report,
     "camera": _camera,
+    "colour-check": _colour_check,
     "colour-correct": _colour_correct,
     "cutout": _cutout,
     "translate": _translate,
