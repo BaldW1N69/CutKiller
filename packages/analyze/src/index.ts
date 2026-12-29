@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
   type Activity,
   type Analysis,
@@ -51,6 +51,7 @@ const ANALYZER_VERSION = {
   sky: "2",
   thing: "1",
   parts: "2",
+  colour: "1",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -67,7 +68,18 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
   const model = opts.whisperModel ?? process.env.CUTKILLER_WHISPER_MODEL ?? "large-v3-turbo";
   const language = opts.language ?? process.env.CUTKILLER_LANGUAGE ?? "auto";
   for (const path of paths) {
-    const probe = await probeSource(confinePath(path));
+    let probe = await probeSource(confinePath(path));
+    if (probe.hdr && !probe.still) {
+      opts.log?.(
+        tr(
+          `${basename(path)} is HDR: brought to Rec.709 first…`,
+          `${basename(path)} est en HDR : ramené en Rec.709 d'abord…`,
+        ),
+      );
+      const { hdr, ...own } = probe;
+      const film = await toRec709(probe.path, hdr, resolve(".cache/colour"));
+      probe = { ...own, path: film };
+    }
     if (opts.broll?.has(resolve(path)) && probe.hasVideo) probe.role = "broll";
     const id = sourceId(path, analysis.sources);
     analysis.sources[id] = probe;
@@ -323,6 +335,49 @@ export async function partsFilm(request: PartsRequest, film: string): Promise<st
   const key = JSON.stringify([ANALYZER_VERSION.parts, ...files, rest]);
   const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
   if (!existsSync(out)) await runWorker("parts", { ...request, out });
+  return out;
+}
+
+/** Where the colour of a film comes from. */
+export interface ColourOf {
+  /** What its tags say: `rec709` also when they say nothing. */
+  space: string;
+  /** Written in the file, and not denied by the picture. */
+  sure: boolean;
+  /** Pale, without black nor white: most likely a log profile, which no tag tells. */
+  flat: boolean;
+  /** Already brought to Rec.709 here. */
+  made: boolean;
+  bits: number;
+  transfer: string;
+  primaries: string;
+  matrix: string;
+  range: string;
+}
+
+/** Colour spaces a film can be brought from; the log ones come from OpenColorIO. */
+export const COLOUR_SPACES = [
+  "hlg",
+  "pq",
+  "slog3",
+  "slog3-sgamut3",
+  "clog2",
+  "clog3",
+  "vlog",
+  "logc3",
+  "logc4",
+  "applelog",
+  "dlog",
+] as const;
+
+export const colourOf = (path: string): Promise<ColourOf> => runWorker("colour-of", { path });
+
+/** The same film in Rec.709, 10 bits, with its sound; made once. Its LUT (`.cube`) is next to it. */
+export async function toRec709(path: string, space: string, dir: string): Promise<string> {
+  const key = [ANALYZER_VERSION.colour, await contentKey(path), space].join("-");
+  const name = basename(path).replace(/\.[^.]+$/, "");
+  const out = join(dir, `${name}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mov`);
+  if (!existsSync(out)) await runWorker("to-rec709", { path, space, out });
   return out;
 }
 

@@ -153,6 +153,18 @@ def _cutout(request: dict[str, Any]) -> Any:
     return cutout(request)
 
 
+def _colour_of(request: dict[str, Any]) -> Any:
+    from .colour_in import identify
+
+    return identify(request)
+
+
+def _to_rec709(request: dict[str, Any]) -> Any:
+    from .colour_in import convert
+
+    return convert(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -173,6 +185,8 @@ TASKS: dict[str, Task] = {
     "thing": _thing,
     "parts": _parts,
     "points": _points,
+    "colour-of": _colour_of,
+    "to-rec709": _to_rec709,
     "cutout": _cutout,
     "translate": _translate,
 }

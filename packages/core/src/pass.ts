@@ -15,6 +15,8 @@ export interface Analysis extends AnalyzerResults {
 }
 
 export interface SourceProbe {
+  /** Written in the file: an HDR picture, to bring to Rec.709 before anything else. */
+  hdr?: "hlg" | "pq";
   path: string;
   durationS: number;
   hasVideo: boolean;
