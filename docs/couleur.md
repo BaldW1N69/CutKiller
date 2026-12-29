@@ -46,6 +46,36 @@ Mesuré sur 44 plans, puis abîmés exprès :
 
 Coupes, sur 24 coupes et 11 fondus connus puis 29 plans seuls : PySceneDetect voit 24 coupes sur 24 et en invente 5 ; `shots.py` 24 sur 24 et 43 inventées (nuit). Fondus : 9 sur 11, aucun inventé.
 
+## Se servir de l'étape 3 : la correction automatique
+
+```bash
+pnpm cutkiller colour-correct film.mp4 -o corrige.mp4
+pnpm cutkiller colour-correct film.mp4 --plan corrige.json -o corrige2.mp4
+```
+
+- Trois fichiers côte à côte : le film corrigé (`.mp4` à regarder, ou `.mov` 10 bits à remonter), `corrige.html` (avant et après, plan par plan), `corrige.json` (les réglages).
+- **Retoucher** : changer `shots[].corrections` dans le `.json`, puis le rejouer avec `--plan`. Chaque opération y donne son espace de travail, son unité et ses limites.
+- La vidéo d'origine n'est jamais remplacée. Un réglage par plan, le même du début à la fin, posé à l'image exacte de la coupe ; dans un fondu, il glisse vers le suivant.
+- **Corrigé d'office** : sous ou surexposition, dominante sûre, voile (ni noir ni blanc), ombres d'un plan très contrasté. **Seulement proposé** (`suggested`) : lumière chaude ou froide, couleurs trop vives.
+  Contraste et saturation se règlent dans le `.json`.
+- Chaque plan est remesuré après correction ; si une zone se perd, l'exposition est réduite. `quality_report` juge chaque mesure à part ; un seul échec suffit à refuser (`needs_revision`).
+- Un blanc brûlé reste blanc : il ne prend pas la couleur de la correction. Ce qui est brûlé ne revient pas.
+
+Mesuré : de vrais plans de jour abîmés exprès, puis corrigés ; écart de couleur médian avec l'original (0 : identique).
+
+| Défaut posé | Corrigés | Avant | Après |
+|---|---|---|---|
+| 3 diaphragmes trop sombre | 22 sur 22 | 29,3 | 6,8 |
+| 2 diaphragmes trop sombre | 22 sur 22 | 21,8 | 4,8 |
+| 1 diaphragme trop sombre | 14 sur 22 | 12,0 | 4,1 |
+| 1 diaphragme trop clair | 11 sur 22 | 15,4 | 9,9 (3 plans un peu pires) |
+| 2 diaphragmes trop clair | 18 sur 22 | 27,1 | 20,7 : le brûlé est perdu |
+| Lumière verte | 13 sur 22 | 15,0 | 5,1 |
+| Lumière magenta | 14 sur 22 | 13,3 | 6,1 |
+| Voile gris | 22 sur 22 | 14,2 | 5,8 |
+
+Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tunnel, filtre turquoise).
+
 ## Les douze parties demandées
 
 | Partie | Aujourd'hui | Manque |
@@ -54,20 +84,20 @@ Coupes, sur 24 coupes et 11 fondus connus puis 29 plans seuls : PySceneDetect vo
 | 2. Découpe en plans | ✅ PySceneDetect et fondus, dans le rapport | L'employer aussi pour les montages en musique (`shots.py` invente des coupes la nuit) |
 | 3. Espaces de couleur | ✅ étape 1 | Vrais fichiers de caméra ; sortie HDR |
 | 4. Exposition | ✅ rapport : état, gravité, zones perdues, conseil, confiance | Un diaphragme d'écart : vu une fois sur deux |
-| 5. Balance des blancs | 🟡 rapport : accidentelle, naturelle, voulue ou à regarder ; correction calculée | L'appliquer (étape 3) ; l'œil de l'agent sur les cas « à regarder » |
-| 6. Correction primaire | 🟡 exposition, balance, épaule des hautes lumières | Lift, gamma, gain, point noir et blanc, courbes par plan |
+| 5. Balance des blancs | ✅ rapport, et correction des dominantes sûres | L'œil de l'agent sur les cas « à regarder » (étape 4) |
+| 6. Correction primaire | ✅ exposition, température, teinte, point noir et blanc, ombres, contraste, saturation, douceur des blancs | Courbes libres ; lift, gamma et gain séparés |
 | 7. Correction secondaire | 🟡 peau protégée, teinte par teinte dans le look | Une zone suivie (ciel, peau, végétation) ; les masques existent déjà |
 | 8. Looks | 🟡 9 looks réglables ; grain et halo à part | Fiche complète par look ; looks manquants |
 | 9. Raccord des plans | 🟡 par la peau, par la lumière en musique | Plan de référence, raccord par scène |
 | 10. Stabilité dans le temps | ✅ un réglage par plan ; lumière qui change ou scintille signalée | Corriger une lumière qui change |
-| 11. Contrôle qualité | 🟡 étalonnage cohérent, peau, éclairs, débit ; courbes de contrôle par plan | Avant et après côte à côte |
-| 12. Rendu | ✅ Rec.709, son, débit | 10 bits, HDR, 4K |
+| 11. Contrôle qualité | 🟡 remesure de chaque plan corrigé, courbes de contrôle, avant et après ; étalonnage cohérent, peau, éclairs, débit | Plans d'essai par genre ; œil de l'agent |
+| 12. Rendu | ✅ Rec.709, son, 8 ou 10 bits | HDR, 4K |
 
 ## Étapes
 
 1. **Fondations** : faite (à confirmer sur un vrai plan).
 2. **Analyse** : faite (visages : peu de plans d'essai).
-3. **Correction automatique** : primaire complète par plan, avant et après.
+3. **Correction automatique** : faite.
 4. **Intention artistique** : fiches des looks ; l'IA choisit d'après le rapport et quelques images.
 5. **Harmonisation** : plan de référence par scène, raccord des autres.
 6. **Validation** : chaque mesure à part, jamais une note unique qui cache un défaut grave ; plans d'essai par genre.
@@ -77,5 +107,5 @@ Coupes, sur 24 coupes et 11 fondus connus puis 29 plans seuls : PySceneDetect vo
 
 - **Pas de moteur à part.** Le dossier `color_grading_engine` demandé referait ce que `packages/color`, `qa`, `render` et les workers font déjà. Chaque partie reste
   utilisable seule : `colour_in.py` ne dépend ni du montage ni du rendu.
-- **Espace de travail** : ACEScct pour les corrections des étapes 3 et 4, si l'essai montre mieux que le calcul linéaire actuel.
+- **Espace de travail** : exposition et balance en lumière linéaire Rec.709, le reste en valeurs d'écran. ACEScg n'apporterait rien ici : la source est déjà en Rec.709. À revoir avec de vrais fichiers log, corrigés avant conversion.
 - **Bibliothèques** : OpenColorIO et PySceneDetect ajoutés. Les autres (colour-science, OpenImageIO) seulement quand une étape montre qu'elles font mieux.

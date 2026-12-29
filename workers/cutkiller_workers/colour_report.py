@@ -7,6 +7,8 @@ La vidéo doit être en Rec.709 (`colour_in.py`) : les seuils n'ont pas de sens 
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -23,6 +25,8 @@ FLICKER = 0.015
 BURNT, BLOCKED = 0.97, 0.012  # luma of a lost white; brightest channel of a lost black
 # What a well-lit picture holds: something nearly white, and middle tones in the middle.
 WHITE, MIDDLE = 0.80, 0.42
+# How far the middle tones may be lifted. On 22 shots darkened by 2 stops, the worst comes back within 8 (Lab), not 22.
+BRIGHT = 0.58
 # Skin of every complexion has much the same hue (Lab, degrees); its lightness tells nothing of the exposure.
 SKIN_HUE = (25.0, 75.0)
 PERCENTILES = (1, 5, 25, 50, 75, 95, 99)
@@ -81,7 +85,7 @@ def exposure(frames: np.ndarray) -> dict[str, Any]:
     lamps = float((frames.max(-1) >= 0.9).mean()) > 0.001
     if to_white > 0.5 and to_middle > 0.5 and not lamps:
         # Dark, and nothing bright in it. A night with its lamps is dark on purpose.
-        status, stops = "underexposed", min(to_white, to_middle, 2.5)
+        status, stops = "underexposed", min(to_white, to_middle + 2.4 * np.log2(BRIGHT / MIDDLE), 2.5)
         severity, sure = stops / 2.5, 0.6 + 0.3 * min(1, to_white / 1.5)
     elif patch > 0.02 and p[50] > 0.55:
         status, stops = "overexposed", max(to_middle, -1.5)
@@ -380,55 +384,78 @@ def _cuts(path: str) -> list[float]:
     return [start.seconds for start, _ in detect(path, AdaptiveDetector(min_scene_len=6))[1:]]
 
 
-def report(request: dict[str, Any]) -> dict[str, Any]:
-    """`{path, scopes?}` -> `{shots: [{shot_id, from, to, exposure, white_balance, ...}]}` ; `scopes` : dossier des planches."""
-    path = request["path"]
+@dataclass
+class Shot:
+    """Un plan d'une vidéo : ses bornes exactes, et quelques images prises loin des coupes (n, h, l, 3 ; 0 à 1)."""
+
+    name: str
+    start: float
+    end: float
+    fades: tuple[bool, bool]
+    frames: np.ndarray
+    stability: dict[str, Any]
+
+
+def each_shot(path: str) -> Iterator[Shot]:
     info = _stream(path)
     watched = shots({"path": path})
     samples = watched["samples"]
     cuts = _cuts(path)
-    fades = {round(d * FPS) for d in watched["dissolves"] if all(abs(d - c) > 0.3 for c in cuts)}
-    inside = {round(c * FPS) for c in cuts} | fades
-    spans = list(pairwise([0, *sorted(i for i in inside if 0 < i < len(samples)), len(samples)]))
+    fades = {round(d * FPS): d for d in watched["dissolves"] if all(abs(d - c) > 0.3 for c in cuts)}
+    # Counted in pictures looked at, kept in seconds: a correction starts on the very picture of the cut.
+    at = {k: t for k, t in ({round(c * FPS): c for c in cuts} | fades).items() if 0 < k < len(samples)}
+    spans = list(pairwise([0, *sorted(at), len(samples)]))
     # Away from the cuts: the pictures of a dissolve belong to two shots.
     wanted: dict[int, int] = {}
     for k, (start, end) in enumerate(spans):
         room = (end - start - 1) // 2
-        first, last = (min(3 if at in fades else 1, room) for at in (start, end))
+        first, last = (min(3 if edge in fades else 1, room) for edge in (start, end))
         for i in np.linspace(start + first, end - 1 - last, PER_SHOT).round():
             wanted[int(i)] = k
     w, h = WIDTH, max(2, round(WIDTH * info["height"] / info["width"] / 2) * 2)
-    out: list[dict[str, Any]] = []
-    held: list[np.ndarray] = []
     # Pixels as they are, not averaged: a mean of white and grey would hide what is lost.
     scaling = f"flags=neighbor:in_color_matrix={_matrix(info)}"
 
-    def close(k: int) -> None:
+    def shot(k: int, held: list[np.ndarray]) -> Shot:
         start, end = spans[k]
-        frames = np.stack(held)
-        name = f"shot_{k + 1:03d}"
         part = samples[start:end]
-        one = {
-            "shot_id": name,
-            "from": round(start / FPS, 3),
-            "to": round(end / FPS, 3) if end < len(samples) else round(info["duration"], 3),
-            **judge(frames),
-            "stability": stability([s["luma"] for s in part], [s["motion"] for s in part]),
-        }
-        if request.get("scopes"):
-            one["scopes"] = scopes(frames[len(frames) // 2], Path(request["scopes"]) / f"{name}.jpg")
-        out.append(one)
+        return Shot(
+            f"shot_{k + 1:03d}",
+            at.get(start, 0.0),
+            at.get(end, info["duration"]),
+            (start in fades, end in fades),
+            np.stack(held),
+            stability([s["luma"] for s in part], [s["motion"] for s in part]),
+        )
 
+    held: list[np.ndarray] = []
     now = 0
     for i, frame in enumerate(_frames(path, w, h, scaling)):
         k = wanted.get(i)
         if k is None:
             continue
         if k != now and held:
-            close(now)
+            yield shot(now, held)
             held = []
         now = k
         held.append(frame[..., ::-1].astype(np.float32) / 255)
     if held:
-        close(now)
+        yield shot(now, held)
+
+
+def report(request: dict[str, Any]) -> dict[str, Any]:
+    """`{path, scopes?}` -> `{shots: [{shot_id, from, to, exposure, white_balance, ...}]}` ; `scopes` : dossier des planches."""
+    out = []
+    for shot in each_shot(request["path"]):
+        one = {
+            "shot_id": shot.name,
+            "from": round(shot.start, 3),
+            "to": round(shot.end, 3),
+            **judge(shot.frames),
+            "stability": shot.stability,
+        }
+        if request.get("scopes"):
+            middle = shot.frames[len(shot.frames) // 2]
+            one["scopes"] = scopes(middle, Path(request["scopes"]) / f"{shot.name}.jpg")
+        out.append(one)
     return {"shots": out}

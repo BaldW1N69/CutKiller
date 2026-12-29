@@ -171,6 +171,12 @@ def _colour_report(request: dict[str, Any]) -> Any:
     return report(request)
 
 
+def _colour_correct(request: dict[str, Any]) -> Any:
+    from .colour_correct import correct
+
+    return correct(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -194,6 +200,7 @@ TASKS: dict[str, Task] = {
     "colour-of": _colour_of,
     "to-rec709": _to_rec709,
     "colour-report": _colour_report,
+    "colour-correct": _colour_correct,
     "cutout": _cutout,
     "translate": _translate,
 }

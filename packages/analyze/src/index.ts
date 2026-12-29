@@ -441,6 +441,53 @@ export interface ShotColour {
 export const colourReport = (path: string, scopes?: string): Promise<{ shots: ShotColour[] }> =>
   runWorker("colour-report", { path, ...(scopes ? { scopes } : {}) });
 
+/** One technical correction, the same all along a shot. Units and limits: `operations` of the plan. */
+export interface Corrections {
+  exposure: number;
+  temperature: number;
+  tint: number;
+  black_point: number;
+  white_point: number;
+  shadows: number;
+  contrast: number;
+  saturation: number;
+  /** Brightest level of the shot, where its whites start rolling off. */
+  peak?: number;
+}
+
+export type Verdict = "pass" | "warning" | "fail";
+
+export interface CorrectedShot {
+  shot_id: string;
+  from: number;
+  to: number;
+  fades: [boolean, boolean];
+  corrected: boolean;
+  /** Its settings were given, not worked out. */
+  given: boolean;
+  corrections: Corrections;
+  /** Open to discussion, so not applied: what would make its greys grey, or its colours quieter. */
+  suggested: Partial<Corrections>;
+  before: ShotColour;
+  after: ShotColour;
+  /** Each measure on its own, once corrected. */
+  quality_report: Record<string, Verdict>;
+  scopes?: { before: string; after?: string };
+}
+
+export interface CorrectionPlan {
+  operations: Record<string, { space: string; unit: string; limits: [number, number]; neutral: number }>;
+  shots: CorrectedShot[];
+}
+
+/** Corrects a Rec.709 film shot by shot into `out`; `given`: settings of some shots, which win. */
+export const correctColour = (request: {
+  path: string;
+  out: string;
+  scopes?: string;
+  given?: Record<string, Partial<Corrections>>;
+}): Promise<CorrectionPlan> => runWorker("colour-correct", request);
+
 /** The same film in Rec.709, 10 bits, with its sound; made once. Its LUT (`.cube`) is next to it. */
 export async function toRec709(path: string, space: string, dir: string): Promise<string> {
   const key = [ANALYZER_VERSION.colour, await contentKey(path), space].join("-");
