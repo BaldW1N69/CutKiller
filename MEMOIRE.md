@@ -70,6 +70,7 @@ Déjà fait, ne pas refaire : **recadrage 9:16 qui suit le visage** (`packages/r
 Détails : `README.fr.md`, `ROADMAP.md` (§ 9 = file d'ambitions A1–A12), `docs/`.
 
 Tests : `pnpm check && pnpm typecheck && xvfb-run -a pnpm test` (installer `espeak-ng` et `xvfb` avant : voix de test, contexte OpenGL).
+Connu au 29/12, conteneur cloud : `cli.test.ts` « auto sur de la parole » compte 1 hésitation au lieu de 2 (aussi sur la version d'avant ; la CI passait).
 Si l'EDL, le profil ou les règles QA changent : `pnpm schema && pnpm run docs:rules` et versionner `schema/` et `docs/rules.md` (contrôlés en CI).
 
 ## 2. Clés d'API (l'utilisateur les a déjà fournies : ne pas les redemander sans vérifier)
