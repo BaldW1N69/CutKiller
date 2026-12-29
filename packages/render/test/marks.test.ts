@@ -62,6 +62,22 @@ describe("words, names and lines set over a shot", () => {
     );
   });
 
+  it("brings its letters in no order, cut in strips that close up, and cuts them again to leave", () => {
+    const g = { type: "label", text: "ABCDEF", sizeRel: 0.1, typedFrames: 12, scattered: true };
+    const whole = lit(g, 30);
+    // Some are there, not only the first ones, and it ends as it is without the effect.
+    expect(lit(g, 14).n).toBeLessThan(whole.n);
+    expect(lit(g, 14).x[1]).toBeGreaterThan(0.5);
+    const plain = lit({ type: "label", text: "ABCDEF", sizeRel: 0.1 }, 30);
+    expect(whole.x[0]).toBeCloseTo(plain.x[0], 2);
+    expect(whole.x[1]).toBeCloseTo(plain.x[1], 2);
+    const cut = { type: "label", text: "ABCDEF", sizeRel: 0.1, slicedFrames: 6 };
+    const wide = (t: number) => lit(cut, t).x[1] - lit(cut, t).x[0];
+    expect(wide(10)).toBeGreaterThan(wide(25));
+    expect(wide(39)).toBeGreaterThan(wide(25));
+    expect(lit(cut, 25).n).toBe(lit({ ...g, scattered: true, typedFrames: 0 }, 25).n);
+  });
+
   it("hangs a name on a point that moves, and never lets it out of the frame", () => {
     const path = [
       { frame: 10, x: 0.2, y: 0.5 },

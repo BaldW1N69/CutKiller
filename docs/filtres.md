@@ -1,6 +1,6 @@
 # Filtres d'image et de personne
 
-30 filtres, posés seulement à la demande : sur un fichier fini, ou dans un montage (sous les sous-titres et les titres, qui restent nets).
+31 filtres, posés seulement à la demande : sur un fichier fini, ou dans un montage (sous les sous-titres et les titres, qui restent nets).
 
 ## Commandes
 
@@ -22,7 +22,8 @@ sans `--with`, il les retire.
 - **Image, vus dans les vidéos de référence** : `negative` négatif sur papier crème, `red` rouge et noir, `ink` noir et blanc sans gris, `accent` seules
   les lumières chaudes gardent leur couleur, `soft-edges` bords flous et sombres.
 - **Sur un coup** (frappent à leur arrivée, puis retombent ; les faire commencer sur le temps) : `burst` image brûlée, `rays` rayons, `shake` secousse.
-- **Sur toute leur durée** : `bars-open` bandes noires qui s'ouvrent, `bars-close` qui se ferment jusqu'au noir, `lights-on` lumières qui s'allument une à une.
+- **Sur toute leur durée** : `bars-open` bandes noires qui s'ouvrent, `bars-close` qui se ferment jusqu'au noir, `lights-on` lumières qui s'allument une à une,
+  `handheld` caméra à l'épaule : le plan flotte sans s'arrêter.
 - **Personne** (détourée toute seule) : `sticker` autocollant, `outline` trait lumineux, `aura` halo qui ondule, `color-pop` elle en couleurs et le
   reste en noir et blanc, `portrait` décor flou, `clones` doubles colorés, `silhouette` ombre sur couleur, `person-flash`
   elle devient blanche sur le coup, puis revient.

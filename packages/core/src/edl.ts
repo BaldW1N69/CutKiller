@@ -702,6 +702,10 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     tilt: z.number().min(-180).max(180).default(0),
     /** Its letters come one after the other, over so many frames. */
     typedFrames: z.number().int().min(0).max(1000).default(0),
+    /** …in no order. */
+    scattered: z.boolean().default(false),
+    /** Each letter comes, and the whole leaves, cut in strips that slide into place over so many frames. */
+    slicedFrames: z.number().int().min(0).max(60).default(0),
     /** Dark halo that lifts it off the picture, 0 to 1. */
     shadow: z.number().min(0).max(1).default(0.3),
   }),

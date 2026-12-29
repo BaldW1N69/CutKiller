@@ -13,9 +13,41 @@ interface Frame {
 const SEGMENTS = new Intl.Segmenter("und", { granularity: "grapheme" });
 const lettersOf = (text: string) => [...SEGMENTS.segment(text)].map((s) => s.segment);
 
-/** How many of its `count` letters are there, all of them once typed. */
-const typed = (count: number, since: number, frames: number) =>
-  frames === 0 ? count : Math.min(count, Math.floor((count * (since + 1)) / frames));
+/** A number between 0 and 1 that is always the same for the same two. */
+const chance = (a: number, b: number) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** For each letter, the frame it comes at, from the first of the label. */
+function arrivals(count: number, frames: number, scattered: boolean): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  if (scattered) order.sort((a, b) => chance(a, count) - chance(b, count));
+  const at = new Array<number>(count);
+  for (const [place, i] of order.entries())
+    at[i] = frames === 0 ? 0 : Math.max(0, Math.ceil(((place + 1) * frames) / count) - 1);
+  return at;
+}
+
+const STRIPS = 7;
+/** A letter cut in strips, each off its place by its share of `off`. */
+function strips(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  off: number,
+  seed: number,
+  draw: () => void,
+): void {
+  for (let k = 0; k < STRIPS; k++) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-px * 2, -px * 1.1 + (k * px * 1.5) / STRIPS, px * 5, (px * 1.5) / STRIPS);
+    ctx.clip();
+    ctx.translate((chance(seed, k) - 0.5) * 1.6 * px * off, 0);
+    draw();
+    ctx.restore();
+  }
+}
 
 function halo(ctx: CanvasRenderingContext2D, strength: number, px: number): void {
   if (strength <= 0) return;
@@ -32,13 +64,29 @@ export function drawLabel(
   const px = g.sizeRel * H;
   const lines = g.text.split("\n");
   const count = lines.reduce((n, l) => n + lettersOf(l).length, 0);
-  let left = typed(count, Math.floor(t - g.fromFrame), g.typedFrames);
+  const since = Math.floor(t - g.fromFrame);
+  const comes = arrivals(count, g.typedFrames, g.scattered);
   ctx.translate(g.x * W, g.y * H);
   ctx.rotate((g.tilt * Math.PI) / 180);
   halo(ctx, g.shadow, px);
   const style = { font, px, tracking: g.tracking, fill: g.color };
   const wide = lines.map((l) => (g.vertical ? px : textWidth(ctx, l, font, px, g.tracking)));
   const cap = capHeight(ctx, font, px);
+  const cut = g.slicedFrames;
+  const leaving = cut === 0 ? 0 : clamp01((t - (g.toFrame - cut)) / cut);
+  /** One letter, on its line, whole or in strips. */
+  const set = (letter: string, i: number, x: number, y: number) => {
+    const age = since - (comes[i] as number);
+    if (age < 0) return;
+    const off = Math.max(leaving, cut === 0 ? 0 : 1 - clamp01((age + 1) / (cut + 1)));
+    const draw = () => drawText(ctx, letter, 0, 0, { ...style, tracking: 0 });
+    ctx.save();
+    ctx.translate(x, y);
+    if (off > 0) strips(ctx, px, off, i + 1 + 10 * since, draw);
+    else draw();
+    ctx.restore();
+  };
+  let index = 0;
   if (g.vertical) {
     const step = px * (1 + g.tracking);
     const column = px * g.leading;
@@ -47,12 +95,8 @@ export function drawLabel(
     const tall = Math.max(...lines.map((l) => lettersOf(l).length)) * step;
     for (const [i, line] of lines.entries())
       for (const [j, letter] of lettersOf(line).entries()) {
-        if (left-- <= 0) return;
         const w = textWidth(ctx, letter, font, px, 0);
-        drawText(ctx, letter, start - column * i - (px + w) / 2, -tall / 2 + step * j + (step + cap) / 2, {
-          ...style,
-          tracking: 0,
-        });
+        set(letter, index++, start - column * i - (px + w) / 2, -tall / 2 + step * j + (step + cap) / 2);
       }
     return;
   }
@@ -61,12 +105,21 @@ export function drawLabel(
   const top = -(line * (lines.length - 1)) / 2 + cap / 2;
   for (const [i, text] of lines.entries()) {
     const all = lettersOf(text);
-    const shown = all.slice(0, Math.max(0, left)).join("");
-    left -= all.length;
-    if (!shown) return;
     // Placed as when it is whole: nothing moves while it is being typed.
     const x = { left: 0, middle: -(wide[i] as number) / 2, right: -(wide[i] as number) }[g.anchor];
-    drawText(ctx, shown, x, top + line * i, style);
+    const y = top + line * i;
+    if (g.scattered || cut > 0) {
+      for (const [j, letter] of all.entries()) {
+        const before = all.slice(0, j).join("");
+        const gap = before ? textWidth(ctx, before, font, px, g.tracking) + g.tracking * px : 0;
+        set(letter, index++, x + gap, y);
+      }
+      continue;
+    }
+    const shown = all.filter((_, j) => since >= (comes[index + j] as number)).join("");
+    index += all.length;
+    if (!shown) return;
+    drawText(ctx, shown, x, y, style);
   }
 }
 

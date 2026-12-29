@@ -3832,6 +3832,7 @@
                   "comic",
                   "dream",
                   "duotone",
+                  "handheld",
                   "ink",
                   "lights-on",
                   "negative",
@@ -4419,6 +4420,16 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000
+              },
+              "scattered": {
+                "default": false,
+                "type": "boolean"
+              },
+              "slicedFrames": {
+                "default": 0,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60
               },
               "shadow": {
                 "default": 0.3,

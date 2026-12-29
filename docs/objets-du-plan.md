@@ -39,7 +39,7 @@ Suit des points (`{ path, in, frames, fps, at: [[x, y]…] }`) et rend leur chem
 ## Trois graphismes de l'EDL
 
 - `label` : un texte posé où l'on veut (`letters` : `sans`, `heavy`, `poster`, `serif`, `italic`, `display`, `script`), en colonne avec `vertical`,
-  lettre après lettre avec `typedFrames`. Les caractères chinois et japonais sont ceux de la police de l'ordinateur.
+  lettre après lettre avec `typedFrames` (dans le désordre avec `scattered`), chacune découpée en bandes qui se rejoignent avec `slicedFrames`. Les caractères chinois et japonais sont ceux de la police de l'ordinateur.
 - `tracker` : `tag` (un nom relié à une chose par un trait), `frame` (un carré qui la suit), `web` (des fils entre plusieurs), d'après les chemins de `track`.
 - `viewfinder` : les lignes d'un viseur ou d'une grille (`cells`, `corners`, `crosses`, `dots`), dans toute l'image ou dans une case (`box`).
 
