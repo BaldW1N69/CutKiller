@@ -81,6 +81,12 @@ def _shots(request: dict[str, Any]) -> Any:
     return shots(request)
 
 
+def _joins(request: dict[str, Any]) -> Any:
+    from .joins import joins
+
+    return joins(request)
+
+
 def _look(request: dict[str, Any]) -> Any:
     from .look import look
 
@@ -187,6 +193,7 @@ TASKS: dict[str, Task] = {
     "subjects": _subjects,
     "activity": _activity,
     "shots": _shots,
+    "joins": _joins,
     "look": _look,
     "feel": _feel,
     "listen": _listen,

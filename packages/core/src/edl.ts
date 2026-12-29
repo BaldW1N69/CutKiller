@@ -255,6 +255,8 @@ export const TransitionSchema = z.object({
   atFrame: Frame,
   preset: PresetRefSchema,
   durationFrames: z.number().int().positive(),
+  /** Where the pictures travel (`push` and `slide` presets), in place of the preset's own direction. */
+  direction: z.enum(["left", "right", "up", "down"]).optional(),
   why: ReasonSchema.optional(),
 });
 

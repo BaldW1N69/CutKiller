@@ -95,7 +95,7 @@ Le moteur de rendu décode un clip qui zoome avec la marge nécessaire (jusqu'à
 
 ## Transitions
 
-`transitions[]` : `{ id, atFrame, preset, durationFrames, why? }`. `atFrame` est une coupe de la piste principale ; la géométrie vient du preset :
+`transitions[]` : `{ id, atFrame, preset, durationFrames, direction?, why? }`. `direction` (`left`, `right`, `up`, `down`) remplace celle du preset pour un `push` ou un `slide`. `atFrame` est une coupe de la piste principale ; la géométrie vient du preset :
 
 | Type | Fenêtre | Ce qui se passe |
 |---|---|---|

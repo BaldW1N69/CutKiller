@@ -33,6 +33,7 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | Finir dans Premiere / DaVinci | `pnpm cutkiller export out/edit.edl.json -o edit.xml` (ou `.otio`) |
 | Musique / effet sonore libres | `pnpm cutkiller music "epic"` · `pnpm cutkiller sfx "whoosh"` |
 | Transitions (5 natives + 212 shaders `gl-*`) | `pnpm cutkiller transitions [mot]` ; dans l'EDL : `"preset": "gl-cross-zoom@1"` |
+| Raccords choisis selon ce qui bouge de part et d'autre de la coupe (sens, vitesse), coupe franche sinon ; **auto** dans `auto` et `plan`, jamais dans un montage en musique | `cutkiller joins edit.edl.json -o autre.edl.json` (dit pourquoi, coupe par coupe) ; `docs/mouvement.md` |
 | Animations graphiques | piste `graphics` de l'EDL : `counter`, `pop`, `slide`, `arrow`, `circle`, `cta`, `image` ; posées seules sur les nombres prononcés (profils short/long) |
 | Titres et animations dans le plan (EDL 1.7) | auto dès qu'il y a un look : `depth` (mot fort derrière la personne, 1 sur 3) et `aside` (contenu au-dessus de la tête, ou à côté en large). `packages/cli/src/depth.ts` (placement), `packages/render/src/motion/depth.ts` (dessin), worker `matte`, cache `mattes/` |
 | Motion design (EDL 1.6) | auto (`short`, `long`) ; `--no-motion` pour s'en passer ; `--ai` ou MCP `motion_brief` → `place_motion` : Claude choisit. 8 modèles `motion` (`swap, annotate, chart, ring, checklist, quote, lower-third, headline`) + phrase et nombre, fichiers `lottie`, thèmes `presets/theme/` (`magazine, minimal, cinema, cinema-bold`), transition `flash-invert`. Moments : `packages/motion/src/moments.ts` ; placement : `choreograph.ts` ; **un modèle = un dossier `effects/motion/<nom>/`** (fiche `card.ts` + dessin `draw.ts`, `docs/modeles.md`), outils de dessin : `packages/render/src/motion/`. **Un faux graphique est pire que rien** : rien qui ne soit dit |
@@ -175,7 +176,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md` (presque tout existe ; le vrai manque est le choix des raccords). Rien de codé : étape 1 et place de Motion Canvas à valider par lui.
+> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étape 1, les raccords : FAITE.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. Suite : étape 2, les mouvements de caméra.
 >
 > **Feuille de route reçue le 2026-12-28 (6 phases), Phase 0 faite : `ARCHITECTURE_AUDIT.md`.** « Ne réécris pas tout immédiatement. » 17 critères sur 26 faits, 7 partiels, 2 absents (Blender relié,
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
@@ -363,6 +364,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (6) | **Mouvement, étape 1** : transitions choisies selon l'image, dans le bon sens, avec leur raison ; commande `joins`. |
 | 2026-12-29 (5) | **Cahier « MotionEngine »** comparé au code (`docs/mouvement.md`) ; méthode de Cullen Kelly notée pour l'étape 4 des couleurs. |
 | 2026-12-29 (4) | **Couleur, étape 3** : `cutkiller colour-correct`, film corrigé, avant/après, réglages rejouables ; mesuré sur des plans abîmés exprès. |
 | 2026-12-29 (3) | **Couleur, étape 2** : `cutkiller colour-report`, page et JSON par plan ; PySceneDetect adopté (5 fausses coupes contre 43), fondus repérés. |

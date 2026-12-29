@@ -1,4 +1,4 @@
-import type { AnalyzerResults } from "./analysis";
+import type { AnalyzerResults, JoinSeen } from "./analysis";
 import type { Edl } from "./edl";
 import { tr } from "./i18n";
 import type { MotionChoice } from "./motion-graphic";
@@ -88,6 +88,8 @@ export interface PassContext {
    * those of the captions' words, all captions together, in time order.
    */
   motionChoices?: readonly MotionChoice[];
+  /** What moves on each side of the cuts, by frame of the cut. Absent: transitions take turns, as listed. */
+  joins?: ReadonlyMap<number, JoinSeen>;
   /** No designed animation and no theme, whatever `graphics.motion` says (`--no-motion`). */
   noMotion?: boolean;
 }

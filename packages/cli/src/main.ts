@@ -51,6 +51,7 @@ const USAGE_FR = `cutkiller <commande> [options]
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
   colour-report <vidéo> [--from slog3…] [-o rapport.html]   mesure chaque plan : exposition, dominante, couleurs, peau, courbes (docs/couleur.md)
+  joins <edit.edl.json> [-o autre.edl.json]   choisit chaque transition selon ce qui bouge de part et d'autre de la coupe, et dit pourquoi (docs/mouvement.md)
   colour-correct <vidéo> [--from slog3…] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), avec un avant/après (docs/couleur.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -107,6 +108,7 @@ const USAGE_EN = `cutkiller <command> [options]
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
   colour <video> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   tells where its colour comes from; with -o, brings it to Rec.709 (docs/couleur.md)
   colour-report <video> [--from slog3…] [-o report.html]   measures each shot: exposure, cast, colours, skin, scopes (docs/couleur.md)
+  joins <edit.edl.json> [-o other.edl.json]   chooses each transition from what moves on each side of the cut, and says why (docs/mouvement.md)
   colour-correct <video> [--from slog3…] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), with a before and after (docs/couleur.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
@@ -323,6 +325,12 @@ async function main(argv: string[]): Promise<void> {
     case "colour-report": {
       const { colourReportText } = await import("./colour-report");
       console.log(await colourReportText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "joins": {
+      const { rejoinEdit } = await import("./pipeline");
+      const edit = need(positionals[0], "edit.edl.json");
+      console.log(await rejoinEdit(edit, values.out ?? edit, values.profile ? await profileOf() : undefined));
       return;
     }
     case "colour-correct": {

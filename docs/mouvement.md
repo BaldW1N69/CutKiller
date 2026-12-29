@@ -5,8 +5,28 @@ Cahier des charges « MotionEngine » reçu le 2026-12-29, comparé au code. Pri
 ## Le constat
 
 - La base demandée existe : une seule timeline, un plan en JSON (l'EDL, `docs/EDL.md`), des images clés, des courbes, le calage sur les mots et sur la musique, un contrôle avant livraison.
-- **Le plus gros manque : le choix du raccord.** Les transitions d'une vidéo parlée sont prises à tour de rôle dans une liste (`packages/motion/src/pass.ts`),
-  et le panoramique fouetté part toujours à gauche. L'analyse calcule la direction du mouvement, mais n'en garde que la force (`workers/cutkiller_workers/shots.py`).
+- Le plus gros manque était le choix du raccord : des transitions prises à tour de rôle, un panoramique fouetté toujours vers la gauche. **Étape 1, faite le 2026-12-29.**
+
+## Les raccords (étape 1)
+
+Automatique dans `auto` et `plan`. Sur un montage déjà planifié, pour toutes ses coupes, avec la raison de chacune :
+
+```bash
+pnpm cutkiller joins out/edit.edl.json -o out/autre.edl.json
+```
+
+La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la coupe : le mouvement de la caméra, sinon celui du sujet qui sort ou qui entre. Un tremblement ne compte pas.
+
+| De part et d'autre | Raccord |
+|---|---|
+| Même direction | Panoramique fouetté dans cette direction |
+| Un seul côté bouge, vite | Panoramique fouetté dans sa direction |
+| Directions opposées ou croisées | Coupe franche, toujours |
+| Rien, ou trop lent | Coupe franche ; les profils cinéma gardent leur fondu aux changements de séquence |
+
+- Trop proches, seules les transitions les plus motivées restent. Le retour après l'accroche garde sa transition.
+- Dans l'EDL : `direction` (gauche, droite, haut, bas) et la raison dans `why`. Une transition posée à la main n'est jamais touchée, ni un montage en musique.
+- Un « sujet » est ce qui bouge autrement que l'ensemble de l'image : la mesure ne sait pas s'il s'agit d'une personne ou du décor.
 
 ## Les huit parties demandées
 
@@ -14,7 +34,7 @@ Cahier des charges « MotionEngine » reçu le 2026-12-29, comparé au code. Pri
 
 | Partie | Aujourd'hui | Manque |
 |---|---|---|
-| TransitionEngine | 🟡 5 transitions maison, `flash-invert`, 212 shaders GL Transitions ; durée et image de coupe réglables | **Choix selon le raccord** ; direction ; formes et masques tirés de l'image |
+| TransitionEngine | 🟡 5 transitions maison, `flash-invert`, 212 shaders GL Transitions ; durée réglable ; **choix et direction selon le raccord** | Formes et masques tirés de l'image |
 | KineticTypography | ✅ titres mot à mot, sous-titres, bandeaux, mots derrière la personne, titres en volume | Texte qui suit une courbe, lettres qui se transforment, vidéo dans les lettres |
 | MotionGraphics | 🟡 8 modèles (graphique, anneau, liste, citation…), compteurs, flèches, écran « A vs B » | Cartes géographiques, schémas à étapes, interfaces |
 | CameraMotion | 🟡 zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Parallaxe 2,5D, dolly zoom, travelling simulé |
@@ -42,7 +62,7 @@ Le contrat demandé correspond à l'EDL. Un second format créerait deux vérit�
 
 | # | Étape | Preuve |
 |---|---|---|
-| 1 | **Raccords** : lire direction, vitesse et position du sujet de chaque côté de la coupe ; coupe franche par défaut, transition seulement si elle est motivée, dans le bon sens, avec sa raison écrite | Sur de vrais plans : le sens suit l'image, aucun raccord contrarié, avant et après regardés |
+| 1 | **Raccords** : FAIT, voir plus haut | Six vrais plans montés avant et après, sens vérifié image par image |
 | 2 | **Caméra** : parallaxe 2,5D, dolly zoom, travelling, sans perte visible de définition | Trois plans fixes animés |
 | 3 | **Texte** : trajectoire, vidéo dans les lettres, transformation | Une fiche par effet, comme les 39 déjà faites |
 | 4 | **Cartes et schémas** | Un passage de documentaire |

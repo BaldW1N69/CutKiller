@@ -8,6 +8,7 @@ import {
   type BeatGrid,
   type Feel,
   type Heard,
+  type JoinSeen,
   type Prosody,
   type ShotQuality,
   type SubjectAt,
@@ -440,6 +441,19 @@ export interface ShotColour {
 /** What each shot of a Rec.709 film measures; `scopes`: where to write their sheets. */
 export const colourReport = (path: string, scopes?: string): Promise<{ shots: ShotColour[] }> =>
   runWorker("colour-report", { path, ...(scopes ? { scopes } : {}) });
+
+/** One side of a cut: seconds of a file. */
+export interface JoinPart {
+  path: string;
+  in: number;
+  out: number;
+}
+
+/** What moves on each side of these cuts, in the same order. */
+export const seeJoins = async (
+  cuts: readonly { before: JoinPart; after: JoinPart }[],
+): Promise<JoinSeen[]> =>
+  cuts.length === 0 ? [] : (await runWorker<{ cuts: JoinSeen[] }>("joins", { cuts })).cuts;
 
 /** One technical correction, the same all along a shot. Units and limits: `operations` of the plan. */
 export interface Corrections {

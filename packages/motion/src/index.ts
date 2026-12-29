@@ -26,8 +26,9 @@ export {
   spokenNumbers,
 } from "./graphics";
 export { applyInvert } from "./invert";
+export { cutsOf, enlarged, type Join, joinOf, moveOf } from "./joins";
 export { findMoments } from "./moments";
-export { motionPass } from "./pass";
+export { joinCandidates, joinTransitions, motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
   directionVector,
