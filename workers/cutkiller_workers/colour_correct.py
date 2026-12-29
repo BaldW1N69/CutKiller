@@ -194,6 +194,75 @@ def cube(c: dict[str, float], out: Path) -> Path:
     return out
 
 
+def _read_cube(path: str) -> np.ndarray:
+    """Une LUT `.cube` de 33 points, rangée bleu, vert, rouge."""
+    rows = [line.split() for line in Path(path).read_text(encoding="ascii").splitlines()]
+    values = np.array([row for row in rows if len(row) == 3 and row[0][0] in "-0123456789"], np.float64)
+    n = round(len(values) ** (1 / 3))
+    if n**3 != len(values):
+        raise ValueError(f"LUT illisible : {path}")
+    return values.reshape(n, n, n, 3)
+
+
+def looked(lut: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+    """Le look sur des valeurs d'écran, entre les points de la LUT."""
+    n = len(lut) - 1
+    at = np.clip(np.asarray(rgb, float), 0, 1)[..., ::-1] * n
+    low = np.minimum(at.astype(int), n - 1)
+    part = at - low
+    out = np.zeros(at.shape)
+    for corner in np.ndindex(2, 2, 2):
+        w = np.prod(np.where(corner, part, 1 - part), axis=-1, keepdims=True)
+        b, g, r = (low[..., k] + corner[k] for k in range(3))
+        out += w * lut[b, g, r]
+    return np.clip(out, 0, 1).astype(np.float32)
+
+
+def kept(before: dict[str, Any], after: dict[str, Any]) -> dict[str, str]:
+    """Ce qu'un look n'a pas le droit d'abîmer : la peau, les noirs, les blancs, la lisibilité d'une nuit."""
+    grown = {
+        k: after["exposure"][k] - before["exposure"][k] for k in ("highlight_clipping", "shadow_clipping")
+    }
+    was, skin = before["skin"], after["skin"]
+    moved = (
+        was is not None
+        and skin is not None
+        and (
+            (was["natural_hue"] and not skin["natural_hue"]) or abs(skin["lightness"] - was["lightness"]) > 15
+        )
+    )
+    dark = after["levels"]["p95"] < 0.25 <= before["levels"]["p95"] or (
+        before["levels"]["p50"] < 0.2 and after["levels"]["p50"] < 0.6 * before["levels"]["p50"]
+    )
+    return {
+        "skin_tones": "warning" if moved else "pass",
+        "highlights": "warning" if grown["highlight_clipping"] > 0.01 else "pass",
+        "shadows": "warning" if grown["shadow_clipping"] > 0.03 else "pass",
+        "legibility": "warning" if dark else "pass",
+    }
+
+
+def _looks(shots: list[dict[str, Any]], luts: dict[str, np.ndarray]) -> list[tuple[float, float, np.ndarray]]:
+    """Le look de chaque plan ; dans un fondu, l'un glisse vers l'autre."""
+    axis = np.linspace(0, 1, SIZE)
+    b, g, r = np.meshgrid(axis, axis, axis, indexing="ij")
+    none = np.stack([r, g, b], -1)
+    of = [luts.get(s["shot_id"], none) for s in shots]
+    out = []
+    for k, shot in enumerate(shots):
+        start, end = shot["from"], shot["to"]
+        if shot["fades"][0] and k > 0:
+            start = min(end, start + FADE / 2)
+        if shot["fades"][1] and k + 1 < len(shots):
+            end = max(start, end - FADE / 2)
+            for i in range(STEPS):
+                part = (i + 0.5) / STEPS
+                at = shot["to"] - FADE / 2 + FADE * i / STEPS
+                out.append((at, at + FADE / STEPS, of[k] * (1 - part) + of[k + 1] * part))
+        out.append((start, end, of[k]))
+    return sorted((s for s in out if s[1] > s[0] and np.abs(s[2] - none).max() > 1e-4), key=lambda s: s[0])
+
+
 def _stretches(shots: list[dict[str, Any]]) -> list[tuple[float, float, dict[str, float]]]:
     """Qui s'applique quand. Dans un fondu, un réglage glisse vers l'autre au lieu de sauter."""
     out = []
@@ -215,7 +284,7 @@ def _stretches(shots: list[dict[str, Any]]) -> list[tuple[float, float, dict[str
     return sorted((s for s in out if s[1] > s[0] and touches(s[2])), key=lambda s: s[0])
 
 
-def _write(path: Path, out: Path, shots: list[dict[str, Any]]) -> None:
+def _write(path: Path, out: Path, shots: list[dict[str, Any]], luts: dict[str, np.ndarray]) -> None:
     matrix = _matrix(_stream(str(path)))
     out.parent.mkdir(parents=True, exist_ok=True)
     part = out.with_name(f"{out.stem}.part{out.suffix}")
@@ -231,6 +300,16 @@ def _write(path: Path, out: Path, shots: list[dict[str, Any]]) -> None:
             # Half a millisecond early: a time is never written exactly.
             when = f"gte(t\\,{start - 5e-4:.4f})*lt(t\\,{end - 5e-4:.4f})"
             steps.append(f"lut3d=file={made[key]}:interp=tetrahedral:enable='{when}'")
+        # The look comes after the correction, on the corrected picture.
+        drawn: dict[bytes, str] = {}
+        for start, end, lut in _looks(shots, luts) if luts else []:
+            key = lut.tobytes()
+            if key not in drawn:
+                drawn[key] = f"look{len(drawn):04d}.cube"
+                body = "\n".join(f"{x:.6f} {y:.6f} {z:.6f}" for x, y, z in lut.reshape(-1, 3))
+                (Path(tmp) / drawn[key]).write_text(f"LUT_3D_SIZE {len(lut)}\n{body}\n", encoding="ascii")
+            when = f"gte(t\\,{start - 5e-4:.4f})*lt(t\\,{end - 5e-4:.4f})"
+            steps.append(f"lut3d=file={drawn[key]}:interp=tetrahedral:enable='{when}'")
         chain = [
             f"scale=in_color_matrix={matrix},format=gbrp16le",
             *steps,
@@ -253,11 +332,12 @@ def _write(path: Path, out: Path, shots: list[dict[str, Any]]) -> None:
 
 
 def correct(request: dict[str, Any]) -> dict[str, Any]:
-    """`{path, out?, scopes?, given?}` -> `{operations, shots}`, et le film corrigé dans `out`.
+    """`{path, out?, scopes?, given?, looks?}` -> `{operations, shots}`, et le film corrigé dans `out`.
 
     `given` : des réglages par plan (`{shot_001: {...}}`), retouchés à la main ou par l'agent, qui passent avant ceux d'ici.
     """
     given = request.get("given") or {}
+    luts = {name: _read_cube(path) for name, path in (request.get("looks") or {}).items()}
     shots = []
     for shot in each_shot(request["path"]):
         before = judge(shot.frames)
@@ -279,14 +359,20 @@ def correct(request: dict[str, Any]) -> dict[str, Any]:
             "suggested": {} if shot.name in given else suggested(after),
             "quality_report": checked(before, after, shot.stability),
         }
+        lut = luts.get(shot.name)
+        if lut is not None:
+            one["look_report"] = kept(after, judge(looked(lut, apply(c, shot.frames))))
         if request.get("scopes"):
             middle = shot.frames[len(shot.frames) // 2]
-            seen = [("before", middle)] + ([("after", apply(c, middle))] if touches(c) else [])
+            made = apply(c, middle) if touches(c) else middle
+            seen = [("before", middle)]
+            if touches(c) or lut is not None:
+                seen.append(("after", made if lut is None else looked(lut, made)))
             one["scopes"] = {k: scopes(v, Path(request["scopes"]) / f"{shot.name}-{k}.jpg") for k, v in seen}
         shots.append(one)
-    lost = set(given) - {s["shot_id"] for s in shots}
+    lost = (set(given) | set(luts)) - {s["shot_id"] for s in shots}
     if lost:
         raise ValueError(f"plan inconnu : {', '.join(sorted(lost))}")
     if request.get("out"):
-        _write(Path(request["path"]), Path(request["out"]), shots)
+        _write(Path(request["path"]), Path(request["out"]), shots, luts)
     return {"operations": OPERATIONS, "shots": shots}

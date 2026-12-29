@@ -56,12 +56,34 @@ export async function listProfiles(): Promise<string[]> {
 
 const SemVer = z.string().regex(/^\d+\.\d+\.\d+$/);
 
+/** What the measures of a shot say of it, matched against what a look is made for. */
+export const LOOK_SCENES = ["day", "night", "dark", "bright", "sunset", "people", "cool", "vivid"] as const;
+export type LookScene = (typeof LOOK_SCENES)[number];
+
+export const LookSheetSchema = z.object({
+  intent: z.string(),
+  /** A few colours it leads to. */
+  palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/)).min(3),
+  contrast: z.string(),
+  saturation: z.string(),
+  skin: z.string(),
+  shadows: z.string(),
+  highlights: z.string(),
+  uses: z.string(),
+  limits: z.string(),
+  suits: z.array(z.enum(LOOK_SCENES)),
+  spoils: z.array(z.enum(LOOK_SCENES)),
+});
+export type LookSheet = z.infer<typeof LookSheetSchema>;
+
 export const PresetSchema = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   version: SemVer,
   kind: z.enum(["motion", "transition", "captions", "sfx", "look", "theme"]),
   description: z.string().optional(),
   params: z.record(z.string(), z.unknown()).default({}),
+  /** What a look is for, to choose it and to rebuild it (looks only). */
+  sheet: LookSheetSchema.optional(),
 });
 
 export type Preset = z.infer<typeof PresetSchema>;

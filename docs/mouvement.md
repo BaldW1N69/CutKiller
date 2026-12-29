@@ -37,7 +37,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 | TransitionEngine | 🟡 5 transitions maison, `flash-invert`, 212 shaders GL Transitions ; durée réglable ; **choix et direction selon le raccord** | Formes et masques tirés de l'image |
 | KineticTypography | ✅ titres mot à mot, sous-titres, bandeaux, mots derrière la personne, titres en volume | Texte qui suit une courbe, lettres qui se transforment, vidéo dans les lettres |
 | MotionGraphics | 🟡 8 modèles (graphique, anneau, liste, citation…), compteurs, flèches, écran « A vs B » | Cartes géographiques, schémas à étapes, interfaces |
-| CameraMotion | 🟡 zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Parallaxe 2,5D, dolly zoom, travelling simulé |
+| CameraMotion | ✅ parallaxe, travelling, montée, avancée, recul et dolly zoom en relief (`camera`) ; zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Posés tout seuls par le montage automatique |
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
 | ParticleEngine | 🟡 confettis, étincelles, poussière à l'arrivée d'un objet | Fumée, poussière d'ambiance, simulations (Blender) |
 | MotionSync | ✅ temps, mesures et énergie de la musique ; mots au centième ; pauses ; coupes | Qui parle ; mouvement de l'image comme repère |
@@ -58,12 +58,32 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 
 Le contrat demandé correspond à l'EDL. Un second format créerait deux vérités à tenir d'accord. **On ajoute à l'EDL ce qui lui manque** : direction et repli d'une transition, raison du choix, moteur à utiliser.
 
+## Mettre un plan fixe en mouvement (étape 2)
+
+```
+cutkiller camera plan.mp4 --move parallax --at 1 --duration 4 -o plan-bouge.mp4
+```
+
+| Mouvement | Effet | Quand |
+|---|---|---|
+| `parallax` | Le sujet reste, le fond glisse derrière | Portrait, objet : donner du relief |
+| `travel-right`, `travel-left` | La caméra se déplace de côté | Paysage, rue |
+| `crane-up` | La caméra monte | Ouverture |
+| `push-in`, `pull-out` | On avance ou on recule dans la scène, le premier plan plus vite | Se rapprocher d'une idée, finir |
+| `dolly-zoom` | Le sujet garde sa taille, le fond s'éloigne derrière lui | Un déclic, un vertige ; une fois par vidéo |
+
+- Un seul calcul pour tous : la distance de chaque point est estimée (Depth Anything V2 Small, Apache-2.0), puis l'image est revue depuis une caméra qui se déplace. Aucune image inventée.
+- Autour d'un objet proche, la distance descend en pente : **c'est le fond qui s'étire, pas le sujet**. Sans cela, son bord était lu deux fois.
+- L'image est agrandie juste ce qu'il faut pour ne jamais montrer un bord : 5 % en général, 16 % au plus. Au-delà, le mouvement est réduit, et c'est dit. Une source plus grande que la vidéo en permet davantage.
+- La commande prévient si le plan bouge déjà. Le son est gardé. Une photo marche aussi.
+- **Limites** : des câbles très fins devant le ciel ondulent un peu ; un fond très marqué tout contre le sujet (carrelage, barreaux) peut se courber. Environ 26 s de calcul pour 4 s en 1080p, sur 4 cœurs.
+
 ## Étapes proposées, une à la fois
 
 | # | Étape | Preuve |
 |---|---|---|
 | 1 | **Raccords** : FAIT, voir plus haut | Six vrais plans montés avant et après, sens vérifié image par image |
-| 2 | **Caméra** : parallaxe 2,5D, dolly zoom, travelling, sans perte visible de définition | Trois plans fixes animés |
+| 2 | **Caméra** : FAIT, voir « Mettre un plan fixe en mouvement » | Trois plans fixes animés, regardés en grand |
 | 3 | **Texte** : trajectoire, vidéo dans les lettres, transformation | Une fiche par effet, comme les 39 déjà faites |
 | 4 | **Cartes et schémas** | Un passage de documentaire |
 | 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) | Une vidéo, deux styles, une identité |

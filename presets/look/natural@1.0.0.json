@@ -1,0 +1,33 @@
+{
+  "name": "natural",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « naturel » : documentaire. Contraste modéré, couleurs vraies un peu plus denses, peau intacte.",
+  "sheet": {
+    "intent": "On croit ce qu'on voit : le lieu avant le style.",
+    "palette": ["#2b2a28", "#8a7a66", "#d9cfc0", "#6f8596"],
+    "contrast": "Léger, il respecte la lumière filmée.",
+    "saturation": "Les couleurs faibles montent un peu, les vives s'assombrissent.",
+    "skin": "Laissée telle quelle.",
+    "shadows": "Neutres, détaillées.",
+    "highlights": "Neutres, jamais teintées.",
+    "uses": "Documentaire, entretien, voyage au présent.",
+    "limits": "Ne crée aucune ambiance : inutile si le plan en a besoin d'une.",
+    "suits": ["day", "people", "night", "bright"],
+    "spoils": []
+  },
+  "params": {
+    "contrast": 0.06,
+    "pivot": 0.44,
+    "lift": 0.008,
+    "vibrance": 0.1,
+    "density": 0.25,
+    "texture": {
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0.0,
+      "bloom": 0.0
+    },
+    "size": 33
+  }
+}

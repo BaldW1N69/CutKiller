@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « nuit bleue » : ville ou route de nuit. Ombres bleues, lumières chaudes, rouges et oranges gardés vifs, halo autour des lampes. Pour des plans de nuit.",
+  "sheet": {
+    "intent": "La ville la nuit : ombres bleues, lampes chaudes.",
+    "palette": ["#0a1526", "#1f3f6b", "#e08a3c", "#ffd9a0"],
+    "contrast": "Moyen.",
+    "saturation": "Un peu plus vive.",
+    "skin": "Protégée.",
+    "shadows": "Bleues.",
+    "highlights": "Chaudes.",
+    "uses": "Route, ville, retour tard.",
+    "limits": "Pour la nuit seulement.",
+    "suits": ["night", "dark"],
+    "spoils": ["day", "bright", "sunset"]
+  },
   "params": {
     "gamma": 1.0,
     "contrast": 0.1,

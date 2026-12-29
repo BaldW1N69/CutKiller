@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « crème » : récit de voyage. Blancs crème et jamais purs, tons moyens dorés, ombres presque noires, verts adoucis. Pour des plans de jour.",
+  "sheet": {
+    "intent": "Le récit de voyage : lumière de papier.",
+    "palette": ["#2a2520", "#8c7a5c", "#d9c49a", "#fbedd0"],
+    "contrast": "Moyen.",
+    "saturation": "Un peu baissée.",
+    "skin": "Dorée.",
+    "shadows": "Presque noires.",
+    "highlights": "Crème.",
+    "uses": "Voyage de jour, village, plage.",
+    "limits": "Jaunit une nuit.",
+    "suits": ["day", "bright", "people"],
+    "spoils": ["night", "cool"]
+  },
   "params": {
     "gamma": 1.0,
     "contrast": 0.12,

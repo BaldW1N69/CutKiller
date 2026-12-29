@@ -1,0 +1,50 @@
+{
+  "name": "golden-hour",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « heure dorée » : soleil bas, hautes lumières or, ombres prune, contraste doux.",
+  "sheet": {
+    "intent": "La dernière heure du jour, quand tout pardonne.",
+    "palette": ["#3b2632", "#b5622f", "#f0a94e", "#ffe6b0"],
+    "contrast": "Doux, noirs relevés.",
+    "saturation": "Riche dans l'orange et l'or.",
+    "skin": "Dorée, protégée du rouge.",
+    "shadows": "Prune léger.",
+    "highlights": "Or.",
+    "uses": "Couchant, voyage, amour, souvenirs.",
+    "limits": "Ne transforme pas un midi gris en couchant ; il le jaunit.",
+    "suits": ["sunset"],
+    "spoils": ["night", "cool"]
+  },
+  "params": {
+    "gamma": 1.04,
+    "contrast": 0.08,
+    "pivot": 0.45,
+    "lift": 0.022,
+    "warmth": 0.05,
+    "vibrance": 0.12,
+    "density": 0.4,
+    "white": [1, 0.965, 0.885],
+    "shadowTint": [0.012, -0.008, 0.012],
+    "highlightTint": [0.045, 0.012, -0.05],
+    "hueShifts": [
+      {
+        "hue": 55,
+        "width": 22,
+        "shift": -9
+      },
+      {
+        "hue": 110,
+        "width": 35,
+        "shift": -20
+      }
+    ],
+    "texture": {
+      "grain": 0.05,
+      "vignette": 0.18,
+      "halation": 0.3,
+      "bloom": 0.12
+    },
+    "size": 33
+  }
+}

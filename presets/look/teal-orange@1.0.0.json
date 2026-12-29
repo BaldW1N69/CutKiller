@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « teal & orange » des blockbusters : peaux et lumières chaudes sur des fonds et ombres sarcelle, verts et bleus ramenés vers le sarcelle, contraste soutenu. Peau protégée.",
+  "sheet": {
+    "intent": "Le film d'action : la peau sort du décor.",
+    "palette": ["#0f3a40", "#1f6f78", "#e08a4a", "#f3c79a"],
+    "contrast": "Soutenu.",
+    "saturation": "Vive.",
+    "skin": "Protégée, chaude.",
+    "shadows": "Sarcelle.",
+    "highlights": "Orange.",
+    "uses": "Bande-annonce, sport, voiture.",
+    "limits": "Très vu ; abîme les verts d'une forêt.",
+    "suits": ["day", "people", "night"],
+    "spoils": ["sunset"]
+  },
   "params": {
     "contrast": 0.18,
     "pivot": 0.43,

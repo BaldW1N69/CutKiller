@@ -27,6 +27,8 @@ Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cair
 | D'où vient la couleur d'une vidéo (HDR, log, Rec.709), et la ramener en Rec.709 ; **le HDR est ramené tout seul** au début d'un montage, le log jamais (`docs/couleur.md`) | `cutkiller colour plan.mov`, `cutkiller colour plan.mov --from slog3 -o plan-709.mov` |
 | Rapport de couleur par plan : exposition, dominante, couleurs, peau, courbes de contrôle ; ne corrige rien | `cutkiller colour-report film.mp4 -o rapport.html` (et `.json`) |
 | Correction de couleur plan par plan, avec avant/après et réglages à retoucher ; une vidéo entière, avant ou après montage | `cutkiller colour-correct film.mp4 -o corrige.mp4`, puis `--plan corrige.json` |
+| Look posé après la correction, choisi pour le film ou plan par plan (19 looks, une fiche chacun, peau et nuit surveillées) | `cutkiller colour-correct film.mp4 --look auto`, **regarder la page**, changer `creative` dans le `.json`, relancer avec `--plan` ; `docs/couleur.md` |
+| Plan fixe ou photo mis en mouvement, en relief (parallaxe, travelling, montée, avancée, recul, dolly zoom) | `cutkiller camera plan.mp4 --move parallax -o x.mp4` ; `docs/mouvement.md` |
 | Retoucher à la main | `plan` → éditer `edit.edl.json` → `render` → `check` |
 | Rendu par morceaux (`pieces.ts`, `piece-cache.ts`) | auto dès 10 s de film : plusieurs processus (`--jobs n`), morceaux gardés dans `.cache/pieces` (10 Go au plus, un quart du disque libre au plus) ; une retouche ne refait que les siens. Le son est repris tel quel s'il n'a pas changé (`sound-cache.ts`, à côté du film ; changer le mixage = augmenter `MIXER`). `CUTKILLER_NO_PIECE_CACHE=1` pour s'en passer. **Carte NVIDIA prise seule quand elle marche** (couleurs, taille, halo, grain, encodage : `grade-gl.ts`, `texture-gl.ts`, `encoder.ts`), sinon processeur ; `CUTKILLER_ENCODER=cpu` pour s'en passer. **Changer un dessin du moteur = augmenter `RENDERER` dans `piece-cache.ts`** |
 | Monter par la transcription (navigateur) | `pnpm cutkiller studio rush.mp4 -p short -o out` |
@@ -176,7 +178,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étape 1, les raccords : FAITE.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. Suite : étape 2, les mouvements de caméra.
+> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étapes 1 (raccords) et 2 (caméra d'un plan fixe) : FAITES, avis attendu.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. Suite : étape 3, le texte ; et laisser le montage automatique poser lui-même les mouvements de caméra, si les essais lui plaisent.
 >
 > **Feuille de route reçue le 2026-12-28 (6 phases), Phase 0 faite : `ARCHITECTURE_AUDIT.md`.** « Ne réécris pas tout immédiatement. » 17 critères sur 26 faits, 7 partiels, 2 absents (Blender relié,
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
@@ -187,7 +189,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 > **Quatre edits d'après ses 4 vidéos du 28/12 (createee, jason, basil, iso) : FAITS, avis attendu.** Leurs sons d'origine, autorisés par lui, restent hors du dépôt, comme les plans (Adobe Stock gratuit). Notes 87, 83, 85, 91 ; « Tokyo » repris le 29/12 (v3 : 92), avis attendu. Suite possible : une recette par edit, avec SES plans
 > (voitures de nuit, un grand mouvement d'ouverture, des plans filmés en bougeant). Les scripts de ces montages étaient temporaires ; les outils sont dans le dépôt.
 > **Moteur d'étalonnage intelligent (cahier des charges du 2026-12-29, 12 parties, 7 étapes)** : plan et état dans `docs/couleur.md`. « Progressif, sans développer les douze à la fois. » **Étape 1, fondations : FAITE**
-> sur des vidéos recodées, **pas encore sur un vrai fichier de caméra** (lui demander un plan HDR ou log s'il en a). **Étapes 2 (rapport par plan) et 3 (correction automatique) : FAITES.** Suite : étape 4, les looks et l'œil de l'agent. Règles : jamais d'image générée, jamais deux conversions, mesures séparées, pas de note unique, une lumière chaude ou froide n'est jamais neutralisée toute seule.
+> sur des vidéos recodées, **pas encore sur un vrai fichier de caméra** (lui demander un plan HDR ou log s'il en a). **Étapes 2 (rapport), 3 (correction) et 4 (looks) : FAITES, avis attendu.** Suite : étape 5, accorder les plans d'une scène. Règles : jamais d'image générée, jamais deux conversions, mesures séparées, pas de note unique, une lumière chaude ou froide n'est jamais neutralisée toute seule.
 > Il veut (28/12) : **tout enchaîner, un seul résultat à la fin, le moins de tokens possible**.
 > **Contrôle Mac** (son accord du 28/12) : seulement sur `main` et à la demande (Actions > Platforms > Run workflow), faute de Mac libres chez GitHub ; Windows et Linux restent sur chaque PR. Le lancer avant une fusion qui touche l'installation.
 > Plans libres de montagne : archive.org, série `Flickr-…` (CC BY / BY-SA) ; Wikimedia Commons refuse vite (429).
@@ -364,6 +366,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (7) | **Mouvement, étape 2** : commande `camera` (Depth Anything V2 Small). **Couleur, étape 4** : `colour-correct --look`, dix looks neufs, une fiche par look, saturation de pellicule. |
 | 2026-12-29 (6) | **Mouvement, étape 1** : transitions choisies selon l'image, dans le bon sens, avec leur raison ; commande `joins`. |
 | 2026-12-29 (5) | **Cahier « MotionEngine »** comparé au code (`docs/mouvement.md`) ; méthode de Cullen Kelly notée pour l'étape 4 des couleurs. |
 | 2026-12-29 (4) | **Couleur, étape 3** : `cutkiller colour-correct`, film corrigé, avant/après, réglages rejouables ; mesuré sur des plans abîmés exprès. |

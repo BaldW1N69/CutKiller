@@ -1,0 +1,35 @@
+{
+  "name": "high-key",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « clair » : presque sans ombre, blancs doux, couleurs pastel.",
+  "sheet": {
+    "intent": "La légèreté : rien ne pèse, rien n'inquiète.",
+    "palette": ["#ffffff", "#f3e9e3", "#cfdde6", "#e8c4b4"],
+    "contrast": "Faible.",
+    "saturation": "Pastel.",
+    "skin": "Claire et douce.",
+    "shadows": "Grises, ouvertes.",
+    "highlights": "Blanches, sans se perdre.",
+    "uses": "Beauté, enfance, matin, produit clair.",
+    "limits": "Délave une nuit ; brûle un plan déjà clair si on force.",
+    "suits": ["bright", "people"],
+    "spoils": ["night", "dark", "sunset"]
+  },
+  "params": {
+    "gamma": 0.78,
+    "contrast": 0.03,
+    "pivot": 0.55,
+    "lift": 0.045,
+    "saturation": -0.12,
+    "vibrance": 0.1,
+    "white": [1, 0.992, 0.98],
+    "texture": {
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0,
+      "bloom": 0.18
+    },
+    "size": 33
+  }
+}

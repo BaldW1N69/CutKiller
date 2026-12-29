@@ -84,10 +84,10 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 | 2. Découpe en plans | ✅ PySceneDetect et fondus, dans le rapport | L'employer aussi pour les montages en musique (`shots.py` invente des coupes la nuit) |
 | 3. Espaces de couleur | ✅ étape 1 | Vrais fichiers de caméra ; sortie HDR |
 | 4. Exposition | ✅ rapport : état, gravité, zones perdues, conseil, confiance | Un diaphragme d'écart : vu une fois sur deux |
-| 5. Balance des blancs | ✅ rapport, et correction des dominantes sûres | L'œil de l'agent sur les cas « à regarder » (étape 4) |
+| 5. Balance des blancs | ✅ rapport, et correction des dominantes sûres | Reconnaître seul une lumière voulue |
 | 6. Correction primaire | ✅ exposition, température, teinte, point noir et blanc, ombres, contraste, saturation, douceur des blancs | Courbes libres ; lift, gamma et gain séparés |
 | 7. Correction secondaire | 🟡 peau protégée, teinte par teinte dans le look | Une zone suivie (ciel, peau, végétation) ; les masques existent déjà |
-| 8. Looks | 🟡 9 looks réglables ; grain et halo à part | Fiche complète par look ; looks manquants |
+| 8. Looks | ✅ 19 looks réglables, une fiche chacun ; choix par film ou par plan ; grain et halo à part | Partir d'une image de référence |
 | 9. Raccord des plans | 🟡 par la peau, par la lumière en musique | Plan de référence, raccord par scène |
 | 10. Stabilité dans le temps | ✅ un réglage par plan ; lumière qui change ou scintille signalée | Corriger une lumière qui change |
 | 11. Contrôle qualité | 🟡 remesure de chaque plan corrigé, courbes de contrôle, avant et après ; étalonnage cohérent, peau, éclairs, débit | Plans d'essai par genre ; œil de l'agent |
@@ -98,12 +98,60 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 1. **Fondations** : faite (à confirmer sur un vrai plan).
 2. **Analyse** : faite (visages : peu de plans d'essai).
 3. **Correction automatique** : faite.
-4. **Intention artistique** : fiches des looks selon la méthode ci-dessous ; l'IA choisit d'après le rapport et quelques images.
+4. **Intention artistique** : faite (choix de l’agent sur images ; partir d’une image de référence reste à faire).
 5. **Harmonisation** : plan de référence par scène, raccord des autres.
 6. **Validation** : chaque mesure à part, jamais une note unique qui cache un défaut grave ; plans d'essai par genre.
 7. **DaVinci Resolve** : LUT et réglages par plan, par son interface officielle.
 
-## Méthode d'étalonneur pour l'étape 4
+## Étape 4 : le look (`colour-correct --look`)
+
+```
+cutkiller colour-correct film.mp4 --look auto -o film-look.mp4
+cutkiller colour-correct film.mp4 --plan film-look.json -o film-look.mp4
+```
+
+1. Chaque plan est d'abord corrigé (étape 3), puis mesuré. Le look vient après, sur l'image corrigée.
+2. `--look auto` propose **un look pour tout le film**, d'après ce que les plans montrent (nuit, soleil bas, personnes…) et la fiche de chaque look. `--look warm:0.6` impose un look et sa force.
+3. Un plan auquel il ne va pas le reçoit à moitié. Un plan déjà contrasté reçoit une courbe réduite de moitié.
+4. **L'agent regarde la page avant/après et choisit** : dans le `.json`, chaque plan a `creative` (`look`, `strength`, `params`, `why`) et quatre `options`. On relance avec `--plan`.
+   C'est aussi là qu'il tranche les lumières « à regarder » : garder, ou écrire `temperature` et `tint` dans `corrections`.
+5. Chaque plan est remesuré avec son look (`look_report`) : peau déplacée, blancs brûlés, noirs bouchés, nuit illisible. La page le dit en jaune.
+
+La proposition vient des mesures, pas d'une compréhension de l'histoire : elle sert de point de départ. Le grain, la vignette et les halos d'un look ne sont posés que par le rendu
+d'un montage (`--look` de `auto`, `plan`, `shorts`), pas par cette commande.
+
+Réglages ajoutés, neutres par défaut (les neuf looks d'avant rendent la même image) : `density` (plus une couleur est vive, plus elle s'assombrit), `vibrance` (monte surtout les couleurs
+faibles, moins la peau), `shadowSaturation` et `highlightSaturation`.
+
+Les fiches complètes (palette, contraste, saturation, peau, ombres, hautes lumières) sont dans `presets/look/*.json`, champ `sheet`.
+
+| Look | Intention | Pour | À éviter |
+|---|---|---|---|
+| `bleach-grit` | Dur, sale, urbain. | Combat, rue, colère. | Rend une peau malade. |
+| `clean` | Rien ne se voit, tout est en ordre. | Tutoriel, vidéo parlée, base de travail. | Sans caractère, c'est voulu. |
+| `cold` | La distance, l'attente, le matin d'hiver. | Thriller, ville, hiver, mer. | Éteint un couchant. |
+| `commercial` | Tout est net, désirable, sans effort apparent. | Produit, entreprise, présentation. | Trop lisse pour un récit sombre ; éclaircit une nuit pour rien. |
+| `cream` | Le récit de voyage : lumière de papier. | Voyage de jour, village, plage. | Jaunit une nuit. |
+| `desaturated` | La gravité, sans aller jusqu'au noir et blanc. | Guerre, sport, témoignage, architecture. | Enlève l'intérêt d'un plan qui vit par ses couleurs. |
+| `film-print` | Le tirage de cinéma : chaud en haut, froid en bas. | Presque tout récit filmé. | Discret : ne sauve pas un plan sans lumière. |
+| `golden-hour` | La dernière heure du jour, quand tout pardonne. | Couchant, voyage, amour, souvenirs. | Ne transforme pas un midi gris en couchant ; il le jaunit. |
+| `high-key` | La légèreté : rien ne pèse, rien n'inquiète. | Beauté, enfance, matin, produit clair. | Délave une nuit ; brûle un plan déjà clair si on force. |
+| `low-key` | La lumière choisit ce qu'elle montre. | Portrait, objet, scène, suspense. | Exige un sujet éclairé : sinon, l'écran est noir. |
+| `moody` | Ce qui compte est dans la lumière, le reste se devine. | Histoire vraie, enquête, solitude. | Bouche un plan déjà sombre. |
+| `natural` | On croit ce qu'on voit : le lieu avant le style. | Documentaire, entretien, voyage au présent. | Ne crée aucune ambiance : inutile si le plan en a besoin d'une. |
+| `neon-80s` | La nuit électrique des années 80. | Ville, clip, jeu vidéo. | Fatigue vite ; absurde en plein jour. |
+| `night-blue` | La ville la nuit : ombres bleues, lampes chaudes. | Route, ville, retour tard. | Pour la nuit seulement. |
+| `noir` | Le noir et blanc qui juge. | Témoignage grave, retour en arrière. | Perd un plan dont tout le sens est la couleur. |
+| `postcard` | La montagne en fin de journée. | Montagne, neige, nuages. | Trop jaune pour une ville. |
+| `teal-orange` | Le film d'action : la peau sort du décor. | Bande-annonce, sport, voiture. | Très vu ; abîme les verts d'une forêt. |
+| `vintage` | Une bobine retrouvée au fond d'un tiroir. | Archives, souvenir, mode, musique. | Le voile grise un plan déjà pâle. |
+| `warm` | La chaleur d'un souvenir, d'une maison, d'une fin d'été. | Famille, voyage, portrait, cuisine. | Fait jaunir une neige ou un ciel gris. |
+
+`auto` ne propose jamais les looks trop marqués (`noir`, `bleach-grit`, `neon-80s`, `high-key`, `low-key`) ni les deux neutres (`clean`, `natural`) : ils se demandent.
+Essayé sur sept vrais plans (visage de nuit, ville, couchant, plage, lanterne) : regardés un par un, visage naturel. Il manque un visage en plein jour et des peaux foncées filmées ; celles-ci
+ne sont vérifiées que par le calcul (quatre teintes de peau par look).
+
+## Méthode d'étalonneur suivie
 
 Tirée des articles publics de Cullen Kelly, étalonneur, sur le blog Frame.io ([contraste](https://blog.frame.io/2023/07/24/how-professional-colorists-look-at-image-contrast-ratio/),
 [séparation des couleurs](https://blog.frame.io/2024/10/21/how-a-pro-colorist-maximizes-color-separation/), [saturation](https://blog.frame.io/2023/04/03/cinematic-color-saturation-resolve-hsv/),

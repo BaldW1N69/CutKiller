@@ -122,3 +122,36 @@ def test_a_dissolve_slides_from_one_setting_to_the_next():
     assert all(a[1] == pytest.approx(b[0]) for a, b in itertools.pairwise(parts))
     exposures = [p[2]["exposure"] for p in parts]
     assert exposures == sorted(exposures, reverse=True) and exposures[-1] < 0.2
+
+
+def lut_of(change):
+    axis = np.linspace(0, 1, k.SIZE)
+    b, g, r_ = np.meshgrid(axis, axis, axis, indexing="ij")
+    return change(np.stack([r_, g, b], -1))
+
+
+def test_a_look_is_read_between_the_points_of_its_lut(tmp_path):
+    rgb = np.random.default_rng(3).random((50, 3))
+    assert np.abs(k.looked(lut_of(lambda v: v), rgb) - rgb).max() < 1e-6
+    swapped = k.looked(lut_of(lambda v: v[..., ::-1]), rgb)
+    assert np.abs(swapped - rgb[:, ::-1]).max() < 1e-6, "red varies fastest"
+    path = k.cube(k.settled({"exposure": 0.5}), tmp_path / "a.cube")
+    assert (
+        np.abs(k.looked(k._read_cube(str(path)), GREY) - k.apply(k.settled({"exposure": 0.5}), GREY)).max()
+        < 0.02
+    )
+
+
+def test_a_look_that_buries_a_night_is_told():
+    night = (scene() * 0.45).astype(np.float32)
+    seen = r.judge(night)
+    assert set(k.kept(seen, seen).values()) == {"pass"}
+    assert k.kept(seen, r.judge(night * 0.4))["legibility"] == "warning"
+
+
+def test_in_a_fade_one_look_slides_into_the_next():
+    base = {"from": 0.0, "to": 2.0, "fades": (False, True), "shot_id": "a"}
+    after = {"from": 2.0, "to": 4.0, "fades": (True, False), "shot_id": "b"}
+    laid = k._looks([base, after], {"a": lut_of(lambda v: v * 0.5)})
+    assert len(laid) == 1 + k.STEPS, "the second shot has none"
+    assert (np.diff([lut.mean() for _, _, lut in laid]) > 0).all()

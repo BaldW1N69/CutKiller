@@ -486,6 +486,8 @@ export interface CorrectedShot {
   after: ShotColour;
   /** Each measure on its own, once corrected. */
   quality_report: Record<string, Verdict>;
+  /** What the look must not spoil: skin, blacks, whites, a night that can be read. */
+  look_report?: Record<string, Verdict>;
   scopes?: { before: string; after?: string };
 }
 
@@ -497,10 +499,52 @@ export interface CorrectionPlan {
 /** Corrects a Rec.709 film shot by shot into `out`; `given`: settings of some shots, which win. */
 export const correctColour = (request: {
   path: string;
-  out: string;
+  /** Nothing is written without it: the shots are only measured. */
+  out?: string;
   scopes?: string;
   given?: Record<string, Partial<Corrections>>;
+  /** The `.cube` laid over each corrected shot. */
+  looks?: Record<string, string>;
 }): Promise<CorrectionPlan> => runWorker("colour-correct", request);
+
+export const CAMERA_MOVES = [
+  "parallax",
+  "travel-right",
+  "travel-left",
+  "crane-up",
+  "push-in",
+  "pull-out",
+  "dolly-zoom",
+] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
+export interface CameraMade {
+  frames: number;
+  /** What the picture could take of the move asked for. */
+  amount: number;
+  asked: number;
+  zoom: number;
+  /** Above 1, pixels are made larger than the source gives. */
+  enlarged: number;
+  /** The camera of the shot itself, in picture widths per second. */
+  moving: number;
+  /** 0 a wall, 1 a scene in depth. */
+  relief: number;
+}
+
+/** Moves the camera of a still shot or of a photo, from the depth of the scene. */
+export const moveCamera = (request: {
+  path: string;
+  out: string;
+  move: CameraMove;
+  photo: boolean;
+  in: number;
+  seconds: number;
+  fps: number;
+  /** Its own when not given; 1920 × 1080 for a photo, or upright. */
+  size?: [number, number];
+  amount: number;
+}): Promise<CameraMade> => runWorker("camera", request);
 
 /** The same film in Rec.709, 10 bits, with its sound; made once. Its LUT (`.cube`) is next to it. */
 export async function toRec709(path: string, space: string, dir: string): Promise<string> {
