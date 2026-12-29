@@ -39,7 +39,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 | MotionGraphics | 🟡 14 modèles (graphique, anneau, liste, citation, **carte, frise, schéma**…), compteurs, flèches, écran « A vs B » | Interfaces |
 | CameraMotion | ✅ parallaxe, travelling, montée, avancée, recul et dolly zoom en relief (`camera`) ; zooms sur l'emphase, poussée lente, recadrage qui suit le visage, accélérations, caméra à l'épaule | Posés tout seuls par le montage automatique |
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
-| ParticleEngine | 🟡 confettis, étincelles, poussière à l'arrivée d'un objet | Fumée, poussière d'ambiance, simulations (Blender) |
+| ParticleEngine | 🟡 confettis, étincelles, poussière ; braises, neige et poussière d'ambiance en 3D (Blender) | Fumée, simulations |
 | MotionSync | ✅ temps, mesures et énergie de la musique ; mots au centième ; pauses ; coupes | Qui parle ; mouvement de l'image comme repère |
 | MotionQualityControl | ✅ 53 règles, et `motion-check` sur l'image rendue : sauts, saccades, raccords, textes | Comparaison à une prévisualisation de référence |
 
@@ -138,6 +138,20 @@ pnpm cutkiller auto rush.mp4 -p cinematic -o out --passage 0:12-0:20=dynamic
 `documentary` ne pose pas de carte tout seul ; le profil n'active pas les animations s'il les a coupées ; sur une musique, les pauses ne sont pas resserrées (les coupes restent sur le temps) ;
 un plan refait en cadrages courts laisse moins de place aux zooms animés ; le montage en musique (`montage`) n'a pas de passages.
 
+## Particules en 3D (étape 7, avec Blender)
+
+```bash
+pnpm cutkiller particles video.mp4 --kind embers --from 4 --to 9
+```
+
+- Braises (`embers`), neige (`snow`) ou poussière (`dust`), dans une vraie profondeur : flou des proches, caméra qui avance, flou de mouvement.
+- La personne est détourée : les particules lointaines passent **derrière** elle, les proches devant. Posées comme de la lumière : le noir ne change rien.
+- **Blender 5.0 ou plus**, lancé à part (jamais livré avec l'outil) ; trouvé seul, ou par `CUTKILLER_BLENDER`. Carte graphique utilisée s'il y en a une.
+- `--amount 0.5` pour en mettre moitié moins ; `-o` pour le nom du film.
+
+**Limites** : la caméra des particules ne suit pas celle du plan ; elles n'éclairent pas la scène et ne se posent sur rien ; un détourage raté
+(personne de dos lointaine, foule) se voit sur les particules du fond ; pas de fumée ni de simulation (l'autre moitié de l'étape, à la demande).
+
 ## Étapes proposées, une à la fois
 
 | # | Étape | Preuve |
@@ -148,7 +162,7 @@ un plan refait en cadrages courts laisse moins de place aux zooms animés ; le m
 | 4 | **Cartes et schémas** : FAIT, voir plus bas | Un passage de documentaire : carte, frise et schéma calés sur la voix |
 | 5 | **Profils combinables** (un vlog cinéma avec un passage dynamique) : FAIT, voir plus haut | Une vidéo, deux styles, une identité |
 | 6 | **Contrôle sur l'image rendue** : FAIT, voir plus haut | Défauts posés exprès, tous trouvés |
-| 7 | **Blender** : particules, caméras 3D | Une scène calculée sur son PC |
+| 7 | **Blender** : particules (FAIT, voir plus haut), caméras 3D | Une scène calculée sur son PC |
 
 ## Pas de dossier `motion-engine/` à part
 

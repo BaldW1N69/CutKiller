@@ -55,6 +55,7 @@ const USAGE_FR = `cutkiller <commande> [options]
   colour-correct <vidéo> [--from slog3…] [--match] [--look auto|nom[:0.6]] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), accorde les plans d'une même scène (--match), puis pose un look si demandé, avec un avant/après (docs/couleur.md)
   motion-check <montage.edl.json> [--video film.mp4] [--fix] [--eye ok|"…"] [-o controle.html]   contrôle le mouvement du film (sauts, saccades, raccords, textes), chaque défaut à part ; --fix reprend les seuls fautifs (docs/mouvement.md)
   colour-check <étalonné> [--against original.mp4] [--plan corrige.json] [--fix] [--eye ok|"2: ciel trop vert"] [-o controle.html]   contrôle le film étalonné tel qu'il est écrit, chaque défaut à part ; --fix reprend les seuls plans fautifs (docs/couleur.md)
+  particles <vidéo> [--kind embers|snow|dust] [--from s --to s] [--amount 1] [-o out.mp4]   particules 3D (Blender), derrière et devant la personne
   camera <vidéo|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   met en mouvement un plan fixe ou une photo, en relief (docs/mouvement.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
@@ -117,6 +118,7 @@ const USAGE_EN = `cutkiller <command> [options]
   colour-correct <video> [--from slog3…] [--match] [--look auto|name[:0.6]] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), matches the shots of a scene (--match), then lays a look if asked, with a before and after (docs/couleur.md)
   motion-check <edit.edl.json> [--video film.mp4] [--fix] [--eye ok|"…"] [-o check.html]   checks the movement of the film (jumps, stutters, joins, words), each fault on its own; --fix redoes only the faulty ones (docs/mouvement.md)
   colour-check <graded> [--against original.mp4] [--plan fixed.json] [--fix] [--eye ok|"2: sky too green"] [-o check.html]   checks the graded film as written, each fault on its own; --fix redoes only the faulty shots (docs/couleur.md)
+  particles <video> [--kind embers|snow|dust] [--from s --to s] [--amount 1] [-o out.mp4]   3D particles (Blender), behind and in front of the person
   camera <video|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   sets a still shot or a photo in motion, in depth (docs/mouvement.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
@@ -238,6 +240,8 @@ async function main(argv: string[]): Promise<void> {
       "keep-sound": { type: "boolean", default: false },
       action: { type: "boolean", default: false },
       from: { type: "string" },
+      to: { type: "string" },
+      kind: { type: "string" },
       plan: { type: "string" },
       fix: { type: "boolean", default: false },
       eye: { type: "string", multiple: true },
@@ -350,6 +354,11 @@ async function main(argv: string[]): Promise<void> {
       const { rejoinEdit } = await import("./pipeline");
       const edit = need(positionals[0], "edit.edl.json");
       console.log(await rejoinEdit(edit, values.out ?? edit, values.profile ? await profileOf() : undefined));
+      return;
+    }
+    case "particles": {
+      const { particlesText } = await import("./particles");
+      console.log(await particlesText(need(positionals[0], tr("video", "vidéo")), values));
       return;
     }
     case "camera": {
