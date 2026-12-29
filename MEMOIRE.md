@@ -175,6 +175,8 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
+> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md` (presque tout existe ; le vrai manque est le choix des raccords). Rien de codé : étape 1 et place de Motion Canvas à valider par lui.
+>
 > **Feuille de route reçue le 2026-12-28 (6 phases), Phase 0 faite : `ARCHITECTURE_AUDIT.md`.** « Ne réécris pas tout immédiatement. » 17 critères sur 26 faits, 7 partiels, 2 absents (Blender relié,
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
 > **Fiche par effet : filtres FAITS** (18 anciens identiques au bit près, 12 neufs tirés de ses vidéos, un dossier chacun). **8 modèles de motion design FAITS** (28/12, images identiques, `docs/modeles.md`). Reste : les recettes de montage.
@@ -361,6 +363,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (5) | **Cahier « MotionEngine »** comparé au code (`docs/mouvement.md`) ; méthode de Cullen Kelly notée pour l'étape 4 des couleurs. |
 | 2026-12-29 (4) | **Couleur, étape 3** : `cutkiller colour-correct`, film corrigé, avant/après, réglages rejouables ; mesuré sur des plans abîmés exprès. |
 | 2026-12-29 (3) | **Couleur, étape 2** : `cutkiller colour-report`, page et JSON par plan ; PySceneDetect adopté (5 fausses coupes contre 43), fondus repérés. |
 | 2026-12-29 (2) | **Couleur, étape 1** : `cutkiller colour`, HDR ramené tout seul, 9 profils log par OpenColorIO, refus de convertir deux fois. « Tokyo » v3 : étiquettes refaites (92). |

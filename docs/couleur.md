@@ -98,10 +98,23 @@ Sur les 44 plans non abîmés, 6 sont touchés, légèrement (brume, fumée, tun
 1. **Fondations** : faite (à confirmer sur un vrai plan).
 2. **Analyse** : faite (visages : peu de plans d'essai).
 3. **Correction automatique** : faite.
-4. **Intention artistique** : fiches des looks ; l'IA choisit d'après le rapport et quelques images.
+4. **Intention artistique** : fiches des looks selon la méthode ci-dessous ; l'IA choisit d'après le rapport et quelques images.
 5. **Harmonisation** : plan de référence par scène, raccord des autres.
 6. **Validation** : chaque mesure à part, jamais une note unique qui cache un défaut grave ; plans d'essai par genre.
 7. **DaVinci Resolve** : LUT et réglages par plan, par son interface officielle.
+
+## Méthode d'étalonneur pour l'étape 4
+
+Tirée des articles publics de Cullen Kelly, étalonneur, sur le blog Frame.io ([contraste](https://blog.frame.io/2023/07/24/how-professional-colorists-look-at-image-contrast-ratio/),
+[séparation des couleurs](https://blog.frame.io/2024/10/21/how-a-pro-colorist-maximizes-color-separation/), [saturation](https://blog.frame.io/2023/04/03/cinematic-color-saturation-resolve-hsv/),
+[style](https://blog.frame.io/2021/01/11/how-to-develop-your-own-style-as-a-colorist/)). Sa chaîne YouTube n'est pas lisible d'ici. Ces articles ne donnent aucun chiffre : les seuils seront mesurés chez nous.
+
+- **Ordre** : look général, exposition, contraste, balance, saturation en dernier (elle amplifie toute dominante restante).
+- **Contraste** : plus la scène a été éclairée contrastée, moins on en ajoute. Un pivot bas agit surtout sur les ombres.
+- **Balance** : la peau d'abord, puis l'écart entre les couleurs (hautes lumières chaudes, ombres froides), sans que cela se voie.
+- **Saturation** : une couleur plus vive devient plus sombre, jamais plus lumineuse ; monter surtout les couleurs faibles.
+- **Pellicule** : noirs jamais tout à fait noirs, hautes lumières arrondies, plus de couleur dans les ombres que dans les hautes lumières.
+- **Juger à l'œil**, en comparant avec et sans ; les courbes ne font que confirmer.
 
 ## Choix
 
