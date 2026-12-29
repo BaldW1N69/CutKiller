@@ -109,6 +109,8 @@ export function particleGraph(o: {
   faces?: boolean;
   /** A halo around each: embers and lit dust have one, snow does not. */
   glow?: boolean;
+  /** Seen only where the picture is lit, as dust is. */
+  lit?: boolean;
 }): string {
   // Black before the stretch and after it: screened or as a matte, it does nothing.
   const placed = `fps=${o.fps},scale=${o.width}:${o.height},tpad=start=${o.first}:color=black:stop=-1:stop_mode=add`;
@@ -118,7 +120,8 @@ export function particleGraph(o: {
       : `[${from}:v]${placed},format=gbrp,split[${name}a][${name}b];` +
         `[${name}b]gblur=sigma=${(o.height / 110).toFixed(1)}[${name}g];[${name}a][${name}g]blend=all_mode=addition[${name}]`;
   const screen = "blend=all_mode=screen:shortest=1";
-  const near = o.faces ? "spared" : "near";
+  const name = (n: string) => (o.lit ? `${n}-lit` : n);
+  const [far, near] = [name("far"), name(o.faces ? "spared" : "near")];
   return [
     glow(1, "far"),
     glow(2, "near"),
@@ -129,15 +132,28 @@ export function particleGraph(o: {
         ]
       : []),
     `[0:v]fps=${o.fps},format=gbrp${o.person ? ",split[picture][self]" : "[picture]"}`,
+    ...(o.lit
+      ? [
+          // The light of the picture, softened: black where it is dark.
+          "[picture]split[shown][light]",
+          `[light]format=gray,gblur=sigma=${(o.height / 40).toFixed(1)},lut=c0='clip((val-25)*3\\,30\\,255)',` +
+            "format=gbrp,split[light1][light2]",
+          "[far][light1]blend=all_mode=multiply[far-lit]",
+          `[${o.faces ? "spared" : "near"}][light2]blend=all_mode=multiply[${near}]`,
+        ]
+      : []),
     ...(o.person
       ? [
           `[3:v]${placed},format=gray[matte]`,
           "[self][matte]alphamerge[person]",
-          `[picture][far]${screen}[behind]`,
+          `[${o.lit ? "shown" : "picture"}][${far}]${screen}[behind]`,
           "[behind][person]overlay=format=gbrp:shortest=1[middle]",
           `[middle][${near}]${screen},format=yuv420p[out]`,
         ]
-      : [`[picture][far]${screen}[behind]`, `[behind][${near}]${screen},format=yuv420p[out]`]),
+      : [
+          `[${o.lit ? "shown" : "picture"}][${far}]${screen}[behind]`,
+          `[behind][${near}]${screen},format=yuv420p[out]`,
+        ]),
   ].join(";");
 }
 
@@ -200,6 +216,7 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
         person: shown,
         faces: holes !== undefined,
         glow: kind !== "snow",
+        lit: kind === "dust",
       }),
       ...["-map", "[out]", "-map", "0:a?", "-c:a", "copy"],
       ...["-c:v", "libx264", "-preset", "medium", "-crf", "17", out],

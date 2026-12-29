@@ -30,6 +30,32 @@ describe("particles", () => {
     expect(faceHoles([{ t: 0, faces: [] }], { ...size, frames: 1 })).toBeUndefined();
   });
 
+  it("shows dust where the picture is lit, hardly in the dark", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "dust-"));
+    const colour = (c: string, out: string, vf = "null") =>
+      ffmpeg([
+        ...["-v", "error", "-y", "-f", "lavfi", "-i", `color=${c}:s=160x40:r=10`],
+        ...["-vf", vf, "-frames:v", "2", join(dir, out)],
+      ]);
+    // Dark on the left, grey on the right; particles everywhere.
+    await colour("black", "video.mkv", "format=gbrp,drawbox=x=80:w=80:h=40:color=0x808080:t=fill");
+    await colour("0xC0C0C0", "far%04d.png");
+    await colour("black", "near%04d.png");
+    const out = join(dir, "out.rgb");
+    await ffmpeg([
+      ...["-v", "error", "-y", "-i", join(dir, "video.mkv")],
+      ...["-framerate", "10", "-i", join(dir, "far%04d.png")],
+      ...["-framerate", "10", "-i", join(dir, "near%04d.png")],
+      "-filter_complex",
+      particleGraph({ width: 160, height: 40, fps: 10, first: 0, person: false, glow: false, lit: true }),
+      ...["-map", "[out]", "-f", "rawvideo", "-pix_fmt", "rgb24", out],
+    ]);
+    const data = await readFile(out);
+    const at = (x: number) => data[(20 * 160 + x) * 3] as number;
+    expect(at(10)).toBeLessThan(45);
+    expect(at(150)).toBeGreaterThan(200);
+  });
+
   it("hides the far particles behind the person, not the near ones, and only in the stretch", async () => {
     const dir = await mkdtemp(join(tmpdir(), "particles-"));
     const colour = (c: string, out: string, frames: number, vf = "null") =>
