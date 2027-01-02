@@ -46,7 +46,7 @@ CutKiller ships an [MCP](https://modelcontextprotocol.io) server, so Claude, Cur
 | `plan_montage` | Shots and a song, no speech: an edit that follows the song, its storyboard and the usable moments; nothing rendered |
 | `edit_montage` | Change that storyboard: a step, a shot, the order, the title; refused as a whole, with the step named, if it breaks a rule |
 | `render_edl` | Render an EDL (draft or final) |
-| `quality_check` | Score a video on the 53 rules |
+| `quality_check` | Score a video on the 58 rules |
 | `export_timeline` | `.otio` / `.xml` for Premiere Pro, DaVinci Resolve, Final Cut |
 | `find_sound` | Free music (Jamendo, Openverse) or a recorded sound effect (Freesound), with its credit |
 | `list_styles` | Profiles, looks and supported languages |

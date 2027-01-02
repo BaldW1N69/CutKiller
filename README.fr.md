@@ -45,7 +45,7 @@ Il comprend 16 langues, reconnues tout seul. Les titres animés ne sont choisis 
 
 ### Il se note lui-même
 
-Chaque montage arrive avec un rapport : 53 règles mesurables, avec le moment exact à regarder. Celui du Short ci-dessus : **90,7/100** (technique 99,6, éditorial 82,3), avec par exemple un « j'ai » répété, oublié à 00:20.
+Chaque montage arrive avec un rapport : 58 règles mesurables, avec le moment exact à regarder. Une interview filmée devant une fenêtre : **37,2/100** (fichier propre 15,6/20, ce qu'on voit 5,9/35, éditorial 15,7/25), avec un visage à contre-jour pendant 13,4 s et trop serré dans le cadre. La note s'arrête à 80 : le choix des images, le goût et l'émotion ne se mesurent pas.
 
 Une bonne note veut dire un montage propre, pas une bonne histoire. Cette partie reste la tienne : change ce que tu veux et relance, seul ce qui a changé est redessiné.
 
@@ -75,7 +75,7 @@ Une bonne note veut dire un montage propre, pas une bonne histoire. Cette partie
 - **Finir ailleurs** : `cutkiller export` ouvre le montage dans DaVinci Resolve, Premiere Pro ou Final Cut, animations sur leurs propres calques. [Export](docs/export.md)
 - **Laisser un agent piloter** : serveur MCP intégré pour Claude, Cursor ou Codex. [Agents IA](docs/agents.md)
 - **Toutes les décisions sont dans un fichier JSON** lisible et modifiable. [Format](docs/EDL.md)
-- [Les 53 règles](docs/rules.md) · [Mesures](docs/BENCHMARK.md) · [Décors et gags](docs/decors.md) · [Filtres](docs/filtres.md) · [Contribuer](CONTRIBUTING.md) · [Feuille de route](ROADMAP.md)
+- [Les 58 règles](docs/rules.md) · [Mesures](docs/BENCHMARK.md) · [Décors et gags](docs/decors.md) · [Filtres](docs/filtres.md) · [Contribuer](CONTRIBUTING.md) · [Feuille de route](ROADMAP.md)
 
 ## Licence et crédits
 

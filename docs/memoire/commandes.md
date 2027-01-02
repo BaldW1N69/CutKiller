@@ -5,8 +5,8 @@ Les « § » du texte renvoient à l'ancien `MEMOIRE.md` : § 1 → `commandes.m
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages YuNet).
-Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 53 règles** (score /100 :
-**moitié technique, moitié éditoriale** — rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique ; `technicalScore`/`editorialScore` dans le rapport, `--min-technical` pour la CI).
+Pipeline : rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 58 règles** (score /100 :
+**80 au plus** : fichier propre 20, ce qu'on voit 35 (`look.*` : visage à contre-jour, couleurs criardes, texte sur un visage, zone vide, visage trop serré, mesurés sur la vidéo rendue), éditorial 25 (rythme visuel, illustrations/min, fin sur la chute, accroche, aucun échange technique) ; un défaut flagrant n'est plus noyé dans la moyenne ; `points`, `ceiling`, `technicalScore`, `editorialScore`, `lookScore` dans le rapport, `--min-technical` pour la CI).
 
 | Besoin | Commande |
 |---|---|

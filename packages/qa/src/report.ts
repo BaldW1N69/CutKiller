@@ -4,7 +4,18 @@ import { z } from "zod";
 import { type Category, measuredOnLabel, RULES, type Rule, ruleThreshold, ruleTitle } from "./rules";
 
 /** Version of the report format (JSON schema `schema/report-1.schema.json`). */
-export const REPORT_VERSION = "1.0.0";
+export const REPORT_VERSION = "1.1.0";
+
+/**
+ * Where the score comes from. Two edits the user scored set the scale: a song edit that passed
+ * every rule got 75, and a clean Short read 97 here for 70 from him. So passing every rule is
+ * worth 80: whether the pictures are the right ones, the taste and the emotion are not
+ * measured, and the last 20 points are a person's to give. What is seen weighs the most: that
+ * Short is a well-lit face in an edit where nothing happens; rebuilt, it reads 60 with these
+ * shares, 55 with more weight on the editorial. Two scores place a scale, they do not prove it.
+ */
+export const POINTS = { file: 20, look: 35, editorial: 25 } as const;
+export const BEST_SCORE = POINTS.file + POINTS.look + POINTS.editorial;
 
 const ViolationSchema = z.object({
   message: z.string(),
@@ -27,7 +38,7 @@ const CheckResultSchema = z.object({
   ms: z.number().nonnegative().optional(),
 });
 
-const CategorySchema = z.enum(["montage", "motion", "captions", "audio", "image", "editorial"]);
+const CategorySchema = z.enum(["montage", "motion", "captions", "audio", "image", "look", "editorial"]);
 
 export const ReportSchema = z.object({
   reportVersion: z.string(),
@@ -37,12 +48,17 @@ export const ReportSchema = z.object({
   edl: z.string().optional(),
   profile: z.string(),
   fps: z.number().positive().optional(),
-  /** Weighted score over evaluated rules, /100. */
+  /** Sum of the points below, /100: 80 at most, the rest is a person's judgement. */
   score: z.number().min(0).max(100),
-  /** The same over the technical categories only (file, sound, picture, captions, motion). */
+  /** What could be reached with what was evaluated: a part nothing was checked in brings nothing. */
+  ceiling: z.number().min(0).max(100).optional(),
+  points: z.object({ file: z.number(), look: z.number(), editorial: z.number() }).optional(),
+  /** Weighted share of compliant items over the technical categories (file, sound, picture, captions, motion). */
   technicalScore: z.number().min(0).max(100).optional(),
   /** The same over the editorial rules only (what a viewer feels); absent when none was evaluated. */
   editorialScore: z.number().min(0).max(100).optional(),
+  /** What a viewer sees (light, colours, text on a face, empty areas, framing): defects add up. */
+  lookScore: z.number().min(0).max(100).optional(),
   /** Share of the total rule weight actually evaluated, /100. */
   coverage: z.number().min(0).max(100),
   /** Wall time of the whole check, seconds. */
@@ -115,6 +131,14 @@ export function graded(
   };
 }
 
+/**
+ * 0–1, for defects a viewer notices whatever else is right: each takes its own bite, up to
+ * weight / 10 of what is left. In an average over fifty rules, captions wholly out of sync
+ * cost 3 points out of 100.
+ */
+const withDefects = (rs: readonly { weight: number; score: number }[]) =>
+  rs.reduce((left, r) => left * (1 - Math.min(1, r.weight / 10) * (1 - r.score)), 1);
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function buildReport(
@@ -153,15 +177,18 @@ export function buildReport(
       !(RULES.find((x) => x.id === r.ruleId)?.optional || opts.besides?.has(r.ruleId)),
   );
   const totalWeight = counted.reduce((s, r) => s + r.weight, 0);
-  const score =
-    evaluatedWeight === 0 ? 0 : evaluated.reduce((s, r) => s + r.weight * r.score, 0) / evaluatedWeight;
   const categories = {} as Report["categories"];
-  for (const cat of ["montage", "motion", "captions", "audio", "image", "editorial"] as Category[]) {
+  for (const cat of ["montage", "motion", "captions", "audio", "image", "look", "editorial"] as Category[]) {
     const inCat = full.filter((r) => r.category === cat);
     const ev = inCat.filter((r) => r.status !== "not-evaluated");
     const w = ev.reduce((s, r) => s + r.weight, 0);
     categories[cat] = {
-      score: w === 0 ? null : round1((100 * ev.reduce((s, r) => s + r.weight * r.score, 0)) / w),
+      score:
+        w === 0
+          ? null
+          : round1(
+              100 * (cat === "look" ? withDefects(ev) : ev.reduce((s, r) => s + r.weight * r.score, 0) / w),
+            ),
       evaluatedWeight: w,
       totalWeight: counted.filter((r) => r.category === cat).reduce((s, r) => s + r.weight, 0),
     };
@@ -173,18 +200,33 @@ export function buildReport(
       ? undefined
       : Math.floor((1000 * rs.reduce((s, r) => s + r.weight * r.score, 0)) / w + 1e-9) / 10;
   };
-  const technicalScore = partial((r) => r.category !== "editorial");
+  const isFile = (r: (typeof evaluated)[number]) => r.category !== "editorial" && r.category !== "look";
+  const technicalScore = partial(isFile);
   const editorialScore = partial((r) => r.category === "editorial");
+  const look = evaluated.filter((r) => r.category === "look");
+  // Floors: a part only reads full when every rule of it passes.
+  const floor1 = (n: number) => Math.floor(n * 10 + 1e-9) / 10;
+  const points = {
+    file: technicalScore === undefined ? 0 : floor1(POINTS.file * withDefects(evaluated.filter(isFile))),
+    look: look.length === 0 ? 0 : floor1(POINTS.look * withDefects(look)),
+    editorial: floor1((POINTS.editorial * (editorialScore ?? 0)) / 100),
+  };
+  const ceiling =
+    (technicalScore === undefined ? 0 : POINTS.file) +
+    (look.length === 0 ? 0 : POINTS.look) +
+    (editorialScore === undefined ? 0 : POINTS.editorial);
   return {
     reportVersion: REPORT_VERSION,
     generatedAt: new Date().toISOString(),
     tool: "cutkiller 0.1.0",
     ...meta,
     ...(fps ? { fps } : {}),
-    // Floor: the score only reads 100 when every evaluated rule passes.
-    score: Math.floor(score * 1000 + 1e-9) / 10,
+    score: round1(points.file + points.look + points.editorial),
+    ceiling,
+    points,
     ...(technicalScore !== undefined ? { technicalScore } : {}),
     ...(editorialScore !== undefined ? { editorialScore } : {}),
+    ...(look.length > 0 ? { lookScore: floor1(100 * withDefects(look)) } : {}),
     coverage: round1((100 * evaluatedWeight) / totalWeight),
     ...(opts.seconds !== undefined ? { seconds: Math.round(opts.seconds) } : {}),
     categories,
@@ -200,6 +242,7 @@ const categoryTitle = (c: Category) =>
     captions: tr("Captions", "Sous-titres"),
     audio: "Audio",
     image: "Image",
+    look: tr("On screen", "Ce qu'on voit"),
     editorial: tr("Editorial", "Éditorial"),
   })[c];
 
@@ -228,12 +271,21 @@ export function reportMarkdown(report: Report): string {
   const lines = [
     `# Quality check — ${report.score}/100`,
     "",
-    ...(report.technicalScore !== undefined || report.editorialScore !== undefined
+    ...(report.points && report.ceiling !== undefined
       ? [
           tr(
-            `- Technique: ${report.technicalScore ?? "—"}/100 · Editorial: ${report.editorialScore ?? "—"}/100 (half of the score: a clean file nobody watches is not a good edit)`,
-            `- Technique : ${report.technicalScore ?? "—"}/100 · Éditorial : ${report.editorialScore ?? "—"}/100 (la moitié de la note : un fichier propre que personne ne regarde n'est pas un bon montage)`,
+            `- Clean file ${report.points.file}/${POINTS.file} · On screen ${report.points.look}/${POINTS.look} · Editorial ${report.points.editorial}/${POINTS.editorial}`,
+            `- Fichier propre ${report.points.file}/${POINTS.file} · Ce qu'on voit ${report.points.look}/${POINTS.look} · Éditorial ${report.points.editorial}/${POINTS.editorial}`,
           ),
+          report.ceiling < BEST_SCORE
+            ? tr(
+                `- ${report.ceiling} at most here: some parts could not be checked, and the last ${100 - BEST_SCORE} points are a person's to give`,
+                `- ${report.ceiling} au plus ici : une partie n'a pas pu être vérifiée, et les ${100 - BEST_SCORE} derniers points reviennent à une personne`,
+              )
+            : tr(
+                `- ${BEST_SCORE} at most: choice of pictures, taste and emotion are not measured, the last ${100 - BEST_SCORE} points are a person's to give`,
+                `- ${BEST_SCORE} au plus : le choix des images, le goût et l'émotion ne se mesurent pas, les ${100 - BEST_SCORE} derniers points reviennent à une personne`,
+              ),
         ]
       : []),
     tr(`- Video: \`${report.video}\``, `- Vidéo : \`${report.video}\``),

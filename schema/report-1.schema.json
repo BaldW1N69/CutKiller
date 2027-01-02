@@ -29,12 +29,42 @@
       "minimum": 0,
       "maximum": 100
     },
+    "ceiling": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "points": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "number"
+        },
+        "look": {
+          "type": "number"
+        },
+        "editorial": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "look",
+        "editorial"
+      ],
+      "additionalProperties": false
+    },
     "technicalScore": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
     "editorialScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "lookScore": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
@@ -58,6 +88,7 @@
           "captions",
           "audio",
           "image",
+          "look",
           "editorial"
         ]
       },
@@ -90,6 +121,7 @@
         "captions",
         "audio",
         "image",
+        "look",
         "editorial"
       ]
     },
@@ -165,6 +197,7 @@
               "captions",
               "audio",
               "image",
+              "look",
               "editorial"
             ]
           },

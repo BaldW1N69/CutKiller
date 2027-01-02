@@ -24,7 +24,7 @@ import {
 } from "@cutkiller/core";
 import { confinePath } from "@cutkiller/media";
 import { StepSchema } from "@cutkiller/montage";
-import { type Report, RULES } from "@cutkiller/qa";
+import { BEST_SCORE, POINTS, type Report, RULES } from "@cutkiller/qa";
 import { LottieFile } from "@cutkiller/render";
 import { applyLooks, listLooks, loadProfile, PresetRegistry } from "@cutkiller/style";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -70,13 +70,21 @@ async function profileOf(name: string, look?: string): Promise<StyleProfile> {
 /** What an agent needs to decide its next move: the score, then every failed rule with its first violations. */
 export function reportSummary(report: Report, files: Record<string, string> = {}): string {
   const lines = [
-    `Quality score: ${report.score}/100 (coverage ${report.coverage} %)`,
+    `Quality score: ${report.score}/100 (${report.ceiling ?? BEST_SCORE} at most: the last points are a person's to give; coverage ${report.coverage} %)`,
     ...(report.technicalScore !== undefined
       ? [`Technique: ${report.technicalScore}/100 · Editorial: ${report.editorialScore ?? "—"}/100`]
       : []),
+    ...(report.points
+      ? [
+          `Clean file: ${report.points.file}/${POINTS.file} · On screen: ${report.points.look}/${POINTS.look} · Editorial: ${report.points.editorial}/${POINTS.editorial}`,
+        ]
+      : []),
   ];
   const failed = report.results.filter((r) => r.status === "fail");
-  if (failed.length === 0) lines.push("All evaluated rules pass.");
+  if (failed.length === 0)
+    lines.push(
+      "All evaluated rules pass: watch it, the rules do not see whether the pictures are the right ones.",
+    );
   for (const r of failed) {
     lines.push(
       `✖ ${r.ruleId} — ${r.title} (score ${Math.round(r.score * 100)} %, threshold: ${r.threshold})`,
@@ -764,7 +772,7 @@ export function createServer(): McpServer {
     "quality_check",
     {
       title: "Quality check",
-      description: `Scores a rendered video on ${RULES.length} rules (silences, hesitations, beat sync, motion, captions sync/safe zones/contrast, loudness, ducking, reframing, colour, flashes, export). Pass the EDL for the full check.`,
+      description: `Scores a rendered video on ${RULES.length} rules (silences, hesitations, beat sync, motion, captions sync/safe zones/contrast, loudness, ducking, reframing, colour, flashes, export, and what is seen: light, text on a face, empty areas). Pass the EDL for the full check.`,
       inputSchema: {
         video: z.string(),
         edlPath: z.string().optional(),

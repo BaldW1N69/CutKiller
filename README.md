@@ -46,17 +46,17 @@ It understands 16 languages, detected by itself. Animated titles are chosen in E
 
 ### It marks its own work
 
-Each edit comes with a report: 53 measurable rules, each with the exact moment to look at. The one of the Short above:
+Each edit comes with a report: 58 measurable rules, each with the exact moment to look at. An interview filmed against a window, for instance:
 
 ```
-Quality check: 90.7/100      Technique: 99.6 · Editorial: 82.3
+Quality check: 37.2/100      Clean file 15.6/20 · On screen 5.9/35 · Editorial 15.7/25
 
-❌ Hesitations and loud breaths removed: 2 left, 00:20.08 « j'ai » (repeat)
-✅ Hook: the voice comes in within the first seconds
-✅ Animations clear of faces, captions and interface
+❌ Lit face: backlit for 13.4 s, dark before a background nearly white
+❌ Room around the face: cramped for 7.2 s (84 % of the width)
+❌ A new picture at regular intervals: 10.8 s without one (limit 4.5 s)
 ```
 
-A good score means a clean edit, not a good story. That part stays yours: change anything and render again, only what changed is redrawn.
+The score stops at 80: whether the pictures are the right ones, the taste and the emotion are not measured, and that part stays yours. Change anything and render again, only what changed is redrawn.
 
 ### Also, when you ask for it
 
@@ -84,7 +84,7 @@ A good score means a clean edit, not a good story. That part stays yours: change
 - **Finish it elsewhere**: `cutkiller export` opens the edit in DaVinci Resolve, Premiere Pro or Final Cut, animations on their own layers. [Export](docs/export.md)
 - **Let an agent drive**: a built-in MCP server for Claude, Cursor or Codex. [AI agents](docs/agents.md)
 - **Every decision is in one JSON file** you can read, change and render again. [Format, in French](docs/EDL.md)
-- [The 53 rules](docs/rules.md) · [Measurements](docs/BENCHMARK.md) · [Contributing](CONTRIBUTING.md) · [Roadmap, in French](ROADMAP.md)
+- [The 58 rules](docs/rules.md) · [Measurements](docs/BENCHMARK.md) · [Contributing](CONTRIBUTING.md) · [Roadmap, in French](ROADMAP.md)
 
 ## Licence and credits
 

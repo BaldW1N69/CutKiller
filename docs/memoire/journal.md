@@ -5,6 +5,7 @@ Les « § » du texte renvoient à l'ancien `MEMOIRE.md` : § 1 → `commandes.m
 
 | Date | Fait | PR |
 |---|---|---|
+| 2026-12-29 (11) | **Mouvement, étape 5** : `--passage` (7 comportements). Comparaison avec et sans montrée. | 27 |
 | 2026-12-29 (10) | **Mouvement, étape 6** : `motion-check` (chaque défaut à part, `--fix`). Vidéo avant/après montrée. | 27 |
 | 2026-12-29 (9) | **Couleur, étape 6** : `colour-check` (chaque défaut à part, `--fix`, `--eye`), banc `fixtures/colour-faults.py`. **Mouvement, étape 4** : `map`, `timeline`, `diagram`. Vidéo « grande roue » montrée. | 27 |
 | 2026-12-29 (8) | **Mouvement, étape 3** : modèles `curve`, `window`, `morph`, champ `lettering`. **Couleur, étape 5** : `colour-correct --match`, un plan de référence par scène. |
