@@ -146,7 +146,8 @@ pnpm cutkiller particles video.mp4 --kind embers --from 4 --to 9
 
 - Braises (`embers`), neige (`snow`) ou poussière (`dust`), dans une vraie profondeur : flou des proches, caméra qui avance, flou de mouvement.
 - La personne est détourée : les particules lointaines passent **derrière** elle, les proches devant. Posées comme de la lumière : le noir ne change rien. Aucune particule proche ne tombe sur un visage. La poussière ne se voit que là où le plan est éclairé ; la neige tombe en traînées.
-- **Blender 5.0 ou plus**, lancé à part (jamais livré avec l'outil) ; trouvé seul, ou par `CUTKILLER_BLENDER`. Carte graphique utilisée s'il y en a une.
+- **Blender 5.0 ou plus**, lancé à part (jamais livré avec l'outil) ; trouvé seul, ou par `CUTKILLER_BLENDER`. Carte graphique utilisée s'il y en a une :
+  1 min pour 2 s en 1080p sur une RTX 4060, une dizaine de minutes pour 3 s en 720p sur 4 cœurs sans carte.
 - **Elles suivent la caméra du plan** : le mouvement du décor (glissé, zoom, rotation) est lu image par image, sans compter la personne,
   et appliqué aux particules. Sur un plan qui ne bouge pas, rien ne change. `--no-follow` pour s'en passer.
 - `--amount 0.5` pour en mettre moitié moins ; `-o` pour le nom du film.

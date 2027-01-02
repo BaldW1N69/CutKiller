@@ -273,7 +273,7 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
         : o["no-follow"]
           ? []
           : [tr("the camera of the shot is still", "la caméra du plan ne bouge pas")]),
-      ...(follows && lost > 0.1
+      ...(!o["no-follow"] && lost > 0.1
         ? [
             tr(
               `⚠ camera not read on ${Math.round(lost * 100)} % of the pictures: look at the result`,
