@@ -185,7 +185,7 @@ la transcription YouTube, traduite en anglais, sans minutage. **Pas la vidéo : 
 Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 
 ## 6. Prochaines étapes (ordre d'impact)
-> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étapes 1 (raccords), 2 (caméra d'un plan fixe) et 3 (trois titres) : FAITES, avis attendu.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. **Étape 4 (cartes et schémas) : FAITE le 29/12**, avis attendu. **Étapes 5 (passages) et 6 (`motion-check`) FAITES le 29/12**, avis attendus. **Étape 7, particules : FAITE le 29/12**, avis attendu. Elles suivent la caméra du plan (tâche `camera-path`). Vérifié sur sa carte : 1 min pour 2 s en 1080p (`rendus-3d\code-15255f9`, à jour par `git fetch`). Reste : caméras 3D, fumée ; et laisser le montage automatique poser lui-même les mouvements de caméra, si les essais lui plaisent.
+> **Cahier « MotionEngine » reçu le 2026-12-29** : comparé au code dans `docs/mouvement.md`, sept étapes. **Étapes 1 (raccords), 2 (caméra d'un plan fixe) et 3 (trois titres) : FAITES, avis attendu.** Décidé avec lui : sans Motion Canvas, pas de dossier à part. **Étape 4 (cartes et schémas) : FAITE le 29/12**, avis attendu. **Étapes 5 (passages) et 6 (`motion-check`) FAITES le 29/12**, avis attendus. **Étape 7, particules : FAITE le 29/12**, avis attendu. Elles suivent la caméra du plan (tâche `camera-path`). Vérifié sur sa carte : 1 min pour 2 s en 1080p (`rendus-3d\code-15255f9`, à jour par `git fetch`). Reste : particules proches qui défilent plus vite quand la caméra avance, arrivée progressive, son ; caméras 3D, fumée ; et laisser le montage automatique poser lui-même les mouvements de caméra, si les essais lui plaisent.
 >
 > **Feuille de route reçue le 2026-12-28 (6 phases), Phase 0 faite : `ARCHITECTURE_AUDIT.md`.** « Ne réécris pas tout immédiatement. » 17 critères sur 26 faits, 7 partiels, 2 absents (Blender relié,
 > particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, trois formats d'un projet, couleurs et 4K, pont Blender, interface en dernier. **« Commencer par les effets » (2026-12-28).**
@@ -373,6 +373,7 @@ Lire une archive sans la checkout : `git show origin/claude/<branche>:<chemin>`.
 ## 7. Journal (une ligne par session, la plus récente en haut)
 | Date | Fait | PR |
 |---|---|---|
+| 2027-01-02 | Les particules **suivent la caméra du plan** ; lignes parasites supprimées (mesuré) ; calcul réparti sur plusieurs Blender ; vérifié sur sa carte. Comparaison montrée. | 27 |
 | 2026-12-29 (13) | **Mouvement, étape 7** : `particles` (Blender) : braises, neige, poussière, derrière la personne. Vidéo de 9 s montrée ; rendu sur son PC à faire. | 27 |
 | 2026-12-29 (12) | Les passages vifs **coupent plus vite** (étape `pace`). Avant/après montré (4 → 8 plans). | 27 |
 | 2026-12-29 (11) | **Mouvement, étape 5** : `--passage` (7 comportements). Comparaison avec et sans montrée. | 27 |
