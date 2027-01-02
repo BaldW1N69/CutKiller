@@ -7,7 +7,7 @@ describe("banc de calibration", () => {
   it("vise chacune des 42 règles techniques par au moins un défaut, avec un témoin propre", () => {
     const targeted = new Set(VARIANTS.filter((v) => v.expect !== "pass").map((v) => v.rule));
     // Les règles éditoriales ont leurs propres tests (packages/qa/test/editorial.test.ts) : le banc
-    // de défauts techniques n'a pas encore de défaut éditorial (MEMOIRE § 6).
+    // de défauts techniques n'a pas encore de défaut éditorial (docs/memoire/decisions.md).
     // Celles du montage musical non plus : elles lisent l'EDL seul, défauts injectés dans
     // packages/qa/test/music.test.ts.
     for (const rule of RULES.filter((r) => r.category !== "editorial" && !MUSIC_RULES.has(r.id)))
