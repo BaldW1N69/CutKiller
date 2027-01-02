@@ -118,7 +118,7 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 1. **« Partir de ma vidéo »** (28/12) : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Montage en musique sur son morceau. **Attendu de lui** : 10 à 20 plans dans
    `CutKiller\rendus-3d\ma-video`. Réussi si l'outil seul obtient 80/100 de lui.
 2. **Rendre la note automatique honnête.** Dépôt noté **60/100** face au rendu professionnel (02/01, demandé par lui) : moteur solide, aucune vraie vidéo de lui, note trop flatteuse :
-   98,2 à une mire de barres de couleur (démo de la CI), 97 à un Short qu'il notait 70. Recaler sur ses notes (`CORRECTIONS.md`), ajouter visage couvert, zones vides, lumière.
+   98,2 à une mire de barres de couleur (démo de la CI), 97 à un Short qu'il notait 70. Recaler sur ses notes (`docs/review/CORRECTIONS.md`), ajouter visage couvert, zones vides, lumière.
    Puis : correction et accord des couleurs dans `auto` (aujourd'hui commande à part) ; gros plans verticaux (sous-titre sur le front, bas de l'image vide : démo du README).
 3. **Son avis est attendu** sur : intro `--from-start` v3, Himachal, quatre edits du 28/12 et « Tokyo » v3, voiture de course (version vidéo), couleur (étapes 2 à 6), mouvement (étapes 1 à 7), filtres préférés,
    quatre scènes pilotées par les mots, modèles de sa vidéo de 29 techniques (sauf « Lunorbe »), motion design des trois Shorts, références n°9 et n°10.
