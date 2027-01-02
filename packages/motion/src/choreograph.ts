@@ -7,6 +7,7 @@ import {
   type Box,
   type ChoiceContent,
   cardOf,
+  clipEnd,
   cueCount,
   type Diagnostic,
   dominantLanguage,
@@ -341,7 +342,11 @@ export function counterSpot(
     const middle = box.y + box.h / 2;
     return { x: box.x + box.w / 2, y: c.label ? middle - (0.7 * px) / H : middle, sizeRel: px / H };
   }
-  if (W > H) return undefined;
+  // A face too close stands in a window to be seen whole: no number on its forehead.
+  const windowed = edl.video[0]?.clips.some(
+    (v) => v.surround && v.at < at.toFrame && clipEnd(v, edl.output.fps) > at.fromFrame,
+  );
+  if (W > H || windowed) return undefined;
   const safe = profileSafeArea(ctx.profile);
   const across = (2 * Math.min(0.5 - safe.left, 0.5 - safe.right) * W) / wide;
   const faces = faceBoxes(edl, ctx.analysis, at.fromFrame, at.toFrame) ?? [];

@@ -284,7 +284,8 @@
         "ease": "ease-in-out",
         "minFaceInFrame": 0.95,
         "maxFaceOffset": 0.25,
-        "maxAccelPx": 3
+        "maxAccelPx": 3,
+        "tightFace": 0.62
       },
       "type": "object",
       "properties": {
@@ -346,6 +347,12 @@
           "default": 3,
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "tightFace": {
+          "default": 0.62,
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1
         }
       }
     },
@@ -396,6 +403,8 @@
         "minCorrection": 0.04,
         "minSkinLightness": 25,
         "backlitSkinLightness": 36,
+        "shadedSkinLightness": 52,
+        "maxRelightEv": 3.5,
         "shotMatchDeltaE": 4,
         "maxSkinDeltaL": 6,
         "maxSkinDeltaAb": 6,
@@ -445,6 +454,18 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100
+        },
+        "shadedSkinLightness": {
+          "default": 52,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxRelightEv": {
+          "default": 3.5,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
         },
         "shotMatchDeltaE": {
           "default": 4,

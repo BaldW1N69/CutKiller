@@ -582,6 +582,10 @@
                     "h"
                   ]
                 },
+                "surround": {
+                  "type": "string",
+                  "const": "blur"
+                },
                 "raise": {
                   "type": "number",
                   "minimum": 0,
@@ -796,6 +800,30 @@
                       "items": false,
                       "minItems": 3,
                       "maxItems": 3
+                    },
+                    "relightEv": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 4
+                    },
+                    "skin": {
+                      "type": "object",
+                      "properties": {
+                        "turn": {
+                          "type": "number",
+                          "minimum": -20,
+                          "maximum": 20
+                        },
+                        "saturation": {
+                          "type": "number",
+                          "minimum": 0.5,
+                          "maximum": 1.5
+                        }
+                      },
+                      "required": [
+                        "turn",
+                        "saturation"
+                      ]
                     },
                     "look": {
                       "type": "string"

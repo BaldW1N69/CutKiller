@@ -758,8 +758,8 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return tr("≤ 20 % of a caption over a face", "≤ 20 % d'un sous-titre sur un visage");
     case "look.empty":
       return tr(
-        "empty band ≤ 25 % of the height at the bottom, 40 % at the top",
-        "bande vide ≤ 25 % de la hauteur en bas, 40 % en haut",
+        "empty band ≤ 25 % of the height at the bottom, 40 % at the top (the blur under a window is not empty)",
+        "bande vide ≤ 25 % de la hauteur en bas, 40 % en haut (le flou sous une fenêtre ne compte pas)",
       );
     case "look.framing":
       return tr("face ≤ 70 % of the width", "visage ≤ 70 % de la largeur");

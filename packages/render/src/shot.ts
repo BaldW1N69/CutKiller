@@ -31,6 +31,7 @@ export async function gradeFiles(
         preset ? sceneLook(LookParamsSchema.parse(preset.params), c.contrast) : undefined,
         gains,
         preset?.name ?? "grade",
+        c,
       ),
     );
     looks.set(key, cube);

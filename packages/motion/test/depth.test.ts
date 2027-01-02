@@ -110,6 +110,9 @@ describe("pictures the person is cut out of", () => {
     expect(depthSpans(edit(), 120, 170)).toBeUndefined();
     expect(depthSpans(edit({ box: { x: 0, y: 0, w: 1, h: 0.5 } }), 45, 90)).toBeUndefined();
     expect(depthSpans(edit({ at: 65 }), 45, 90)).toBeUndefined();
+    // A window over the same picture out of focus is a shot alone on screen.
+    const windowed = { box: { x: 0, y: 0.09, w: 1, h: 0.59 }, surround: "blur" };
+    expect(depthSpans(edit(windowed), 45, 90)).toHaveLength(2);
   });
 
   it("names the matte after its pictures only: another cut has another one", () => {

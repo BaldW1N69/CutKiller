@@ -42,7 +42,7 @@ Toutes commencent par `pnpm cutkiller` ; options et limites dans `docs/memoire/c
 | Musique, bruitages, transitions libres | `music "epic"`, `sfx "whoosh"`, `transitions [mot]` |
 | Diagnostic, Claude | `doctor`, `mcp` (15 outils, dont `place_motion`, `plan_montage`, `edit_montage`, `place_filters`) |
 
-**Automatique dans `auto`** (profils short/long) : hésitations et silences coupés, sous-titres au mot, recadrage sur le visage, titres animés, motion design,
+**Automatique dans `auto`** (profils short/long) : hésitations et silences coupés, sous-titres au mot, recadrage sur le visage (fenêtre sur fond flou s'il est trop près), visage à contre-jour éclairé, titres animés, motion design,
 images et vidéos libres triées, couleurs prises dans l'image, 3D aux moments forts, écran « A vs B », cold open, bruitages, -14 LUFS, HDR ramené en Rec.709.
 
 Profils : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, postcard, noir, clean.
@@ -93,6 +93,8 @@ Satoshi et Clash Display : licence interdite dans le dépôt.
 **Couleurs.** Teinte **prise dans l'image**, une palette par vidéo, sur les mots et les fonds, jamais sur l'image filmée ; texte foncé sur fond clair ; deux teintes vives,
 la 2e aux **moments forts seulement**. Étalonnage : jamais d'image générée, jamais deux conversions, pas de note unique, une lumière chaude ou froide n'est jamais neutralisée toute seule.
 
+**Cadre.** Visage filmé trop près pour le vertical : « **B. Fenêtre, fond flou** » (02/01) ; les autres plans restent plein écran.
+
 **Bruitages.** Moments forts seulement (5 ou 6 pour 40 s), « pas 50 à la seconde ». **Ni métal, ni robot, ni glitch : « juste un woosh »** ; souffles et tissu,
 clic doux aux listes. Jamais `soft-toggle` ni `slide-pop` étiré. Il préfère la version avec ses sons. **Aucun bruitage dans un montage en musique.**
 
@@ -117,8 +119,8 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 ## 6. Prochaines étapes (ordre d'impact)
 1. **« Partir de ma vidéo »** (28/12) : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Montage en musique sur son morceau. **Attendu de lui** : 10 à 20 plans dans
    `CutKiller\rendus-3d\ma-video`. Réussi si l'outil seul obtient 80/100 de lui.
-2. **Corriger ce que la note montre maintenant** (dépôt noté **60/100** face au rendu professionnel, 02/01) : correction et accord des couleurs **dans `auto`** (visage à contre-jour laissé sombre et rouge) ;
-   **gros plans verticaux** (visage à 84 % de la largeur, sous-titre sur la barbe ou le front) ; fin de l'interview NASA sur « No, the volume… ». Mesuré sur deux vraies interviews : 64 et 37.
+2. **Corriger ce que la note montre maintenant** (dépôt noté **60/100** face au rendu professionnel, 02/01) : contre-jour et gros plans verticaux **faits le 02/01**. Reste : **rythme d'images**
+   (11 s sans rien de neuf, 4,5 illustrations par minute pour 8 visées), fins en milieu de phrase (les deux interviews), accroches faibles ; accord des plans d'étape 5 dans `auto`.
    Note : calée sur **deux** notes de lui seulement ; chaque nouvelle note va dans `docs/review/CORRECTIONS.md`, puis recaler `POINTS` (`packages/qa/src/report.ts`). Pas encore vu : trop de mosaïques, images hors sujet.
 3. **Son avis est attendu** sur : intro `--from-start` v3, Himachal, quatre edits du 28/12 et « Tokyo » v3, voiture de course (version vidéo), couleur (étapes 2 à 6), mouvement (étapes 1 à 7), filtres préférés,
    quatre scènes pilotées par les mots, modèles de sa vidéo de 29 techniques (sauf « Lunorbe »), motion design des trois Shorts, références n°9 et n°10.
@@ -135,8 +137,8 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 ## 7. Journal (cinq lignes ; la sixième descend dans `docs/memoire/journal.md`)
 | Date | Fait | PR |
 |---|---|---|
+| 2027-01-02 (4) | **Visage à contre-jour et gros plans** (« Corriger couleurs, cadre ») : ombres relevées sans brûler la fenêtre, peau moins rouge, fenêtre sur fond flou quand le visage est trop près. Interview à contre-jour 37 → 66 ; interview NASA identique. | 30 |
 | 2027-01-02 (3) | **Note automatique honnête** (« Corriger la note auto ») : 80 au plus, cinq règles sur ce qu'on voit, un défaut flagrant n'est plus noyé. Mire 98 → 44, interview à contre-jour 80 → 37, Short qu'il notait 70 : 60. | 29 |
 | 2027-01-02 (2) | **Boucle de travail** : contrôle GitHub sur trois machines (25 → 12 min), mémoire ramenée à une page et rangée par sujet, PR 27 fusionnée, PR 2 à 10 fermées (branches gardées). | 28 |
 | 2027-01-02 | Les particules **suivent la caméra du plan** ; lignes parasites supprimées (mesuré) ; calcul réparti sur plusieurs Blender ; vérifié sur sa carte. Comparaison montrée. | 27 |
 | 2026-12-29 (13) | **Mouvement, étape 7** : `particles` (Blender) : braises, neige, poussière, derrière la personne. Vidéo de 9 s montrée ; rendu sur son PC à faire. | 27 |
-| 2026-12-29 (12) | Les passages vifs **coupent plus vite** (étape `pace`). Avant/après montré (4 → 8 plans). | 27 |

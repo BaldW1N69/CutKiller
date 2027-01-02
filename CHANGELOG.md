@@ -5,6 +5,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **A face filmed too close stands in a window** over its own picture out of focus, in a vertical edit (`surround` on the clip, `reframe.tightFace`): the window shows some 1.7 times more of the rush, the face goes from 84 % of the width to about half, and the captions stand under it. Other rushes stay full screen.
+- **A face filmed against a window is lit without burning the window**: the shadows alone go up (`relightEv`), to L* 52 for a face lost in the shade (36 for one that is only dark: a dark skin is not made lighter than it is), and the red of a skin taken out of the shade is calmed (`skin`). Before, the exposure went up for the whole picture, no further than 1.5 stops, and the face stayed dark and red.
 - **18 filters over the picture or the person, only on request** (`filter`, `place_filters`, `docs/filtres.md`): cartoon, paint, sketch, print, pixels, tape, neon…, on all of the picture, the person alone or what is around them; sticker, outline, aura, clones, silhouette… made with their outline. On a file, or on some seconds of an edit, under its captions. Without a filter named: a board of them all on one's own picture.
 - **Five models more** (prototype, `docs/research/scenes`): things that turn around the person (`anneau.py`), a ribbon that turns one notch a word (`ruban.py`), a motorway gantry whose signs swing down on their words (`portique.py`), and two screens that need no 3D: a sum in pictures (`ecran.cjs`), a giant number (`chiffre.cjs`).
 - **Four 3D scenes set on the words spoken** (prototype, `docs/research/scenes/beats.py`): the gift, the flying object, the calendar and the ticket printer strike on the chosen words, the person in one take in step with the voice; a sentence too short is refused with the reason. `h=` draws them upright.
@@ -49,7 +51,6 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **The subject of the edit gets more pictures** (up to 6, and a second clip), searched by every name it has; they fill the gaps where the speaker is on it, and are spaced by 8 s at least.
 - **The pictures of the previous run are used again** when the words and the settings are the same (`illustrations/found.json`; delete it to search anew).
 - **Privacy**: requests to the free libraries no longer carry the address of the repository, only a generic name (`video-editor/1.0`); `CUTKILLER_USER_AGENT` sets another one, with a contact if wanted.
-- **Backlit faces**: against a bright window, the skin is lifted to L* 36 (`color.backlitSkinLightness`) and the floor holds after the look, whose contrast used to darken it again.
 - Counters go beside the face in a wide frame, « 780 $ » in French; a quotation in a title is kept whole.
 - Titles may last 4.6 s in the `long` profile (slower speakers had none).
 - The interviewer's last question, left unfinished, is cut from the end; no title on half a clause or on a question.

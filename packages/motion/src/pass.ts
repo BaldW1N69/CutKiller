@@ -182,6 +182,8 @@ function passage(edl: Edl, ctx: PassContext, [prev, cur]: Cut, ref: string): Pas
   const durationFrames = Math.max(2, secondsToFrames(params.durationMs / 1000, fps));
   const half = Math.ceil(durationFrames / 2);
   const back = isBack([prev, cur]);
+  // A picture in a window is cut straight: the window does not move.
+  if (prev.box || cur.box) return undefined;
   if (!back && (half > cur.at - prev.at || half > clipEnd(cur, fps) - cur.at)) return undefined;
   // A cutaway (overlay) hides the main track.
   const over = edl.video.slice(1).flatMap((t) => t.clips);

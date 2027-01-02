@@ -88,6 +88,52 @@ describe("what the viewer sees", () => {
     expect(judge(film(filled(0.5, 1))).get("look.empty")?.status).toBe("fail");
   });
 
+  it("accepts the blur under a picture that stands in a window, not a hole deeper than it", () => {
+    const edl = (surround: boolean) => {
+      const parsed = parseEdl({
+        version: "1.4.0",
+        output: {
+          format: "short",
+          width: 1080,
+          height: 1920,
+          fps: 30,
+          video: { bitrateMbps: 16 },
+          audio: {},
+        },
+        sources: { a: { path: "a.mp4", durationS: 4 } },
+        video: [
+          {
+            id: "main",
+            clips: [
+              {
+                id: "c1",
+                source: "a",
+                in: 0,
+                out: 4,
+                at: 0,
+                box: { x: 0, y: 0.09, w: 1, h: 0.59 },
+                ...(surround && { surround: "blur" }),
+              },
+            ],
+          },
+        ],
+      } as EdlInput);
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+      return parsed.edl;
+    };
+    const seen = (to: number) =>
+      film(
+        lookAt(
+          painted((x, y) => (y < to * H && x % 9 === 0 ? [200, 180, 160] : [5, 5, 5]), 0),
+          W,
+          H,
+        ),
+      );
+    expect(judge(seen(0.68), { edl: edl(true) }).get("look.empty")?.status).toBe("pass");
+    expect(judge(seen(0.68), { edl: edl(false) }).get("look.empty")?.status).toBe("fail");
+    expect(judge(seen(0.5), { edl: edl(true) }).get("look.empty")?.status).toBe("fail");
+  });
+
   it("catches a face that fills an upright frame, not a close-up in a wide one", () => {
     const tight = film(portrait(90, 200, 90, face({ x: 0.1, w: 0.8, h: 0.5 })));
     expect(judge(tight).get("look.framing")?.status).toBe("fail");

@@ -31,6 +31,7 @@ import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
 import { type Finisher, GlGrader } from "./grade-gl";
 import { GraphicsPainter } from "./graphics";
+import { paintSurround } from "./surround";
 import { hashString, letterboxBar, TexturePainter } from "./texture";
 
 export interface ClipLog {
@@ -419,6 +420,13 @@ export function paintLayer(
   const s = layer.state(t);
   const r = clipRect(edl, layer.clip);
   target.setTransform(1, 0, 0, 1, 0, 0);
+  if (layer.clip.box && layer.clip.surround) {
+    // The part on screen: the decoded picture may be larger, for the framing to move in it.
+    const [w, h] = [Math.min(d.width, r.w * d.k), Math.min(d.height, r.h * d.k)];
+    const x = Math.min(d.width - w, Math.max(0, (d.width - w) / 2 - s.x * W * d.k));
+    target.globalAlpha = Math.min(1, Math.max(0, s.opacity * alpha));
+    paintSurround(target, d.canvas, { x, y: (d.height - h) / 2, w, h }, W, H);
+  }
   if (layer.clip.box) {
     // The window stays put: what zooms or moves inside is cut at its edges.
     target.save();

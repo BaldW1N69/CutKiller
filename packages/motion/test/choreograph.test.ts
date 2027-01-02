@@ -1136,6 +1136,17 @@ describe("figures and titles at both ends, with a theme", () => {
     wellPlaced(s, g ? [g] : []);
   });
 
+  it("writes no number on the forehead of a face shown in a window", () => {
+    const face = { x: 0.1, y: 0.2, w: 0.8, h: 0.7 };
+    const made = set({ said: [["Ça coûtait 780 dollars la minute.", 1]], seconds: 8, face });
+    expect(run(made).edl.graphics.some((g) => g.type === "counter")).toBe(true);
+    for (const c of made.edl.video[0]?.clips ?? []) {
+      c.box = { x: 0, y: 0.09, w: 1, h: 0.59 };
+      c.surround = "blur";
+    }
+    expect(run(made).edl.graphics.some((g) => g.type === "counter")).toBe(false);
+  });
+
   it("a counter stands above the eyes when a tall frame has no room beside the face", () => {
     const at = (face: Box, text = "Ça coûtait 780 dollars la minute.", profile = "short") =>
       only(set({ said: [[text, 1]], seconds: 8, face, profile }), "counter")[0];

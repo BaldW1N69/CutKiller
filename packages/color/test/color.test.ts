@@ -4,12 +4,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   applyLook,
   colorPass,
+  fixSkin,
   gradeCube,
   gradeKey,
   LookParamsSchema,
   lightnessToY,
   linearToSrgb,
   type Rgb,
+  relit,
   sceneLook,
   shoulder,
   srgbToLab,
@@ -282,14 +284,60 @@ describe("passe color", () => {
   it("relève davantage un visage à contre-jour, plancher tenu après le look", () => {
     const dark: Rgb = [0.34, 0.17, 0.145];
     const look = LookParamsSchema.parse(registry.resolve(short.color.look).params);
-    const after = (behind: number) => {
-      const { edl } = graded({ a: dark }, { a: 4 }, undefined, { a: [0.03, behind, 0.97] });
-      const ev = edl.video[0]?.clips[0]?.color?.exposureEv ?? 0;
-      return lab(applyLook(look, dark.map((v) => linearToSrgb(srgbToLinear(v) * 2 ** ev)) as Rgb))[0];
+    const after = (behind: number, skin = dark) => {
+      const { edl } = graded({ a: skin }, { a: 4 }, undefined, { a: [0.03, behind, 0.97] });
+      const c = edl.video[0]?.clips[0]?.color;
+      const gain = 2 ** (c?.exposureEv ?? 0);
+      const grade = (rgb: Rgb) =>
+        applyLook(
+          look,
+          fixSkin(
+            relit(rgb.map((v) => srgbToLinear(v) * gain) as Rgb, c?.relightEv).map(linearToSrgb) as Rgb,
+            c?.skin,
+          ),
+        );
+      return { c, skin: lab(grade(skin)), window: grade([0.9, 0.93, 0.96]) };
     };
     // A dark room: the skin floor alone. A window behind: much more.
-    expect(after(0.2)).toBeCloseTo(short.color.minSkinLightness, 0);
-    expect(after(0.88)).toBeCloseTo(short.color.backlitSkinLightness, 0);
+    const room = after(0.2);
+    expect(room.skin[0]).toBeCloseTo(short.color.minSkinLightness, 0);
+    expect(room.c?.relightEv).toBeUndefined();
+    expect(room.c?.skin).toBeUndefined();
+    const backlit = after(0.88);
+    expect(backlit.skin[0]).toBeGreaterThan(short.color.backlitSkinLightness);
+    expect(backlit.skin[0]).toBeLessThan(short.color.shadedSkinLightness);
+    // Lost in the shade: higher still. Dark but lit, as a dark skin is: no lighter than before.
+    const shaded = after(0.88, [0.3, 0.155, 0.13]);
+    expect(Math.abs(shaded.skin[0] - short.color.shadedSkinLightness)).toBeLessThan(3);
+    const darkSkin = after(0.88, [0.37, 0.22, 0.18]);
+    expect(Math.abs(darkSkin.skin[0] - short.color.backlitSkinLightness)).toBeLessThan(2);
+    // The shadows went up, not the exposure: what is outside the window is still there.
+    expect(backlit.c?.exposureEv).toBe(0);
+    expect(backlit.window[0]).toBeLessThan(0.995);
+    // Its red is gone: a lit skin stands near 45°.
+    const hue = (Math.atan2(backlit.skin[2], backlit.skin[1]) * 180) / Math.PI;
+    expect(hue).toBeGreaterThan(40);
+    expect(hue).toBeLessThan(55);
+  });
+
+  it("relève les ombres sans toucher au noir ni au blanc, et ne tourne que la peau", () => {
+    expect(relit([0, 0, 0], 2)).toEqual([0, 0, 0]);
+    expect(relit([1, 1, 1], 2)).toEqual([1, 1, 1]);
+    expect(relit([0.02, 0.01, 0.01], 2)[0]).toBeGreaterThan(0.06);
+    const steps = Array.from({ length: 50 }, (_, i) => relit([i / 49, i / 49, i / 49], 3)[0]);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1] as number);
+    const fix = { turn: 10, saturation: 0.8 };
+    for (const rgb of [
+      [0.5, 0.5, 0.5],
+      [0.2, 0.35, 0.7],
+      [0.3, 0.6, 0.3],
+    ] as Rgb[]) {
+      const out = fixSkin(rgb, fix);
+      expect(Math.hypot(...out.map((v, i) => v - (rgb[i] as number)))).toBeLessThan(0.01);
+    }
+    const plain = { exposureEv: 0, balance: [1, 1, 1], look: "x" };
+    expect(gradeKey({ ...plain, relightEv: 2 })).not.toBe(gradeKey(plain));
+    expect(gradeKey({ ...plain, skin: fix })).not.toBe(gradeKey(plain));
   });
 
   it("raccorde isolément un plan dont la peau s'écarte de sa source", () => {

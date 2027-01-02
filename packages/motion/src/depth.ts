@@ -132,7 +132,7 @@ export function depthSpans(edl: Edl, from: number, to: number): DepthSpan[] | un
   for (const clip of sortedClips(edl.video[0]?.clips ?? [])) {
     const end = Math.min(to, clipEnd(clip, fps));
     if (f >= to || end <= f) continue;
-    if (clip.at > f || clip.box) return undefined;
+    if (clip.at > f || (clip.box && !clip.surround)) return undefined;
     const start = clip.in + (clip.freeze ? 0 : (f - clip.at) / fps);
     spans.push({ clip, from: f, frames: end - f, start });
     f = end;
