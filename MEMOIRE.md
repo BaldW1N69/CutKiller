@@ -117,6 +117,8 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 - Plans NASA d'essai : ne pas publier. Microscope 3D : Eugen Vahrushin, CC BY 4.0, crédit à garder avec la vidéo.
 
 ## 6. Prochaines étapes (ordre d'impact)
+0. **Recettes par style** (02/01) : il veut « faire des edits avec de la musique pour instagram » et a choisi « Recettes par style », « Tokyo » d'abord. Design **à valider avant tout code** :
+   `docs/superpowers/specs/2027-01-02-recettes-par-style-design.md`.
 1. **« Partir de ma vidéo »** (28/12) : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Montage en musique sur son morceau. **Attendu de lui** : 10 à 20 plans dans
    `CutKiller\rendus-3d\ma-video`. Réussi si l'outil seul obtient 80/100 de lui.
 2. **Corriger ce que la note montre maintenant** (dépôt noté **60/100** face au rendu professionnel, 02/01) : contre-jour et gros plans verticaux **faits le 02/01**. Reste : **rythme d'images**
