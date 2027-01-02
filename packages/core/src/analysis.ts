@@ -110,6 +110,8 @@ export interface Heard {
   hits: { t: number; kind: "kick" | "snare"; force: number }[];
   /** The notes of each quick phrase of a guitar, a keyboard, between two held notes or rests. */
   licks?: number[][];
+  /** Every note struck by an instrument, drum or not (the voice left out). */
+  strokes?: number[];
   /** Where the song stops for an instant. */
   hushes: [number, number][];
   /** Where someone sings or raps. */
@@ -195,6 +197,21 @@ export interface SubjectAt {
 }
 
 /** Per-source analyzer results, keyed by source id. */
+/** What moves on one side of a cut, in picture widths per second (x to the right, y down). */
+export interface JoinSide {
+  camera: [number, number];
+  /** Growth of the picture per second: above 0, it comes closer. */
+  zoom: number;
+  /** What moves on its own, as seen; where it is, from 0 to 1; its share of the picture. */
+  subject: { move: [number, number]; at: [number, number]; share: number } | null;
+}
+
+/** The last half second before a cut, the first one after. */
+export interface JoinSeen {
+  before: JoinSide;
+  after: JoinSide;
+}
+
 export interface AnalyzerResults {
   subjects?: Record<string, Subjects>;
   activity?: Record<string, Activity>;

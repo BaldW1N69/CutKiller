@@ -68,7 +68,22 @@ describe("claudeMotion", () => {
 
   it("offers every model but lottie, each with its fields", async () => {
     const schema = JSON.stringify((await ask({ choices: [] })).requests[0]?.output_config.format.schema);
-    for (const m of ["swap", "annotate", "chart", "ring", "checklist", "quote", "lower-third", "headline"])
+    for (const m of [
+      "swap",
+      "annotate",
+      "chart",
+      "ring",
+      "checklist",
+      "quote",
+      "lower-third",
+      "headline",
+      "curve",
+      "window",
+      "morph",
+      "map",
+      "timeline",
+      "diagram",
+    ])
       expect(schema).toContain(`"const":"${m}"`);
     for (const m of ["phrase", "number"]) expect(schema).toContain(`"const":"${m}"`);
     expect(schema).not.toContain("lottie");

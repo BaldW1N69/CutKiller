@@ -7,6 +7,10 @@ import { linearToSrgb, srgbToLinear } from "./lab";
  * keeps hues (no skin shift), optional warmth.
  */
 export const LookParamsSchema = z.object({
+  /** Middle tones: 1 as filmed, above darker, below lighter; black and white stay. */
+  gamma: z.number().min(0.5).max(2.5).default(1),
+  /** What pure white becomes: cream rather than paper. The nearer to white, the more it shows. */
+  white: z.tuple([z.number(), z.number(), z.number()]).default([1, 1, 1]),
   /** S-curve strength (0 = none). */
   contrast: z.number().min(0).max(0.5).default(0),
   /** Level the S-curve turns around (gamma-encoded, 0–1). */
@@ -15,6 +19,13 @@ export const LookParamsSchema = z.object({
   lift: z.number().min(0).max(0.2).default(0),
   /** Saturation change around the pixel's own luma (−1…1). */
   saturation: z.number().min(-1).max(1).default(0),
+  /** Weak colours raised more than strong ones (−1…1), skin held back: rich without being garish. */
+  vibrance: z.number().min(-1).max(1).default(0),
+  /** The more vivid a colour, the darker, as on film: 0 none, 1 deep. */
+  density: z.number().min(0).max(1).default(0),
+  /** Saturation of the shadows alone, and of the highlights alone (−1…1). */
+  shadowSaturation: z.number().min(-1).max(1).default(0),
+  highlightSaturation: z.number().min(-1).max(1).default(0),
   /** Red up / blue down (−0.2…0.2). */
   warmth: z.number().min(-0.2).max(0.2).default(0),
   /**
@@ -44,7 +55,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** The look applied to one colour (gamma-encoded RGB, 0–1). */
 export function applyLook(p: LookParams, rgb: [number, number, number]): [number, number, number] {
   let [r, g, b] = rgb.map((v) => {
-    const lifted = p.lift + (1 - p.lift) * v;
+    const lifted = p.lift + (1 - p.lift) * (p.gamma === 1 ? v : v ** p.gamma);
     // Zero change at 0 and 1, slope 1 + contrast at the pivot: monotonic for contrast ≤ 0.5.
     return clamp01(lifted + p.contrast * (lifted - p.pivot) * 4 * lifted * (1 - lifted));
   }) as [number, number, number];
@@ -52,6 +63,8 @@ export function applyLook(p: LookParams, rgb: [number, number, number]): [number
   r = y + (r - y) * (1 + p.saturation);
   g = y + (g - y) * (1 + p.saturation);
   b = y + (b - y) * (1 + p.saturation);
+  if (p.vibrance || p.density || p.shadowSaturation || p.highlightSaturation)
+    [r, g, b] = enriched(p, [r, g, b], y);
   r *= 1 + p.warmth;
   b *= 1 - p.warmth;
   const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -63,7 +76,26 @@ export function applyLook(p: LookParams, rgb: [number, number, number]): [number
     ws * ((p.shadowTint[c] as number) - luma(p.shadowTint)) +
     wh * ((p.highlightTint[c] as number) - luma(p.highlightTint));
   const toned: [number, number, number] = [r + tone(0), g + tone(1), b + tone(2)];
-  return (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01) as [number, number, number];
+  const turned = (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01);
+  return turned.map((v, c) => v * (1 - (1 - (p.white[c] as number)) * t * t)) as [number, number, number];
+}
+
+/** Bell weights of the shadows and of the highlights: nothing at pure black nor at pure white. */
+const bells = (t: number): [number, number] => [6.75 * t * (1 - t) ** 2, 6.75 * t ** 2 * (1 - t)];
+/** 1 on a skin hue, 0 far from it. */
+const skinness = (h: number | undefined) =>
+  h === undefined ? 0 : Math.exp(-((hueDistance(h, 25) / 15) ** 2));
+
+function enriched(p: LookParams, rgb: [number, number, number], y: number): [number, number, number] {
+  const max = Math.max(...rgb);
+  if (max <= 0) return rgb;
+  const vivid = clamp01((max - Math.min(...rgb)) / max);
+  const held = 1 - 0.6 * p.skinProtect * skinness(hsvHue(rgb));
+  const [ws, wh] = bells(clamp01(y));
+  const more =
+    (1 + p.vibrance * (1 - vivid) * held) * (1 + p.shadowSaturation * ws + p.highlightSaturation * wh);
+  const deep = 1 - 0.3 * p.density * vivid * held;
+  return rgb.map((v) => clamp01((y + (v - y) * more) * deep)) as [number, number, number];
 }
 
 /** HSV hue of a colour, degrees [0, 360); undefined for a grey. */
@@ -106,14 +138,16 @@ function shiftHues(p: LookParams, rgb: [number, number, number]): [number, numbe
 
 const luma = (v: readonly number[]) => 0.2126 * (v[0] ?? 0) + 0.7152 * (v[1] ?? 0) + 0.0722 * (v[2] ?? 0);
 
-/** Adobe/Resolve `.cube` text of the look (red varies fastest). */
-export function lookCube(p: LookParams, title = "CutKiller look"): string {
+/** Adobe/Resolve `.cube` text of the look (red varies fastest), at this strength (1: the whole look). */
+export function lookCube(p: LookParams, title = "CutKiller look", strength = 1): string {
   const n = p.size;
   const lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`, "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"];
   for (let bi = 0; bi < n; bi++)
     for (let gi = 0; gi < n; gi++)
       for (let ri = 0; ri < n; ri++) {
-        const [r, g, b] = applyLook(p, [ri / (n - 1), gi / (n - 1), bi / (n - 1)]);
+        const from: [number, number, number] = [ri / (n - 1), gi / (n - 1), bi / (n - 1)];
+        const to = applyLook(p, from);
+        const [r, g, b] = to.map((v, c) => (from[c] as number) * (1 - strength) + v * strength) as typeof to;
         lines.push(`${r.toFixed(6)} ${g.toFixed(6)} ${b.toFixed(6)}`);
       }
   return `${lines.join("\n")}\n`;

@@ -1,0 +1,34 @@
+{
+  "name": "commercial",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « publicité » : image propre et lumineuse, couleurs nettes, blancs francs, détails gardés.",
+  "sheet": {
+    "intent": "Tout est net, désirable, sans effort apparent.",
+    "palette": ["#f4f5f6", "#1f2a36", "#e2b98f", "#3d8fd1"],
+    "contrast": "Moyen, tourné autour des tons clairs.",
+    "saturation": "Vive mais égale : aucune couleur ne crie.",
+    "skin": "Claire et nette, teinte gardée.",
+    "shadows": "Neutres, un peu éclaircies.",
+    "highlights": "Blanches, sans dominante.",
+    "uses": "Produit, entreprise, présentation.",
+    "limits": "Trop lisse pour un récit sombre ; éclaircit une nuit pour rien.",
+    "suits": ["bright", "day", "people"],
+    "spoils": ["night", "dark"]
+  },
+  "params": {
+    "gamma": 0.93,
+    "contrast": 0.1,
+    "pivot": 0.5,
+    "vibrance": 0.22,
+    "density": 0.12,
+    "shadowSaturation": -0.1,
+    "texture": {
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0.0,
+      "bloom": 0.0
+    },
+    "size": 33
+  }
+}

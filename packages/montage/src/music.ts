@@ -86,7 +86,8 @@ function changes(grid: BeatGrid): { at: number; drop: boolean; size: number }[] 
 }
 
 /** The grid with the beats of the rise before the first tracked one. A bar starts where the song gets strong. */
-function withLead(grid: BeatGrid): BeatGrid {
+/** The beats, with those of a quiet start the tracker had left out. */
+export function withLead(grid: BeatGrid): BeatGrid {
   const { lead = [], ...rest } = grid;
   if (lead.length === 0) return grid;
   const beats = [...lead, ...grid.beats];
@@ -139,6 +140,83 @@ export function excerpt(
     if (!best || score > best.score + 1e-6) best = { in: start, out, score };
   }
   return best && { in: best.in, out: best.out };
+}
+
+/** An opening shot is watched this long before the song hits: under it nothing is awaited, over it one waits too much. */
+export const LEAD_S = { min: 1.4, ideal: 3.5, max: 6 };
+
+/**
+ * The stretch of the song that hits while the first shot goes on: from a beat to a beat, the hit at
+ * most `leadS` after its start. The biggest explosion, else where it gets strong, else the first
+ * beat of a bar. Undefined when the song has no beat, or none that leaves room on both sides.
+ */
+export function excerptOnHit(
+  tracked: BeatGrid,
+  o: { leadS: number; targetS: number; minS: number; maxS: number },
+): { in: number; out: number; hit: number } | undefined {
+  const grid = withLead(tracked);
+  const { beats } = grid;
+  if (beats.length < 2) return undefined;
+  const near = (t: number, among = beats) =>
+    among.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
+  const most = Math.min(o.leadS, LEAD_S.max);
+  const ideal = Math.min(o.leadS, LEAD_S.ideal);
+  const from = (hit: number) => {
+    const starts = beats.filter((b) => hit - b >= LEAD_S.min - 1e-6 && hit - b <= most + 1e-6);
+    if (starts.length === 0) return undefined;
+    const start = near(hit - ideal, starts);
+    const ends = beats.filter((b) => b - start >= o.minS - 1e-6 && b - start <= o.maxS + 1e-6 && b > hit);
+    return ends.length > 0 ? { in: start, out: near(start + o.targetS, ends), hit } : undefined;
+  };
+  const drops = changes(grid)
+    .filter((c) => c.drop)
+    .sort((a, b) => b.size - a.size || a.at - b.at)
+    .map((c) => near(c.at));
+  for (const hit of [...drops, ...(grid.downbeats ?? []), ...beats]) {
+    const found = from(hit);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** From the first note: the song hits after this long at least, this long at most, and goes on after it. */
+const INTRO_S = { min: 4, max: 32, after: 15, least: 6 };
+/** Beats of a phrase: the edit ends with one. */
+const PHRASE = 8;
+
+/**
+ * The song from its first note to well after it hits, up to the end of a phrase. Undefined when it hits
+ * at once, or too late for what waits before it to be watched. `targetS` 0: as long as it takes.
+ */
+export function excerptFromStart(
+  tracked: BeatGrid,
+  o: { targetS: number; maxS: number },
+): { in: number; out: number; hit: number } | undefined {
+  const grid = withLead(tracked);
+  const { beats } = grid;
+  if (beats.length < 2 * PHRASE) return undefined;
+  // The first beat is a little after the first sound.
+  const start = (beats[0] as number) < 30 / grid.tempoBpm ? 0 : (beats[0] as number);
+  const drop = changes(grid)
+    .filter((c) => c.drop && c.at - start >= INTRO_S.min && c.at - start <= INTRO_S.max)
+    .sort((a, b) => b.size - a.size || a.at - b.at)[0];
+  if (!drop) return undefined;
+  const hit = beats.reduce(
+    (k, b, i) => (Math.abs(b - drop.at) < Math.abs((beats[k] as number) - drop.at) ? i : k),
+    0,
+  );
+  const hitS = beats[hit] as number;
+  const target = Math.min(
+    start + o.maxS,
+    Math.max(hitS + INTRO_S.least, o.targetS > 0 ? start + o.targetS : hitS + INTRO_S.after),
+  );
+  let end: number | undefined;
+  for (let i = hit + PHRASE; i < beats.length; i += PHRASE) {
+    const at = beats[i] as number;
+    if (at - start > o.maxS + 1e-6) break;
+    if (end === undefined || Math.abs(at - target) < Math.abs(end - target)) end = at;
+  }
+  return end === undefined ? undefined : { in: start, out: end, hit: hitS };
 }
 
 /** The beats and the parts of `range`, in output frames counted from its start. */

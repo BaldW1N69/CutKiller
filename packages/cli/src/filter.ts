@@ -12,18 +12,17 @@ import { runWorker } from "@cutkiller/analyze";
 import {
   clipEnd,
   type Edl,
+  FILTERS,
   FilterColoursSchema,
   FilterNameSchema,
   FilterOnSchema,
   type Graphic,
   needsPerson,
-  PERSON_FILTERS,
-  PICTURE_FILTERS,
   tr,
 } from "@cutkiller/core";
 import { confinePath, ffmpegBin, mediaInput, probeSource, waitFor } from "@cutkiller/media";
 import { matteName } from "@cutkiller/motion";
-import { FILTERS, FilterPainter, FrameReader, glUnavailableReason, pictureFile } from "@cutkiller/render";
+import { FilterPainter, FrameReader, glUnavailableReason, pictureFile } from "@cutkiller/render";
 import { z } from "zod";
 import { freeShot } from "./decor";
 import { cutPerson, kept, type Matte, without } from "./depth";
@@ -32,7 +31,12 @@ import { readEdl, writeEdl } from "./pipeline";
 /** A filter as it is asked for. Times are seconds of the video, or of the edit. */
 export const FilterAskSchema = z.strictObject({
   filter: FilterNameSchema.describe(
-    `Over the picture: ${PICTURE_FILTERS.join(", ")}. Made with the outline of the person: ${PERSON_FILTERS.join(", ")}`,
+    [false, true]
+      .map((person) => {
+        const those = FILTERS.filter((f) => f.person === person).map((f) => `${f.name} (${f.title})`);
+        return `${person ? "Made with the outline of the person" : "Over the picture"}: ${those.join("; ")}`;
+      })
+      .join(". "),
   ),
   on: FilterOnSchema.default("all").describe(
     "For those over the picture: all of it, the person only, or only what is around them",
@@ -41,7 +45,9 @@ export const FilterAskSchema = z.strictObject({
   toS: z.number().positive().optional().describe("Left out: to the end"),
   amount: z.number().min(0).max(1).default(1).describe("Strength"),
   colours: FilterColoursSchema.optional().describe(
-    'Two colours, ["#RRGGBB", "#RRGGBB"], for: neon, duotone, sticker, outline, aura, clones, silhouette',
+    `Two colours, ["#RRGGBB", "#RRGGBB"], for: ${FILTERS.filter((f) => f.colours)
+      .map((f) => f.name)
+      .join(", ")}`,
   ),
 });
 export type FilterAsk = z.infer<typeof FilterAskSchema>;
@@ -346,7 +352,12 @@ export async function filterFile(
       }
       let made: Uint8Array = picture;
       for (const { ask, from, to } of spans)
-        if (f >= from && f < to) made = painter.paint(made, { ...ask, time: f / fps }, grey);
+        if (f >= from && f < to)
+          made = painter.paint(
+            made,
+            { ...ask, time: f / fps, age: (f - from) / fps, life: (f - from) / (to - from) },
+            grey,
+          );
       if (!encoder.stdin.write(made))
         await Promise.race([new Promise((r) => encoder.stdin.once("drain", r)), encoded]);
     }

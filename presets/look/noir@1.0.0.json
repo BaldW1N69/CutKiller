@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « noir » : noir et blanc contrasté (S +35 %), noirs profonds, grain marqué, vignette lourde. Pour un témoignage grave, un flash-back, un contenu dramatique.",
+  "sheet": {
+    "intent": "Le noir et blanc qui juge.",
+    "palette": ["#050505", "#6a6a6a", "#f2f2f2"],
+    "contrast": "Fort.",
+    "saturation": "Aucune.",
+    "skin": "Lue par la lumière seule.",
+    "shadows": "Noires.",
+    "highlights": "Blanches.",
+    "uses": "Témoignage grave, retour en arrière.",
+    "limits": "Perd un plan dont tout le sens est la couleur.",
+    "suits": ["dark", "people", "cool"],
+    "spoils": ["vivid", "sunset"]
+  },
   "params": {
     "contrast": 0.35,
     "pivot": 0.45,

@@ -8,7 +8,9 @@ import {
   type Graphic,
   type Pass,
   type PassContext,
+  profileAt,
   type StyleProfile,
+  styleAt,
   ThemeParamsSchema,
   tr,
 } from "@cutkiller/core";
@@ -113,7 +115,9 @@ function around(at: Span, among: readonly Graphic[]): [Graphic | undefined, Grap
 
 /** `offBeat`, whatever the models. */
 export function crowded(edl: Edl, ctx: PassContext, at: Span, among: readonly Graphic[]): string | undefined {
-  const { maxPerMin, minSpacingS } = ctx.profile.graphics.motion;
+  // A passage has its own rhythm, counted among the graphics of passages that behave like it.
+  const { maxPerMin, minSpacingS } = profileAt(ctx.profile, edl, at.fromFrame).graphics.motion;
+  const style = styleAt(edl, at.fromFrame);
   const fps = edl.output.fps;
   const [prev, next] = around(at, among);
   const least = Math.round(minSpacingS * fps);
@@ -122,7 +126,8 @@ export function crowded(edl: Edl, ctx: PassContext, at: Span, among: readonly Gr
       `less than ${minSpacingS} s from another graphic`,
       `à moins de ${minSpacingS} s d'un autre graphisme`,
     );
-  const starts = [...among.filter((x) => modelOf(x)), at].map((x) => x.fromFrame).sort((a, b) => a - b);
+  const alike = among.filter((x) => modelOf(x) && styleAt(edl, x.fromFrame) === style);
+  const starts = [...alike, at].map((x) => x.fromFrame).sort((a, b) => a - b);
   const most = Math.max(1, Math.floor(maxPerMin));
   if (starts.some((f, k) => (starts[k + most] ?? Number.POSITIVE_INFINITY) - f < 60 * fps))
     return tr(`more than ${maxPerMin} graphics a minute`, `plus de ${maxPerMin} graphismes par minute`);

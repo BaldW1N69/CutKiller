@@ -14,5 +14,11 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "fixtures/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "effects/**/*.ts",
+    "fixtures/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

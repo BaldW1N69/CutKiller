@@ -14,6 +14,8 @@ import {
   type Edl,
   type FontRef,
   type Graphic,
+  keysValue,
+  type Lettering,
   type Palette,
   type ThemeParams,
   ThemeParamsSchema,
@@ -61,6 +63,7 @@ import {
   textWidth,
   withAlpha,
 } from "./motion/kit";
+import { drawLabel, drawTracker, drawViewfinder } from "./motion/marks";
 import {
   drawTitleOver,
   drawWord,
@@ -69,6 +72,7 @@ import {
   type TitleGraphic,
   wordText,
 } from "./motion/title-over";
+import { drawWordmark } from "./motion/wordmark";
 import { Space } from "./space";
 
 const POPPINS: FontRef = {
@@ -77,6 +81,38 @@ const POPPINS: FontRef = {
   weight: 800,
   italic: false,
 };
+const asset = (path: string, family: string, weight: number, italic = false): FontRef => ({
+  file: `assets/fonts/${path}.ttf`,
+  family,
+  weight,
+  italic,
+});
+/** The letters a headline changes to (`letters`). */
+const LETTERINGS: Record<Lettering, FontRef> = {
+  poster: asset("bebas-neue/BebasNeue-Regular", "Bebas Neue", 400),
+  serif: asset("dm-serif-display/DMSerifDisplay-Regular", "DM Serif Display", 400),
+  sans: asset("instrument-sans/InstrumentSans-Medium", "Instrument Sans", 500),
+  italic: asset("instrument-serif/InstrumentSerif-Italic", "Instrument Serif", 400, true),
+  heavy: asset("bricolage-grotesque/BricolageGrotesque-ExtraBold", "Bricolage Grotesque", 800),
+  display: asset("instrument-serif/InstrumentSerif-Regular", "Instrument Serif", 400),
+};
+/** The hand a signature is written in. */
+const SCRIPT = asset("pinyon-script/PinyonScript-Regular", "Pinyon Script", 400);
+const lettersOf = (g: Extract<Graphic, { type: "label" }>): FontRef =>
+  g.letters === "script" ? SCRIPT : LETTERINGS[g.letters];
+/** The theme as those letters want it: there at once, set close. */
+/** The letters a title asks for in what it says, rather than from one moment to the next. */
+const letteringOf = (g: Graphic): Lettering | undefined =>
+  g.type === "motion" && "lettering" in g.content ? g.content.lettering : undefined;
+
+const letteredIn = (theme: ThemeParams, lettering: Lettering): ThemeParams => ({
+  ...theme,
+  display: LETTERINGS[lettering],
+  tracking: -0.01,
+  leading: 0.95,
+  pace: "still",
+});
+
 /** What the newer drawings (label of a counter, title over the shot) use in an edit without a theme. */
 const PLAIN: ThemeParams = {
   display: POPPINS,
@@ -94,6 +130,8 @@ const PLAIN: ThemeParams = {
 /** The theme of the `motion` graphics of an edit that has none. */
 const MAGAZINE = ThemeParamsSchema.parse(magazine.params);
 
+/** How long a person takes to melt away, white (s). */
+const GONE_S = 0.24;
 /** Entry and exit lengths (s), shortened for a graphic shorter than three times that. */
 const ENTER_S = 0.35;
 const EXIT_S = 0.25;
@@ -205,8 +243,9 @@ export class GraphicsPainter {
     /** What it is drawn over: « shot » the running shot, « veil » nothing, for a layer; else a plain panel. */
     private readonly under?: Under,
   ) {
-    // The shot first, in another place or through a filter: all the rest goes over it.
-    const order = (g: Graphic) => (g.type === "decor" ? 2 : g.type === "filter" ? 1 : 0);
+    // The shot first, in another place, its person kept in front, through a filter, between bars: all the rest goes over it.
+    const order = (g: Graphic) =>
+      ({ decor: 4, cutout: 3, filter: 2, bars: 1 })[g.type as "decor" | "cutout" | "filter" | "bars"] ?? 0;
     this.graphics = [...edl.graphics].sort((a, b) => order(b) - order(a));
     this.language = edl.output.language;
     this.springy = !theme || theme.pace === "lively";
@@ -217,6 +256,13 @@ export class GraphicsPainter {
     registerFonts(theme ? [theme.display, theme.accentFont] : [POPPINS]);
     if (!theme && this.graphics.some((g) => g.type === "motion"))
       registerFonts([MAGAZINE.display, MAGAZINE.accentFont]);
+    const letters = this.graphics.flatMap((g) => (g.type === "motion" ? (g.letters ?? []) : []));
+    if (this.graphics.some((g) => g.type === "wordmark" || g.type === "tracker"))
+      registerFonts([LETTERINGS.sans]);
+    registerFonts([...new Set(this.graphics.flatMap((g) => (g.type === "label" ? [lettersOf(g)] : [])))]);
+    if (letters.length > 0) registerFonts([...new Set(letters.map((l) => LETTERINGS[l.in]))]);
+    const set = edl.graphics.flatMap((g) => letteringOf(g) ?? []);
+    if (set.length > 0) registerFonts([...new Set(set.map((l) => LETTERINGS[l]))]);
   }
 
   private get stage(): Stage {
@@ -247,7 +293,10 @@ export class GraphicsPainter {
     this.warn = warn;
     if (
       pictures &&
-      (this.theme || this.graphics.some((g) => g.type === "decor" || (g.type === "filter" && g.stand)))
+      (this.theme ||
+        this.graphics.some(
+          (g) => g.type === "decor" || (g.type === "filter" && g.stand) || g.type === "cutout",
+        ))
     )
       this.films = new DepthFilms(this.edl, baseDir, pictures, (m) => warn(m, "depth"));
     const solid = (g: Graphic) =>
@@ -399,11 +448,33 @@ export class GraphicsPainter {
     shot.data.set(
       this.filters.paint(
         new Uint8Array(shot.data.buffer),
-        { filter: g.filter, on: g.on, amount: g.amount, time: t / this.fps, colours: g.colours },
+        {
+          ...{ filter: g.filter, on: g.on, amount: g.amount, colours: g.colours, time: t / this.fps },
+          age: (t - g.fromFrame) / this.fps,
+          life: (t - g.fromFrame) / (g.toFrame - g.fromFrame),
+        },
         mask,
       ),
     );
     ctx.putImageData(shot, 0, 0);
+  }
+
+  /** The person over what covers their shot; white then clear once `gone`. */
+  private cutout(ctx: CanvasRenderingContext2D, g: Extract<Graphic, { type: "cutout" }>, t: number): void {
+    const person = this.films?.of(g);
+    const s = g.gone === undefined ? -1 : (t - g.gone) / this.fps;
+    if (!person || s >= GONE_S) return;
+    if (s < 0) {
+      person(ctx, t);
+      return;
+    }
+    const white = createCanvas(this.W, this.H).getContext("2d");
+    person(white, t);
+    white.globalCompositeOperation = "source-in";
+    white.fillStyle = "#FBF8F0";
+    white.fillRect(0, 0, this.W, this.H);
+    ctx.globalAlpha *= 1 - ease("ease-in-out", Math.max(0, s - 0.04) / (GONE_S - 0.04));
+    ctx.drawImage(white.canvas, 0, 0);
   }
 
   /** Whether a cutaway is in place of the shot: the place around the person is not seen then. */
@@ -504,6 +575,7 @@ export class GraphicsPainter {
     // Among people cut out of the shot only: on its own, a layer has none.
     if (g.type === "space") return this.screens.has(g);
     if (g.type === "decor") return this.decors.has(g);
+    if (g.type === "cutout") return !!this.films;
     if (g.type === "filter") return !!this.filters;
     return g.type !== "lottie" || this.lotties.has(g);
   }
@@ -533,6 +605,29 @@ export class GraphicsPainter {
         switch (g.type) {
           case "filter":
             this.filter(ctx, g, t);
+            break;
+          case "cutout":
+            this.cutout(ctx, g, t);
+            break;
+          case "bars": {
+            const left = Math.min(1, Math.max(0, keysValue(g.keys, t, this.fps)));
+            const bar = ((1 - left) / 2) * this.H;
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, this.W, bar);
+            ctx.fillRect(0, this.H - bar, this.W, bar);
+            break;
+          }
+          case "wordmark":
+            drawWordmark(ctx, g, t, { W: this.W, H: this.H, font: LETTERINGS.sans });
+            break;
+          case "label":
+            drawLabel(ctx, g, t, { W: this.W, H: this.H, font: lettersOf(g) });
+            break;
+          case "tracker":
+            drawTracker(ctx, g, t, { W: this.W, H: this.H, font: LETTERINGS.sans });
+            break;
+          case "viewfinder":
+            drawViewfinder(ctx, g, { W: this.W, H: this.H });
             break;
           case "counter":
             this.counter(ctx, g, ph);
@@ -580,7 +675,14 @@ export class GraphicsPainter {
                 ? this.cache.get(g, "captions", () => this.captions?.band(g.fromFrame, g.toFrame))
                 : undefined;
             const flat = g.zone === "over" && this.onBright(ctx, g, g.box);
-            const theme = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
+            const own = inkFor(this.theme ?? MAGAZINE, this.stage.palette, flat);
+            const lettering = g.letters?.findLast((l) => l.frame <= t)?.in;
+            const set = letteringOf(g);
+            const theme = lettering
+              ? letteredIn(own, lettering)
+              : set
+                ? { ...own, display: LETTERINGS[set], tracking: -0.01 }
+                : own;
             const { under } = this;
             drawMotion({
               ...this.stageOf(g, flat),
@@ -590,7 +692,7 @@ export class GraphicsPainter {
               theme,
               keepOff,
               under,
-              drift: true,
+              drift: !lettering,
               flat,
               ...(image && { image }),
             });

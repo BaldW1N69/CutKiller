@@ -55,7 +55,10 @@ const CUT = { from: 0.05, to: 0.95 };
 
 const allClips = (edl: Edl) => edl.video.flatMap((t) => t.clips.map((clip) => ({ track: t.id, clip })));
 
-/** Every cut, cell and landing within a frame of a beat, a half beat or a stroke of the drums. */
+/**
+ * Every cut, cell and landing within a frame of a beat, a half beat or a stroke of the drums, or in an
+ * even run faster than half beats: thirds, quarters. The ends of the run fall on the music, as the rest.
+ */
 export function checkMusicCues(edl: Edl, analysis: Analysis | undefined): CheckResult {
   const id = "montage.music-cues";
   const { fps } = edl.output;
@@ -74,9 +77,16 @@ export function checkMusicCues(edl: Edl, analysis: Analysis | undefined): CheckR
   events.delete(0);
   events.delete(total);
   const violations: Violation[] = [];
+  const order = [...events.keys()].sort((a, b) => a - b);
+  const beat = ((beats.at(-1) as number) - (beats[0] as number)) / (beats.length - 1);
+  const inRun = (frame: number) => {
+    const i = order.indexOf(frame);
+    const [before, after] = [frame - (order[i - 1] ?? 0), (order[i + 1] ?? total) - frame];
+    return Math.abs(before - after) <= CUE_TOLERANCE && Math.max(before, after) < beat / 2 - 1;
+  };
   for (const [frame, what] of events) {
     const off = Math.min(...cues.map((c) => Math.abs(c - frame)));
-    if (off > CUE_TOLERANCE + 1e-6)
+    if (off > CUE_TOLERANCE + 1e-6 && !inRun(frame))
       violations.push({
         message: tr(
           `${what}: ${off.toFixed(1)} frames from the nearest beat or half beat`,
@@ -120,7 +130,11 @@ export function checkDrop(edl: Edl, analysis: Analysis | undefined): CheckResult
     .filter(({ track }) => track !== "cover")
     .map(({ clip }) => clip);
   const near = Math.min(...shots.map((c) => Math.abs(c.at - drop.at)));
-  if (near > CUE_TOLERANCE + 1e-6)
+  // A take chosen for what it shows at that instant needs no cut there.
+  const within = shots.some(
+    (c) => c.why?.kind === "montage-reveal" && c.at < drop.at && clipEnd(c, fps) > drop.at,
+  );
+  if (!within && near > CUE_TOLERANCE + 1e-6)
     violations.push({
       message: tr("no picture lands where the song explodes", "aucune image n'arrive sur l'explosion"),
       frame,
@@ -204,8 +218,12 @@ export function checkCellFaces(edl: Edl, analysis: Analysis | undefined): CheckR
 /** No instant of a shot seen twice; a held picture and what slides in before landing are the same shot. */
 export function checkNoRepeat(edl: Edl): CheckResult {
   const { fps } = edl.output;
+  // Black all along: never seen.
+  const unseen = new Set(
+    edl.keyframes.filter((k) => k.keys.every((key) => key.value === 0)).map((k) => k.target),
+  );
   const clips = allClips(edl)
-    .filter(({ track, clip }) => track !== "cover" && !clip.freeze)
+    .filter(({ track, clip }) => track !== "cover" && !clip.freeze && !unseen.has(`${clip.id}.opacity`))
     .map(({ clip }) => clip)
     .sort((a, b) => a.at - b.at);
   const violations: Violation[] = [];
@@ -251,8 +269,10 @@ export function checkVariety(edl: Edl): CheckResult {
   const violations: Violation[] = [];
   order.slice(1).forEach((step, i) => {
     const before = order[i] as typeof step;
-    if (step.recipe !== before.recipe || step.recipe === "long") return;
+    if (step.recipe !== before.recipe || ["long", "passing"].includes(step.recipe)) return;
     if (step.recipe === "mosaic" && shape(step) !== shape(before)) return;
+    // A landscape, then people: two takes under other skies are one passage.
+    if (step.recipe === "sky" && order[i - 1]?.recipe !== "sky") return;
     violations.push({
       message:
         step.recipe === "mosaic"

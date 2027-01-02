@@ -1,0 +1,34 @@
+{
+  "name": "postcard",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « carte postale » : montagne et voyage. Nuages et neige crème, bleus tirés vers le canard, verts olive, lumière basse de fin de journée. Donne une seule lumière à des plans filmés en plein jour.",
+  "sheet": {
+    "intent": "La montagne en fin de journée.",
+    "palette": ["#1f2a2e", "#3d6f78", "#b59f6a", "#f5e2ba"],
+    "contrast": "Moyen.",
+    "saturation": "Baissée.",
+    "skin": "Protégée.",
+    "shadows": "Neutres.",
+    "highlights": "Crème doré.",
+    "uses": "Montagne, neige, nuages.",
+    "limits": "Trop jaune pour une ville.",
+    "suits": ["day", "bright", "cool"],
+    "spoils": ["night", "people"]
+  },
+  "params": {
+    "gamma": 1.18,
+    "contrast": 0.12,
+    "pivot": 0.4,
+    "lift": 0.012,
+    "saturation": -0.1,
+    "warmth": 0.015,
+    "white": [0.98, 0.905, 0.755],
+    "shadowTint": [0.002, 0.002, 0.008],
+    "highlightTint": [0.03, 0.006, -0.022],
+    "hueShifts": [{ "hue": 230, "width": 22, "shift": -24 }, { "hue": 110, "width": 35, "shift": -20 }],
+    "skinProtect": 1,
+    "size": 33,
+    "texture": { "grain": 0.08, "vignette": 0.25, "halation": 0.12, "bloom": 0 }
+  }
+}

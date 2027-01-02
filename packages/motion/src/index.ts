@@ -1,5 +1,5 @@
 export { captionRoomPass, captionsOnFace, onFeatures } from "./caption-room";
-export { choreograph, modelOf, readingS, repeated, shape, withoutChoices } from "./choreograph";
+export { choreograph, modelOf, readingS, repeated, withoutChoices } from "./choreograph";
 export {
   asideLines,
   CAMERA,
@@ -26,8 +26,9 @@ export {
   spokenNumbers,
 } from "./graphics";
 export { applyInvert } from "./invert";
+export { cutsOf, enlarged, type Join, joinOf, moveOf } from "./joins";
 export { findMoments } from "./moments";
-export { motionPass } from "./pass";
+export { joinCandidates, joinTransitions, motionPass } from "./pass";
 export { type Phrase, strongPhrases, type TitleLine, titleLines } from "./phrases";
 export {
   directionVector,
@@ -45,4 +46,4 @@ export { busySpans, coveredPass, repeats, withoutCovered } from "./rhythm";
 export { type LayerImage, type LayerPlan, MotionTimeline } from "./timeline";
 export { cuesFor, unspoken } from "./truth";
 export { type Opposition, oppositions, type SpokenWord, spokenWords } from "./versus";
-export { aloneAt, CAPTION_GAP, captionZone, faceBoxes, freeBox, placeIn, placeOf } from "./zone";
+export { aloneAt, CAPTION_GAP, captionZone, clearOf, faceBoxes, freeBox, placeIn, placeOf } from "./zone";

@@ -193,7 +193,9 @@ export const audioPass: Pass = {
     const sweeps = a.sfx.image === undefined ? [] : [a.sfx.image].flat();
     for (const g of edl.graphics) {
       // A change of place is heard as a picture is; one the edit opens on is no change.
-      if (g.type === "motion" || ((g.type === "decor" || g.type === "filter") && g.fromFrame === 0)) continue;
+      if (["motion", "cutout", "bars", "wordmark", "label", "tracker", "viewfinder"].includes(g.type))
+        continue;
+      if ((g.type === "decor" || g.type === "filter") && g.fromFrame === 0) continue;
       // A picture, a title or a half of an « A vs B » screen sweeps in: its own sound (a whoosh),
       // else the graphics one; the second half of a versus has its own whoosh, on its word.
       const sweep =

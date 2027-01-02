@@ -53,7 +53,7 @@ function backlit(
 }
 
 /** Median luma of a shot this far from the edit's is brought half-way, within these stops. */
-const LEVEL = { share: 0.5, most: 0.6 };
+const LEVEL = { share: 0.5, most: 0.6, even: 1.2 };
 /** Its tint a third of the way: cells side by side sit together, a sunset stays a sunset. */
 const TINT = { share: 1 / 3, most: 0.15 };
 
@@ -99,7 +99,8 @@ function levelled(
   const evOf = (source: string) => {
     if (edl.meta.ownLight) return 0;
     const ev = LEVEL.share * Math.log2(reference / (levels.get(source) ?? reference));
-    const kept = Math.max(-LEVEL.most, Math.min(LEVEL.most, ev));
+    const most = edl.meta.evenLight ? LEVEL.even : LEVEL.most;
+    const kept = Math.max(-most, Math.min(most, ev));
     return Math.abs(kept) < ctx.profile.color.minCorrection ? 0 : Math.round(kept * 1e3) / 1e3;
   };
   const video = edl.video.map((track) => ({

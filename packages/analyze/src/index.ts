@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
   type Activity,
   type Analysis,
   type BeatGrid,
   type Feel,
   type Heard,
+  type JoinSeen,
   type Prosody,
   type ShotQuality,
   type SubjectAt,
@@ -46,7 +47,12 @@ const ANALYZER_VERSION = {
   prosody: "1",
   subjects: "3",
   shots: "2",
-  listen: "2",
+  listen: "3",
+  clones: "2",
+  sky: "2",
+  thing: "1",
+  parts: "2",
+  colour: "1",
   feel: "1",
   follow: "2",
   edge: "1",
@@ -63,7 +69,18 @@ export async function analyzeSources(paths: readonly string[], opts: AnalyzeOpti
   const model = opts.whisperModel ?? process.env.CUTKILLER_WHISPER_MODEL ?? "large-v3-turbo";
   const language = opts.language ?? process.env.CUTKILLER_LANGUAGE ?? "auto";
   for (const path of paths) {
-    const probe = await probeSource(confinePath(path));
+    let probe = await probeSource(confinePath(path));
+    if (probe.hdr && !probe.still) {
+      opts.log?.(
+        tr(
+          `${basename(path)} is HDR: brought to Rec.709 first…`,
+          `${basename(path)} est en HDR : ramené en Rec.709 d'abord…`,
+        ),
+      );
+      const { hdr, ...own } = probe;
+      const film = await toRec709(probe.path, hdr, resolve(".cache/colour"));
+      probe = { ...own, path: film };
+    }
     if (opts.broll?.has(resolve(path)) && probe.hasVideo) probe.role = "broll";
     const id = sourceId(path, analysis.sources);
     analysis.sources[id] = probe;
@@ -167,6 +184,484 @@ export async function followIn(
     cacheDir,
     `${await contentKey(path)}.follow-${ANALYZER_VERSION.follow}-${at}`,
     () => runWorker("follow", { path, spans, fps }),
+  );
+}
+
+/** A person multiplied in their own shot: another instant of it for each, one appearing after the other. */
+export interface ClonesRequest {
+  path: string;
+  /** `in`: second of the file each one starts at, on picture `after` of the film (0 for the first). */
+  shots: { in: number; after: number }[];
+  frames: number;
+  fps: number;
+}
+
+/**
+ * How many people fit in the shot side by side; 0: it is not fit for it. With `film`, the start of a
+ * path, their film is made there, once for the same request.
+ */
+export async function clonesOf(
+  request: ClonesRequest,
+  film?: string,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<{ men: number; path?: string }> {
+  const { path, ...rest } = request;
+  const at = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  const key = `${await contentKey(path)}.clones-${ANALYZER_VERSION.clones}-${at}`;
+  if (film === undefined) return cached(cacheDir, key, () => runWorker("clones", { ...request }));
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (existsSync(out)) return { men: request.shots.length, path: out };
+  const { men } = await runWorker<{ men: number }>("clones", { ...request, out });
+  return men > 0 ? { men, path: out } : { men };
+}
+
+/** Another sky behind a take, `states` saying what is seen from which picture on. */
+export interface SkyRequest {
+  path: string;
+  in: number;
+  frames: number;
+  fps: number;
+  sky: { path: string; in: number };
+  states: { after: number; show: "own" | "all" | "first" | "sky" }[];
+}
+
+/** What a take is worth for it: least and most of the picture its sky takes, unsure edges, people who can come one by one. */
+export interface SkyLook {
+  cover: number;
+  most: number;
+  doubt: number;
+  people: number;
+}
+
+export async function skyLook(
+  request: Pick<SkyRequest, "path" | "in" | "frames" | "fps">,
+  cacheDir = resolve(".cache/analysis"),
+): Promise<SkyLook> {
+  const { path, ...rest } = request;
+  const at = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(path)}.sky-${ANALYZER_VERSION.sky}-${at}`, () =>
+    runWorker<SkyLook>("sky", { ...request }),
+  );
+}
+
+/** Its film, at `film` followed by a mark of what it shows; made once for the same request. */
+export async function skyFilm(request: SkyRequest, film: string): Promise<string> {
+  const { path, sky, ...rest } = request;
+  const key = JSON.stringify([
+    ANALYZER_VERSION.sky,
+    await contentKey(path),
+    await contentKey(sky.path),
+    sky.in,
+    rest,
+  ]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("sky", { ...request, out });
+  return out;
+}
+
+/** An object of a take laid alone over the shot before (`alone`: from which picture), then the rest of its own picture (`whole`). */
+export interface ThingRequest {
+  path: string;
+  in: number;
+  under: { path: string; in: number };
+  frames: number;
+  fps: number;
+  size: [number, number];
+  alone: number;
+  whole: number;
+}
+
+/** The instant, among `at`, an object is the most cleanly cut out on, and what it is worth (0: there is none). */
+export async function thingLook(
+  request: { path: string; at: number[] },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<{ in: number; worth: number }> {
+  const at = createHash("sha256").update(JSON.stringify(request.at)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(request.path)}.thing-${ANALYZER_VERSION.thing}-${at}`, () =>
+    runWorker("thing", { ...request }),
+  );
+}
+
+/** Its film, at `film` followed by a mark of what it shows; made once for the same request. */
+export async function thingFilm(request: ThingRequest, film: string): Promise<string> {
+  const { path, under, ...rest } = request;
+  const files = [await contentKey(path), await contentKey(under.path), under.in];
+  const key = JSON.stringify([ANALYZER_VERSION.thing, ...files, rest]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("thing", { ...request, out });
+  return out;
+}
+
+/** An object of a take, shown by a point of the picture it comes in on (`at`, fractions; `from`, `to`: pictures of the film). */
+export interface TakePart {
+  at: [number, number];
+  from: number;
+  to: number;
+  /** Where to look for it, when the point is not enough: left, top, right, bottom. */
+  box?: [number, number, number, number];
+  /** Which reading of the point to take: 0 the smallest thing there, 2 the largest. */
+  pick?: number;
+  /** White for so many pictures, then its own colours in `fade` more. */
+  white?: number;
+  fade?: number;
+  /** Comes in so many times its size, and settles in its place in `settle` pictures. */
+  scale?: number;
+  settle?: number;
+  /** Its first pose stays where it was, and shows only after `wait` pictures. */
+  keep?: boolean;
+  wait?: number;
+  /** Share of the picture to look at around the point: a small thing is read better from close. */
+  near?: number;
+}
+export interface PartsRequest {
+  path: string;
+  in: number;
+  frames: number;
+  fps: number;
+  size: [number, number];
+  parts: TakePart[];
+  /** The shot before, seen until the picture `whole`, with the objects laid on it. */
+  under?: { path: string; in: number };
+  whole?: number;
+  /** Light left around the objects while one is lit. */
+  dim?: number;
+  /** Where a narrower frame looks, across. */
+  centre?: number;
+}
+
+/** A take whose objects light up, come in one by one or leave their pose; made once for the same request. */
+export async function partsFilm(request: PartsRequest, film: string): Promise<string> {
+  const { path, under, ...rest } = request;
+  const files = [await contentKey(path), under && (await contentKey(under.path)), under?.in];
+  const key = JSON.stringify([ANALYZER_VERSION.parts, ...files, rest]);
+  const out = `${film}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mp4`;
+  if (!existsSync(out)) await runWorker("parts", { ...request, out });
+  return out;
+}
+
+/** Where the colour of a film comes from. */
+export interface ColourOf {
+  /** What its tags say: `rec709` also when they say nothing. */
+  space: string;
+  /** Written in the file, and not denied by the picture. */
+  sure: boolean;
+  /** Pale, without black nor white: most likely a log profile, which no tag tells. */
+  flat: boolean;
+  /** Already brought to Rec.709 here. */
+  made: boolean;
+  bits: number;
+  transfer: string;
+  primaries: string;
+  matrix: string;
+  range: string;
+}
+
+/** Colour spaces a film can be brought from; the log ones come from OpenColorIO. */
+export const COLOUR_SPACES = [
+  "hlg",
+  "pq",
+  "slog3",
+  "slog3-sgamut3",
+  "clog2",
+  "clog3",
+  "vlog",
+  "logc3",
+  "logc4",
+  "applelog",
+  "dlog",
+] as const;
+
+export const colourOf = (path: string): Promise<ColourOf> => runWorker("colour-of", { path });
+
+export interface ShotColour {
+  shot_id: string;
+  /** Seconds. */
+  from: number;
+  to: number;
+  exposure: {
+    status: "balanced" | "underexposed" | "overexposed" | "high_contrast" | "low_key" | "high_key";
+    /** 0 to 1. */
+    severity: number;
+    /** Shares of the picture where nothing is left. */
+    shadow_clipping: number;
+    highlight_clipping: number;
+    largest_highlight_clipping: number;
+    /** Stops, then 0 to 1. */
+    recommendation: { exposure_compensation: number; shadow_recovery: number; highlight_recovery: number };
+    confidence: number;
+  };
+  white_balance: {
+    status: "neutral" | "warm" | "cool" | "green" | "magenta";
+    /** `uncertain`: figures cannot tell, someone has to look. Only `accidental` is advised to be corrected. */
+    kind: "none" | "accidental" | "natural" | "artistic" | "uncertain";
+    severity: number;
+    /** b and a of Lab, as a middle grey shows them: above 0, warm and magenta. */
+    temperature: number;
+    tint: number;
+    shadows: [number, number];
+    highlights: [number, number];
+    neutral_share: number;
+    /** Linear gains, red, green, blue: the advised ones, and those that would make the greys grey. */
+    recommendation: { gains: [number, number, number]; gains_to_neutral: [number, number, number] };
+    confidence: number;
+  };
+  saturation: {
+    status: "black_and_white" | "muted" | "natural" | "vivid" | "excessive";
+    severity: number;
+    mean_chroma: number;
+    vivid_chroma: number;
+    colour_clipping: number;
+    dominant: { hue: string; share: number }[];
+    recommendation: { saturation: number };
+    confidence: number;
+  };
+  contrast: {
+    status: "flat" | "normal" | "strong";
+    spread: number;
+    dynamic_range_stops: number;
+    black_level: number;
+    white_level: number;
+  };
+  skin: {
+    seen_in: number;
+    lightness: number;
+    hue: number;
+    natural_hue: boolean;
+    clipping: number;
+    backlit: boolean;
+  } | null;
+  levels: Record<string, number>;
+  /** Luma, 32 bars, shares of the picture. */
+  histogram: number[];
+  stability: { status: "too_short" | "steady" | "light_change" | "flicker"; drift: number; flicker: number };
+  /** Its sheet: picture, lost zones, RGB parade, vectorscope. */
+  scopes?: string;
+}
+
+/** What each shot of a Rec.709 film measures; `scopes`: where to write their sheets. */
+export const colourReport = (path: string, scopes?: string): Promise<{ shots: ShotColour[] }> =>
+  runWorker("colour-report", { path, ...(scopes ? { scopes } : {}) });
+
+/** One side of a cut: seconds of a file. */
+export interface JoinPart {
+  path: string;
+  in: number;
+  out: number;
+}
+
+/** What moves on each side of these cuts, in the same order. */
+export const seeJoins = async (
+  cuts: readonly { before: JoinPart; after: JoinPart }[],
+): Promise<JoinSeen[]> =>
+  cuts.length === 0 ? [] : (await runWorker<{ cuts: JoinSeen[] }>("joins", { cuts })).cuts;
+
+/** One technical correction, the same all along a shot. Units and limits: `operations` of the plan. */
+export interface Corrections {
+  exposure: number;
+  temperature: number;
+  tint: number;
+  black_point: number;
+  white_point: number;
+  shadows: number;
+  contrast: number;
+  saturation: number;
+  /** Brightest level of the shot, where its whites start rolling off. */
+  peak?: number;
+}
+
+export type Verdict = "pass" | "warning" | "fail";
+
+export interface CorrectedShot {
+  shot_id: string;
+  from: number;
+  to: number;
+  fades: [boolean, boolean];
+  corrected: boolean;
+  /** Its settings were given, not worked out. */
+  given: boolean;
+  corrections: Corrections;
+  /** Open to discussion, so not applied: what would make its greys grey, or its colours quieter. */
+  suggested: Partial<Corrections>;
+  before: ShotColour;
+  after: ShotColour;
+  /** Each measure on its own, once corrected. */
+  quality_report: Record<string, Verdict>;
+  /** What the look must not spoil: skin, blacks, whites, a night that can be read. */
+  look_report?: Record<string, Verdict>;
+  /** The scene it was matched in, when asked. */
+  match?: ShotMatch;
+  scopes?: { before: string; after?: string };
+}
+
+/** How far two shots are: light (stops), colour of the light (Lab), contrast and saturation (log2). */
+export type ShotGap = Record<"exposure" | "colour" | "contrast" | "saturation", number>;
+
+export interface ShotMatch {
+  scene: string;
+  /** The shot the others of the scene were brought towards. */
+  reference: string;
+  /** Its own settings, before it was matched: matched again, it starts from these. */
+  base: Corrections;
+  /** From the reference, before and after; absent on the reference itself. */
+  apart?: ShotGap;
+  left?: ShotGap;
+  moved?: boolean;
+}
+
+export interface CorrectionPlan {
+  operations: Record<string, { space: string; unit: string; limits: [number, number]; neutral: number }>;
+  shots: CorrectedShot[];
+}
+
+/** Corrects a Rec.709 film shot by shot into `out`; `given`: settings of some shots, which win. */
+export const correctColour = (request: {
+  path: string;
+  /** Nothing is written without it: the shots are only measured. */
+  out?: string;
+  scopes?: string;
+  given?: Record<string, Partial<Corrections>>;
+  /** The `.cube` laid over each corrected shot. */
+  looks?: Record<string, string>;
+  /** Matches the shots of a scene; empty, scenes and references are chosen. */
+  match?: Record<string, { scene?: string; reference?: boolean }>;
+  /** The shots to work on: the others keep their settings to the figure. */
+  only?: readonly string[];
+}): Promise<CorrectionPlan> => runWorker("colour-correct", request);
+
+/** One measure of a graded film, on its own: never a mark for the whole, which would hide a serious fault. */
+export interface Mark {
+  status: Verdict | "not_seen";
+  value: number | string | null;
+  limit: number | string | null;
+  /** What of it is at fault, when it can be several things. */
+  what?: string;
+  /** The shot it was compared with. */
+  reference?: string;
+}
+
+export interface CheckedShot {
+  shot_id: string;
+  from: number;
+  to: number;
+  scene: string;
+  reference: string;
+  seen: ShotColour;
+  quality_report: Record<string, Mark>;
+  scopes?: { before?: string; after: string };
+}
+
+export interface ColourIssue extends Mark {
+  /** Null: the file itself. */
+  shot_id: string | null;
+  type: string;
+  severity: "high" | "medium";
+  /** The settings that would answer for it, when figures can tell. */
+  correction?: Partial<Corrections>;
+}
+
+/** Measures a graded film as it was written, against the film before it was and against what was decided. */
+export const checkColour = (request: {
+  path: string;
+  source?: string;
+  given?: Record<string, Partial<Corrections>>;
+  looks?: Record<string, string>;
+  scopes?: string;
+}): Promise<{ shots: CheckedShot[]; output: Record<string, Mark>; issues: ColourIssue[] }> =>
+  runWorker("colour-check", request);
+
+/** One step of a shot that goes wrong on the film: the picture jumps, or stops while it was moving. */
+export interface Jolt {
+  span: string;
+  frame: number;
+  kind: "jump" | "stutter";
+  size: number;
+  /** The same instant of the rush does it too. */
+  already_there?: boolean;
+}
+
+export const checkMotion = async (request: {
+  video: string;
+  fps: number;
+  spans: readonly { id: string; from: number; to: number; source?: { path: string; at: number } }[];
+}): Promise<Jolt[]> =>
+  request.spans.length === 0 ? [] : (await runWorker<{ jolts: Jolt[] }>("motion-check", request)).jolts;
+
+export const CAMERA_MOVES = [
+  "parallax",
+  "travel-right",
+  "travel-left",
+  "crane-up",
+  "push-in",
+  "pull-out",
+  "dolly-zoom",
+] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
+export interface CameraMade {
+  frames: number;
+  /** What the picture could take of the move asked for. */
+  amount: number;
+  asked: number;
+  zoom: number;
+  /** Above 1, pixels are made larger than the source gives. */
+  enlarged: number;
+  /** The camera of the shot itself, in picture widths per second. */
+  moving: number;
+  /** 0 a wall, 1 a scene in depth. */
+  relief: number;
+}
+
+/** Moves the camera of a still shot or of a photo, from the depth of the scene. */
+export const moveCamera = (request: {
+  path: string;
+  out: string;
+  move: CameraMove;
+  photo: boolean;
+  in: number;
+  seconds: number;
+  fps: number;
+  /** Its own when not given; 1920 × 1080 for a photo, or upright. */
+  size?: [number, number];
+  amount: number;
+}): Promise<CameraMade> => runWorker("camera", request);
+
+/** The same film in Rec.709, 10 bits, with its sound; made once. Its LUT (`.cube`) is next to it. */
+export async function toRec709(path: string, space: string, dir: string): Promise<string> {
+  const key = [ANALYZER_VERSION.colour, await contentKey(path), space].join("-");
+  const name = basename(path).replace(/\.[^.]+$/, "");
+  const out = join(dir, `${name}-${createHash("sha256").update(key).digest("hex").slice(0, 8)}.mov`);
+  if (!existsSync(out)) await runWorker("to-rec709", { path, space, out });
+  return out;
+}
+
+export interface TrackedPoints {
+  /** One place per picture for each point (fractions of the frame). */
+  paths: [number, number][][];
+  /** Its size at each of them, 1 at the first: what goes away gets smaller. */
+  sizes: number[][];
+  /** The picture each starts on: 0, but for those found on the way. */
+  from: number[];
+  /** Share of the pictures each was held on: under 0.9, do not hang a name on it. */
+  held: number[];
+}
+
+/** Points of a take followed from its first picture (`at`), or found on their own (`find`: so many at a time). */
+export async function trackPoints(
+  request: {
+    path: string;
+    in: number;
+    frames: number;
+    fps: number;
+    at?: [number, number][];
+    find?: number;
+    reach?: number;
+  },
+  cacheDir = resolve(".cache/analysis"),
+): Promise<TrackedPoints> {
+  const { path, ...rest } = request;
+  const key = createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 16);
+  return cached(cacheDir, `${await contentKey(path)}.points-${ANALYZER_VERSION.parts}-${key}`, () =>
+    runWorker("points", { ...request }),
   );
 }
 

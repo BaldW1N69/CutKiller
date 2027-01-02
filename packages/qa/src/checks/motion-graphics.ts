@@ -10,15 +10,18 @@ import {
   type Aside,
   type Box,
   type ChoiceContent,
+  cardOf,
   type Depth,
   dominantLanguage,
   type Edl,
   firstDrawn,
   type Graphic,
   type PassContext,
+  profileAt,
   profileSafeArea,
   type Stand,
   type StyleProfile,
+  styleAt,
   titleOverBox,
   tr,
 } from "@cutkiller/core";
@@ -133,7 +136,7 @@ export function checkMotionTruth(edl: Edl, _profile: StyleProfile, analysis?: An
   const byHand: Violation[] = [];
   for (const g of items) {
     const content: ChoiceContent = g.type === "motion" ? g.content : { model: "phrase", text: titleText(g) };
-    const anywhere = content.model === "quote" || content.model === "lower-third";
+    const anywhere = g.type === "motion" && cardOf(g.content).anywhere;
     const near = anywhere
       ? words
       : sentences
@@ -262,11 +265,13 @@ export function checkMotionPlacement(
       bottom > 1 - safe.bottom + 1e-6
     )
       problems.push(tr("under the platform's interface", "sous l'interface de la plateforme"));
-    // A "full" animation takes the frame on purpose.
-    if (g.type !== "motion" || g.zone === "over") {
+    // A "full" animation takes the frame on purpose; one the shot is seen through would cut the face.
+    const through = g.type === "motion" && cardOf(g.content).ownGround === true;
+    if (g.type !== "motion" || g.zone === "over" || through) {
       const faces = analysis ? faceBoxes(edl, analysis, g.fromFrame, g.toFrame) : undefined;
       if (!faces) unchecked++;
-      else if (faces.some((f) => meets(box, f))) problems.push(tr("on a face", "sur un visage"));
+      else if (through ? faces.length > 0 : faces.some((f) => meets(box, f)))
+        problems.push(tr("on a face", "sur un visage"));
     }
     // Captions step aside for a title.
     if (g.type !== "title") {
@@ -345,15 +350,15 @@ const entryOf = (g: Graphic): string | undefined =>
 export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: Analysis): CheckResult {
   const id = "motion.graphic-rhythm";
   if (placed(edl).length === 0) return none(id);
-  const { maxPerMin, minSpacingS } = profile.graphics.motion;
   const fps = edl.output.fps;
   const items = edl.graphics
     .filter((g) => modelOf(g) && !byAuthor(g))
     .sort((a, b) => a.fromFrame - b.fromFrame);
   if (items.length === 0)
     return notEvaluated(id, tr("only graphics added by hand", "seulement des graphismes ajoutés à la main"));
-  const most = Math.max(1, Math.floor(maxPerMin));
   const violations = items.flatMap((g, k) => {
+    const { maxPerMin, minSpacingS } = profileAt(profile, edl, g.fromFrame).graphics.motion;
+    const most = Math.max(1, Math.floor(maxPerMin));
     const prev = items[k - 1];
     const problems: string[] = [];
     if (prev && g.fromFrame - prev.toFrame < Math.round(minSpacingS * fps))
@@ -364,7 +369,11 @@ export function checkMotionRhythm(edl: Edl, profile: StyleProfile, _analysis?: A
       problems.push(tr("same model as the one before", "même modèle que le précédent"));
     if (prev && entryOf(g) && entryOf(g) === entryOf(prev))
       problems.push(tr("comes in as the one before", "même entrée que le précédent"));
-    const back = items[k - most];
+    const style = styleAt(edl, g.fromFrame);
+    const back = items
+      .slice(0, k)
+      .filter((x) => styleAt(edl, x.fromFrame) === style)
+      .at(-most);
     if (back && g.fromFrame - back.fromFrame < 60 * fps)
       problems.push(
         tr(`more than ${maxPerMin} graphics a minute`, `plus de ${maxPerMin} graphismes par minute`),

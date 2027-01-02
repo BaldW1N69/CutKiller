@@ -4,7 +4,7 @@
  * word for word, without accents, case or punctuation. A number that cannot be read for
  * sure counts as not said: a wrong graphic is worse than none.
  */
-import { type ChoiceContent, lexicon } from "@cutkiller/core";
+import { type ChoiceContent, cardOf, lexicon } from "@cutkiller/core";
 import {
   bare,
   COVERED,
@@ -197,56 +197,30 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
     }
   };
 
+  /** The values of a chart, each under its label. */
+  const series = (items: readonly { label: string; value: number }[], shown: string) => {
+    const unit = unitOf(shown);
+    const added = addedLabels(language)?.map((l) => plain(l).join(" ")) ?? [];
+    const role = items.map((i) => added.indexOf(plain(i.label).join(" ")));
+    const [before, after] = [role.indexOf(0), role.indexOf(1)];
+    const spots = (k: number) => values((items[k]?.value ?? 0) * unit.scale).map((n) => n.from);
+    // « avant » and « après » go together, in the order the values were said.
+    const [old, recent] = [spots(before), spots(after)];
+    const reversed = old.length > 0 && recent.length > 0 && Math.min(...old) >= Math.max(...recent);
+    const paired = before >= 0 && after >= 0 && !reversed;
+    items.forEach((item, k) => {
+      if (!has(item.label) && !(paired && (role[k] as number) >= 0)) out.push(item.label);
+      amount(item.value, unit, `${item.value} ${shown.trim()}`);
+    });
+  };
+  const percent = (value: number) =>
+    amount(
+      value,
+      { symbol: "%", scale: 1, negative: false, plus: false, times: false, rest: "" },
+      `${value} %`,
+    );
+
   switch (c.model) {
-    case "swap":
-      for (const o of c.options) text(`${c.prefix} ${o} ${c.suffix}`);
-      break;
-    case "annotate":
-      text(c.text);
-      text(c.note);
-      break;
-    case "chart": {
-      const unit = unitOf(c.unit);
-      const added = addedLabels(language)?.map((l) => plain(l).join(" ")) ?? [];
-      const role = c.items.map((i) => added.indexOf(plain(i.label).join(" ")));
-      const [before, after] = [role.indexOf(0), role.indexOf(1)];
-      const spots = (k: number) => values((c.items[k]?.value ?? 0) * unit.scale).map((n) => n.from);
-      // « avant » and « après » go together, in the order the values were said.
-      const [old, recent] = [spots(before), spots(after)];
-      const reversed = old.length > 0 && recent.length > 0 && Math.min(...old) >= Math.max(...recent);
-      const paired = before >= 0 && after >= 0 && !reversed;
-      c.items.forEach((item, k) => {
-        if (!has(item.label) && !(paired && (role[k] as number) >= 0)) out.push(item.label);
-        amount(item.value, unit, `${item.value} ${c.unit.trim()}`);
-      });
-      break;
-    }
-    case "ring":
-      amount(
-        c.percent,
-        { symbol: "%", scale: 1, negative: false, plus: false, times: false, rest: "" },
-        `${c.percent} %`,
-      );
-      text(c.label);
-      break;
-    case "checklist":
-      text(c.title);
-      c.items.forEach(text);
-      break;
-    case "quote":
-      verbatim(c.quote);
-      verbatim(c.name);
-      text(c.role);
-      break;
-    case "lower-third":
-      verbatim(c.name);
-      text(c.role);
-      break;
-    case "headline":
-      text(c.kicker);
-      for (const l of c.lines) text(l.text);
-      text(c.caption);
-      break;
     case "phrase":
       text(c.text);
       break;
@@ -268,6 +242,10 @@ function unspokenIn(c: ChoiceContent, words: readonly string[], language: string
       text(c.label);
       break;
     }
+    case "lottie":
+      break;
+    default:
+      cardOf(c).check(c, { text, verbatim, percent, series });
   }
   return [...new Set(out)];
 }
@@ -291,26 +269,16 @@ export function unspoken(c: ChoiceContent, words: readonly SpokenWord[], languag
 /** What comes on screen one after the other: a text, or a value. */
 function steps(c: ChoiceContent): (string | number)[] {
   switch (c.model) {
-    case "swap":
-      return c.options;
-    case "annotate":
-      return [c.emphasis];
-    case "chart":
-      return c.items.map((i) => i.value * unitOf(c.unit).scale);
-    case "ring":
-      return [c.percent];
-    case "checklist":
-      return c.items;
-    case "headline":
-      return c.lines.map((l) => l.text);
     case "number":
       return [c.value * unitOf(c.prefix).scale * unitOf(c.suffix).scale];
     case "phrase":
       return split(c.text);
-    case "quote":
-    case "lower-third":
     case "lottie":
       return [];
+    default:
+      return cardOf(c)
+        .steps(c)
+        .map((x) => (typeof x === "string" ? x : x.value * unitOf(x.unit).scale));
   }
 }
 

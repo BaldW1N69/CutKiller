@@ -42,6 +42,8 @@ export interface PlanOptions {
   title?: string;
   variant: number;
   music?: Storyboard["music"];
+  /** Opens on this shot, in one take: its instant `in` falls on beat `hit`, where the song hits. */
+  open?: Shot & { hit: number };
   /** The words sung that some file shows, and the beat each is sung on. */
   sung?: readonly { beat: number; sources: readonly string[] }[];
   /** Crop of a moment in a cell of that shape, or undefined when a face does not fit. */
@@ -108,6 +110,46 @@ export function dropOf(sheet: CueSheet): number | undefined {
   // The drums come back a beat or two from where the part was heard to change: they are the hit.
   if (strong && back !== undefined && Math.abs(back - strong.fromBeat) <= 2) return back;
   return strong?.fromBeat ?? back;
+}
+
+/** Once the song has hit, the opening goes on this long, and each picture after it lasts at least that. */
+const AFTER_HIT_S = 0.9;
+const PASSING_S = 0.55;
+/** Seconds of the file an opening shot needs after the instant that falls on the hit. */
+export const OPEN_AFTER_S = 1.2;
+
+/**
+ * One take that the song hits in, then a whole picture on every beat, or every other one when they
+ * rush: nothing moves but the places.
+ */
+function unveiled(sheet: CueSheet, hit: number, richness: Richness): Draft[] {
+  const last = sheet.beats.length - 1;
+  const beat = (sheet.beats[last] as number) / last / sheet.fps;
+  const until = hit + Math.max(1, Math.floor(AFTER_HIT_S / beat + 0.35));
+  const unit = Math.max(1, Math.ceil(PASSING_S / beat - 1e-6)) * (richness >= 2 ? 1 : richness === 1 ? 3 : 6);
+  const count = Math.floor((last - until) / unit);
+  const drafts: Draft[] = [{ recipe: "opening", from: 0, to: until, every: 1, enter: "cut" }];
+  if (count < 1) return [];
+  const at = (k: number) => until + k * unit;
+  // The last picture takes what is left; the others come twelve at a time at most.
+  for (let k = 0; k < count - 1; ) {
+    const n = Math.min(12, count - 1 - k);
+    const [from, to] = [at(k), at(k + n)];
+    if (n === 1) drafts.push({ recipe: "long", from, to, every: 1, enter: "cut" });
+    else {
+      const on = Array.from({ length: n }, (_, i) => from + i * unit);
+      drafts.push({ recipe: "burst", from, to, every: 1, enter: "cut", on });
+    }
+    k += n;
+  }
+  drafts.push({ recipe: "ending", from: at(count - 1), to: last, every: 1, enter: "cut" });
+  return drafts;
+}
+
+/** The moments without the stretch the opening shot shows: no instant is seen twice. */
+function besides(moments: readonly Moment[], open: Shot | undefined): Moment[] {
+  if (!open) return [...moments];
+  return moments.filter((m) => m.source !== open.source);
 }
 
 /** What happens on which beats, from the shape of the song alone. */
@@ -590,8 +632,14 @@ function cast(
   if (!pounding && pool.some((m) => m.suits !== undefined)) {
     const keep = Math.max(wanted + 4, Math.ceil(1.25 * wanted));
     const named = new Set((o.sung ?? []).flatMap((w) => w.sources));
+    // A picture per beat goes round every place: each keeps the moment that goes best with the song.
+    const one = new Map<string, Moment>();
+    for (const m of o.open ? pool : []) {
+      const kept = one.get(m.source);
+      if (!kept || (m.suits ?? 0) > (kept.suits ?? 0)) one.set(m.source, m);
+    }
     const out = pool
-      .filter((m) => !named.has(m.source))
+      .filter((m) => !named.has(m.source) && one.get(m.source) !== m)
       .sort((a, b) => (a.suits ?? 0) - (b.suits ?? 0))
       .slice(0, Math.max(0, pool.length - keep));
     pool = pool.filter((m) => !out.includes(m));
@@ -676,7 +724,13 @@ function cast(
       : m.score + Math.min(0.1, m.motion / 2) + (m.power ?? 0);
   // A mosaic that fills over the last shot leaves it the last word.
   const end = steps.length - (steps.at(-1)?.recipe === "mosaic" && steps.length > 1 ? 2 : 1);
-  if (!give(0, 0, reserve(0, pool, opens))) return undefined;
+  if (o.open) {
+    const waited = (sheet.beats[o.open.hit] as number) / fps;
+    const step = steps[0] as Step;
+    step.hit = o.open.hit;
+    step.shots = [{ source: o.open.source, in: Math.max(0, Math.round((o.open.in - waited) * 1000) / 1000) }];
+    given.add("0:0");
+  } else if (!give(0, 0, reserve(0, pool, opens))) return undefined;
   const last = () => end === 0 || give(end, 0, reserve(end, [...pool].reverse(), closes));
   const struck = () => drop <= 0 || give(drop, 0, best(pool, slots[drop]?.[0] as Slot, hits));
   // The hit of a heavy song chooses before its end.
@@ -753,15 +807,18 @@ function cast(
           const contrast = before
             ? (before.close !== m.close ? 0.15 : 0) + Math.abs(before.luma - m.luma) / 2
             : 0;
-          const pace = step.recipe === "burst" ? Math.min(0.4, m.motion) : -Math.min(0.4, m.motion);
+          const pace =
+            step.recipe === "burst" && !o.open ? Math.min(0.4, m.motion) : -Math.min(0.4, m.motion);
           // A chorus that comes back brings its places back.
           const recall = again.has(m.source) ? 0.6 : 0;
-          if (pounds(step)) {
+          if (pounds(step) && !o.open) {
             // Better a strong place again than a weak new one, but never twice in a row.
             const next = (before ?? (k === 0 ? steps[i - 1]?.shots.at(-1) : undefined))?.source === m.source;
             return m.score - (next ? 3 : 0.5 * seen) + contrast + strength(m) - 0.4 * times(m.source);
           }
-          return m.score - 2 * seen + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
+          // A picture per beat shows every place before it shows one again.
+          const shown = o.open ? 2 * times(m.source) : 0;
+          return m.score - 2 * seen - shown + contrast + recall + (step.recipe === "mosaic" ? 0 : pace);
         };
         const others = window.filter((m) => !chosen.includes(m));
         const m =
@@ -861,7 +918,8 @@ interface Planned {
  * The edit, from the song and the shots. When the shots cannot fill the whole song
  * it first does simpler things, then ends earlier, on a beat: `sheet` is what it kept.
  */
-export function planStoryboard(o: PlanOptions): Planned | undefined {
+export function planStoryboard(asked: PlanOptions): Planned | undefined {
+  const o = { ...asked, moments: besides(asked.moments, asked.open) };
   // A variant is another edit than those before it, as long as the draws give one.
   const seen = new Set<string>();
   let made: Planned | undefined;
@@ -894,19 +952,18 @@ function planOnce(o: PlanOptions, draw: number): Planned | undefined {
     for (const { richness, song } of [...tries, { richness: 0, song: plain }])
       for (let attempt = 0; attempt < (richness === 0 ? 1 : 12); attempt++) {
         const spare = SPARES[attempt % SPARES.length] as number;
-        const steps = cast(
-          outline(song, richness as Richness, rand),
-          o,
-          { ...sheet, heavy: song.heavy },
-          rand,
-          spare,
-        );
+        const drafts = o.open
+          ? unveiled(song, o.open.hit, richness as Richness)
+          : outline(song, richness as Richness, rand);
+        if (drafts.length === 0) return undefined;
+        const steps = cast(drafts, o, { ...sheet, heavy: song.heavy }, rand, spare);
         if (!steps) continue;
         const seconds = (sheet.beats[last] as number) / sheet.fps;
         if (o.title && steps[0]) steps[0].title = true;
         const board: Storyboard = {
           version: 1,
           variant: o.variant,
+          ...(o.open ? { open: { source: o.open.source, in: o.open.in } } : {}),
           ...(o.title ? { title: o.title } : {}),
           ...(o.music
             ? { music: { ...o.music, out: last === whole ? o.music.out : o.music.in + seconds } }

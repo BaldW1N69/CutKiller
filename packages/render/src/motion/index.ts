@@ -1,17 +1,11 @@
-/** The `motion` graphics (8 models): one drawing per file, a pure function of the timeline time. */
-import type { Box, MotionGraphic, ThemeParams } from "@cutkiller/core";
+/** The `motion` graphics (one folder per model in `effects/motion`): a pure function of the timeline time. */
+import type { Box, MotionGraphic, MotionModel, ThemeParams } from "@cutkiller/core";
 import type { CanvasRenderingContext2D, Image } from "canvas";
-import { drawAnnotate } from "./annotate";
+import { CARDS } from "../../../../effects/motion/cards";
+import { DRAWS } from "../../../../effects/motion/draws";
 import { backdrop, type Under } from "./backdrop";
-import { drawChart } from "./chart";
-import { drawChecklist } from "./checklist";
-import { drawHeadline } from "./headline";
 import { type BlockCache, ease, hold } from "./kit";
-import { drawLowerThird } from "./lower-third";
-import { drawQuote } from "./quote";
-import { drawRing } from "./ring";
-import type { Scene } from "./scene";
-import { drawSwap } from "./swap";
+import type { Scene, SceneOf } from "./scene";
 
 export interface MotionDraw {
   ctx: CanvasRenderingContext2D;
@@ -58,7 +52,10 @@ export function drawMotion(d: MotionDraw): void {
   const s = (t - g.fromFrame) / fps;
   const length = (g.toFrame - g.fromFrame) / fps;
   const exitS = Math.min(EXIT_S, length / 3);
-  const exit = d.aside ? 0 : ease("ease-in-cubic", (s - (length - exitS)) / exitS);
+  const exit =
+    d.aside || g.letters || CARDS[g.content.model].ownGround
+      ? 0
+      : ease("ease-in-cubic", (s - (length - exitS)) / exitS);
   const base = Math.min(W, H);
   const over = g.zone === "over" && !d.aside;
   const box = { x: g.box.x * W, y: g.box.y * H, w: g.box.w * W, h: g.box.h * H };
@@ -76,6 +73,8 @@ export function drawMotion(d: MotionDraw): void {
     language: d.language,
     cache: d.cache,
     base,
+    frame: { w: W, h: H },
+    upright: ctx.getTransform(),
     area,
     over,
     strong: d.strong ?? theme.accent,
@@ -94,8 +93,8 @@ export function drawMotion(d: MotionDraw): void {
     ctx.beginPath();
     ctx.rect(Math.ceil(box.x), Math.ceil(box.y), Math.floor(box.w), Math.floor(box.h));
     ctx.clip();
-  } else if (!d.aside) backdrop(d, s);
-  if (theme.pace === "lively") {
+  } else if (!d.aside && !CARDS[g.content.model].ownGround) backdrop(d, s);
+  if (theme.pace === "lively" && exit > 0) {
     const k = 1 - 0.04 * exit;
     ctx.translate(area.x + area.w / 2, area.y + area.h / 2);
     ctx.scale(k, k);
@@ -103,32 +102,7 @@ export function drawMotion(d: MotionDraw): void {
   }
   if (d.drift && theme.pace !== "still" && !d.aside) hold(ctx, area, s / length);
   const { content: c } = g;
-  switch (c.model) {
-    case "swap":
-      drawSwap({ ...scene, c });
-      break;
-    case "annotate":
-      drawAnnotate({ ...scene, c });
-      break;
-    case "chart":
-      drawChart({ ...scene, c });
-      break;
-    case "ring":
-      drawRing({ ...scene, c });
-      break;
-    case "checklist":
-      drawChecklist({ ...scene, c });
-      break;
-    case "quote":
-      drawQuote({ ...scene, c });
-      break;
-    case "lower-third":
-      drawLowerThird({ ...scene, c });
-      break;
-    case "headline":
-      drawHeadline({ ...scene, c });
-      break;
-  }
+  (DRAWS[c.model] as (sc: SceneOf<MotionModel>) => void)({ ...scene, c });
   ctx.restore();
 }
 

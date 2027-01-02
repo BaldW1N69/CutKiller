@@ -29,9 +29,11 @@ CUT_LAYOUT = 0.25
 CUT_TONES = 8.0
 # Below this match, the measured displacement means nothing.
 MIN_MATCH = 0.03
+# A picture this near to a mix of its neighbours is the middle of a dissolve (0: the very mix).
+BLEND = 0.2
 
 
-def _frames(path: str, w: int, h: int) -> Iterator[np.ndarray]:
+def _frames(path: str, w: int, h: int, scaling: str = "flags=area") -> Iterator[np.ndarray]:
     """Decoded one by one: an hour of rushes would not fit in memory."""
     command = [
         os.environ.get("CUTKILLER_FFMPEG", "ffmpeg"),
@@ -42,7 +44,7 @@ def _frames(path: str, w: int, h: int) -> Iterator[np.ndarray]:
         "-map",
         "0:v:0",
         "-vf",
-        f"fps={FPS}:start_time=0:round=up,scale={w}:{h}:flags=area,format=bgr24",
+        f"fps={FPS}:start_time=0:round=up,scale={w}:{h}:{scaling},format=bgr24",
         "-f",
         "rawvideo",
         "-",
@@ -88,6 +90,40 @@ def _focus(frame: np.ndarray, gray: np.ndarray, prior: np.ndarray) -> tuple[floa
     return _middle(weight.sum(0)), _middle(weight.sum(1))
 
 
+def _blend(before: np.ndarray, now: np.ndarray, after: np.ndarray) -> float:
+    """How far a picture is from any mix of the two around it: about 0 in the middle of a dissolve, 1 elsewhere."""
+    step = after - before
+    size = float((step**2).sum())
+    if (
+        float(np.abs(step).mean()) <= CUT_TONES
+        or 1 - float((_layout(before) * _layout(after)).mean()) <= CUT_LAYOUT
+    ):
+        return 1.0
+    part = float(((now - before) * step).sum()) / size
+    if not 0.2 < part < 0.8:  # a plain cut: the picture is one or the other
+        return 1.0
+    return float(np.sqrt((((now - before) - part * step) ** 2).sum() / size))
+
+
+def _dissolves(thumbs: list[np.ndarray]) -> list[int]:
+    """The middle picture of each dissolve. Set on 11 of half a second (9 seen) and 29 plain shots (none seen)."""
+    found: dict[int, float] = {}
+    for i in range(3, len(thumbs) - 3):
+        before, after = thumbs[i - 2], thumbs[i + 2]
+        off = _blend(before, thumbs[i], after)
+        if off > BLEND:
+            continue
+        # Both sides hold still, next to the step between them: a fast move does not.
+        around = max(np.abs(thumbs[i - 3] - before).mean(), np.abs(thumbs[i + 3] - after).mean())
+        if around <= 0.4 * np.abs(after - before).mean():
+            found[i] = off
+    kept: list[int] = []
+    for i in sorted(found, key=found.__getitem__):
+        if all(abs(i - k) > FPS / 2 for k in kept):
+            kept.append(i)
+    return sorted(kept)
+
+
 def shots(request: dict[str, Any]) -> dict[str, Any]:
     import cv2
 
@@ -113,6 +149,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
     speed: list[tuple[float, float]] = []  # frame widths per second
     recent: list[tuple[np.ndarray, np.ndarray]] = []  # the last four pictures
     cuts: list[int] = []
+    thumbs: list[np.ndarray] = []
     for i, frame in enumerate(_frames(path, w, h)):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         sharp.append(float(cv2.Laplacian(gray, cv2.CV_32F).var()))
@@ -126,6 +163,7 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
         else:
             speed.append((0.0, 0.0))
         recent = [*recent[-3:], picture]
+        thumbs.append(picture[1])
         # A cut before picture i-1 holds on both sides; a flash comes back to what was there.
         if i >= 2:
             before, first, after = recent[-3], recent[-2], recent[-1]
@@ -157,4 +195,9 @@ def shots(request: dict[str, Any]) -> dict[str, Any]:
                     "shake": round(float(np.sqrt(near.var(axis=0).sum())), 4),
                 }
             )
-    return {"fps": FPS, "samples": samples, "cuts": [round((c - 0.5) / FPS, 3) for c in cuts]}
+    return {
+        "fps": FPS,
+        "samples": samples,
+        "cuts": [round((c - 0.5) / FPS, 3) for c in cuts],
+        "dissolves": [round(d / FPS, 3) for d in _dissolves(thumbs)],
+    }

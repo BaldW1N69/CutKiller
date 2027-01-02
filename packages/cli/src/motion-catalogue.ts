@@ -2,64 +2,14 @@
  * What Claude reads before it chooses the graphics of an edit: each model in a few plain
  * lines, and the rules a choice is held to. In English, like the rest of the MCP server.
  */
-import type { ChoiceContent, StyleProfile } from "@cutkiller/core";
+import { CARDS, type ChoiceContent, type MotionModel, type StyleProfile } from "@cutkiller/core";
 
-/**
- * One entry per model: what it is for, its fields and their limits, when not to use it, and
- * one valid example.
- *
- * TO ADD A MODEL: add it to `ChoiceContentSchema` (core), then one entry here; the
- * type check fails until it is described.
- */
-const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: ChoiceContent & { model: M } } } = {
-  swap: {
-    use: "one sentence with a slot that changes: prefix and suffix (≤ 40 characters each, may be empty), options (2–5, ≤ 24 each). For several answers said one after the other. Not for a plain list: checklist.",
-    example: { model: "swap", prefix: "On filme", options: ["le matin", "le soir"], suffix: "" },
-  },
-  annotate: {
-    use: "a phrase with its key words marked by hand and a short note beside it: text (≤ 120), emphasis (≤ 40, copied from text), note (≤ 60, may be empty). To comment on what the speaker says or shows. Drawn over the shot only: in a tight shot, use phrase.",
-    example: { model: "annotate", text: "Trois mois de travail", emphasis: "Trois mois", note: "sans pause" },
-  },
-  chart: {
-    use: 'two values or more compared: kind ("bars", or "line" for values over time), items (2–6: label ≤ 16, value), unit (≤ 16), emphasize (index of the item that matters). Every value and label is said; only « avant » / « après » ("before" / "after") may be added. Not for a single value: number or ring.',
-    example: {
-      model: "chart",
-      kind: "bars",
-      items: [
-        { label: "Avant", value: 20 },
-        { label: "Après", value: 65 },
-      ],
-      unit: "%",
-      emphasize: 1,
-    },
-  },
-  ring: {
-    use: "a share of a whole: percent (0–100), label (≤ 40). Not for a rise or a fall (« +20 % »): number.",
-    example: { model: "ring", percent: 65, label: "clients fidèles" },
-  },
-  checklist: {
-    use: "steps or items, each ticked as it is said: items (2–5, ≤ 40 each, in the order said), title (≤ 40). Not for items the speaker does not name.",
-    example: { model: "checklist", items: ["Filmer", "Monter", "Publier"] },
-  },
-  quote: {
-    use: "someone's words, exactly as said: quote (≤ 200), name (≤ 40), role (≤ 40), emphasis (≤ 40, copied from quote). Not for the speaker's own line: phrase.",
-    example: { model: "quote", quote: "Le temps, c'est de l'argent", name: "Benjamin Franklin" },
-  },
-  "lower-third": {
-    use: "who is on screen, when they are introduced: name (≤ 40, as said), role (≤ 50). Once per person. Drawn over the shot only.",
-    example: { model: "lower-third", name: "Marie Curie", role: "Physicienne" },
-  },
-  headline: {
-    use: 'the title of a chapter or of a big change of subject: lines (1–2: text ≤ 40, voice "display" or "accent"), align ("center" or "bottom-left"), kicker (≤ 30, never in a Short), caption (≤ 60). Two or three in an edit at most.',
-    example: {
-      model: "headline",
-      lines: [
-        { text: "Le jour", voice: "accent" },
-        { text: "du départ", voice: "display" },
-      ],
-      align: "center",
-    },
-  },
+type Entry<C> = { use: string; example: C };
+
+/** What is placed as another graphic than `motion`; the models of that one say it on their card. */
+const OTHERS: {
+  [M in Exclude<ChoiceContent["model"], MotionModel>]: Entry<ChoiceContent & { model: M }>;
+} = {
   phrase: {
     use: 'a strong line of the speaker, each word coming in as it is said: text (≤ 120, 20 words at most, as said), emphasis (≤ 40, copied from text), mark ("underline", "highlight" or "circle"). Not for a sentence that means little on its own.',
     example: { model: "phrase", text: "Personne n'y croyait", emphasis: "Personne", mark: "underline" },
@@ -76,7 +26,7 @@ const CATALOGUE: { [M in ChoiceContent["model"]]: { use: string; example: Choice
 
 /** `files`: whether animations made of a file of the user are offered. */
 export const catalogue = ({ files = true } = {}): string =>
-  Object.entries(CATALOGUE)
+  Object.entries<Entry<ChoiceContent>>({ ...CARDS, ...OTHERS })
     .filter(([model]) => files || model !== "lottie")
     .map(([model, { use, example }]) => `- ${model}: ${use}\n  e.g. ${JSON.stringify(example)}`)
     .join("\n");

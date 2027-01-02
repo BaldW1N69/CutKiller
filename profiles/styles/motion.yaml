@@ -1,0 +1,66 @@
+# Comportements qu'un passage peut prendre (`--passage 12-20=dynamic`), quel que soit le profil de la vidéo.
+# Ils règlent les zooms, les raccords, le nombre d'animations et, pour les plus vifs (`montage`), le rythme
+# des coupes ; rien d'autre (format, couleurs, son et sous-titres restent ceux de la vidéo).
+cinematic: # mouvements subtils, fondus, peu d'animations
+  motion:
+    punchPreset: push-in@1
+    punchLevels: [1.04, 1.07, 1.05]
+    emphasisMinScore: 1.8
+    punchMinSpacingS: 10
+    transitions: { sameSource: [dip-to-black@1], crossSource: [cross-dissolve@1], minSpacingS: 20, minRemovedS: 2.5 }
+  graphics: { maxPerMin: 3, minSpacingS: 10 }
+dynamic: # YouTube : coupes serrées, zooms francs et rapprochés, raccords vifs, animations serrées
+  montage: { maxSilenceMs: 150, wordMarginMs: [40, 80], maxStaticShotS: 1.4, minShotS: 0.6, zoomCutLevels: [1.1, 1.18] }
+  motion:
+    punchPreset: zoom-punch@1
+    punchLevels: [1.1, 1.18, 1.14]
+    emphasisMinScore: 0.8
+    punchMinSpacingS: 1.5
+    transitions:
+      { sameSource: [whip-pan@1, flash-invert@1], crossSource: [whip-pan@1, glitch-cut@1, flash-invert@1], minSpacingS: 3, minRemovedS: 0.5 }
+  graphics: { maxPerMin: 10, minSpacingS: 2 }
+documentary: # posé : zooms rares, fondus, les animations expliquent
+  motion:
+    punchPreset: push-in@1
+    punchLevels: [1.04, 1.06]
+    emphasisMinScore: 2.2
+    punchMinSpacingS: 15
+    transitions: { sameSource: [cross-dissolve@1], crossSource: [cross-dissolve@1], minSpacingS: 15, minRemovedS: 2 }
+  graphics: { maxPerMin: 5, minSpacingS: 6 }
+shorts: # rythme maximal
+  montage: { maxSilenceMs: 120, wordMarginMs: [30, 60], maxStaticShotS: 1.1, minShotS: 0.5, zoomCutLevels: [1.12, 1.22] }
+  motion:
+    punchPreset: zoom-punch@1
+    punchLevels: [1.12, 1.22, 1.17]
+    emphasisMinScore: 0.6
+    punchMinSpacingS: 1
+    transitions:
+      { sameSource: [flash-invert@1, whip-pan@1], crossSource: [whip-pan@1, flash-invert@1], minSpacingS: 2, minRemovedS: 0.4 }
+  graphics: { maxPerMin: 14, minSpacingS: 1.5 }
+storytelling: # la poussée lente sur les phrases fortes, les changements de lieu se sentent
+  motion:
+    punchPreset: push-in@1
+    punchLevels: [1.06, 1.12, 1.09]
+    emphasisMinScore: 1.4
+    punchMinSpacingS: 6
+    transitions:
+      { sameSource: [dip-to-black@1], crossSource: [cross-dissolve@1, smooth-slide@1], minSpacingS: 8, minRemovedS: 1.5 }
+  graphics: { maxPerMin: 4, minSpacingS: 8 }
+corporate: # sobre et propre : glissés et fondus
+  motion:
+    punchPreset: push-in@1
+    punchLevels: [1.04, 1.06]
+    emphasisMinScore: 2
+    punchMinSpacingS: 12
+    transitions: { sameSource: [cross-dissolve@1], crossSource: [smooth-slide@1, cross-dissolve@1], minSpacingS: 12, minRemovedS: 2 }
+  graphics: { maxPerMin: 5, minSpacingS: 6 }
+experimental: # accidents voulus : glitchs et éclairs (pas de déformation ni de morphing : l'outil ne sait pas)
+  montage: { maxSilenceMs: 200, wordMarginMs: [40, 80], maxStaticShotS: 2.5, minShotS: 0.8, zoomCutLevels: [1.15, 1.25] }
+  motion:
+    punchPreset: zoom-punch@1
+    punchLevels: [1.15, 1.25]
+    emphasisMinScore: 1
+    punchMinSpacingS: 2.5
+    transitions:
+      { sameSource: [glitch-cut@1, flash-invert@1], crossSource: [glitch-cut@1, flash-invert@1], minSpacingS: 3, minRemovedS: 0.5 }
+  graphics: { maxPerMin: 8, minSpacingS: 3 }

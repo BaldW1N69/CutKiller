@@ -1,5 +1,5 @@
 import { type Analysis, clipEnd, type Edl, type PassContext } from "@cutkiller/core";
-import { buildMontage, frameIn, planStoryboard } from "@cutkiller/montage";
+import { buildMontage, frameIn, planPostcards, planStoryboard } from "@cutkiller/montage";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import { options, randomCases, sheetOf, shots } from "../../montage/test/helpers";
@@ -24,7 +24,12 @@ beforeAll(async () => {
 });
 
 /** An edit of the planner and what it was made from, with the beats as the song has them. */
-function edit(sheet: ReturnType<typeof sheetOf>, lot: ReturnType<typeof shots>, variant = 0) {
+function edit(
+  sheet: ReturnType<typeof sheetOf>,
+  lot: ReturnType<typeof shots>,
+  variant = 0,
+  postcards = false,
+) {
   const seconds = (sheet.beats.at(-1) as number) / 30;
   const analysis = {
     ...lot.analysis,
@@ -43,13 +48,24 @@ function edit(sheet: ReturnType<typeof sheetOf>, lot: ReturnType<typeof shots>, 
         ]),
     ),
   } as unknown as Analysis;
-  const made = planStoryboard(
-    options(sheet, lot.moments, {
-      variant,
-      music: { source: "song", in: 10, out: 10 + seconds },
-      frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
-    }),
-  );
+  const o = options(sheet, lot.moments, {
+    variant,
+    music: { source: "song", in: 10, out: 10 + seconds },
+    frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
+  });
+  const cards = postcards
+    ? planPostcards({
+        ...o,
+        person: { source: "p1", in: 0.5 },
+        title: "a | b",
+        hit: sheet.beats.length - 7,
+        skies: {
+          land: { take: { source: "p3", in: 2 }, sky: { source: "p28", in: 0 } },
+          people: { take: { source: "p1", in: 5 }, sky: { source: "p29", in: 0 } },
+        },
+      })
+    : undefined;
+  const made = postcards ? cards && { board: cards, sheet } : planStoryboard(o);
   if (!made) return undefined;
   const { edl } = buildMontage({ ...made, ctx: { ...base, analysis }, edlDir: "/tmp" });
   return { edl, analysis };
@@ -181,6 +197,18 @@ describe("règles du montage musical", () => {
       ).toBe(true);
   });
 
+  it("cartes postales : le noir des bandes est voulu, le plan caché dessous n'est pas une répétition", () => {
+    const made = edit(sheetOf([[44, "strong"]], 0.48), shots(30, 9), 0, true);
+    if (!made) throw new Error("aucun montage");
+    for (const r of all(made)) expect(r.violations, r.ruleId).toEqual([]);
+    const windows = darkWindows(made.edl, base.presets as PresetRegistry);
+    const dark = (f: number) => windows.some(([a, b]) => f >= a && f < b);
+    const name = made.edl.graphics.find((g) => g.type === "wordmark")?.fromFrame ?? 0;
+    // From the bars that shut to those that open: all of it, and not the wall before.
+    for (let f = name - 2; f < name + 57; f++) expect(dark(f), `${f}`).toBe(true);
+    expect(dark(name - 20)).toBe(false);
+  });
+
   it("le fondu au noir de fin est voulu", () => {
     const fading = sheetOf([
       [16, "medium"],
@@ -215,6 +243,12 @@ describe("règles du montage musical", () => {
     expect(at(cut.at).status).toBe("pass");
     expect(at(cut.at + 5).violations).toHaveLength(1);
     expect(at(10).violations.length).toBeGreaterThanOrEqual(1);
+    // The song hits inside a take chosen for what it shows there: nothing to cut.
+    const take = edl.video[0]?.clips.find((c) => c.at <= cut.at + 5 && c.at + 6 > cut.at) ?? cut;
+    const why = take.why;
+    take.why = { kind: "montage-reveal", note: "s01" };
+    expect(at(cut.at + 5).status).toBe("pass");
+    take.why = why;
     const heard = { song: { mood: { dark: 0.7, happy: 0.1, intense: 0.2 } } };
     expect(at(cut.at, { heard }).violations.length).toBeGreaterThan(0);
   });

@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Look « tirage film » : courbe en S plus marquée (+14 %), noirs légèrement relevés, ombres froides et hautes lumières chaudes à luminance constante, jaunes vers l'orange, verts vers le jaune, bleus vers le cyan (teintes de peau protégées). Peau égalisée avant le look, donc identique d'un plan à l'autre.",
+  "sheet": {
+    "intent": "Le tirage de cinéma : chaud en haut, froid en bas.",
+    "palette": ["#1c2328", "#7d6a55", "#d8b98f", "#5f8f9c"],
+    "contrast": "Marqué.",
+    "saturation": "Normale.",
+    "skin": "Protégée.",
+    "shadows": "Froides.",
+    "highlights": "Chaudes.",
+    "uses": "Presque tout récit filmé.",
+    "limits": "Discret : ne sauve pas un plan sans lumière.",
+    "suits": ["day", "people", "sunset"],
+    "spoils": []
+  },
   "params": {
     "contrast": 0.14,
     "pivot": 0.42,

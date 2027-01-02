@@ -1,11 +1,11 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { needsPerson, PERSON_FILTERS, PICTURE_FILTERS, parseEdl } from "@cutkiller/core";
+import { FILTERS, needsPerson, parseEdl } from "@cutkiller/core";
 import { ffmpeg } from "@cutkiller/media";
 import { loadImage } from "canvas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FILTERS, FilterPainter, glUnavailableReason, render } from "../src";
+import { FilterPainter, glUnavailableReason, render } from "../src";
 
 const [W, H] = [32, 16];
 /** Bars of colour, with a person (alpha of the mask) in the left half. */
@@ -18,9 +18,14 @@ for (let i = 0; i < W * H; i++) {
 }
 const pixel = (p: Uint8Array, x: number, y: number) => [...p.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
 
-describe("filtres", () => {
-  it("chaque nom de l'EDL a son filtre, et inversement", () => {
-    expect(FILTERS.map((f) => f.name).sort()).toEqual([...PICTURE_FILTERS, ...PERSON_FILTERS].sort());
+describe("fiches des filtres", () => {
+  it("chaque dossier a sa fiche, son dessin et sa ligne dans la documentation", async () => {
+    const doc = await readFile(new URL("../../../docs/filtres.md", import.meta.url), "utf8");
+    expect(FILTERS.length).toBeGreaterThanOrEqual(30);
+    for (const f of FILTERS) {
+      expect(f.glsl, f.name).toContain("vec3 drawn(vec2 p, vec3 c, float m)");
+      expect(doc, f.name).toContain(`\`${f.name}\``);
+    }
   });
 });
 
@@ -58,6 +63,26 @@ describe.skipIf(glUnavailableReason() !== undefined)("dessin des filtres", () =>
     const white = new Uint8Array(W * H * 4).fill(255);
     const out = painter.paint(white, { filter: "duotone", colours: ["#000000", "#FF0000"] });
     expect(pixel(out, 5, 5)).toEqual([255, 0, 0]);
+  });
+
+  it("frappe à son arrivée, puis rend l'image telle quelle", () => {
+    for (const filter of ["person-flash", "burst", "shake"]) {
+      expect(painter.paint(picture, { filter, age: 0.04 }, mask), filter).not.toEqual(picture);
+      expect(painter.paint(picture, { filter, age: 1 }, mask), filter).toEqual(picture);
+    }
+    expect(pixel(painter.paint(picture, { filter: "person-flash", age: 0 }, mask), 6, 8)).toEqual([
+      255, 248, 234,
+    ]);
+  });
+
+  it("ouvre et ferme les bandes noires sur toute sa durée", () => {
+    const seen = (filter: string, life: number) =>
+      Array.from({ length: H }, (_, y) => pixel(painter.paint(picture, { filter, life }), 16, y)).filter(
+        (c) => Math.max(...c) > 0,
+      ).length;
+    expect([0, 0.5, 1].map((l) => seen("bars-close", l))).toEqual([H, H / 2, 0]);
+    expect(seen("bars-open", 0.2)).toBeLessThan(seen("bars-open", 0.7));
+    expect(seen("bars-open", 1)).toBe(H);
   });
 
   it("dit qu'il manque le détourage", () => {

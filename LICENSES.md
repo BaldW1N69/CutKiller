@@ -75,9 +75,14 @@ Phase 3 (motion) : aucun code tiers. Le solveur cubic-bezier suit la définition
 | `jonatasgrosman/wav2vec2-large-xlsr-53-french` | modèle d'alignement FR | Apache-2.0 | téléchargé à l'exécution | ✅ (carte du modèle, phase 2) |
 | silero-vad 6 | détection de parole | MIT | pip (modèle inclus) | 🔎 |
 | librosa 0.11, soundfile, numpy | beats, onsets | ISC / BSD-3-Clause / BSD-3-Clause | pip | 🔎 |
+| opencolorio 2.6 | log vers Rec.709 (configuration ACES incluse) | BSD-3-Clause | pip | ✅ (fichier LICENSE) |
+| scenedetect-headless 0.7 (avec click, platformdirs, tqdm) | coupes d'une vidéo, pour le rapport de couleur | BSD-3-Clause ; BSD-3-Clause, MIT, MPL-2.0 et MIT | pip | ✅ (PyPI) |
 | opencv-python-headless 5.0 | détection de visages (`FaceDetectorYN`) | Apache-2.0 ; la wheel embarque FFmpeg (LGPL-2.1+) et d'autres bibliothèques sous licences permissives | pip | ✅ (PyPI, phase 6) |
 | Modèle YuNet `face_detection_yunet_2023mar.onnx` (opencv_zoo) | détecteur de visages et 5 points (yeux, nez, bouche) | **MIT**, © 2020 Shiqi Yu (`models/face_detection_yunet/LICENSE`) | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ (fichier LICENSE, phase 6) |
 | Modèle MODNet (`Xenova/modnet`, ONNX, 25 Mo) | détourage de la personne, pour les titres et animations dans le plan (tâche `matte`) | **Apache-2.0** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
+| Modèle U-2-Net du ciel (`JianyuanWang/skyseg`, ONNX, 176 Mo, d'après `xiongzhu666/Sky-Segmentation-and-Post-processing`) | détourage du ciel, pour en mettre un autre (tâche `sky`) | **MIT** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
+| SAM 2.1 tiny (`facebook/sam2.1-hiera-tiny`, 156 Mo) | détourage d'un objet sans la main qui le tient (tâche `thing`) | **Apache 2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ |
+| Depth Anything V2 **Small** (`depth-anything/Depth-Anything-V2-Small-hf`, 99 Mo) | distance de chaque point, pour bouger la caméra d'un plan fixe (tâche `camera`). Les versions Base et Large sont non commerciales : ne pas les employer | **Apache 2.0** | téléchargé à l'exécution (révision épinglée), non commité | ✅ |
 | Modèle BiRefNet lite (ONNX) | détourage d'un objet sur sa photo (tâche `cutout`) | **MIT** | téléchargé à l'exécution (sha256 épinglé), non commité | ✅ |
 | Objaverse 1.0 (Allen AI), sous-ensemble LVIS | objets 3D des gags (`find_object`) | jeu ODC-By 1.0 ; **chaque modèle a la sienne**, lue sur Sketchfab : seuls CC BY 4.0 et CC0 sont proposés, crédit écrit dans `credits.txt` | téléchargé à la demande, non commité | ✅ |
 | Blender (`bpy`) | prototype de scènes 3D (`docs/research/scenes/`) | **GPL-3.0** | outil externe lancé à part, ni dépendance ni livré | ✅ |
@@ -100,7 +105,9 @@ Assets :
   | Instrument Sans | `InstrumentSans-Medium.ttf` | npm `@expo-google-fonts/instrument-sans` 0.4.2 (idem) | SIL OFL 1.1, © 2022 The Instrument Sans Project Authors | `55c9b7e8…cb4e13` |
   | Geist, Manrope, IBM Plex Sans (graisses fines des sous-titres) | `Geist-Medium.ttf`, `Manrope-SemiBold.ttf`, `IBMPlexSans-Medium.ttf` | npm `@expo-google-fonts/geist` 0.4.2, `manrope` 0.4.3, `ibm-plex-sans` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Geist Project Authors, © 2019 The Manrope Project Authors, © 2019 IBM Corp. | `c9a02ce9…1bba192`, `7efdba6b…d08024c`, `0ebb5ad4…f4a294` |
   | Bebas Neue | `BebasNeue-Regular.ttf` | npm `@expo-google-fonts/bebas-neue` 0.4.1 (idem) | SIL OFL 1.1, © 2010 Dharma Type | `830ea186…193f04` |
+  | Pinyon Script (écriture à la main des étiquettes) | `PinyonScript-Regular.ttf` | npm `@expo-google-fonts/pinyon-script` 0.4.1 (idem) | SIL OFL 1.1, © 2024 The Pinyon Project Authors | `0f816f50…5cdb0e` |
 
+- atlas et relief du modèle `map` (`effects/motion/map/atlas.json.gz`, `relief.jpg`) : Natural Earth 1:50m et 1:10m, **domaine public** ; réduits par `fixtures/atlas.py` ;
 - texture de la Terre `assets/3d/earth.jpg` (sha256 `86afca72…0cb6e3`) : « Blue Marble », NASA Earth Observatory, **domaine public** ; copiée du paquet npm `three-globe` (MIT, © Vasco Asturiano), réduite à 2048 × 1024. Les autres objets en 3D sont construits par le code du dépôt ;
 - SFX **générés procéduralement** par le repo ;
 - LUT **générées** par le repo, aucun pack commercial ;

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { analyzeSources, runWorker } from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
@@ -25,11 +25,12 @@ import {
   motionText,
   type PassContext,
   parseEdl,
+  readPassages,
   runPasses,
   type StyleProfile,
   tr,
 } from "@cutkiller/core";
-import { assembleEdl, brollPass, cutPass, outputFps } from "@cutkiller/cut";
+import { assembleEdl, brollPass, cutPass, outputFps, pacePass } from "@cutkiller/cut";
 import {
   applySelection,
   type ClaudeLike,
@@ -49,6 +50,7 @@ import {
   coveredPass,
   findMoments,
   graphicsPass,
+  joinCandidates,
   motionPass,
   type SpokenWord,
   spokenWords,
@@ -62,12 +64,14 @@ import { listProfiles, loadProfile, PresetRegistry, withFontLook } from "@cutkil
 import { type DecorAsk, type DecorResult, setDecors } from "./decor";
 import { setInDepth } from "./depth";
 import { illustrate } from "./illustrate";
+import { lookAcross, rejoin } from "./joins";
 import { catalogue, limits } from "./motion-catalogue";
 import { editPalette } from "./palette";
 import { userSounds, withUserSounds } from "./sounds";
 
 export const PASSES = [
   cutPass,
+  pacePass,
   brollPass,
   cleanEdgesPass,
   reframePass,
@@ -128,7 +132,11 @@ export async function plan(
   ranges?: readonly Range[],
   /** --ai: Claude chooses the animations of the planned edit. */
   ai = false,
+  /** --passage: stretches that behave otherwise (`12-20=dynamic`), in times of the finished video. */
+  passages: readonly string[] = [],
 ): Promise<Edl> {
+  // A passage wrongly written is said before the long work, not after.
+  readPassages(passages, profile, 30);
   const all = [...inputs, ...broll.filter((b) => !inputs.includes(b))];
   const t0 = performance.now();
   const analysis = await analyzeSources(all, {
@@ -209,12 +217,32 @@ export async function plan(
     illustrations,
     noMotion,
   };
-  const { edl, diagnostics } = runPasses(
-    palette ? { ...assembled, output: { ...assembled.output, palette } } : assembled,
-    PASSES,
+  // Once it is cut and framed, what moves on each side of its cuts decides how they join.
+  const motionAt = PASSES.indexOf(motionPass);
+  const styled =
+    passages.length > 0
+      ? { ...assembled, passages: readPassages(passages, profile, assembled.output.fps) }
+      : assembled;
+  const framed = runPasses(
+    palette ? { ...styled, output: { ...styled.output, palette } } : styled,
+    PASSES.slice(0, motionAt),
     ctx,
   );
-  printDiagnostics(diagnostics);
+  if (deep)
+    try {
+      ctx.joins = await lookAcross(framed.edl, edlDir, joinCandidates(framed.edl, ctx));
+    } catch (e) {
+      // A look that fails costs the choice of the transitions, never the edit.
+      const why = (e as Error).message.split("\n")[0];
+      console.error(
+        tr(
+          `⚠ [joins] cuts not looked at, transitions take turns: ${why}`,
+          `⚠ [joins] coupes non regardées, transitions à tour de rôle : ${why}`,
+        ),
+      );
+    }
+  const { edl, diagnostics } = runPasses(framed.edl, PASSES.slice(motionAt), ctx);
+  printDiagnostics([...framed.diagnostics, ...diagnostics]);
   timing("planning", tPlan);
   await writeEdl(edlPath, edl);
   // Claude may change the titles: they are set in depth once it has.
@@ -528,6 +556,23 @@ async function forMotion(
       noMotion: process.env.CUTKILLER_NO_MOTION === "1",
     },
   };
+}
+
+/** The transitions of a planned edit chosen again from what moves on each side of its cuts, and their sounds. */
+export async function rejoinEdit(edlPath: string, out: string, given?: StyleProfile): Promise<string> {
+  const { edl, ctx } = await forMotion(edlPath, given);
+  if (resolve(dirname(out)) !== resolve(dirname(edlPath)))
+    throw new Error(
+      tr(
+        "write it next to the edit: its paths start there",
+        "à écrire à côté du montage : ses chemins partent de là",
+      ),
+    );
+  const joined = await rejoin(edl, ctx, dirname(resolve(edlPath)));
+  const { edl: done } = runPasses(joined.edl, [audioPass], ctx);
+  await writeEdl(out, done);
+  if (resolve(out) !== resolve(edlPath)) await copyFile(analysisPath(edlPath), analysisPath(out));
+  return `${joined.said}\n${out}`;
 }
 
 /** « 12.4 s  35:On 36:garde … », a line per sentence, and the index of the first word left out. */

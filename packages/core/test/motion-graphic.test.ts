@@ -1,9 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, test } from "vitest";
 import {
+  CARDS,
   ChoiceContentSchema,
   cueCount,
   type EdlInput,
   EdlSchema,
+  EFFECTS_DIR,
   firstDrawn,
   GraphicSchema,
   type MotionContent,
@@ -60,6 +64,18 @@ const contents: MotionContent[] = [
     caption: "May 30",
     align: "center",
   },
+  { model: "curve", text: "around the world", shape: "arch" },
+  { model: "window", lines: ["Tokyo"], ground: "dark", lettering: "poster" },
+  { model: "morph", words: ["Doubt", "Route"] },
+  { model: "map", places: [{ name: "Chicago" }, { name: "London" }], route: true },
+  {
+    model: "timeline",
+    items: [
+      { when: "1893", label: "Chicago" },
+      { when: "2000", label: "London" },
+    ],
+  },
+  { model: "diagram", shape: "chain", parts: ["The motor", "The wheel"] },
 ];
 
 const motion = (content: MotionContent, patch: Partial<MotionGraphic> = {}): MotionGraphic => ({
@@ -116,9 +132,9 @@ describe("motion graphic", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("covers the eight models", () => {
-    expect(contents.map((c) => c.model)).toHaveLength(8);
-    expect(MotionContentSchema.options).toHaveLength(8);
+  it("covers the eleven models", () => {
+    expect(contents.map((c) => c.model)).toHaveLength(14);
+    expect(MotionContentSchema.options).toHaveLength(14);
   });
 
   test.each(contents.map((c) => [c.model, motion(c)] as const))("%s: JSON round trip", (_, g) => {
@@ -127,7 +143,7 @@ describe("motion graphic", () => {
   });
 
   it("counts cues per model", () => {
-    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2]);
+    expect(contents.map(cueCount)).toEqual([3, 1, 2, 1, 3, 0, 0, 2, 1, 1, 2, 2, 4, 2]);
   });
 
   it("lists every displayed text, in order", () => {
@@ -140,6 +156,12 @@ describe("motion graphic", () => {
       ["Life is good", "Ada", "Engineer"],
       ["Doug Hurley", "Astronaut"],
       ["New", "Launch", "day", "May 30"],
+      ["around the world"],
+      ["Tokyo"],
+      ["Doubt", "Route"],
+      ["Chicago", "London"],
+      ["1893", "Chicago", "2000", "London"],
+      ["The motor", "The wheel"],
     ]);
   });
 
@@ -158,6 +180,12 @@ describe("motion graphic", () => {
       "card",
       "card",
       "card",
+      "text",
+      "card",
+      "text",
+      "card",
+      "list",
+      "list",
     ]);
   });
 
@@ -272,7 +300,7 @@ describe("the first thing drawn", () => {
       contents.find((c) => c.model === "swap"),
       contents.find((c) => c.model === "headline"),
     ] as MotionContent[];
-    for (const c of contents) expect(at(c), c.model).toBe(10);
+    for (const c of contents) expect(at(c), c.model).toBe(["curve", "morph"].includes(c.model) ? 40 : 10);
     expect(at({ ...headline, kicker: undefined } as MotionContent)).toBe(40);
     expect(at({ ...swap, prefix: "" } as MotionContent)).toBe(10);
     expect(at({ ...swap, prefix: " ", suffix: "" } as MotionContent)).toBe(40);
@@ -281,5 +309,25 @@ describe("the first thing drawn", () => {
       expect(at({ ...swap, prefix: "", suffix } as MotionContent), suffix).toBe(40);
     expect(at({ ...swap, prefix: "", suffix: ". Then" } as MotionContent)).toBe(10);
     expect(firstDrawn({ ...headline, kicker: undefined } as MotionContent, 10, [])).toBe(10);
+  });
+});
+
+describe("une fiche par modèle", () => {
+  const folders = readdirSync(join(EFFECTS_DIR, "motion"), { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name);
+
+  it("chaque dossier est branché sous son nom, et décrit dans la documentation", () => {
+    const doc = readFileSync(join(EFFECTS_DIR, "../docs/modeles.md"), "utf8");
+    expect(Object.keys(CARDS).sort()).toEqual(folders.sort());
+    for (const model of folders) expect(doc, model).toContain(`\`${model}\``);
+  });
+
+  it("l'exemple de chaque fiche est valable, et se lit", () => {
+    for (const [model, { example }] of Object.entries(CARDS)) {
+      const read = MotionContentSchema.parse(example);
+      expect(read.model).toBe(model);
+      expect(motionText(read).length, model).toBeGreaterThan(0);
+    }
   });
 });

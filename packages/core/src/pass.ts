@@ -1,4 +1,4 @@
-import type { AnalyzerResults } from "./analysis";
+import type { AnalyzerResults, JoinSeen } from "./analysis";
 import type { Edl } from "./edl";
 import { tr } from "./i18n";
 import type { MotionChoice } from "./motion-graphic";
@@ -15,6 +15,8 @@ export interface Analysis extends AnalyzerResults {
 }
 
 export interface SourceProbe {
+  /** Written in the file: an HDR picture, to bring to Rec.709 before anything else. */
+  hdr?: "hlg" | "pq";
   path: string;
   durationS: number;
   hasVideo: boolean;
@@ -86,6 +88,8 @@ export interface PassContext {
    * those of the captions' words, all captions together, in time order.
    */
   motionChoices?: readonly MotionChoice[];
+  /** What moves on each side of the cuts, by frame of the cut. Absent: transitions take turns, as listed. */
+  joins?: ReadonlyMap<number, JoinSeen>;
   /** No designed animation and no theme, whatever `graphics.motion` says (`--no-motion`). */
   noMotion?: boolean;
 }
@@ -101,9 +105,10 @@ export interface Pass {
   run(edl: Edl, ctx: PassContext): PassResult;
 }
 
-/** Fixed order: B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), caption-room once the captions are written (it raises the shots they would hide a mouth in), graphics after them (they read the spoken words), audio last (SFX follow transitions and graphics). */
+/** Fixed order: faster passages right after the cut, B-roll once the speech is cut; reframe before motion/captions (they depend on the final frame), caption-room once the captions are written (it raises the shots they would hide a mouth in), graphics after them (they read the spoken words), audio last (SFX follow transitions and graphics). */
 export const PASS_ORDER = [
   "cut",
+  "pace",
   "broll",
   "clean-edges",
   "reframe",

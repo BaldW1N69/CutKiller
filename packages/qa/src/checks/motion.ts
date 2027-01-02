@@ -11,6 +11,7 @@ import {
   framesToSeconds,
   isLinearEase,
   type KeyframeTrack,
+  profileAt,
   type StyleProfile,
   sortedClips,
   tr,
@@ -386,7 +387,6 @@ const inDepthAt = (edl: Edl, frame: number): boolean =>
  * anchored on the word they underline.
  */
 export function checkPunchIns(edl: Edl, profile: StyleProfile, analysis?: Analysis): CheckResult {
-  const [lo, hi] = profile.montage.punchInScale;
   const clips = sortedClips(edl.video[0]?.clips ?? []);
   const byId = new Map(clips.map((c) => [c.id, c]));
   const events: { frame: number; level: number; label: string; track?: KeyframeTrack }[] = [];
@@ -418,6 +418,7 @@ export function checkPunchIns(edl: Edl, profile: StyleProfile, analysis?: Analys
   const violations: Violation[] = [];
   events.forEach((e, k) => {
     const pct = Math.round(e.level * 100);
+    const [lo, hi] = profileAt(profile, edl, e.frame).montage.punchInScale;
     if (e.level < lo - 1e-6 || e.level > hi + 1e-6)
       violations.push({
         message: tr(`${e.label}: punch-in at ${pct} %`, `${e.label} : punch-in à ${pct} %`),
