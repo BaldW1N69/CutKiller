@@ -1,0 +1,52 @@
+name: Setup
+description: What every job of the CI needs. With python, the workers and their speech models too.
+inputs:
+  python:
+    description: Also install the Python workers and restore the models (6 GB)
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: FFmpeg, espeak-ng (fixtures vocales)
+      shell: bash
+      run: |
+        # A third-party repository of the runner image (e.g. packages.microsoft.com, 403 on
+        # 2026-12-11) can make `apt-get update` fail; Ubuntu's own lists still refresh.
+        sudo apt-get update || echo "::warning::apt-get update failed for some repositories"
+        sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng xvfb
+        ffmpeg -version | head -1
+        espeak-ng --version
+
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # Generated from the code of `fixtures/` alone: 80 s saved when it has not changed.
+    - uses: actions/cache@v4
+      with:
+        path: .cache/fixtures
+        key: fixtures-${{ hashFiles('fixtures/*.ts', 'packages/media/src/**') }}
+    - shell: bash
+      run: pnpm fixtures > /dev/null
+
+    - name: Cache des modèles (Whisper, wav2vec2) et des analyses
+      if: inputs.python == 'true'
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/cutkiller
+        key: models-${{ hashFiles('workers/cutkiller_workers/transcribe.py', 'workers/cutkiller_workers/align.py', 'workers/cutkiller_workers/subjects.py') }}
+        restore-keys: models-
+    - uses: astral-sh/setup-uv@v6
+      if: inputs.python == 'true'
+      with:
+        # By default it looks through all of node_modules for lock files: 2 minutes.
+        cache-dependency-glob: workers/uv.lock
+    - if: inputs.python == 'true'
+      shell: bash
+      working-directory: workers
+      run: uv sync --locked

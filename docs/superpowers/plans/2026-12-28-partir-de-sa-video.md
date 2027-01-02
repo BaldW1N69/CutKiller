@@ -36,5 +36,5 @@ Déjà connus en montage musical : tête coupée quand la personne est de dos ou
 - [ ] Reste du plan `2026-12-27-vitesse-qualite.md` ; lui demander avant avec quoi il filme. Piste mesurée : lire les vidéos par la carte.
 
 ## 6. Ménage
-- [ ] `MEMOIRE.md` ramené à une page par sujet ; neuf vieilles PR (2 à 10) à fermer, avec son accord.
+- [x] `MEMOIRE.md` ramené à une page, détail par sujet ; neuf vieilles PR (2 à 10) fermées avec son accord (02/01).
 - [ ] Site de documentation : activer GitHub Pages (Settings, Pages, Source : GitHub Actions). Lui seul peut le faire.
