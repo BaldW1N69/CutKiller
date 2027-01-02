@@ -3,13 +3,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpeg } from "@cutkiller/media";
 import { describe, expect, it } from "vitest";
-import { blenderPlaces, faceHoles, particleGraph } from "../src/particles";
+import { blenderPlaces, faceHoles, particleGraph, shares } from "../src/particles";
 
 describe("particles", () => {
   it("runs the Blender the user names, and no other", async () => {
     expect(await blenderPlaces({ CUTKILLER_BLENDER: "/x/blender" }, "linux")).toEqual(["/x/blender"]);
     expect(await blenderPlaces({}, "linux")).toEqual(["blender"]);
     expect((await blenderPlaces({}, "darwin")).at(-1)).toContain("Blender.app");
+  });
+
+  it("shares the pictures between several Blenders, each picture once", () => {
+    for (const [frames, cores, runs] of [
+      [90, 4, 4],
+      [90, 16, 6],
+      [1, 16, 2],
+      [5, 1, 2],
+    ] as const) {
+      const all = shares(frames, cores);
+      expect(all.length).toBe(runs);
+      for (const layer of ["back", "front"]) {
+        const seen = all.filter((s) => s.layer === layer).flatMap((s) => s.pictures);
+        expect(seen.sort((a, b) => a - b)).toEqual(Array.from({ length: frames }, (_, i) => i + 1));
+      }
+    }
   });
 
   it("leaves a hole over each face, where it is at that moment", () => {

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { runWorker } from "@cutkiller/analyze";
 import { tr } from "@cutkiller/core";
@@ -19,6 +19,8 @@ export interface ParticleOptions {
   /** 1 is the usual number of particles. */
   amount?: string | undefined;
   out?: string | undefined;
+  /** The particles do not follow the camera of the shot. */
+  "no-follow"?: boolean | undefined;
 }
 
 /** Where Blender may be, the one the user names first. It is run as its own program, never shipped. */
@@ -52,6 +54,25 @@ async function blender(): Promise<string> {
       "Blender 5.0 or later not found: install it (blender.org) or set CUTKILLER_BLENDER to its path",
       "Blender 5.0 ou plus introuvable : l'installer (blender.org) ou donner son chemin dans CUTKILLER_BLENDER",
     ),
+  );
+}
+
+/** What the `camera-path` task reads: one `[right, down, size, turn]` per picture. */
+interface CameraPath {
+  moves: [number, number, number, number][];
+  lost: number;
+  travel: number;
+}
+const MOVES = 0.02; // in widths of the picture: under it, a camera on its feet
+
+/** Blender sets each picture up on one core: the pictures are shared between several of them. */
+export function shares(frames: number, cores: number): { layer: "back" | "front"; pictures: number[] }[] {
+  const each = Math.min(frames, Math.max(1, Math.min(3, Math.floor(cores / 2))));
+  return (["back", "front"] as const).flatMap((layer) =>
+    Array.from({ length: each }, (_, k) => ({
+      layer,
+      pictures: Array.from({ length: frames }, (_, f) => f + 1).filter((f) => f % each === k),
+    })),
   );
 }
 
@@ -181,16 +202,33 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
       fps,
       out: matte,
     });
+    const { moves, travel, lost } = await runWorker<CameraPath>("camera-path", {
+      path,
+      start: from,
+      frames,
+      fps,
+      ...(person.cover > 0.005 ? { matte } : {}),
+    });
+    const follows = !o["no-follow"] && travel > MOVES;
+    const way = join(work, "path.json");
+    if (follows) await writeFile(way, JSON.stringify(moves));
     console.error(
       tr(`… Blender draws ${frames} pictures, twice`, `… Blender dessine ${frames} images, deux fois`),
     );
     const t0 = performance.now();
-    const drawn = await run(exe, [
-      ...["-b", "--factory-startup", "--python-exit-code", "1", "-P", SCENE, "--"],
-      ...[`kind=${kind}`, `out=${work}`, `frames=${frames}`, `fps=${fps}`],
-      ...[`w=${probe.width}`, `h=${probe.height}`, `amount=${Number(o.amount ?? 1)}`],
-    ]);
-    const card = /drawn by (.+)/.exec(drawn.stdout.toString())?.[1]?.trim() ?? "?";
+    const drawn = await Promise.all(
+      shares(frames, cpus().length).map(({ layer, pictures }) =>
+        run(exe, [
+          ...["-b", "--factory-startup", "--python-exit-code", "1", "-P", SCENE, "--"],
+          ...[`kind=${kind}`, `out=${work}`, `frames=${frames}`, `fps=${fps}`],
+          ...[`w=${probe.width}`, `h=${probe.height}`, `amount=${Number(o.amount ?? 1)}`],
+          // The camera of the shot alone moves them: no drift of our own on top.
+          ...(follows ? [`path=${way}`, "dolly=0"] : []),
+          ...[`layer=${layer}`, `f=${pictures.join(",")}`],
+        ]),
+      ),
+    );
+    const card = /drawn by (.+)/.exec(drawn[0]?.stdout.toString() ?? "")?.[1]?.trim() ?? "?";
     const minutes = ((performance.now() - t0) / 60000).toFixed(1);
     await mkdir(dirname(resolve(out)), { recursive: true });
     const shown = person.cover > 0.005;
@@ -230,6 +268,19 @@ export async function particlesText(video: string, o: ParticleOptions): Promise<
       shown
         ? tr("the far ones pass behind the person", "les plus lointaines passent derrière la personne")
         : tr("no person seen: all in front", "aucune personne vue : tout passe devant"),
+      ...(follows
+        ? [tr("they follow the camera of the shot", "elles suivent la caméra du plan")]
+        : o["no-follow"]
+          ? []
+          : [tr("the camera of the shot is still", "la caméra du plan ne bouge pas")]),
+      ...(follows && lost > 0.1
+        ? [
+            tr(
+              `⚠ camera not read on ${Math.round(lost * 100)} % of the pictures: look at the result`,
+              `⚠ caméra illisible sur ${Math.round(lost * 100)} % des images : à vérifier à l'œil`,
+            ),
+          ]
+        : []),
       ...(holes ? [tr("the near ones spare the faces", "les proches épargnent les visages")] : []),
     ].join("\n");
   } finally {

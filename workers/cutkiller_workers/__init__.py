@@ -201,6 +201,12 @@ def _colour_correct(request: dict[str, Any]) -> Any:
     return correct(request)
 
 
+def _camera_path(request: dict[str, Any]) -> Any:
+    from .camera_path import camera_path
+
+    return camera_path(request)
+
+
 TASKS: dict[str, Task] = {
     "ping": ping,
     "transcribe": _transcribe,
@@ -226,6 +232,7 @@ TASKS: dict[str, Task] = {
     "to-rec709": _to_rec709,
     "colour-report": _colour_report,
     "camera": _camera,
+    "camera-path": _camera_path,
     "colour-check": _colour_check,
     "motion-check": _motion_check,
     "colour-correct": _colour_correct,
