@@ -43,6 +43,7 @@ import {
   checkInterlace,
   checkSharpness,
 } from "./checks/image";
+import { checkLook } from "./checks/look";
 import {
   checkBeatCuts,
   checkFillers,
@@ -90,6 +91,7 @@ export { contrastRatio, luminance, parseColor } from "./checks/captions";
 export { spokenSentences, visualEvents } from "./checks/editorial";
 export { cellLuminances, flashBursts, luminanceChanges, MAX_FLASHES_PER_SECOND } from "./checks/flashes";
 export { checkSharpness, DUPLICATE_MAD, parseIdet } from "./checks/image";
+export { judgeLook, type LookSample, lookAt, lookSamples } from "./checks/look";
 export {
   checkMotionPlacement,
   checkMotionReading,
@@ -139,7 +141,7 @@ export interface QualityCheckInput {
 /**
  * Analyzes a rendered video (and the EDL that produced it) against every rule of
  * the quality standards. Rules whose check is not delivered yet are reported as
- * not evaluated and left out of the score.
+ * not evaluated, and bring no points.
  */
 export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
   const started = Date.now();
@@ -166,6 +168,7 @@ export async function qualityCheck(input: QualityCheckInput): Promise<Report> {
   await run(() => checkFlashes(ctx.video));
   await run(() => checkInterlace(ctx));
   await run(() => checkAudioFormat(ctx.video, ctx.profile));
+  await run(() => checkLook(ctx.video, input.edl, registry));
   const edl = input.edl;
   if (edl) {
     const errors = edlErrors(edl);

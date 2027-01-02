@@ -9,6 +9,7 @@ import { edlJsonSchema, fontLookLines, profileJsonSchema, tr } from "@cutkiller/
 import { ffmpegVersion, probeSource } from "@cutkiller/media";
 import type { Pace } from "@cutkiller/montage";
 import {
+  BEST_SCORE,
   captionLabels,
   compareFingerprints,
   fingerprint,
@@ -42,11 +43,11 @@ const USAGE_FR = `cutkiller <commande> [options]
                                             filtres d'image ou de personne (docs/filtres.md) ; sans --with, la planche de tous les filtres
   object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
   decor <edl.json> <decors.json>            place la personne dans un décor filmé, avec des gags sur les mots choisis (docs/decors.md)
-  check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
+  check <vidéo> [--edl edl.json] -p <profil> [--json r.json] [--md r.md] [--min-score 65] [--min-technical 90] [--truth labels.txt]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
-  auto <entrées…> -p <profil> -o <dossier> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  auto <entrées…> -p <profil> -o <dossier> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 65] [--min-technical 90]
   montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards [--sky ciel.mp4]… [--object fleur.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
   colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
@@ -82,11 +83,11 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
 Images des mots-clés (profils short et long) : une image libre par mot-clé dit (Pexels, Wikimedia Commons, Openverse, NASA), crédits dans credits.txt ; --no-images pour s'en passer.
 Animations (profils short et long) : listes, graphiques, chiffres et phrases dites, sans jamais couvrir un visage ; --no-motion pour s'en passer.
---min-technical : seuil sur la seule note technique (la note globale compte l'éditorial pour moitié).
+--min-technical : seuil sur la seule note technique (la note globale s'arrête à 80 : fichier propre 20, ce qu'on voit 35, éditorial 25).
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
 
-  auto <inputs…> -p <profile> -o <dir> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  auto <inputs…> -p <profile> -o <dir> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 65] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
   montage <shots…> --music <file|query> [--open shot.mp4[@2.5] [--from-start | --postcards [--sky sky.mp4]… [--object flower.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
@@ -100,7 +101,7 @@ const USAGE_EN = `cutkiller <command> [options]
                                             filters over the picture or the person (docs/filtres.md); without --with, a board of them all
   object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
   decor <edl.json> <decors.json>            sets the person in a filmed place, with gags on the words you choose (docs/decors.md)
-  check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 90] [--min-technical 90] [--truth labels.txt]
+  check <video> [--edl edl.json] -p <profile> [--json r.json] [--md r.md] [--min-score 65] [--min-technical 90] [--truth labels.txt]
                                             ${RULES.length}-rule quality check
   export <edl.json> -o edit.otio|edit.xml   timeline for DaVinci Resolve (.otio/.xml), Premiere Pro and Final Cut (.xml)
                                             graphics as transparent clips (--no-layers: without them)
@@ -145,14 +146,21 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
 Animations (short and long profiles): lists, charts, figures and phrases said, never over a face; --no-motion to skip them.
---min-technical : threshold on the technical score only (the overall score counts the editorial for half).
+--min-technical : threshold on the technical score only (the overall score stops at 80: clean file 20, on screen 35, editorial 25).
 API keys: write them once in ./.env or in the user config folder (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).
 Messages in French: CUTKILLER_LANG=fr.`;
 const usage = () => tr(USAGE_EN, USAGE_FR);
 
 function gate(report: Report, minScore: string | undefined, minTechnical?: string): void {
   if (minScore !== undefined && report.score < Number(minScore)) {
-    console.error(`✖ score ${report.score} < ${minScore}`);
+    console.error(
+      Number(minScore) > BEST_SCORE
+        ? tr(
+            `✖ --min-score ${minScore} cannot be reached: the score stops at ${BEST_SCORE}, the rest is a person's to give`,
+            `✖ --min-score ${minScore} est hors d'atteinte : la note s'arrête à ${BEST_SCORE}, le reste revient à une personne`,
+          )
+        : `✖ score ${report.score} < ${minScore}`,
+    );
     process.exitCode = 1;
   }
   const technical = report.technicalScore ?? report.score;

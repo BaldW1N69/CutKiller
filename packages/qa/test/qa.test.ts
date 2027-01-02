@@ -54,8 +54,8 @@ function twoClipEdl(fx: Fixtures, cutFadeMs: number): Edl {
 }
 
 describe("score", () => {
-  it("weights the technique 100 points (20 per category) and the editorial as much", () => {
-    expect(RULES).toHaveLength(53);
+  it("weights each technical category 20, the editorial 100", () => {
+    expect(RULES).toHaveLength(58);
     const weight = (cat: string, optional = false) =>
       RULES.filter((r) => r.category === cat && !!r.optional === optional).reduce((s, r) => s + r.weight, 0);
     for (const cat of ["montage", "motion", "captions", "audio", "image"]) expect(weight(cat)).toBe(20);
@@ -74,11 +74,44 @@ describe("score", () => {
       notEvaluated("motion.no-linear", "aucune animation"),
     ];
     const report = buildReport({ video: "v.mp4", profile: "short@1.0.0" }, results);
-    expect(report.coverage).toBe(3);
-    expect(report.score).toBe(58.3); // 100 × (2 + 0 + 2 × 0.75) / 6
+    expect(report.coverage).toBe(2.6);
+    expect(report.technicalScore).toBe(58.3); // 100 × (2 + 0 + 2 × 0.75) / 6
+    // Of the file's 20 points: a fifth gone with the bitrate, a twentieth with the click.
+    expect(report.points).toEqual({ file: 15.2, look: 0, editorial: 0 });
+    expect([report.score, report.ceiling]).toEqual([15.2, 20]);
     expect(report.categories.image.score).toBe(50);
     expect(report.categories.motion.score).toBeNull();
     expect(report.results.find((r) => r.ruleId === "captions.sync")?.status).toBe("not-evaluated");
+  });
+});
+
+describe("a score that tells the truth", () => {
+  const scored = (changes: Record<string, number> = {}) =>
+    buildReport(
+      { video: "v.mp4", profile: "short@1.0.0" },
+      RULES.map((r) => {
+        const score = changes[r.id] ?? 1;
+        return score === 1 ? pass(r.id) : { ruleId: r.id, status: "fail", score, violations: [] };
+      }),
+    );
+
+  it("gives 80 to an edit that passes every rule: the rest is a person's judgement", () => {
+    expect(scored()).toMatchObject({ score: 80, ceiling: 80, technicalScore: 100, lookScore: 100 });
+  });
+
+  it("does not drown a visible defect in an average", () => {
+    // Garish from start to end: nothing left of what is seen, however clean the file.
+    expect(scored({ "look.colours": 0 })).toMatchObject({ score: 45, lookScore: 0, technicalScore: 100 });
+    // Captions out of sync all along: 3 points in an average, 12 here.
+    expect(scored({ "captions.sync": 0 }).score).toBe(68);
+    // Two defects are worse than either.
+    const both = scored({ "look.light": 0, "look.empty": 0 }).score;
+    expect(both).toBeLessThan(scored({ "look.light": 0 }).score);
+  });
+
+  it("a talking head with captions only stays far from a finished edit", () => {
+    const bare = scored({ "editorial.visual-rhythm": 0.1, "editorial.illustrations": 0 });
+    expect(bare.score).toBeLessThan(70);
   });
 });
 
@@ -169,10 +202,10 @@ describe("quality-check sur des rendus réels", () => {
     await render(edl, { baseDir: fx.dir, outPath: good });
   });
 
-  it("passes a clean render on every applicable rule", async () => {
+  it("passes a clean render on every applicable rule of the file, and says what it shows", async () => {
     const report = await qualityCheck({ video: good, edl, profile, baseDir: fx.dir });
     const evaluated = report.results.filter(
-      (r) => r.status !== "not-evaluated" && r.category !== "editorial",
+      (r) => r.status !== "not-evaluated" && r.category !== "editorial" && r.category !== "look",
     );
     expect(evaluated.map((r) => r.ruleId).sort()).toEqual(
       [
@@ -197,6 +230,9 @@ describe("quality-check sur des rendus réels", () => {
     );
     expect(evaluated.filter((r) => r.status === "fail")).toEqual([]);
     expect(report.technicalScore).toBe(100);
+    // The rushes of this test are colour bars: a perfect file, and nothing anyone would watch.
+    expect(report.results.find((r) => r.ruleId === "look.colours")?.status).toBe("fail");
+    expect(report.points).toMatchObject({ file: 20, look: 0 });
   });
 
   it("finds black and frozen frames the source does not have", async () => {
@@ -238,7 +274,7 @@ describe("quality-check sur des rendus réels", () => {
     expect(black?.violations[0]).toMatchObject({ frame: 30 });
     expect(dup?.status).toBe("fail");
     expect(dup?.violations.map((v) => v.frame)).toContain(90);
-    expect(report.score).toBeLessThan(100);
+    expect(report.technicalScore).toBeLessThan(100);
   });
 
   it("hears a click when an edit has no micro-fade", async () => {

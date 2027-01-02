@@ -179,7 +179,7 @@ function show() {
   if (state.report) {
     $("qa").hidden = false;
     $("score").textContent = state.report.score;
-    $("score").className = "score " + (state.report.score >= 97 ? "good" : "warn");
+    $("score").className = "score " + (state.report.score >= 70 ? "good" : "warn");
     $("coverage").textContent = state.report.coverage;
     const ul = $("failed");
     ul.textContent = "";

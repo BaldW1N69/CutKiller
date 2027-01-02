@@ -24,7 +24,7 @@
 
 ## 1. Ce qu'est CutKiller aujourd'hui
 Monorepo TypeScript (Node 22, pnpm) + workers Python (`workers/`, uv) pour l'analyse (Whisper, alignement au mot, VAD, beats, visages).
-Rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 53 règles** (moitié technique, moitié éditoriale).
+Rushes → **EDL JSON éditable** → rendu FFmpeg + compositeur Cairo → **contrôle qualité sur 58 règles** (**80 au plus** : fichier propre 20, ce qu'on voit 35, éditorial 25).
 
 Toutes commencent par `pnpm cutkiller` ; options et limites dans `docs/memoire/commandes.md`.
 
@@ -117,9 +117,9 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 ## 6. Prochaines étapes (ordre d'impact)
 1. **« Partir de ma vidéo »** (28/12) : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Montage en musique sur son morceau. **Attendu de lui** : 10 à 20 plans dans
    `CutKiller\rendus-3d\ma-video`. Réussi si l'outil seul obtient 80/100 de lui.
-2. **Rendre la note automatique honnête.** Dépôt noté **60/100** face au rendu professionnel (02/01, demandé par lui) : moteur solide, aucune vraie vidéo de lui, note trop flatteuse :
-   98,2 à une mire de barres de couleur (démo de la CI), 97 à un Short qu'il notait 70. Recaler sur ses notes (`docs/review/CORRECTIONS.md`), ajouter visage couvert, zones vides, lumière.
-   Puis : correction et accord des couleurs dans `auto` (aujourd'hui commande à part) ; gros plans verticaux (sous-titre sur le front, bas de l'image vide : démo du README).
+2. **Corriger ce que la note montre maintenant** (dépôt noté **60/100** face au rendu professionnel, 02/01) : correction et accord des couleurs **dans `auto`** (visage à contre-jour laissé sombre et rouge) ;
+   **gros plans verticaux** (visage à 84 % de la largeur, sous-titre sur la barbe ou le front) ; fin de l'interview NASA sur « No, the volume… ». Mesuré sur deux vraies interviews : 64 et 37.
+   Note : calée sur **deux** notes de lui seulement ; chaque nouvelle note va dans `docs/review/CORRECTIONS.md`, puis recaler `POINTS` (`packages/qa/src/report.ts`). Pas encore vu : trop de mosaïques, images hors sujet.
 3. **Son avis est attendu** sur : intro `--from-start` v3, Himachal, quatre edits du 28/12 et « Tokyo » v3, voiture de course (version vidéo), couleur (étapes 2 à 6), mouvement (étapes 1 à 7), filtres préférés,
    quatre scènes pilotées par les mots, modèles de sa vidéo de 29 techniques (sauf « Lunorbe »), motion design des trois Shorts, références n°9 et n°10.
 4. **Étalonnage** (`docs/couleur.md`) : étape 7, DaVinci ; essai sur un vrai fichier HDR ou log (lui en demander un).
@@ -135,8 +135,8 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 ## 7. Journal (cinq lignes ; la sixième descend dans `docs/memoire/journal.md`)
 | Date | Fait | PR |
 |---|---|---|
+| 2027-01-02 (3) | **Note automatique honnête** (« Corriger la note auto ») : 80 au plus, cinq règles sur ce qu'on voit, un défaut flagrant n'est plus noyé. Mire 98 → 44, interview à contre-jour 80 → 37, Short qu'il notait 70 : 60. | 29 |
 | 2027-01-02 (2) | **Boucle de travail** : contrôle GitHub sur trois machines (25 → 12 min), mémoire ramenée à une page et rangée par sujet, PR 27 fusionnée, PR 2 à 10 fermées (branches gardées). | 28 |
 | 2027-01-02 | Les particules **suivent la caméra du plan** ; lignes parasites supprimées (mesuré) ; calcul réparti sur plusieurs Blender ; vérifié sur sa carte. Comparaison montrée. | 27 |
 | 2026-12-29 (13) | **Mouvement, étape 7** : `particles` (Blender) : braises, neige, poussière, derrière la personne. Vidéo de 9 s montrée ; rendu sur son PC à faire. | 27 |
 | 2026-12-29 (12) | Les passages vifs **coupent plus vite** (étape `pace`). Avant/après montré (4 → 8 plans). | 27 |
-| 2026-12-29 (11) | **Mouvement, étape 5** : `--passage` (7 comportements). Comparaison avec et sans montrée. | 27 |

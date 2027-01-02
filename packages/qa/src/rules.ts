@@ -1,16 +1,15 @@
 /**
- * Every rule of <standards_qualite>, with its weight in the /100 score (20 points
- * per category) and the phase that implements its check. A rule without a check
- * yet is reported "non évaluée" and excluded from the score; the report shows the
- * evaluated weight as coverage.
+ * Every rule of <standards_qualite>, with its weight in its category and the phase
+ * that implements its check. A rule without a check yet is reported "non évaluée";
+ * the report shows the evaluated weight as coverage.
  *
- * The editorial category weighs as much as the five technical ones together:
- * a clean file that nobody watches to the end is not a good edit (training run
- * no. 1 read 97/100 on the technique and 41/100 on the review grid).
+ * How the weights become a score /100 is in `report.ts` (`POINTS`): a clean file, what
+ * the viewer sees ("look") and the editorial each bring their share, and a machine never
+ * gives the last points.
  */
 import { type StyleProfile, tr } from "@cutkiller/core";
 
-export type Category = "montage" | "motion" | "captions" | "audio" | "image" | "editorial";
+export type Category = "montage" | "motion" | "captions" | "audio" | "image" | "look" | "editorial";
 
 /**
  * What a check reads: the delivered file (or the stems the render wrote next to
@@ -465,6 +464,51 @@ export const RULES: readonly Rule[] = [
     measuredOn: "rendu",
   },
   {
+    id: "look.light",
+    category: "look",
+    titleFr: "Visage éclairé (pas à contre-jour)",
+    titleEn: "Lit face (not backlit)",
+    weight: 8,
+    phase: 12,
+    measuredOn: "rendu",
+  },
+  {
+    id: "look.colours",
+    category: "look",
+    titleFr: "Couleurs naturelles, pas criardes",
+    titleEn: "Natural colours, not garish",
+    weight: 10,
+    phase: 12,
+    measuredOn: "rendu",
+  },
+  {
+    id: "look.text-on-face",
+    category: "look",
+    titleFr: "Aucun sous-titre sur un visage, front compris",
+    titleEn: "No caption on a face, forehead included",
+    weight: 5,
+    phase: 12,
+    measuredOn: "rendu + EDL",
+  },
+  {
+    id: "look.empty",
+    category: "look",
+    titleFr: "Pas de grande zone vide en haut ou en bas",
+    titleEn: "No large empty area at the top or the bottom",
+    weight: 5,
+    phase: 12,
+    measuredOn: "rendu",
+  },
+  {
+    id: "look.framing",
+    category: "look",
+    titleFr: "Visage qui respire dans le cadre vertical",
+    titleEn: "Room around the face in an upright frame",
+    weight: 3,
+    phase: 12,
+    measuredOn: "rendu",
+  },
+  {
     id: "editorial.visual-rhythm",
     category: "editorial",
     titleFr: "Une nouvelle image régulièrement (illustration, plan de coupe, graphisme)",
@@ -703,6 +747,22 @@ export function ruleThreshold(id: string, p: StyleProfile): string {
       return `LRA ≤ ${p.audio.maxLoudnessRangeLu} LU`;
     case "image.duplicate-frames":
       return tr("no frozen picture while the source moves", "aucune image figée quand la source bouge");
+    case "look.light":
+      return tr(
+        "never a dark face before a nearly white background",
+        "jamais de visage sombre devant un fond presque blanc",
+      );
+    case "look.colours":
+      return tr("≤ 30 % of the picture in pure colours", "≤ 30 % de l'image en couleurs pures");
+    case "look.text-on-face":
+      return tr("≤ 20 % of a caption over a face", "≤ 20 % d'un sous-titre sur un visage");
+    case "look.empty":
+      return tr(
+        "empty band ≤ 25 % of the height at the bottom, 40 % at the top",
+        "bande vide ≤ 25 % de la hauteur en bas, 40 % en haut",
+      );
+    case "look.framing":
+      return tr("face ≤ 70 % of the width", "visage ≤ 70 % de la largeur");
     case "editorial.visual-rhythm":
       return tr(
         `new picture at least every ${m.maxVisualGapS} s (punch-ins and captions do not count)`,

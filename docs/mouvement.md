@@ -41,7 +41,7 @@ La tâche `joins` regarde une demi-seconde avant et une demi-seconde après la c
 | ObjectAnimation | ✅ objets détourés, suivis, posés, clonés ; quelques objets 3D | Trajectoires libres |
 | ParticleEngine | 🟡 confettis, étincelles, poussière ; braises, neige et poussière d'ambiance en 3D (Blender) | Fumée, simulations |
 | MotionSync | ✅ temps, mesures et énergie de la musique ; mots au centième ; pauses ; coupes | Qui parle ; mouvement de l'image comme repère |
-| MotionQualityControl | ✅ 53 règles, et `motion-check` sur l'image rendue : sauts, saccades, raccords, textes | Comparaison à une prévisualisation de référence |
+| MotionQualityControl | ✅ 58 règles, et `motion-check` sur l'image rendue : sauts, saccades, raccords, textes | Comparaison à une prévisualisation de référence |
 
 ## Les bibliothèques conseillées
 

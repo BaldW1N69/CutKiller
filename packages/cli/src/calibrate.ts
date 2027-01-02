@@ -29,6 +29,7 @@ import {
   qualityCheck,
   type Report,
   RULES,
+  renderSubjects,
 } from "@cutkiller/qa";
 import { render } from "@cutkiller/render";
 import { loadProfile, type Preset, PresetRegistry } from "@cutkiller/style";
@@ -850,6 +851,71 @@ export const VARIANTS: Variant[] = [
       main(edl).forEach((c, k) => {
         if (k % 2 === 1 && c.color) c.color = { ...c.color, exposureEv: c.color.exposureEv + 1.2 };
       });
+    },
+  },
+  {
+    id: "backlit",
+    rule: "look.light",
+    expect: "fail",
+    what: "visage assombri devant une fenêtre brûlée (un quart de l'image à blanc)",
+    consequences: ["image.color", "captions.contrast", "image.reframe"],
+    post: (video) =>
+      replaceWith(
+        video,
+        reencodeVideo("curves=all='0/0 0.5/0.12 1/0.3',drawbox=x=0:y=0:w=iw/4:h=ih:color=white:t=fill"),
+      ),
+  },
+  {
+    id: "garish",
+    rule: "look.colours",
+    expect: "fail",
+    what: "la moitié de l'image en rouge pur",
+    consequences: ["image.color", "image.reframe", "captions.contrast", "look.text-on-face", "look.framing"],
+    post: (video) => replaceWith(video, reencodeVideo("drawbox=x=0:y=ih/2:w=iw:h=ih/2:color=red:t=fill")),
+  },
+  {
+    id: "caption-on-face",
+    rule: "look.text-on-face",
+    expect: "fail",
+    what: "tous les sous-titres posés à la hauteur du visage",
+    consequences: ["captions.safe-zones", "image.color", "image.reframe", "motion.graphic-placement"],
+    edl(edl, base) {
+      const faces = Object.values(base.analysis.subjects ?? {}).flatMap((s) =>
+        s.samples.flatMap((x) => x.faces.map((f) => f.y + f.h / 2)),
+      );
+      const y = must(faces.sort((a, b) => a - b)[Math.floor(faces.length / 2)], "aucun visage");
+      for (const c of edl.captions) c.y = y;
+    },
+  },
+  {
+    id: "empty-bottom",
+    rule: "look.empty",
+    expect: "fail",
+    what: "le tiers bas de l'image noir, sans rien dedans",
+    consequences: ["captions.contrast", "image.reframe"],
+    post: (video) => replaceWith(video, reencodeVideo("drawbox=x=0:y=ih*0.67:w=iw:h=ih:color=black:t=fill")),
+  },
+  {
+    id: "cramped-face",
+    rule: "look.framing",
+    expect: "fail",
+    what: "image agrandie autour du visage jusqu'à remplir le cadre vertical",
+    consequences: ["image.reframe", "image.color", "captions.contrast", "look.empty", "look.text-on-face"],
+    async post(video) {
+      const { samples } = await renderSubjects(video);
+      const faces = samples.flatMap((s) => s.faces);
+      const mid = (k: (f: (typeof faces)[number]) => number) =>
+        must(faces.map(k).sort((a, b) => a - b)[Math.floor(faces.length / 2)], "aucun visage");
+      // The face brought to 85 % of the width.
+      const side = Math.min(1, mid((f) => f.w) / 0.85);
+      const at = (centre: number) => Math.max(0, Math.min(1 - side, centre - side / 2)).toFixed(4);
+      const [x, y] = [at(mid((f) => f.x + f.w / 2)), at(mid((f) => f.y + f.h / 2))];
+      await replaceWith(
+        video,
+        reencodeVideo(
+          `crop=w=iw*${side.toFixed(4)}:h=ih*${side.toFixed(4)}:x=iw*${x}:y=ih*${y},scale=1080:1920`,
+        ),
+      );
     },
   },
   {

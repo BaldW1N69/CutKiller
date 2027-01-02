@@ -123,7 +123,8 @@ cutkiller auto talk.mp4 music.mp3 -p long -o recap --target 60
 | `--look neon-80s` | Image style; `cutkiller looks` lists them |
 | `--broll street.mp4` | Cutaways (repeatable) |
 | `--broll-search "harbor boats"` | Finds free cutaways: Pexels with `PEXELS_API_KEY`, else Wikimedia Commons (public domain, CC0, CC BY only); credits in `credits.txt` |
-| `--min-score 90` | Exit code 1 below that score (CI-friendly) |
+| `--min-score 65` | Exit code 1 below that score. It stops at 80: a clean file brings 20 points, what is seen 35, the editorial 25; the last 20 are a person's to give |
+| `--min-technical 90` | The same on the technical rules alone, out of 100 (CI-friendly) |
 | `CUTKILLER_LANG=fr` | Messages and reports in French |
 | `CUTKILLER_WHISPER_MODEL=small` | Lighter, faster transcription model |
 | `CUTKILLER_DEVICE=cuda` | Force the NVIDIA GPU (auto-detected by default; needs a CUDA build of PyTorch for the aligner) |
