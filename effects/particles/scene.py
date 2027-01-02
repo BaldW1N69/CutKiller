@@ -226,7 +226,9 @@ cy.max_bounces = 0
 R.resolution_x, R.resolution_y = W, H
 # Snow falls fast enough to be drawn as short streaks, not as round dots.
 R.use_motion_blur, R.motion_blur_shutter = True, 1.0 if KIND == "snow" else 0.5
+R.motion_blur_position = "START"  # from this picture to the next, as `jumps` takes it
 R.use_persistent_data = True
+R.dither_intensity = 0  # black is black: no grain laid on the shot
 S.view_settings.view_transform = "Standard"
 R.image_settings.file_format = "PNG"
 R.image_settings.color_mode = "RGB"
