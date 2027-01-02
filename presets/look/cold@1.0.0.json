@@ -1,0 +1,36 @@
+{
+  "name": "cold",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « cinéma froid » : acier et bleu, couleurs retenues, peau gardée vivante.",
+  "sheet": {
+    "intent": "La distance, l'attente, le matin d'hiver.",
+    "palette": ["#141b24", "#3e5468", "#8ea3b3", "#d8dfe4"],
+    "contrast": "Marqué sans noirs bouchés.",
+    "saturation": "Baissée, sauf la peau.",
+    "skin": "Un peu plus pâle, pas grise.",
+    "shadows": "Bleu acier.",
+    "highlights": "Blanc froid.",
+    "uses": "Thriller, ville, hiver, mer.",
+    "limits": "Éteint un couchant.",
+    "suits": ["cool", "day", "dark"],
+    "spoils": ["sunset"]
+  },
+  "params": {
+    "contrast": 0.14,
+    "pivot": 0.43,
+    "lift": 0.012,
+    "saturation": -0.14,
+    "warmth": -0.03,
+    "density": 0.35,
+    "shadowTint": [-0.022, 0, 0.03],
+    "highlightTint": [-0.012, 0.002, 0.014],
+    "texture": {
+      "grain": 0.05,
+      "vignette": 0.25,
+      "halation": 0.0,
+      "bloom": 0.0
+    },
+    "size": 33
+  }
+}

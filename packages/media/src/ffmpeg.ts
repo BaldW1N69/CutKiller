@@ -76,6 +76,7 @@ export interface FfprobeStream {
   width?: number;
   height?: number;
   pix_fmt?: string;
+  color_transfer?: string;
   r_frame_rate?: string;
   avg_frame_rate?: string;
   nb_frames?: string;
@@ -118,6 +119,7 @@ export function shootingDate(tags: Record<string, string> | undefined): string |
   return date.getTime() > Date.UTC(1990, 0) ? date.toISOString() : undefined;
 }
 
+const HDR: Record<string, "hlg" | "pq"> = { "arib-std-b67": "hlg", smpte2084: "pq" };
 const IMAGE_CODECS = new Set(["png", "mjpeg", "webp", "bmp", "tiff"]);
 
 export async function probeSource(path: string): Promise<SourceProbe> {
@@ -140,6 +142,8 @@ export async function probeSource(path: string): Promise<SourceProbe> {
   };
   if (video?.width) probe.width = video.width;
   if (video?.height) probe.height = video.height;
+  const hdr = HDR[video?.color_transfer ?? ""];
+  if (hdr) probe.hdr = hdr;
   const createdAt = shootingDate(info.format.tags);
   if (createdAt) probe.createdAt = createdAt;
   if (still) probe.still = true;

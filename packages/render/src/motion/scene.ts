@@ -2,6 +2,8 @@
  * What the drawings of the `motion` graphics share: where they may draw, how they move, text
  * made once and laid many times. Everything is in pixels of the frame and seconds.
  */
+export { type Canvas, type CanvasRenderingContext2D, createCanvas, Image } from "canvas";
+
 import {
   type Box,
   easeProgress,
@@ -11,7 +13,7 @@ import {
   type MotionModel,
   type ThemeParams,
 } from "@cutkiller/core";
-import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
+import { type Canvas, type CanvasRenderingContext2D, createCanvas, type DOMMatrix } from "canvas";
 import {
   type BlockCache,
   blockAt,
@@ -44,6 +46,9 @@ export interface Scene {
   cache: BlockCache;
   /** Shorter side of the frame, which sizes are fractions of. */
   base: number;
+  /** The whole frame, and the transform it is upright and still in, whatever its content does. */
+  frame: { w: number; h: number };
+  upright: DOMMatrix;
   /** Where the content goes. */
   area: Box;
   /** Over the shot (texts need a shadow or a card), or on a backdrop of its own. */

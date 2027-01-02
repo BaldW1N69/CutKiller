@@ -14,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2022]
+        # GitHub often has no Mac free for a pull request, and cancels after 15 minutes: they run on main, and on demand.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-2022"]' || '["macos-15", "windows-2022"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

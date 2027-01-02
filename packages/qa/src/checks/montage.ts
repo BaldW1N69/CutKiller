@@ -7,6 +7,7 @@ import {
   clipEnd,
   type Edl,
   mainAudioSpans,
+  profileAt,
   type StyleProfile,
   sortedClips,
   type Transcript,
@@ -224,12 +225,12 @@ export async function checkSilences(
         frame: Math.round((vad.speech[k - 1] as { end: number }).end * fps),
       });
   }
-  const [lo, hi] = profile.montage.wordMarginMs;
   const tol = 1; // ms, rounding of the EDL
   const spans = mainAudioSpans(edl);
   for (const span of spans) {
     const m = margins(span.clip, analysis, profile, spans, fps);
     if (!m) continue;
+    const [lo, hi] = profileAt(profile, edl, span.startFrame).montage.wordMarginMs;
     if (span.cutAtStart) {
       items++;
       const head = (m.first.start - span.sourceIn) * 1000;

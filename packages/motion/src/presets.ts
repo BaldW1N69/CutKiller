@@ -95,7 +95,8 @@ export function resolveTransitions(edl: Edl, registry: PresetRegistry): Resolved
   return [...edl.transitions]
     .sort((a, b) => a.atFrame - b.atFrame)
     .map((t) => {
-      const params = transitionParams(registry.resolve(t.preset));
+      const own = transitionParams(registry.resolve(t.preset));
+      const params = t.direction && "direction" in own ? { ...own, direction: t.direction } : own;
       return { ...t, params, window: transitionWindow(t, params) };
     });
 }

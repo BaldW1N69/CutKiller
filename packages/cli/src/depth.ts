@@ -10,6 +10,7 @@ import { runWorker } from "@cutkiller/analyze";
 import {
   type Aside,
   type Box,
+  cardOf,
   clipEnd,
   type Depth,
   type Edl,
@@ -42,7 +43,6 @@ import {
   placeOf,
   repeated,
   resolveTransitions,
-  shape,
 } from "@cutkiller/motion";
 import { inkOfLine, PERSON_DRIFT } from "@cutkiller/render";
 import { PresetRegistry, themeOf } from "@cutkiller/style";
@@ -328,7 +328,7 @@ const needs = (g: Standing) =>
       { aspect: 1.6, w: 0.7, h: 0.13 }
     : g.type === "title"
       ? { aspect: 1.9, w: 0.5, h: 0.14 + 0.07 * asideLines(g.lines).length }
-      : shape(g.content);
+      : cardOf(g.content).room(g.content);
 
 /**
  * Where a drawing stands in the shot: over the head of a person who steps back and comes down in

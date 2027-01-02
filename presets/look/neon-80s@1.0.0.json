@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « néon années 80 », inspiré de Vice City / Miami : couleurs saturées (+35 %), rouges vers le magenta, bleus vers le cyan, jaunes vers l'orange coucher de soleil, ombres violettes, hautes lumières roses, halo néon (bloom) autour des lumières, grain léger. Pour un contenu nocturne, pop, énergique.",
+  "sheet": {
+    "intent": "La nuit électrique des années 80.",
+    "palette": ["#1b0f3a", "#c2257f", "#22b8c9", "#ffb36b"],
+    "contrast": "Soutenu.",
+    "saturation": "Très vive.",
+    "skin": "Rosie, comme sous des néons.",
+    "shadows": "Violettes.",
+    "highlights": "Roses.",
+    "uses": "Ville, clip, jeu vidéo.",
+    "limits": "Fatigue vite ; absurde en plein jour.",
+    "suits": ["night", "vivid"],
+    "spoils": ["day", "bright"]
+  },
   "params": {
     "contrast": 0.12,
     "pivot": 0.45,

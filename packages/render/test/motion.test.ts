@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type Box,
+  CARDS,
+  cardOf,
   cueCount,
   firstDrawn,
   type MotionContent,
@@ -32,7 +34,10 @@ const FRAMES = [
 ];
 type Frame = (typeof FRAMES)[number];
 
-const SAMPLES: { [M in MotionModel]: Extract<MotionContent, { model: M }> } = {
+type Samples = { [M in MotionModel]: Extract<MotionContent, { model: M }> };
+const SAMPLES: Samples = {
+  // A new model is drawn here from the example of its card.
+  ...(Object.fromEntries(Object.entries(CARDS).map(([model, { example }]) => [model, example])) as Samples),
   swap: {
     model: "swap",
     prefix: "On vend",
@@ -197,8 +202,11 @@ const HARD: MotionContent[] = [
   ),
 ];
 
+/** Those drawn like any other: one that lays its own ground is seen through (`motion-letters.test.ts`). */
+const DRAWN = EVERY.filter((c) => !cardOf(c).ownGround);
+
 describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
-  it.each(EVERY.map((c) => [nameOf(c), c] as const))(
+  it.each(DRAWN.map((c) => [nameOf(c), c] as const))(
     "%s: only while it is on, in its box",
     async (name, c) => {
       const g = graphic(c, f.box);
@@ -248,7 +256,7 @@ describe.each(FRAMES)("motion drawings in $W x $H", (f) => {
   });
 
   it("covers the whole frame in place of the shot", async () => {
-    for (const c of EVERY)
+    for (const c of DRAWN)
       for (const theme of THEMES) {
         const px = shot(graphic(c, { x: 0, y: 0, w: 1, h: 1 }, { zone: "full" }), 140, f, { theme });
         let clear = 0;
@@ -351,7 +359,7 @@ describe("motion drawings in small boxes", { timeout: 120_000 }, () => {
     { w: 0.12, h: 0.05 },
     { w: 0.05, h: 0.03 },
   ];
-  const all = [...EVERY, ...MORE].map((c, i) => [`${i} ${nameOf(c)}`, c] as const);
+  const all = [...DRAWN, ...MORE].map((c, i) => [`${i} ${nameOf(c)}`, c] as const);
 
   /** The box and a little around it: what is drawn, and the strongest pixel along its edge. */
   const held = (ctx: CanvasRenderingContext2D, box: Box) => {
@@ -522,9 +530,11 @@ describe("in place of the shot, with captions", () => {
           const ctx = guarded(W, H);
           paint(ctx, g, 145, { theme, keepOff: band });
           const px = ctx.getImageData(0, y0, W, y1 - y0).data;
+          // The ground of a map goes on under them, never its names.
+          const least = c.model === "map" ? 225 : 90;
           let bright = 0;
           for (let i = 0; i < px.length; i += 4)
-            if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) > 90) bright++;
+            if (Math.max(px[i] as number, px[i + 1] as number, px[i + 2] as number) > least) bright++;
           expect(bright, `${theme} ${W}x${H} ${nameOf(c)}`).toBe(0);
         }
     }
@@ -888,7 +898,7 @@ describe.each([
 
   it("fills the width it is given, or the height, and writes nothing smaller than the captions", async () => {
     for (const theme of THEMES)
-      for (const c of [...EVERY.filter((one) => one.model !== "ring"), ...LISTS]) {
+      for (const c of [...DRAWN.filter((one) => !["ring", "map"].includes(one.model)), ...LISTS]) {
         const { w, h, out, sizes } = ink(c, theme);
         const name = `${theme} ${nameOf(c)}`;
         expect(W < H ? w : Math.max(w, h), name).toBeGreaterThan(0.8);

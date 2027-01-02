@@ -21,15 +21,16 @@ export {
   type StemKind,
 } from "./audio";
 export { contactSheet, pictureShape } from "./contact-sheet";
-export { FILTERS, type FilterAsk, FilterPainter, pictureFile } from "./filters";
+export { type FilterAsk, FilterPainter, pictureFile } from "./filters";
 export { FrameReader } from "./frames";
 export { fragmentSource, glUnavailableReason, ShaderMixer } from "./gl";
 export { counterValue, type GraphicPhase, GraphicsPainter, graphicPhase } from "./graphics";
-export { type LayerOptions, renderGraphicLayers } from "./layers";
+export { type Ink, inkGraphics, type LayerOptions, renderGraphicLayers } from "./layers";
 export { LottieFile } from "./lottie";
 export { modelShape, objectViews } from "./model";
 export { inkOfLine, PERSON_DRIFT } from "./motion/depth";
 export { formatCount, formatNumber } from "./motion/kit";
+export { rolledText } from "./motion/wordmark";
 export { type Piece, planPieces } from "./pieces";
 
 export { letterboxBar, TexturePainter } from "./texture";
@@ -156,6 +157,7 @@ export async function render(edl: Edl, opts: RenderOptions): Promise<RenderLog> 
     await writeFile(`${opts.outPath}.render-log.json`, `${JSON.stringify(log, null, 2)}\n`);
     return log;
   } finally {
-    await rm(work, { recursive: true, force: true });
+    // FFmpegs just orphaned may write their last there: tried again until they are gone.
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }

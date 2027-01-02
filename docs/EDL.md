@@ -95,7 +95,7 @@ Le moteur de rendu décode un clip qui zoome avec la marge nécessaire (jusqu'à
 
 ## Transitions
 
-`transitions[]` : `{ id, atFrame, preset, durationFrames, why? }`. `atFrame` est une coupe de la piste principale ; la géométrie vient du preset :
+`transitions[]` : `{ id, atFrame, preset, durationFrames, direction?, why? }`. `direction` (`left`, `right`, `up`, `down`) remplace celle du preset pour un `push` ou un `slide`. `atFrame` est une coupe de la piste principale ; la géométrie vient du preset :
 
 | Type | Fenêtre | Ce qui se passe |
 |---|---|---|
@@ -168,6 +168,14 @@ Un graphisme `graphics[]` de `type: "motion"` est une animation dessinée par le
 | `quote` | `quote` 200, `name` 40, `role?` 40, `emphasis?` 40 (contenu dans `quote`) | 0 |
 | `lower-third` | `name` 40, `role?` 50 | 0 |
 | `headline` | `lines` 1 à 2 `{ text 40, voice: "display" ou "accent" }`, `kicker?` 30, `caption?` 60, `align` : `center` ou `bottom-left` | un par ligne |
+| `curve` | `text` 24, `shape` : `arch`, `wave` ou `ring`, `lettering?` | 1 |
+| `window` | `lines` 1 à 2 × 14, `ground` : `dark` ou `light` (le fond autour des lettres), `lettering?` | 1, quand le mot est lisible |
+| `morph` | `words` 2 à 4 × 14, `lettering?` | un par mot |
+| `map` | `places` 1 à 6 `{ name 24, in? 40 (le pays), at? [latitude, longitude] }`, `route` (faux) | un par lieu |
+| `timeline` | `items` 2 à 5 `{ when 12, label 28 }`, dans l'ordre du temps | deux par date : la date, puis ce qui s'est passé |
+| `diagram` | `shape` : `chain` ou `cycle`, `parts` 2 à 5 × 22 | un par partie |
+
+`lettering` choisit les lettres, à la place de celles du thème : `poster`, `serif`, `sans`, `italic`, `heavy` ou `display`.
 
 Autres champs de l'EDL 1.6, tous facultatifs :
 - `output.theme` (preset `theme/`) et `output.language` (langue parlée, ISO 639-1, écrite par `plan`) ;

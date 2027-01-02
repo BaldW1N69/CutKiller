@@ -66,6 +66,18 @@ describe("moments utilisables", () => {
     }
   });
 
+  it("filmé de nuit : ce qui est sombre sert, le noir non ; un plan sombre parmi des plans de jour, non", () => {
+    const lot = (...lumas: number[]): Analysis => ({
+      sources: Object.fromEntries(lumas.map((_, i) => [`p${i}`, clip(4)])),
+      shots: Object.fromEntries(lumas.map((luma, i) => [`p${i}`, quality(4, () => ({ luma }))])),
+    });
+    const left = (a: Analysis, night: boolean) =>
+      moments(a, { minS: 0.5, night }).rejected.map((r) => r.source);
+    expect(left(lot(0.05, 0.12, 0.01), true)).toEqual(["p2"]);
+    expect(left(lot(0.05, 0.12, 0.01), false)).toEqual(["p0", "p2"]);
+    expect(left(lot(0.05, 0.4, 0.5), true)).toEqual(["p0"]);
+  });
+
   it("ne traverse jamais une coupe du fichier", () => {
     const { usable } = one(of(6, undefined, [2.6]));
     expect(usable).toHaveLength(2);

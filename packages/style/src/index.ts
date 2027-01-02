@@ -38,8 +38,10 @@ export function userPresetsDir(env: NodeJS.ProcessEnv = process.env): string {
 export async function loadProfile(idOrPath: string): Promise<StyleProfile> {
   const path = existsSync(idOrPath) ? idOrPath : join(PROFILES_DIR, `${idOrPath}.yaml`);
   if (!existsSync(path)) throw new Error(`profil introuvable : ${idOrPath}`);
-  const raw = parseYaml(await readFile(path, "utf8")) as unknown;
-  const parsed = StyleProfileSchema.safeParse(raw);
+  const raw = parseYaml(await readFile(path, "utf8")) as Record<string, unknown>;
+  // Every profile can lend a passage to any behaviour; its own `styles` win over the shared ones.
+  const shared = parseYaml(await readFile(join(PROFILES_DIR, "styles", "motion.yaml"), "utf8")) as object;
+  const parsed = StyleProfileSchema.safeParse({ ...raw, styles: { ...shared, ...(raw?.styles as object) } });
   if (!parsed.success) {
     throw new Error(
       `profil invalide (${path}) : ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
@@ -56,12 +58,34 @@ export async function listProfiles(): Promise<string[]> {
 
 const SemVer = z.string().regex(/^\d+\.\d+\.\d+$/);
 
+/** What the measures of a shot say of it, matched against what a look is made for. */
+export const LOOK_SCENES = ["day", "night", "dark", "bright", "sunset", "people", "cool", "vivid"] as const;
+export type LookScene = (typeof LOOK_SCENES)[number];
+
+export const LookSheetSchema = z.object({
+  intent: z.string(),
+  /** A few colours it leads to. */
+  palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/)).min(3),
+  contrast: z.string(),
+  saturation: z.string(),
+  skin: z.string(),
+  shadows: z.string(),
+  highlights: z.string(),
+  uses: z.string(),
+  limits: z.string(),
+  suits: z.array(z.enum(LOOK_SCENES)),
+  spoils: z.array(z.enum(LOOK_SCENES)),
+});
+export type LookSheet = z.infer<typeof LookSheetSchema>;
+
 export const PresetSchema = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   version: SemVer,
   kind: z.enum(["motion", "transition", "captions", "sfx", "look", "theme"]),
   description: z.string().optional(),
   params: z.record(z.string(), z.unknown()).default({}),
+  /** What a look is for, to choose it and to rebuild it (looks only). */
+  sheet: LookSheetSchema.optional(),
 });
 
 export type Preset = z.infer<typeof PresetSchema>;
@@ -214,7 +238,7 @@ export function withLook(profile: StyleProfile, registry: PresetRegistry, ref: s
   const texture = LookTextureSchema.parse(preset.params.texture ?? {});
   return {
     ...profile,
-    color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}` },
+    color: { ...profile.color, look: `${preset.name}@${preset.version.split(".")[0]}`, lookChosen: true },
     texture: { ...profile.texture, ...texture },
   };
 }

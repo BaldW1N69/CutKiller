@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Style « bleach grit », inspiré de l'image de Fight Club : couleurs lavées (saturation −45 %), ombres et tons moyens vert-cyan, hautes lumières jaune sale, contraste dur, noirs serrés, gros grain et vignette lourde. Pour un contenu brut, tendu, urbain.",
+  "sheet": {
+    "intent": "Dur, sale, urbain.",
+    "palette": ["#1a201c", "#59645a", "#a8a37c", "#d9d2a4"],
+    "contrast": "Dur.",
+    "saturation": "Presque à moitié.",
+    "skin": "Peu protégée, exprès.",
+    "shadows": "Vert-cyan.",
+    "highlights": "Jaune sale.",
+    "uses": "Combat, rue, colère.",
+    "limits": "Rend une peau malade.",
+    "suits": ["dark", "day"],
+    "spoils": ["people", "sunset"]
+  },
   "params": {
     "contrast": 0.3,
     "pivot": 0.42,

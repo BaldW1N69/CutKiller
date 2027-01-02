@@ -31,7 +31,7 @@ import { FrameReader } from "./frames";
 import { ShaderMixer } from "./gl";
 import { type Finisher, GlGrader } from "./grade-gl";
 import { GraphicsPainter } from "./graphics";
-import { hashString, TexturePainter } from "./texture";
+import { hashString, letterboxBar, TexturePainter } from "./texture";
 
 export interface ClipLog {
   id: string;
@@ -874,8 +874,8 @@ export async function renderVideo(
           frame = out.toBuffer("raw");
         }
       }
-      // Last of all: the negative takes the whole frame, graphics and captions included.
-      if (timeline.invertAt(f)) applyInvert(frame);
+      // Last of all: the negative takes all the picture, graphics and captions included; black bars stay black.
+      if (timeline.invertAt(f)) applyInvert(frame, 4 * W * letterboxBar(W, H, edl.output.texture?.letterbox));
       if (caption) motion.captionFrames++;
       part?.onFrame?.(f, frame);
       await write(stdin, frame);

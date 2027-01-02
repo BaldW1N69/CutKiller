@@ -1,4 +1,13 @@
-import { type Analysis, cleanScale, type EdlInput, parseEdl, type Word } from "@cutkiller/core";
+import {
+  type Analysis,
+  cleanScale,
+  type Edl,
+  type EdlInput,
+  type JoinSide,
+  type PassContext,
+  parseEdl,
+  type Word,
+} from "@cutkiller/core";
 import { loadProfile, PresetRegistry } from "@cutkiller/style";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -94,6 +103,12 @@ describe("MotionTimeline", () => {
 });
 
 describe("flash-invert (négatif)", () => {
+  it("applyInvert laisse les bandes noires noires", () => {
+    const frame = Buffer.alloc(4 * 4, 0);
+    applyInvert(frame, 4);
+    expect([0, 4, 8, 12].map((i) => frame[i])).toEqual([0, 255, 255, 0]);
+  });
+
   it("applyInvert : négatif gris exact (BT.709), alpha inchangé", () => {
     // BGRA: white, black, pure red (half transparent).
     const frame = Buffer.from([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 255, 128]);
@@ -307,5 +322,71 @@ describe("motionPass", () => {
     expect(out.transitions.map((t) => [t.atFrame, t.preset, t.why?.kind])).toEqual([
       [60, "glitch-cut@1.0.0", "cold-open"],
     ]);
+  });
+
+  describe("chosen from what moves on each side of the cut", () => {
+    const side = (x: number): JoinSide => ({ camera: [x, 0], zoom: 0, subject: null });
+    const run = async (name: string, seen: [number, number][], ask: Partial<PassContext> = {}) => {
+      const shots = seen.length + 1;
+      const edl = edlOf({
+        ...base(),
+        video: [
+          {
+            id: "main",
+            clips: Array.from({ length: shots }, (_, k) => ({
+              id: `C${k}`,
+              source: k % 2 ? "b" : "a",
+              in: 0,
+              out: 4,
+              at: k * 120,
+            })),
+          },
+        ],
+      });
+      const joins = new Map(
+        seen.map(([a, b], k) => [(k + 1) * 120, { before: side(a), after: side(b) }] as const),
+      );
+      const ctx = {
+        analysis: { sources: {} },
+        profile: await loadProfile(name),
+        presets: registry,
+        joins,
+        ...ask,
+      };
+      return motionPass.run(edl, ctx).edl;
+    };
+    const placed = (edl: Edl) => edl.transitions.map((t) => [t.atFrame, t.preset.split("@")[0], t.direction]);
+
+    it("passes the way both shots go, and draws it that way", async () => {
+      const edl = await run("short", [[0.4, 0.5]]);
+      expect(placed(edl)).toEqual([[120, "whip-pan", "right"]]);
+      expect(resolveTransitions(edl, registry)[0]?.params).toMatchObject({
+        type: "push",
+        direction: "right",
+      });
+      expect(edl.transitions[0]?.why?.kind).toBe("join");
+    });
+
+    it("cuts straight between still shots and between opposite moves", async () => {
+      expect(placed(await run("short", [[0, 0]]))).toEqual([]);
+      expect(placed(await run("short", [[0.6, -0.6]]))).toEqual([]);
+    });
+
+    it("keeps the strongest of two that are too close", async () => {
+      // 4 s apart, 5 at least in this profile.
+      expect(
+        placed(
+          await run("short", [
+            [0.4, 0],
+            [-0.9, -0.9],
+          ]),
+        ),
+      ).toEqual([[240, "whip-pan", "left"]]);
+    });
+
+    it("still blends the section breaks of a film, unless its two moves clash", async () => {
+      expect(placed(await run("cinematic", [[0, 0]]))).toEqual([[120, "cross-dissolve", undefined]]);
+      expect(placed(await run("cinematic", [[0.6, -0.6]]))).toEqual([]);
+    });
   });
 });

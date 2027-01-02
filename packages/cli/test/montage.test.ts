@@ -101,6 +101,31 @@ describe("commande montage", () => {
     expect(edl.audio.flatMap((t) => t.clips).filter((c) => c.source)).toEqual([]);
   }, 120_000);
 
+  it("un plan qui ouvre : sa révélation sur la frappe du morceau, gardée quand on refait", async () => {
+    // Two seconds and a half of dark, then the place.
+    const door = join(dir, "door.mp4");
+    const picture = "testsrc=s=640x360:r=30:d=6,drawbox=color=black:t=fill:enable='lt(t,2.5)'";
+    await ffmpeg(["-v", "error", "-f", "lavfi", "-i", picture, "-pix_fmt", "yuv420p", "-y", door]);
+    const at = join(dir, "open.edl.json");
+    const o = { open: door, title: "un | deux | trois", durationS: 10 };
+    const [{ board, sheet, analysis }] = await said(async () =>
+      musicMontage([...shots, song], await profile(), at, o),
+    );
+    const first = board.steps[0] as (typeof board.steps)[number];
+    expect(first.shots).toHaveLength(1);
+    expect(first.shots[0]?.source).toBe("door");
+    const hitS = frameOf(sheet, first.hit as number) / sheet.fps;
+    expect((first.shots[0]?.in as number) + hitS).toBeCloseTo(2.5, 1);
+    // The song gets loud after 16 beats, eight seconds.
+    expect((board.music?.in as number) + hitS).toBeCloseTo(8, 0);
+    expect(Object.keys(analysis.sources)).toContain("door");
+    const [again] = await said(async () => editMontage(at, { variant: 1 }));
+    expect(again.board.steps[0]).toMatchObject({ hit: first.hit, shots: first.shots });
+    await expect(
+      musicMontage([...shots, song], await profile(), at, { open: `${door}@5.9` }),
+    ).rejects.toThrow(/4\.8 s/);
+  }, 120_000);
+
   it("deux musiques : la première sert, avec un avertissement", async () => {
     const second = join(dir, "second.wav");
     await ffmpeg(["-v", "error", "-f", "lavfi", "-i", "sine=d=30", "-y", second]);

@@ -23,7 +23,7 @@ it("montage musical : un seul réglage par fichier, sur toutes les pistes, à mi
     cuts: [],
     samples: [1, 1.5, 2].map((t) => ({ t, sharp: 1, luma, rgb, motion: 0, shake: 0, focus: [0.5, 0.5] })),
   });
-  const { edl } = colorPass.run(parsed.edl, {
+  const ctx = {
     analysis: {
       sources: {},
       shots: {
@@ -34,7 +34,8 @@ it("montage musical : un seul réglage par fichier, sur toutes les pistes, à mi
     } as unknown as Analysis,
     profile: await loadProfile("cinematic"),
     presets: await PresetRegistry.load(),
-  });
+  };
+  const { edl } = colorPass.run(parsed.edl, ctx);
   const of = (id: string) => edl.video.flatMap((t) => t.clips).find((c) => c.id === id)?.color;
   expect(of("a")?.exposureEv).toBe(0.6);
   expect(of("b")?.exposureEv).toBe(0);
@@ -47,4 +48,9 @@ it("montage musical : un seul réglage par fichier, sur toutes les pistes, à mi
   expect(cold?.[0]).toBeGreaterThan(cold?.[2] as number);
   for (const b of [...(warm ?? []), ...(cold ?? [])]) expect(Math.abs(Math.log(b))).toBeLessThan(0.151);
   expect(of("a")?.look).toMatch(/^film-print@/);
+  // Places that pass one per beat: the dark one may be lifted further, never past 1.2 stops.
+  const even = colorPass.run({ ...parsed.edl, meta: { ...parsed.edl.meta, evenLight: true } }, ctx).edl;
+  const lifted = even.video[0]?.clips[0]?.color?.exposureEv;
+  expect(lifted).toBeGreaterThan(0.6);
+  expect(lifted).toBeLessThanOrEqual(1.2);
 });

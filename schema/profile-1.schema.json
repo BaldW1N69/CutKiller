@@ -2,6 +2,135 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "styles": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "motion": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "punchPreset": {
+                "type": "string"
+              },
+              "punchLevels": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 1
+                }
+              },
+              "punchMinSpacingS": {
+                "type": "number",
+                "minimum": 0
+              },
+              "emphasisMinScore": {
+                "type": "number"
+              },
+              "transitions": {
+                "type": "object",
+                "properties": {
+                  "sameSource": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "crossSource": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "minSpacingS": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "minRemovedS": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "sameSource",
+                  "crossSource",
+                  "minSpacingS",
+                  "minRemovedS"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "graphics": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "maxPerMin": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minSpacingS": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "montage": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "maxSilenceMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "wordMarginMs": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "maxStaticShotS": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minShotS": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "zoomCutLevels": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 1
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "id": {
       "type": "string"
     },
@@ -286,6 +415,9 @@
         "look": {
           "default": "clean@1",
           "type": "string"
+        },
+        "lookChosen": {
+          "type": "boolean"
         },
         "maxExposureEv": {
           "default": 1.5,

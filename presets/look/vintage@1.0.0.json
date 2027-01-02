@@ -1,0 +1,57 @@
+{
+  "name": "vintage",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « pellicule ancienne » : noirs délavés, hautes lumières crème, rouges brique, verts passés.",
+  "sheet": {
+    "intent": "Une bobine retrouvée au fond d'un tiroir.",
+    "palette": ["#3a3f3f", "#a24e38", "#8e9460", "#f0e2c0"],
+    "contrast": "Faible, noirs jamais noirs.",
+    "saturation": "Passée, plus riche dans les ombres.",
+    "skin": "Un peu rosée.",
+    "shadows": "Vert d'eau.",
+    "highlights": "Crème.",
+    "uses": "Archives, souvenir, mode, musique.",
+    "limits": "Le voile grise un plan déjà pâle.",
+    "suits": ["day", "people", "sunset"],
+    "spoils": ["dark"]
+  },
+  "params": {
+    "contrast": 0.05,
+    "pivot": 0.45,
+    "lift": 0.065,
+    "saturation": -0.16,
+    "warmth": 0.02,
+    "density": 0.3,
+    "white": [0.985, 0.95, 0.865],
+    "shadowTint": [-0.006, 0.01, 0.014],
+    "highlightTint": [0.026, 0.012, -0.03],
+    "shadowSaturation": 0.15,
+    "highlightSaturation": -0.2,
+    "hueShifts": [
+      {
+        "hue": 0,
+        "width": 20,
+        "shift": 9
+      },
+      {
+        "hue": 115,
+        "width": 35,
+        "shift": -22
+      },
+      {
+        "hue": 220,
+        "width": 30,
+        "shift": -16
+      }
+    ],
+    "skinProtect": 0.8,
+    "texture": {
+      "grain": 0.14,
+      "vignette": 0.3,
+      "halation": 0.25,
+      "bloom": 0.05
+    },
+    "size": 33
+  }
+}

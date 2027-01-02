@@ -514,8 +514,54 @@ const README: Animation[] = [
   }),
 ];
 
-/** Drawn on the detailed sheets only: the other face of two models. */
+/** Drawn on the detailed sheets only: other models, and the other face of some. */
 const OTHERS: Animation[] = [
+  motion("texte-courbe", "Texte sur une courbe", {
+    short: { model: "curve", text: "au fil de l'eau", shape: "wave" },
+    long: { model: "curve", text: "et tout recommence ici", shape: "arch" },
+  }),
+  motion(
+    "fenetre",
+    "Vidéo dans les lettres",
+    {
+      short: { model: "window", lines: ["Tokyo"], ground: "dark", lettering: "poster" },
+      long: { model: "window", lines: ["Bord", "de mer"], ground: "light", lettering: "heavy" },
+    },
+    { zone: "full" },
+  ),
+  motion("mot-change", "Un mot en devient un autre", {
+    short: { model: "morph", words: ["Doute", "Route"] },
+    long: { model: "morph", words: ["Comprendre", "Construire", "Recommencer"] },
+  }),
+  motion("carte", "Carte", {
+    short: { model: "map", places: [{ name: "Japon" }], route: false },
+    long: {
+      model: "map",
+      places: [{ name: "Chicago" }, { name: "Londres" }, { name: "Dubaï" }],
+      route: true,
+    },
+  }),
+  motion("frise", "Frise", {
+    short: {
+      model: "timeline",
+      items: [
+        { when: "1893", label: "Chicago" },
+        { when: "2000", label: "Londres" },
+      ],
+    },
+    long: {
+      model: "timeline",
+      items: [
+        { when: "1893", label: "80 mètres" },
+        { when: "2000", label: "135 mètres" },
+        { when: "2021", label: "250 mètres" },
+      ],
+    },
+  }),
+  motion("schema", "Schéma", {
+    short: { model: "diagram", shape: "chain", parts: ["Le moteur", "La roue"] },
+    long: { model: "diagram", shape: "cycle", parts: ["Évaporation", "Nuages", "Pluie", "Rivières"] },
+  }),
   motion("courbe", "Graphique en courbe", {
     short: {
       model: "chart",
@@ -554,7 +600,13 @@ const inTheme = (g: GraphicInput, theme: Theme): GraphicInput =>
   g.type === "lottie" ||
   g.type === "space" ||
   g.type === "decor" ||
-  g.type === "filter"
+  g.type === "filter" ||
+  g.type === "cutout" ||
+  g.type === "bars" ||
+  g.type === "wordmark" ||
+  g.type === "label" ||
+  g.type === "tracker" ||
+  g.type === "viewfinder"
     ? g
     : { ...g, color: params(theme).text, accent: params(theme).accent };
 

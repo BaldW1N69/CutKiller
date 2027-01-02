@@ -50,7 +50,7 @@ describe("looks: one pair of fonts per video", () => {
     expect(modern.graphics.motion).toMatchObject({ theme: "modern@1", themeChosen: true });
     expect(modern.color).toEqual(short.color);
     const both = applyLooks(short, registry, ["neon-80s,classic"]);
-    expect(both.color.look).toBe("neon-80s@1");
+    expect(both.color).toMatchObject({ look: "neon-80s@1", lookChosen: true });
     expect(both.graphics.motion.theme).toBe("classic@1");
     // « clean » is both a grade and a pair of fonts.
     const clean = applyLooks(short, registry, "clean");
@@ -59,6 +59,6 @@ describe("looks: one pair of fonts per video", () => {
     const blue = applyLooks(short, registry, "modern,#0e5a7a").graphics.motion;
     expect(blue).toMatchObject({ theme: "modern@1", palette: "#0e5a7a" });
     expect(applyLooks(short, registry, "#0e5a7a,#ffc436").graphics.motion.palette).toBe("#0e5a7a,#ffc436");
-    expect(() => applyLooks(short, registry, "vintage")).toThrow(/vintage.*editorial.*modern.*noir/s);
+    expect(() => applyLooks(short, registry, "retro")).toThrow(/retro.*editorial.*modern.*noir/s);
   });
 });

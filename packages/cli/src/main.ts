@@ -36,6 +36,8 @@ const USAGE_FR = `cutkiller <commande> [options]
   render <edl.json> -o out.mp4 [--draft]    rend une EDL
   export <edl.json> -o edit.otio|edit.xml   timeline pour DaVinci Resolve (.otio/.xml), Premiere Pro et Final Cut (.xml)
                                             graphismes en calques transparents (--no-layers : sans eux)
+  parts <demande.json> -o <film.mp4>        les objets d'un plan s'allument, arrivent seuls ou laissent leur pose (docs/objets-du-plan.md)
+  track <demande.json>                      suit des points d'un plan, pour y accrocher des noms (graphique « tracker »)
   filter <image|vidéo|edl.json> --with <filtre[:person|background][@début-fin]>… [-o sortie]
                                             filtres d'image ou de personne (docs/filtres.md) ; sans --with, la planche de tous les filtres
   object <nom en anglais | id> [-o dossier]  cherche un vrai objet 3D libre pour un gag, puis le télécharge
@@ -44,9 +46,17 @@ const USAGE_FR = `cutkiller <commande> [options]
   annotate <edl.json> -o labels.txt        mots surlignés à corriger à l'oreille (pistes d'étiquettes Audacity)
   music <recherche> [-o <dossier>]          musique libre (CC0 / CC BY : Jamendo avec JAMENDO_CLIENT_ID, Openverse) + crédit
   sfx <recherche> [-o <dossier>]            effet sonore enregistré sur Freesound (CC0 / CC BY, clé FREESOUND_API_KEY)
-  auto <entrées…> -p <profil> -o <dossier> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
-  montage <plans…> --music <fichier|recherche> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
+  auto <entrées…> -p <profil> -o <dossier> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  montage <plans…> --music <fichier|recherche> [--open plan.mp4[@2.5] [--from-start | --postcards [--sky ciel.mp4]… [--object fleur.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profil> -o <video.mp4>
                                             montage sans parole qui suit la musique (8 à 60 s) : mosaïques, rafales, plans posés
+  colour <vidéo> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   dit d'où vient la couleur ; avec -o, la ramène en Rec.709 (docs/couleur.md)
+  colour-report <vidéo> [--from slog3…] [-o rapport.html]   mesure chaque plan : exposition, dominante, couleurs, peau, courbes (docs/couleur.md)
+  joins <edit.edl.json> [-o autre.edl.json]   choisit chaque transition selon ce qui bouge de part et d'autre de la coupe, et dit pourquoi (docs/mouvement.md)
+  colour-correct <vidéo> [--from slog3…] [--match] [--look auto|nom[:0.6]] [--plan corrige.json] [-o corrige.mp4]   corrige chaque plan (exposition, dominante, voile), accorde les plans d'une même scène (--match), puis pose un look si demandé, avec un avant/après (docs/couleur.md)
+  motion-check <montage.edl.json> [--video film.mp4] [--fix] [--eye ok|"…"] [-o controle.html]   contrôle le mouvement du film (sauts, saccades, raccords, textes), chaque défaut à part ; --fix reprend les seuls fautifs (docs/mouvement.md)
+  colour-check <étalonné> [--against original.mp4] [--plan corrige.json] [--fix] [--eye ok|"2: ciel trop vert"] [-o controle.html]   contrôle le film étalonné tel qu'il est écrit, chaque défaut à part ; --fix reprend les seuls plans fautifs (docs/couleur.md)
+  particles <vidéo> [--kind embers|snow|dust] [--from s --to s] [--amount 1] [--no-follow] [-o out.mp4]   particules 3D (Blender), derrière et devant la personne
+  camera <vidéo|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   met en mouvement un plan fixe ou une photo, en relief (docs/mouvement.md)
   looks                                     liste les styles d'image (--look)
   transitions [mot]                         liste les transitions (6 natives + 212 shaders gl-*), filtrables par mot
   reference <réf.mp4> [--against rendu.mp4] [--md r.md] [--json r.json]
@@ -63,8 +73,10 @@ Profils : short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --ai    : Claude choisit les extraits (shorts, --target) et les animations (auto, plan, shorts) ; identifiants Anthropic requis.
 --fast  : sans analyse de la parole ni des beats (assemblage brut).
 --look  : polices (editorial, modern, classic, clean) et/ou style d'image (presets/look/) : film-print, bleach-grit (façon Fight Club), neon-80s (façon Vice City),
-          teal-orange, noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
+          teal-orange, night-blue (ville de nuit), cream (voyage), postcard (montagne, celui de --postcards), noir, clean ; « cutkiller looks » les décrit. Le style apporte sa texture (grain, halo…).
           Couleurs des titres et des mots forts : tirées des images ; "#RRGGBB" pour en imposer une, "#RRGGBB,#RRGGBB" pour deux.
+--passage : <début>-<fin>=<style> (temps de la vidéo finie, secondes ou m:ss), répétable avec plan et auto : ce passage seul zoome, raccorde
+          et anime autrement. Styles : cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental.
 --broll : plan d'illustration (répétable) : plans de coupe sur la parole, ou montage sur la musique s'il n'y a pas de parole
           (profils cinematic). Une vidéo sans parole est aussi traitée comme B-roll.
 --broll-search : « <recherche> » plans de coupe libres (Pexels avec PEXELS_API_KEY, Pixabay avec PIXABAY_API_KEY, sinon Wikimedia Commons).
@@ -74,14 +86,16 @@ Animations (profils short et long) : listes, graphiques, chiffres et phrases dit
 Clés d'API : à écrire une fois dans ./.env ou dans le dossier de config (%APPDATA%\\cutkiller\\.env, ~/.config/cutkiller/.env).`;
 const USAGE_EN = `cutkiller <command> [options]
 
-  auto <inputs…> -p <profile> -o <dir> [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
+  auto <inputs…> -p <profile> -o <dir> [--passage 12-20=dynamic]… [--broll b.mp4]… [--draft] [--min-score 90] [--min-technical 90]
                                             analysis + edit + render + quality report, in one go
-  montage <shots…> --music <file|query> [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
+  montage <shots…> --music <file|query> [--open shot.mp4[@2.5] [--from-start | --postcards [--sky sky.mp4]… [--object flower.mp4]]] [--title "A | B"] [--duration 20] [--variant 1] [--pace soft|moderate|driving] [--action] [--keep-sound] -p <profile> -o <video.mp4>
                                             edit without speech that follows the song (8 to 60 s): mosaics, bursts, held shots
   studio <inputs…> -p <profile> -o <dir> [--port 4317]
                                             local web page: untick sentences in the transcript, render, see the score
   plan <inputs…> -p <profile> -o edl.json   analysis + planning → editable EDL
   render <edl.json> -o out.mp4 [--draft]    renders an EDL
+  parts <request.json> -o <film.mp4>        the objects of a take light up, come in alone or leave their pose (docs/objets-du-plan.md)
+  track <request.json>                      follows points of a take, to hang names on (« tracker » graphic)
   filter <picture|video|edl.json> --with <filter[:person|background][@from-to]>… [-o out]
                                             filters over the picture or the person (docs/filtres.md); without --with, a board of them all
   object <name | id> [-o folder]            finds a real, free 3D object for a gag, then downloads it
@@ -98,6 +112,14 @@ const USAGE_EN = `cutkiller <command> [options]
   validate <edl.json>                       checks an EDL (schema + invariants)
   doctor                                    checks the installation (FFmpeg, workers, models, GPU)
   mcp                                       MCP server (stdio) for Claude, Cursor, Codex…
+  colour <video> [--from slog3|clog3|vlog|applelog|hlg|pq…] [-o film.mov]   tells where its colour comes from; with -o, brings it to Rec.709 (docs/couleur.md)
+  colour-report <video> [--from slog3…] [-o report.html]   measures each shot: exposure, cast, colours, skin, scopes (docs/couleur.md)
+  joins <edit.edl.json> [-o other.edl.json]   chooses each transition from what moves on each side of the cut, and says why (docs/mouvement.md)
+  colour-correct <video> [--from slog3…] [--match] [--look auto|name[:0.6]] [--plan fixed.json] [-o fixed.mp4]   corrects each shot (exposure, cast, veil), matches the shots of a scene (--match), then lays a look if asked, with a before and after (docs/couleur.md)
+  motion-check <edit.edl.json> [--video film.mp4] [--fix] [--eye ok|"…"] [-o check.html]   checks the movement of the film (jumps, stutters, joins, words), each fault on its own; --fix redoes only the faulty ones (docs/mouvement.md)
+  colour-check <graded> [--against original.mp4] [--plan fixed.json] [--fix] [--eye ok|"2: sky too green"] [-o check.html]   checks the graded film as written, each fault on its own; --fix redoes only the faulty shots (docs/couleur.md)
+  particles <video> [--kind embers|snow|dust] [--from s --to s] [--amount 1] [--no-follow] [-o out.mp4]   3D particles (Blender), behind and in front of the person
+  camera <video|photo> [--move parallax|travel-right|travel-left|crane-up|push-in|pull-out|dolly-zoom] [--at 0] [--duration 4] [--amount 1] [--size 1920x1080] [-o x.mp4]   sets a still shot or a photo in motion, in depth (docs/mouvement.md)
   looks                                     lists image styles (--look)
   transitions [word]                        lists transitions (6 native + 212 gl-* shaders), filtered by a word
   probe <files…>                            rush metadata
@@ -115,8 +137,10 @@ Profiles: short (9:16), long (16:9), cinematic (16:9), cinematic-short (9:16), t
 --draft : fast encode (veryfast preset) to iterate.
 --jobs n : processes that render at once (default: from the processor and the memory; 1 = only one).
 --fast  : no speech or beat analysis (raw assembly).
---look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, noir, clean; "cutkiller looks" describes them.
+--look  : fonts (editorial, modern, classic, clean) and/or image style (presets/look/): film-print, bleach-grit, neon-80s, teal-orange, night-blue, cream, postcard, noir, clean; "cutkiller looks" describes them.
           Colours of the titles and strong words: taken from the pictures; "#RRGGBB" for one of your own, "#RRGGBB,#RRGGBB" for two.
+--passage : <from>-<to>=<style> (times of the finished video, seconds or m:ss), repeatable with plan and auto: that passage alone punches
+          in, joins and animates its own way. Styles: cinematic, dynamic, documentary, shorts, storytelling, corporate, experimental.
 --broll : cutaway footage (repeatable): over the speech, or a montage on the music when there is no speech.
 --broll-search : "<query>" finds free cutaways (Pexels with PEXELS_API_KEY, Pixabay with PIXABAY_API_KEY, else Wikimedia Commons: public domain, CC0, CC BY).
 Keyword pictures (short and long profiles): one free picture per keyword said (Pexels, Wikimedia Commons, Openverse, NASA), credits in credits.txt; --no-images to skip them.
@@ -180,6 +204,11 @@ async function main(argv: string[]): Promise<void> {
       "min-score": { type: "string" },
       "min-technical": { type: "string" },
       "no-images": { type: "boolean" },
+      open: { type: "string" },
+      "from-start": { type: "boolean", default: false },
+      postcards: { type: "boolean", default: false },
+      sky: { type: "string", multiple: true },
+      object: { type: "string" },
       "no-motion": { type: "boolean" },
       "no-layers": { type: "boolean" },
       draft: { type: "boolean", default: false },
@@ -189,9 +218,12 @@ async function main(argv: string[]): Promise<void> {
       "keep-stems": { type: "boolean", default: true },
       only: { type: "string" },
       against: { type: "string" },
+      video: { type: "string" },
       truth: { type: "string" },
       broll: { type: "string", multiple: true },
+      passage: { type: "string", multiple: true },
       look: { type: "string", multiple: true },
+      match: { type: "boolean" },
       lang: { type: "string" },
       music: { type: "string" },
       count: { type: "string" },
@@ -207,6 +239,17 @@ async function main(argv: string[]): Promise<void> {
       pace: { type: "string" },
       "keep-sound": { type: "boolean", default: false },
       action: { type: "boolean", default: false },
+      from: { type: "string" },
+      to: { type: "string" },
+      kind: { type: "string" },
+      "no-follow": { type: "boolean", default: false },
+      plan: { type: "string" },
+      fix: { type: "boolean", default: false },
+      eye: { type: "string", multiple: true },
+      force: { type: "boolean", default: false },
+      move: { type: "string" },
+      amount: { type: "string" },
+      size: { type: "string" },
     },
   });
   /** The profile named by -p, with the looks of --look if any. */
@@ -265,6 +308,7 @@ async function main(argv: string[]): Promise<void> {
         values.lang,
         ranges,
         values.ai,
+        values.passage,
       );
       console.log(`✔ ${out} : ${edl.video[0]?.clips.length ?? 0} clip(s)`);
       return;
@@ -290,6 +334,57 @@ async function main(argv: string[]): Promise<void> {
         return;
       }
       console.log(await filterFile(input, asks, { out: values.out, at: Number(values.at ?? 0) }));
+      return;
+    }
+    case "parts": {
+      const { makeParts } = await import("./parts");
+      console.log(await makeParts(need(positionals[0], "parts.json"), need(values.out, "out")));
+      return;
+    }
+    case "colour": {
+      const { colourText } = await import("./colour");
+      console.log(await colourText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "colour-report": {
+      const { colourReportText } = await import("./colour-report");
+      console.log(await colourReportText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "joins": {
+      const { rejoinEdit } = await import("./pipeline");
+      const edit = need(positionals[0], "edit.edl.json");
+      console.log(await rejoinEdit(edit, values.out ?? edit, values.profile ? await profileOf() : undefined));
+      return;
+    }
+    case "particles": {
+      const { particlesText } = await import("./particles");
+      console.log(await particlesText(need(positionals[0], tr("video", "vidéo")), values));
+      return;
+    }
+    case "camera": {
+      const { cameraText } = await import("./camera");
+      console.log(await cameraText(need(positionals[0], tr("video or photo", "vidéo ou photo")), values));
+      return;
+    }
+    case "colour-correct": {
+      const { colourCorrectText } = await import("./colour-correct");
+      console.log(await colourCorrectText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "motion-check": {
+      const { motionCheckText } = await import("./motion-check");
+      console.log(await motionCheckText(need(positionals[0], "edit.edl.json"), values));
+      return;
+    }
+    case "colour-check": {
+      const { colourCheckText } = await import("./colour-check");
+      console.log(await colourCheckText(need(positionals[0], "video"), values));
+      return;
+    }
+    case "track": {
+      const { trackText } = await import("./parts");
+      console.log(await trackText(need(positionals[0], "track.json")));
       return;
     }
     case "object": {
@@ -325,6 +420,7 @@ async function main(argv: string[]): Promise<void> {
         values.lang,
         ranges,
         values.ai,
+        values.passage,
       );
       await doRender(edl, edlPath, video, values.draft, true);
       const report = await check(video, profile, edlPath, {
@@ -347,6 +443,11 @@ async function main(argv: string[]): Promise<void> {
         ...(values.variant ? { variant: Number(values.variant) } : {}),
         ...(values.pace ? { pace: values.pace as Pace } : {}),
         ...(values.action ? { action: true } : {}),
+        ...(values.open ? { open: values.open } : {}),
+        ...(values["from-start"] ? { fromStart: true } : {}),
+        ...(values.postcards ? { postcards: true } : {}),
+        ...(values.sky ? { sky: values.sky } : {}),
+        ...(values.object ? { object: values.object } : {}),
         keepSound: values["keep-sound"],
       };
       // Before looking for a song or reading an hour of rushes.

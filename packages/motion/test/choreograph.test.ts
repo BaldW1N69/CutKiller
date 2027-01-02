@@ -546,6 +546,21 @@ describe("what is asked for", () => {
     expect(choreograph(s.edl, { ...s.ctx, motionChoices: [claude] }, [], []).graphics).toEqual([]);
   });
 
+  it("the shot seen through letters: the whole frame, and never across a face", () => {
+    const seen = choice(
+      { model: "window", lines: ["clients"], ground: "dark" },
+      { atS: 1, durationS: 3, origin: "manual" },
+    );
+    const placed = (face?: "none") => {
+      const s = set({ profile: "long", said: [], seconds: 8, ...(face && { face }) });
+      return run({ ...s, ctx: { ...s.ctx, motionChoices: [seen] } });
+    };
+    expect(placed("none").edl.graphics).toMatchObject([{ content: { model: "window" }, zone: "full" }]);
+    const withFace = placed();
+    expect(withFace.edl.graphics).toEqual([]);
+    expect(refused(withFace.diagnostics)).toHaveLength(1);
+  });
+
   it("a phrase becomes a title and a number a counter, on their words", () => {
     const s = set({ said: long, seconds: 12, face: "none" });
     const motionChoices = [

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from cutkiller_workers.listen import FAINT_DB, RATE, hits, hushes, licks, sung
+from cutkiller_workers.listen import FAINT_DB, RATE, hits, hushes, licks, strokes, sung
 
 
 def _kick() -> np.ndarray:
@@ -70,3 +70,16 @@ def test_a_quick_phrase_is_told_from_held_notes():
 
 def test_a_melody_that_never_rests_has_no_phrase():
     assert licks(_place([(0.18 * i, _note(330, 0.17), 1) for i in range(38)], 7)) == []
+
+
+def test_every_note_struck_is_heard_drum_or_not():
+    t = np.arange(int(0.4 * RATE)) / RATE
+    note = 0.4 * np.sin(2 * np.pi * 440 * t) * np.exp(-t * 14)
+    # A sound cut short clicks: this one dies out.
+    kick = _kick() * np.linspace(1, 0, len(_kick()))
+    wanted = [0.5, 0.86, 1.22, 1.9, 2.4]
+    y = _place([(at, note, 1) for at in wanted[:-1]] + [(wanted[-1], kick, 1)], 3)
+    found = strokes(y)
+    assert len(found) == len(wanted)
+    assert np.max(np.abs(np.array(found) - wanted)) < 0.03
+    assert strokes(np.zeros(RATE, np.float32)) == []

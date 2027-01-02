@@ -7,7 +7,47 @@ const Range = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b, "inte
  * Style profile: every threshold of the quality standards lives here, never in code.
  * Defaults are the values of <standards_qualite>; profiles/*.yaml override them.
  */
+/**
+ * A behaviour a passage can take over the profile of the video: how it punches in, joins its shots
+ * and how many animations it brings. Format, colour, sound and captions stay those of the video.
+ */
+export const BehaviourSchema = z.strictObject({
+  motion: z
+    .strictObject({
+      punchPreset: z.string(),
+      punchLevels: z.array(z.number().min(1)).min(2),
+      punchMinSpacingS: z.number().nonnegative(),
+      emphasisMinScore: z.number(),
+      transitions: z.strictObject({
+        sameSource: z.array(z.string()),
+        crossSource: z.array(z.string()),
+        minSpacingS: z.number().nonnegative(),
+        minRemovedS: z.number().nonnegative(),
+      }),
+    })
+    .partial()
+    .default({}),
+  graphics: z
+    .strictObject({ maxPerMin: z.number().positive(), minSpacingS: z.number().nonnegative() })
+    .partial()
+    .default({}),
+  /** A faster cut: pauses tightened, long shots cut again in alternating framings. */
+  montage: z
+    .strictObject({
+      maxSilenceMs: z.number().int().positive(),
+      wordMarginMs: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+      maxStaticShotS: z.number().positive(),
+      minShotS: z.number().positive(),
+      zoomCutLevels: z.array(z.number().min(1)).min(2),
+    })
+    .partial()
+    .default({}),
+});
+export type Behaviour = z.infer<typeof BehaviourSchema>;
+
 export const StyleProfileSchema = z.object({
+  /** Behaviours a passage can take (`--passage 12-20=dynamic`), by name: `profiles/styles/motion.yaml`. */
+  styles: z.record(z.string(), BehaviourSchema).default({}),
   id: z.string(),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   description: z.string().optional(),
@@ -101,6 +141,8 @@ export const StyleProfileSchema = z.object({
       enabled: z.boolean().default(true),
       /** Look preset (`presets/look/`). */
       look: z.string().default("clean@1"),
+      /** The look was asked for by name: no model of edit puts its own instead. */
+      lookChosen: z.boolean().optional(),
       maxExposureEv: z.number().positive().default(1.5),
       /** Largest white-balance gain change per channel (fraction). */
       maxBalance: z.number().positive().default(0.3),

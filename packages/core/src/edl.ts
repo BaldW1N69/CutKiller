@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { EaseSchema } from "./ease";
-import { type Box, BoxSchema, MotionContentSchema, TitleMarkSchema } from "./motion-graphic";
+import { FILTERS, FilterColoursSchema } from "./effects";
+import {
+  type Box,
+  BoxSchema,
+  LETTERINGS,
+  LetteringSchema,
+  MotionContentSchema,
+  TitleMarkSchema,
+} from "./motion-graphic";
 import { PaletteSchema } from "./theme";
 
 export const EDL_VERSION = "1.7.0";
@@ -247,6 +255,8 @@ export const TransitionSchema = z.object({
   atFrame: Frame,
   preset: PresetRefSchema,
   durationFrames: z.number().int().positive(),
+  /** Where the pictures travel (`push` and `slide` presets), in place of the preset's own direction. */
+  direction: z.enum(["left", "right", "up", "down"]).optional(),
   why: ReasonSchema.optional(),
 });
 
@@ -318,6 +328,61 @@ export function titleOverBox(
     ? { x: left, y: top, w: right - left, h: bottom - top }
     : TITLE_OVER_BOX;
 }
+
+/** Place of something followed in the picture: frame of the timeline, fractions of the frame, size against the first. */
+const PathSchema = z
+  .array(
+    z.object({
+      frame: z.number().nonnegative(),
+      x: z.number(),
+      y: z.number(),
+      size: z.number().positive().default(1),
+    }),
+  )
+  .min(1)
+  .max(2000);
+/** Frames after the start of the graphic. */
+const Delay = z.number().int().min(0).max(1000).default(0);
+const ThingBoxSchema = z.object({ w: z.number().positive().max(1), h: z.number().positive().max(1) });
+/** What a `tracker` hangs on what it follows. */
+const TrackedMarkSchema = z.discriminatedUnion("as", [
+  /** Corners that lock on a thing, a line that leaves it, then its name, typed. */
+  z.object({
+    as: z.literal("tag"),
+    path: PathSchema,
+    text: z.string().min(1).max(40),
+    /** A smaller line under the name. */
+    below: z.string().min(1).max(40).optional(),
+    /** After the name, small: 01, 02… */
+    number: z.string().min(1).max(6).optional(),
+    /** Corners around the thing, centred on the point (fractions of the frame, on the first place of its path). */
+    box: ThingBoxSchema.optional(),
+    /** Where the name stands from the point (fractions of the frame): to the left of it when `dx` < 0. */
+    dx: z.number().min(-0.8).max(0.8).default(0.1),
+    dy: z.number().min(-0.8).max(0.8).default(-0.1),
+    /** The way of the line: a curve, or straight up (or down) then bent at 45°. */
+    line: z.enum(["curve", "drop"]).default("curve"),
+    dashed: z.boolean().default(false),
+    delay: Delay,
+  }),
+  /** Corners around a thing, centred on the point; `full`: the whole outline, and a bar that sweeps it once. */
+  z.object({
+    as: z.literal("frame"),
+    path: PathSchema,
+    ...ThingBoxSchema.shape,
+    full: z.boolean().default(false),
+    delay: Delay,
+  }),
+  /** A dashed curve from a thing to another; `bend`: how high it goes over (or under) the straight line. */
+  z.object({
+    as: z.literal("link"),
+    paths: z.tuple([PathSchema, PathSchema]),
+    bend: z.number().min(-1).max(1).default(0.25),
+    delay: Delay,
+  }),
+  /** The view of a machine: squares of all sizes with their numbers, wired together. Each lives as long as its path. */
+  z.object({ as: z.literal("web"), paths: z.array(PathSchema).min(2).max(120) }),
+]);
 
 /** What is in space around the person. */
 export const SceneSchema = z.discriminatedUnion("model", [
@@ -430,39 +495,12 @@ const DecorSchema = z.object({
   credit: z.string().max(300).optional(),
 });
 
-/** Filters over the whole picture, on the person alone or on what is around them. */
-export const PICTURE_FILTERS = [
-  "comic",
-  "paint",
-  "sketch",
-  "print",
-  "pixel",
-  "vhs",
-  "neon",
-  "duotone",
-  "thermal",
-  "prism",
-  "dream",
-] as const;
-/** Filters made with the outline of the person: they have their own place. */
-export const PERSON_FILTERS = [
-  "sticker",
-  "outline",
-  "aura",
-  "color-pop",
-  "portrait",
-  "clones",
-  "silhouette",
-] as const;
-export type FilterName = (typeof PICTURE_FILTERS)[number] | (typeof PERSON_FILTERS)[number];
-export const FilterNameSchema = z.enum([...PICTURE_FILTERS, ...PERSON_FILTERS]);
+export const FilterNameSchema = z.enum(FILTERS.map((f) => f.name));
 export const FilterOnSchema = z.enum(["all", "person", "background"]);
 export type FilterOn = z.infer<typeof FilterOnSchema>;
 /** Whether a filter needs the person cut out. */
-export const needsPerson = (filter: FilterName, on: FilterOn): boolean =>
-  on !== "all" || (PERSON_FILTERS as readonly string[]).includes(filter);
-const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-export const FilterColoursSchema = z.tuple([Hex, Hex]);
+export const needsPerson = (filter: string, on: FilterOn): boolean =>
+  on !== "all" || FILTERS.some((f) => f.name === filter && f.person);
 
 /** The shot through a filter, under everything else drawn. Only ever made on request. */
 const FilterSchema = z.object({
@@ -603,6 +641,11 @@ export const GraphicSchema = z.discriminatedUnion("type", [
     /** "over": over the shot; "full": in place of it. */
     zone: z.enum(["over", "full"]),
     box: BoxSchema,
+    /** A headline whose letters change on these frames, at once; it stays put, with no way in or out. */
+    letters: z
+      .array(z.object({ frame: Frame, in: LetteringSchema }))
+      .max(24)
+      .optional(),
     /** Still picture behind it: path relative to the EDL, or absolute. */
     background: z.string().min(1).max(1024).optional(),
     origin: z.enum(["rules", "claude", "manual"]),
@@ -626,6 +669,105 @@ export const GraphicSchema = z.discriminatedUnion("type", [
   }),
   DecorSchema,
   FilterSchema,
+  /** The person of the shot, kept before the pictures that come to cover it. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("cutout"),
+    stand: StandSchema,
+    /** Frame they turn white on, to melt away in a quarter of a second. */
+    gone: Frame.optional(),
+  }),
+  /** Black bars over the pictures, under what is written: `value` is the share of the height left between them. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("bars"),
+    keys: z.array(KeyframeSchema).min(1).max(64),
+  }),
+  /** A name set wide across the frame, small words spread above it; there at once, gone at once. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("wordmark"),
+    text: z.string().min(1).max(24),
+    above: z.string().max(60).optional(),
+    box: BoxSchema,
+    /** Its letters are drawn at random and change on these frames, as on a departure board: right at the last. */
+    rolls: z.array(Frame).max(64).default([]),
+  }),
+  /** Words set where they are asked, there at once and gone at once: a signature, a corner, a sign in another script. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("label"),
+    /** A line break starts a new line. */
+    text: z.string().min(1).max(160),
+    letters: z.enum([...LETTERINGS, "script"]).default("sans"),
+    /** Middle of the block in height; `anchor` says which side of it `x` is. */
+    x: z.number().min(-0.5).max(1.5).default(0.5),
+    y: z.number().min(-0.5).max(1.5).default(0.5),
+    anchor: z.enum(["left", "middle", "right"]).default("middle"),
+    /** Size of the letters, as a fraction of the height. */
+    sizeRel: z.number().positive().max(1).default(0.05),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    tracking: z.number().min(-0.2).max(2).default(0),
+    /** Height of a line, in sizes of the letters. */
+    leading: z.number().min(0.5).max(3).default(1.1),
+    /** Letters one under the other, columns from right to left. */
+    vertical: z.boolean().default(false),
+    /** Turned by so many degrees. */
+    tilt: z.number().min(-180).max(180).default(0),
+    /** Its letters come one after the other, over so many frames. */
+    typedFrames: z.number().int().min(0).max(1000).default(0),
+    /** …in no order. */
+    scattered: z.boolean().default(false),
+    /** Each letter comes, and the whole leaves, cut in strips that slide into place over so many frames. */
+    slicedFrames: z.number().int().min(0).max(60).default(0),
+    /** Dark halo that lifts it off the picture, 0 to 1. */
+    shadow: z.number().min(0).max(1).default(0.3),
+  }),
+  /** Names, frames and wires that follow things of the shot. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("tracker"),
+    marks: z.array(TrackedMarkSchema).min(1).max(24),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    /** The corners and the points. */
+    accent: z.string().min(1).max(64).default("#FF2B3D"),
+    sizeRel: z.number().positive().max(0.2).default(0.026),
+    /** Frames its lines take to be drawn; 0: there at once. */
+    drawFrames: z.number().int().min(0).max(200).default(6),
+  }),
+  /** The lines of a camera's viewfinder: cells, corners, crosses. */
+  z.object({
+    id: GraphicBase.id,
+    fromFrame: GraphicBase.fromFrame,
+    toFrame: GraphicBase.toFrame,
+    why: GraphicBase.why,
+    type: z.literal("viewfinder"),
+    box: BoxSchema.default({ x: 0, y: 0, w: 1, h: 1 }),
+    /** Cells across and down; 1: no lines inside. */
+    cells: z.number().int().min(1).max(12).default(3),
+    corners: z.boolean().default(true),
+    /** Crosses on either side of the middle. */
+    crosses: z.boolean().default(false),
+    /** Points where the lines cross. */
+    dots: z.boolean().default(false),
+    color: z.string().min(1).max(64).default("#FFFFFF"),
+    opacity: z.number().min(0).max(1).default(0.5),
+  }),
   z.object({
     id: GraphicBase.id,
     fromFrame: GraphicBase.fromFrame,
@@ -797,9 +939,21 @@ export const EdlSchema = z.object({
       kind: z.enum(["music-montage"]).optional(),
       /** Its shots keep the light they were filmed in, instead of being brought closer to one another. */
       ownLight: z.boolean().optional(),
+      /** Places that pass one per beat: their light is brought closer than in other montages. */
+      evenLight: z.boolean().optional(),
     })
     .default({}),
   output: OutputSchema,
+  /** Stretches that behave otherwise than the profile of the video (`profiles/styles/`). */
+  passages: z
+    .array(
+      z.object({
+        fromFrame: z.number().int().nonnegative(),
+        toFrame: z.number().int().positive(),
+        style: z.string(),
+      }),
+    )
+    .optional(),
   sources: z.record(Id, SourceSchema),
   /** First track is the main (continuous) track; the following ones are overlays. */
   video: z

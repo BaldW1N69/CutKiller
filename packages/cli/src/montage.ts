@@ -1,7 +1,18 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
-import { analyzeSources, feelOf, followIn, listenTo, runWorker } from "@cutkiller/analyze";
+import { basename, dirname, join, resolve } from "node:path";
+import {
+  analyzeSources,
+  clonesOf,
+  feelOf,
+  followIn,
+  listenTo,
+  runWorker,
+  skyFilm,
+  skyLook,
+  thingFilm,
+  thingLook,
+} from "@cutkiller/analyze";
 import { audioPass } from "@cutkiller/audio";
 import { colorPass } from "@cutkiller/color";
 import {
@@ -19,6 +30,7 @@ import { outputFps } from "@cutkiller/cut";
 import { usableWord } from "@cutkiller/editorial";
 import { confinePath, probeSource } from "@cutkiller/media";
 import {
+  alone,
   beatAt,
   bestInstants,
   buildMontage,
@@ -28,29 +40,45 @@ import {
   cueSheet,
   dropOf,
   excerpt,
+  excerptFromStart,
+  excerptOnHit,
   followSpans,
   frameAt,
   frameIn,
+  isMade,
+  LEAD_S,
+  madeSource,
   moments,
+  OPEN_AFTER_S,
   PACES,
   type Pace,
+  type People,
+  type PlanOptions,
+  type PostcardOptions,
   paceOf,
+  planFromStart,
+  planPostcards,
   planStoryboard,
+  postcardRange,
   pursued,
   type Rejected,
+  type Shot,
   type Step,
   type Storyboard,
   StoryboardSchema,
   shownWords,
   silentSheet,
   songMood,
+  strokesOn,
   suited,
   titleLines,
   visibleBand,
 } from "@cutkiller/montage";
-import { PresetRegistry, withFontLook } from "@cutkiller/style";
+import { PresetRegistry, withFontLook, withLook } from "@cutkiller/style";
+import { cutPerson, type Matte, without } from "./depth";
 import { editPalette } from "./palette";
 import { analysisPath, plannedProfile, printDiagnostics, readAnalysis, readEdl, writeEdl } from "./pipeline";
+import { revealOf } from "./reveal";
 
 /** Highest variant: each is searched among those before it. */
 const VARIANTS = 20;
@@ -71,6 +99,34 @@ export interface MontageOptions {
   action?: boolean;
   /** Keep the sound of the shots under the song. */
   keepSound?: boolean;
+  /** Opens on this file in one take; « @2.5 »: the instant (s) that falls on the hit of the song, else found. */
+  open?: string;
+  /**
+   * With `open`: cut from the first note of the song. The take stops, the strokes of the intro play other
+   * places, mosaics and a person multiplied, then the take goes on and the song hits in it.
+   */
+  fromStart?: boolean;
+  /**
+   * With `open`, the shot of someone alone (« @2.5 »: where it starts), and a title « small words | NAME »:
+   * moving postcards, from the first note of the song.
+   */
+  postcards?: boolean;
+  /**
+   * With `postcards`: one or two shots of a fine sky. The first comes behind a landscape, the last behind
+   * people who appear one by one.
+   */
+  sky?: string[];
+  /**
+   * With `postcards`: the take of an object (« flower.mp4@2 »). It comes alone over a place, already moving,
+   * then the rest of its picture around it.
+   */
+  object?: string;
+}
+
+/** « plan.mp4@2.5 »: the file, and the instant asked for. */
+export function parseOpen(asked: string): { path: string; at?: number } {
+  const [, path, at] = /^(.+)@(\d+(?:\.\d+)?)$/.exec(asked) ?? [];
+  return path && at && !existsSync(asked) ? { path, at: Number(at) } : { path: asked };
 }
 
 export interface Montage {
@@ -106,11 +162,28 @@ export function checkOptions(o: MontageOptions): void {
     throw new Error(
       tr(`--pace: ${Object.keys(PACES).join(", ")}`, `--pace : ${Object.keys(PACES).join(", ")}`),
     );
-  if (title !== undefined && !titleLines(title))
+  if (o.fromStart && !o.open)
+    throw new Error(
+      tr("--from-start goes with --open shot.mp4", "--from-start s'utilise avec --open plan.mp4"),
+    );
+  if (o.postcards && (!o.open || (titleLines(title ?? "", 2)?.length ?? 0) < 2))
     throw new Error(
       tr(
-        "title: one line, or two separated by « | », of 40 characters at most",
-        "titre : une ligne, ou deux séparées par « | », de 40 caractères au plus",
+        '--postcards goes with --open person.mp4 and --title "small words | NAME"',
+        '--postcards s\'utilise avec --open personne.mp4 et --title "petits mots | NOM"',
+      ),
+    );
+  if (o.sky && (!o.postcards || o.sky.length > 2))
+    throw new Error(
+      tr("--sky goes with --postcards, twice at most", "--sky s'utilise avec --postcards, deux fois au plus"),
+    );
+  if (o.object && !o.postcards)
+    throw new Error(tr("--object goes with --postcards", "--object s'utilise avec --postcards"));
+  if (title !== undefined && !titleLines(title, o.open ? 3 : 2))
+    throw new Error(
+      tr(
+        "title: one line, or two separated by « | » (three with --open), of 40 characters at most",
+        "titre : une ligne, ou deux séparées par « | » (trois avec --open), de 40 caractères au plus",
       ),
     );
 }
@@ -149,14 +222,60 @@ export async function analyzeMontage(inputs: readonly string[]): Promise<Analysi
   return analyzeSources(kept, { deep: true, shots: true, log: (m) => console.error(`… ${m}`) });
 }
 
-/** The song and the stretch of it an edit of that length is cut on. */
-function songOf(analysis: Analysis, durationS: number) {
+/** The shot an edit opens on, and the instant of it the song hits on: the one asked for, else where it changes most. */
+async function openOn(
+  analysis: Analysis,
+  { path, at }: { path: string; at?: number },
+  postcards = false,
+): Promise<NonNullable<Storyboard["open"]>> {
+  const [source, probe] =
+    Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+  if (postcards && source && probe?.hasVideo) return { source, in: at ?? 0 };
+  const last = (probe?.durationS ?? 0) - OPEN_AFTER_S;
+  if (!source || !probe?.hasVideo || probe.still || last < LEAD_S.min)
+    throw new Error(
+      tr(
+        `--open: a video of ${LEAD_S.min + OPEN_AFTER_S} s at least, not « ${basename(path)} »`,
+        `--open : une vidéo d'au moins ${LEAD_S.min + OPEN_AFTER_S} s, pas « ${basename(path)} »`,
+      ),
+    );
+  if (at !== undefined && (at < LEAD_S.min || at > last))
+    throw new Error(
+      tr(
+        `--open: the instant must be between ${LEAD_S.min} and ${last.toFixed(1)} s of « ${basename(path)} »`,
+        `--open : l'instant doit être entre ${LEAD_S.min} et ${last.toFixed(1)} s de « ${basename(path)} »`,
+      ),
+    );
+  const found = at ?? (await revealOf(probe.path, { from: LEAD_S.min, to: last }));
+  console.error(
+    `… ${tr(`the song hits on ${found.toFixed(1)} s of ${source}`, `la musique frappe à ${found.toFixed(1)} s de ${source}`)}`,
+  );
+  return { source, in: found };
+}
+
+/** The song and the stretch of it an edit of that length is cut on; no length: the usual one. */
+function songOf(analysis: Analysis, asked: number | undefined, open?: Storyboard["open"], postcards = false) {
+  const durationS = asked ?? MONTAGE_S.default;
   const song = Object.entries(analysis.sources).find(([, s]) => !s.hasVideo);
   if (!song) return undefined;
   const [source, probe] = song;
   const grid = analysis.beats?.[source];
-  const range = grid && excerpt(grid, { targetS: durationS, minS: MONTAGE_S.min, maxS: MONTAGE_S.max });
-  return { source, probe, grid, range };
+  const lengths = { targetS: durationS, minS: MONTAGE_S.min, maxS: MONTAGE_S.max };
+  const whole =
+    grid && open?.fromStart
+      ? excerptFromStart(grid, { targetS: asked ?? 0, maxS: MONTAGE_S.max })
+      : undefined;
+  const cards = postcards && grid ? postcardRange(grid, probe.durationS) : undefined;
+  const onHit = whole ?? (grid && open && excerptOnHit(grid, { ...lengths, leadS: open.in }));
+  const range = cards ?? onHit ?? (grid && excerpt(grid, lengths));
+  return {
+    source,
+    probe,
+    grid,
+    range: range && { in: range.in, out: range.out },
+    hit: (cards ?? onHit)?.hit,
+    whole: whole !== undefined,
+  };
 }
 
 /** A word sung is trusted from this probability on; this many are looked for in the shots. */
@@ -186,8 +305,14 @@ async function sungThings({ words }: Heard): Promise<string[]> {
  * they feel like: both go in the analysis. An edit is made without them when they cannot be had,
  * or are not wanted (CUTKILLER_NO_LISTEN=1: about 1 GB of models, downloaded once).
  */
-async function listen(analysis: Analysis, durationS: number, action = false): Promise<void> {
-  const song = songOf(analysis, durationS);
+async function listen(
+  analysis: Analysis,
+  durationS: number | undefined,
+  action = false,
+  open?: Storyboard["open"],
+  postcards = false,
+): Promise<void> {
+  const song = songOf(analysis, durationS, open, postcards);
   if (!song?.range || process.env.CUTKILLER_NO_LISTEN === "1") return;
   const { source, range, probe } = song;
   const known = analysis.heard?.[source];
@@ -197,7 +322,7 @@ async function listen(analysis: Analysis, durationS: number, action = false): Pr
       analysis.heard = { ...analysis.heard, [source]: await listenTo(probe.path, range) };
     }
     const at = new Map<string, number[]>();
-    for (const m of moments(analysis, { minS: MOMENT_MIN_S, action }).usable) {
+    for (const m of moments(analysis, { minS: MOMENT_MIN_S, action, night: !!open }).usable) {
       const spots = m.still ? [0] : m.out - m.in > 3 ? [0.25, 0.75] : [0.5];
       const times = spots.map((k) => Math.round(1000 * (m.in + k * (m.still ? 0 : m.out - m.in))) / 1000);
       at.set(m.source, [...(at.get(m.source) ?? []), ...times]);
@@ -236,6 +361,9 @@ export function chooseStoryboard(
   analysis: Analysis,
   profile: StyleProfile,
   o: MontageOptions = {},
+  open?: Storyboard["open"],
+  people?: People,
+  made: Pick<PostcardOptions, "skies" | "object"> = {},
 ): { board: Storyboard; diagnostics: Diagnostic[] } {
   checkOptions(o);
   const diagnostics: Diagnostic[] = [];
@@ -244,7 +372,7 @@ export function chooseStoryboard(
   let durationS = o.durationS ?? MONTAGE_S.default;
   let music: Storyboard["music"];
   let sheet: CueSheet | undefined;
-  const song = songOf(analysis, durationS);
+  const song = songOf(analysis, o.durationS, open, o.postcards);
   const heard = song && analysis.heard?.[song.source];
   if (song) {
     const { source, probe, grid, range } = song;
@@ -267,13 +395,25 @@ export function chooseStoryboard(
       "montage.no-music",
       tr("no music: held shots only, in silence", "sans musique : plans posés seulement, en silence"),
     );
-  const { usable, rejected } = moments(analysis, { minS: MOMENT_MIN_S, action: o.action === true });
+  const { usable, rejected } = moments(analysis, {
+    minS: MOMENT_MIN_S,
+    action: o.action === true,
+    night: !!open,
+  });
   for (const r of rejected)
     warn(
       "montage.shot-left-out",
       tr(
         `« ${r.source} » left out: ${REASONS[r.reason]()}`,
         `« ${r.source} » écarté : ${REASONS[r.reason]()}`,
+      ),
+    );
+  if (open && song?.hit === undefined)
+    warn(
+      "montage.open",
+      tr(
+        "--open: no beat of the song to land the shot on, ordinary opening",
+        "--open : aucun temps du morceau où faire tomber le plan, ouverture ordinaire",
       ),
     );
   const feel = analysis.feel ?? {};
@@ -283,7 +423,7 @@ export function chooseStoryboard(
     w.shows ? [{ word: w.shows, start: w.start }] : [],
   );
   const rated = mood ? suited(usable, mood, feel) : usable;
-  const planned = planStoryboard({
+  const options: PlanOptions = {
     sheet: {
       ...(sheet ?? silentSheet(durationS, fps)),
       // What races is cut hard whatever the song feels like: from its drop on, a picture on every beat.
@@ -297,8 +437,56 @@ export function chooseStoryboard(
     variant: o.variant ?? 0,
     ...(o.title ? { title: o.title } : {}),
     ...(music ? { music } : {}),
+    ...(open && sheet && music && song?.hit !== undefined
+      ? { open: { ...open, hit: Math.round(beatAt(sheet, (song.hit - music.in) * fps)) } }
+      : {}),
     frame: (m, aspect, s) => frameIn(m, analysis, aspect, s),
-  });
+  };
+  if (o.postcards) {
+    const { open: person, ...rest } = options;
+    const board =
+      person &&
+      planPostcards({
+        ...rest,
+        person,
+        hit: person.hit,
+        title: o.title ?? "",
+        ...(made.skies ? { skies: made.skies } : {}),
+        ...(made.object ? { object: made.object } : {}),
+      });
+    if (!board)
+      throw new Error(
+        tr(
+          "--postcards: the song is too short (24 s), or the shots are too few (a dozen places or more)",
+          "--postcards : le morceau est trop court (24 s), ou il y a trop peu de plans (une douzaine de lieux ou plus)",
+        ),
+      );
+    return { board, diagnostics };
+  }
+  const intro =
+    song?.whole && options.open && music
+      ? planFromStart({
+          ...options,
+          open: options.open,
+          strokes: strokesOn(options.sheet, heard?.strokes ?? [], music.in),
+          lively: (source, from, to) => liveliness(analysis, source, from, to),
+          closer: (source, from, to) => keepsFaces(analysis, source, from, to),
+          ...(people ? { people } : {}),
+        })
+      : undefined;
+  if (open?.fromStart && !intro) {
+    const { fromStart: _, ...plain } = open;
+    const again = chooseStoryboard(analysis, profile, o, plain);
+    warn(
+      "montage.from-start",
+      tr(
+        "--from-start: the song hits too soon or too late, or the shots are too few: ordinary opening",
+        "--from-start : le morceau frappe trop tôt ou trop tard, ou il y a trop peu de plans : ouverture ordinaire",
+      ),
+    );
+    return { board: again.board, diagnostics: [...diagnostics, ...again.diagnostics] };
+  }
+  const planned = intro ?? planStoryboard(options);
   if (!planned)
     throw new Error(tr("no usable shot: nothing to edit", "aucun plan utilisable : rien à monter"));
   if (mood) {
@@ -322,6 +510,296 @@ export function chooseStoryboard(
     ...(o.action ? { action: true } : {}),
   };
   return { board, diagnostics: [...diagnostics, ...planned.diagnostics] };
+}
+
+/** How much happens in a file between two instants: what moves, never what is nearly black. */
+function liveliness(analysis: Analysis, source: string, from: number, to: number): number {
+  const seen = (analysis.shots?.[source]?.samples ?? []).filter((s) => s.t >= from - 0.1 && s.t <= to + 0.1);
+  if (seen.length === 0) return 0;
+  const mean = (of: (s: (typeof seen)[number]) => number) =>
+    seen.reduce((n, s) => n + of(s), 0) / seen.length;
+  return (
+    Math.min(
+      0.5,
+      mean((s) => s.motion),
+    ) +
+    0.5 *
+      Math.min(
+        0.5,
+        mean((s) => s.luma),
+      ) -
+    mean((s) => s.shake)
+  );
+}
+
+/** Closer in by half, the faces stay whole: nobody loses the top of their head. */
+function keepsFaces(analysis: Analysis, source: string, from: number, to: number): boolean {
+  const near = (analysis.subjects?.[source]?.samples ?? []).filter(
+    (s) => s.t >= from - 0.2 && s.t <= to + 0.2,
+  );
+  const [low, high] = [0.5 - 0.5 / 1.5, 0.5 + 0.5 / 1.5];
+  return near.every((s) =>
+    s.faces
+      .filter((f) => f.score >= 0.75 && f.w >= 0.04)
+      .every((f) => f.x >= low && f.x + f.w <= high && f.y - 0.1 * f.h >= low && f.y + f.h <= high),
+  );
+}
+
+/** Longest a person multiplied is shown. */
+const PEOPLE_S = 2.4;
+/** Shots looked at for someone to multiply. */
+const PEOPLE_LOOKED_AT = 3;
+
+/** Someone alone before a steady camera, whole down to the edge of the frame. Nobody is fit for it: undefined. */
+async function peopleIn(analysis: Analysis, profile: StyleProfile): Promise<People | undefined> {
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, night: true });
+  const found = alone(analysis, usable, { runS: PEOPLE_S, band: visibleBand(profile) });
+  try {
+    for (const p of found.slice(0, PEOPLE_LOOKED_AT)) {
+      const path = analysis.sources[p.source]?.path as string;
+      const { men } = await clonesOf({
+        path,
+        shots: p.at.map((at) => ({ in: at, after: 0 })),
+        // As long as they may be seen: none of them walks into the edge meanwhile.
+        frames: Math.ceil(p.runS * outputFps(analysis, profile)),
+        fps: outputFps(analysis, profile),
+      });
+      if (men >= 3) return { ...p, at: p.at.slice(0, men) };
+    }
+  } catch (e) {
+    warnClones(e);
+  }
+  return undefined;
+}
+
+/** Seconds of sky needed, shots tried, and what the sky of a take must be: share of the picture, unsure edges. */
+const SKY = { needS: 2.4, tried: 6, cover: [0.12, 0.75], doubt: 0.04 } as const;
+
+/** Beats each take lasts, a little over. */
+const SKY_LASTS = { land: 4.1, people: 3.1 };
+
+/** Where the skies given go: the landscape whose ridge is the clearest, and people who stand before their sky. */
+async function skiesIn(
+  analysis: Analysis,
+  profile: StyleProfile,
+  person: Shot,
+  skies: readonly Shot[],
+): Promise<PostcardOptions["skies"]> {
+  const [one, two = one] = skies;
+  if (!one || !two) return undefined;
+  const fps = outputFps(analysis, profile);
+  const given = new Set(skies.map((s) => s.source));
+  const { usable } = moments(analysis, { minS: MOMENT_MIN_S, night: true });
+  const ranked = [...usable].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const files = [...new Map(ranked.map((m) => [m.source, m] as const).reverse()).values()].reverse();
+  const beatS = 60 / (Object.values(analysis.beats ?? {})[0]?.tempoBpm ?? 120);
+  const [landS, peopleS] = [SKY_LASTS.land * beatS, SKY_LASTS.people * beatS];
+  const look = async (source: string, from: number, lastsS: number) => {
+    const at = Math.round(from * 1000) / 1000;
+    const path = analysis.sources[source]?.path as string;
+    return {
+      take: { source, in: at },
+      ...(await skyLook({ path, in: at, frames: Math.round(lastsS * fps), fps })),
+    };
+  };
+  console.error(`… ${tr("looking for clear skylines…", "recherche des crêtes nettes…")}`);
+  try {
+    const lands: Awaited<ReturnType<typeof look>>[] = [];
+    for (const m of files
+      .filter((m) => !m.still && m.source !== person.source && !given.has(m.source) && m.out - m.in >= landS)
+      .slice(0, SKY.tried)) {
+      const seen = await look(m.source, m.in, landS);
+      if (seen.cover >= SKY.cover[0] && seen.most <= SKY.cover[1] && seen.doubt <= SKY.doubt)
+        lands.push(seen);
+    }
+    // The person who opens the edit, later in their shot, unless more of them come in another one.
+    const lasts = analysis.sources[person.source]?.durationS ?? 0;
+    const later = lasts - peopleS;
+    const others = [
+      ...(later >= person.in + 1.6 ? [await look(person.source, later, peopleS)] : []),
+      ...lands.filter((l) => l.people > 0),
+    ].filter((l) => l.cover >= SKY.cover[0]);
+    const people = others.sort((a, b) => b.people - a.people)[0];
+    // Sky enough to see it change, a skyline that is sure.
+    const sees = (l: (typeof lands)[number]) => Math.min(l.cover, 0.45) - 4 * l.doubt;
+    const land = lands.filter((l) => l !== people).sort((a, b) => sees(b) - sees(a))[0];
+    if (land && people)
+      return { land: { take: land.take, sky: one }, people: { take: people.take, sky: two } };
+    console.error(
+      tr(
+        "⚠ [montage.sky] no other sky: it takes a landscape and people whose own sky shows clearly",
+        "⚠ [montage.sky] pas d'autre ciel : il faut un paysage et des personnes dont le ciel se détache bien",
+      ),
+    );
+  } catch (e) {
+    warnSky(e);
+  }
+  return undefined;
+}
+
+/** Seconds of its take an object needs, and the instants looked at when none is given. */
+const OBJECT = { needS: 1.2, tried: 5 } as const;
+
+/** Where the object asked for is cut out the best: at the instant given, or the best of a few in its take. */
+async function objectIn(analysis: Analysis, asked: string): Promise<Shot | undefined> {
+  const { path, at } = parseOpen(asked);
+  const [source, probe] =
+    Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+  const last = (probe?.durationS ?? 0) - OBJECT.needS;
+  if (!source || !probe?.hasVideo || probe.still || (at ?? 0) > last)
+    throw new Error(
+      tr(
+        `--object: a video of ${OBJECT.needS} s at least from there, not « ${basename(path)} »`,
+        `--object : une vidéo d'au moins ${OBJECT.needS} s à partir de là, pas « ${basename(path)} »`,
+      ),
+    );
+  const at5 = Array.from({ length: OBJECT.tried }, (_, k) => round3(((k + 0.5) / OBJECT.tried) * last));
+  try {
+    const best = await thingLook({ path: probe.path, at: at === undefined ? at5 : [at] });
+    if (best.worth > 0) return { source, in: best.in };
+    warnObject(new Error(tr("nothing stands out clearly in its take", "rien ne se détache nettement")));
+  } catch (e) {
+    warnObject(e);
+  }
+  return undefined;
+}
+
+const round3 = (x: number) => Math.round(x * 1000) / 1000;
+
+const warnObject = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.object] no object alone: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.object] pas d'objet seul : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
+const warnSky = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.sky] no other sky: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.sky] pas d'autre ciel : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
+const warnClones = (e: unknown) =>
+  console.error(
+    tr(
+      `⚠ [montage.clones] nobody multiplied: ${(e as Error).message.split("\n")[0]}`,
+      `⚠ [montage.clones] pas de clonage : ${(e as Error).message.split("\n")[0]}`,
+    ),
+  );
+
+/** The analysis with the film of each step made of several shots (someone multiplied, another sky, an object), a source like another. */
+async function withFilms(
+  board: Storyboard,
+  sheet: CueSheet,
+  analysis: Analysis,
+  edlPath: string,
+  size: [number, number],
+): Promise<Analysis> {
+  let out = analysis;
+  for (const step of board.steps) {
+    const first = step.shots[0];
+    const probe = first && analysis.sources[first.source];
+    if (!isMade(step) || !step.on || !probe) continue;
+    const start = frameAt(sheet, step.fromBeat);
+    const frames = frameAt(sheet, step.toBeat) - start;
+    const isSky = step.recipe === "sky";
+    const isObject = step.recipe === "object";
+    console.error(
+      isObject
+        ? `… ${tr(`the object of ${step.shots[1]?.source} alone…`, `l'objet de ${step.shots[1]?.source} seul…`)}`
+        : isSky
+          ? `… ${tr(`another sky behind ${first.source}…`, `un autre ciel derrière ${first.source}…`)}`
+          : `… ${tr(`multiplying the person of ${first.source}…`, `clonage de la personne de ${first.source}…`)}`,
+    );
+    const stem = edlPath.replace(/(\.edl)?\.json$/, "");
+    const other = step.shots[1];
+    const sky = other && analysis.sources[other.source];
+    const beat = (i: number) => frameAt(sheet, step.on?.[i] ?? 0) - start;
+    try {
+      const film = isObject
+        ? {
+            path:
+              other &&
+              sky &&
+              (await thingFilm(
+                {
+                  path: sky.path,
+                  in: other.in,
+                  under: { path: probe.path, in: first.in },
+                  frames,
+                  fps: sheet.fps,
+                  size,
+                  alone: beat(0),
+                  whole: beat(1),
+                },
+                `${stem}.object`,
+              )),
+          }
+        : isSky
+          ? {
+              path:
+                other &&
+                sky &&
+                (await skyFilm(
+                  {
+                    path: probe.path,
+                    in: first.in,
+                    frames,
+                    fps: sheet.fps,
+                    sky: { path: sky.path, in: other.in },
+                    states: (step.show ?? []).map((show, i) => ({
+                      after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+                      show,
+                    })),
+                  },
+                  `${stem}.sky`,
+                )),
+            }
+          : await clonesOf(
+              {
+                path: probe.path,
+                shots: step.shots.map((s, i) => ({
+                  in: s.in,
+                  after: frameAt(sheet, step.on?.[i] ?? 0) - start,
+                })),
+                frames,
+                fps: sheet.fps,
+              },
+              `${stem}.clones`,
+            );
+      if (!film.path) continue;
+      const id = madeSource(step);
+      const later = <T extends { t: number }>(samples: T[]) =>
+        samples.filter((s) => s.t >= first.in).map((s) => ({ ...s, t: s.t - first.in }));
+      const [shots, subjects] = [analysis.shots?.[first.source], analysis.subjects?.[first.source]];
+      out = {
+        ...out,
+        sources: {
+          ...out.sources,
+          [id]: {
+            ...probe,
+            path: film.path,
+            durationS: frames / sheet.fps,
+            fps: sheet.fps,
+            hasAudio: false,
+            ...(isObject ? { width: size[0], height: size[1] } : {}),
+          },
+        },
+        ...(shots
+          ? { shots: { ...out.shots, [id]: { ...shots, cuts: [], samples: later(shots.samples) } } }
+          : {}),
+        ...(subjects
+          ? { subjects: { ...out.subjects, [id]: { ...subjects, samples: later(subjects.samples) } } }
+          : {}),
+      };
+    } catch (e) {
+      (isObject ? warnObject : isSky ? warnSky : warnClones)(e);
+    }
+  }
+  return out;
 }
 
 /** Pictures looked at a second, to know which shots have a subject. */
@@ -395,7 +873,7 @@ async function assemble(
   const errors = problems.filter((d) => d.level === "error");
   if (errors.length > 0) throw new Error(errors.map((d) => d.message).join("\n"));
   const ctx = {
-    analysis,
+    analysis: await withFilms(board, sheet, analysis, edlPath, [profile.format.width, profile.format.height]),
     profile: dressed(profile),
     presets: await PresetRegistry.load(),
   };
@@ -404,7 +882,48 @@ async function assemble(
   const palette = board.title ? await editPalette(edl, ctx, ctx.profile.graphics.motion, edlPath) : undefined;
   if (palette) edl.output.palette = palette;
   printDiagnostics([...problems, ...built.diagnostics, ...diagnostics]);
-  return { edl, board, sheet, analysis };
+  return { edl: await withOutlines(edl, edlPath), board, sheet, analysis };
+}
+
+/** Cuts out the people kept before a mosaic; one whose outline is not sure stays behind it. */
+async function withOutlines(edl: Edl, edlPath: string): Promise<Edl> {
+  const base = dirname(resolve(edlPath));
+  let out = edl;
+  for (const g of edl.graphics) {
+    if (g.type !== "cutout") continue;
+    console.error(
+      `… ${tr("cutting out the person kept in front…", "détourage de la personne gardée devant…")}`,
+    );
+    const cut = await cutPerson(edl, g, join(base, g.stand.matte), base, (r) =>
+      runWorker<Matte>("matte", r),
+    ).catch((e) => (e as Error).message.split("\n")[0] ?? "");
+    if (typeof cut !== "string") continue;
+    console.error(
+      tr(
+        `⚠ [montage.ahead] nobody kept in front: ${cut}`,
+        `⚠ [montage.ahead] personne gardée devant la mosaïque : non, ${cut}`,
+      ),
+    );
+    out = without(out, g.id);
+  }
+  return out;
+}
+
+/** « sunset.mp4@6 »: the shots of a sky, and the second they start on. */
+function skyShots(analysis: Analysis, asked: readonly string[]): Shot[] {
+  return asked.map((a) => {
+    const { path, at = 0 } = parseOpen(a);
+    const [source, probe] =
+      Object.entries(analysis.sources).find(([, s]) => resolve(s.path) === resolve(path)) ?? [];
+    if (!source || !probe?.hasVideo || (!probe.still && at + SKY.needS > probe.durationS))
+      throw new Error(
+        tr(
+          `--sky: a video of ${SKY.needS} s at least, not « ${basename(path)} »`,
+          `--sky : une vidéo d'au moins ${SKY.needS} s, pas « ${basename(path)} »`,
+        ),
+      );
+    return { source, in: probe.still ? 0 : at };
+  });
 }
 
 const saveBoard = (edlPath: string, board: Storyboard) =>
@@ -413,15 +932,39 @@ const saveBoard = (edlPath: string, board: Storyboard) =>
 /** Shots, a song, a title if any → an edit that follows the song, with its analysis and its storyboard. */
 export async function musicMontage(
   inputs: readonly string[],
-  profile: StyleProfile,
+  given: StyleProfile,
   edlPath: string,
   o: MontageOptions = {},
 ): Promise<Montage> {
   checkOptions(o);
-  const analysis = await analyzeMontage(inputs);
-  await listen(analysis, o.durationS ?? MONTAGE_S.default, o.action);
+  // Postcards have their own light, unless another one is asked for.
+  const profile =
+    o.postcards && !given.color.lookChosen ? withLook(given, await PresetRegistry.load(), "postcard") : given;
+  const asked = o.open === undefined ? undefined : parseOpen(o.open);
+  const wanted = [
+    ...(asked ? [asked.path] : []),
+    ...[...(o.sky ?? []), ...(o.object ? [o.object] : [])].map((s) => parseOpen(s).path),
+  ];
+  const all = [
+    ...wanted.filter((w, i) => ![...inputs, ...wanted.slice(0, i)].some((p) => resolve(p) === resolve(w))),
+    ...inputs,
+  ];
+  const analysis = await analyzeMontage(all);
+  const shot = asked && (await openOn(analysis, asked, o.postcards));
+  const open = shot && { ...shot, ...(o.fromStart || o.postcards ? { fromStart: true } : {}) };
+  await listen(analysis, o.durationS, o.action, open, o.postcards);
   if (o.action) await scout(analysis);
-  const { board: chosen, diagnostics } = chooseStoryboard(analysis, profile, o);
+  const { board: chosen, diagnostics } = chooseStoryboard(
+    analysis,
+    profile,
+    o,
+    open,
+    open?.fromStart && !o.postcards ? await peopleIn(analysis, profile) : undefined,
+    {
+      skies: open && o.sky ? await skiesIn(analysis, profile, open, skyShots(analysis, o.sky)) : undefined,
+      object: o.object ? await objectIn(analysis, o.object) : undefined,
+    },
+  );
   printDiagnostics(diagnostics);
   const board = await pursue(chosen, analysis, profile, true);
   const montage = await assemble(board, analysis, profile, edlPath, o.keepSound ?? false);
@@ -557,6 +1100,7 @@ export async function editMontage(
   const profile = await plannedProfile(before, given);
   const { title, variant, pace, action, steps, change } = changes;
   checkOptions({
+    ...(saved.data.open ? { open: saved.data.open.source } : {}),
     ...(title ? { title } : {}),
     ...(variant !== undefined ? { variant } : {}),
     ...(pace ? { pace } : {}),
@@ -569,15 +1113,37 @@ export async function editMontage(
       MONTAGE_S.max,
       Math.max(MONTAGE_S.min, Math.round(edlDurationFrames(before) / before.output.fps)),
     );
-    await listen(analysis, durationS, action ?? board.action);
+    const { open } = board;
+    await listen(analysis, durationS, action ?? board.action, open, board.model === "postcards");
     if (action ?? board.action) await scout(analysis);
-    const chosen = chooseStoryboard(analysis, profile, {
+    const again: MontageOptions = {
       variant: variant ?? board.variant,
       ...(kept ? { pace: kept } : {}),
       ...((action ?? board.action) ? { action: true } : {}),
       durationS,
       ...(board.title ? { title: board.title } : {}),
-    });
+      ...(open ? { open: open.source } : {}),
+      ...(board.model ? { postcards: true } : {}),
+    };
+    const chosen = chooseStoryboard(
+      analysis,
+      profile,
+      again,
+      open,
+      open?.fromStart && !board.model ? await peopleIn(analysis, profile) : undefined,
+      // The same skies, which come after the take they are put behind, and the same object.
+      open && board.model
+        ? {
+            skies: await skiesIn(
+              analysis,
+              profile,
+              open,
+              board.steps.flatMap((s) => (s.recipe === "sky" ? s.shots.slice(1) : [])),
+            ),
+            object: board.steps.find((s) => s.recipe === "object")?.shots[1],
+          }
+        : undefined,
+    );
     printDiagnostics(chosen.diagnostics);
     board = { ...chosen.board, ...(board.action ? { action: true } : {}) };
   }
@@ -637,6 +1203,7 @@ export function montageBrief(montage: Montage): string {
   const { usable: rated, rejected } = moments(analysis, {
     minS: MOMENT_MIN_S,
     action: board.action === true,
+    night: !!board.open,
   });
   const heard = sheet.struck && board.music && analysis.heard?.[board.music.source];
   const usable = heard ? suited(rated, heard.mood, analysis.feel ?? {}) : rated;
@@ -677,19 +1244,24 @@ const RECIPES: Record<Storyboard["steps"][number]["recipe"], () => string> = {
   burst: () => tr("burst", "rafale"),
   long: () => tr("held shot", "plan posé"),
   freeze: () => tr("freeze", "image figée"),
+  clones: () => tr("clones", "clonage"),
+  close: () => tr("closing bars", "bandes qui se ferment"),
+  black: () => tr("black", "noir"),
+  sky: () => tr("another sky", "autre ciel"),
+  object: () => tr("object alone", "objet seul"),
   ending: () => tr("ending", "fin"),
 };
 const LAYOUTS = {
   columns: () => tr("columns", "colonnes"),
   rows: () => tr("rows", "bandes"),
   grid: () => tr("cells", "cases"),
+  pile: () => tr("piled up", "empilées"),
 };
 
 /** The storyboard in plain words, a line per step. */
 export function storyboardLines(board: Storyboard, sheet: CueSheet): string[] {
   const at = (beat: number) => {
-    const [a, b] = [sheet.beats[Math.floor(beat)] ?? 0, sheet.beats[Math.ceil(beat)] ?? 0];
-    return ((a + b) / 2 / sheet.fps).toFixed(1).padStart(5);
+    return (frameAt(sheet, beat) / sheet.fps).toFixed(1).padStart(5);
   };
   return board.steps.map((s) => {
     const shape = s.layout ? ` ${s.layout.count} ${LAYOUTS[s.layout.kind]()}` : "";

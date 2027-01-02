@@ -223,6 +223,11 @@ export function obstacles(edl: Edl, ctx: PassContext, from: number, to: number):
   ];
 }
 
+/** Whether nothing that matters is behind this box from `from` to `to`: no known face, caption or interface. */
+export function clearOf(edl: Edl, ctx: PassContext, from: number, to: number, box: Box): boolean {
+  return obstacles(edl, ctx, from, to)?.every((b) => !boxesMeet(b, box)) ?? false;
+}
+
 /**
  * The largest box of this shape (`aspect`: width / height, in pixels) that touches no face, no
  * caption of `edl` and none of the platform's interface from `from` to `to`, in the middle of

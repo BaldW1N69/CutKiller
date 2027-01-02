@@ -184,7 +184,7 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
               `filtre « ${g.id} » laissé de côté : il change le plan, il n'a pas de calque à lui`,
             ),
           );
-        if (g.type === "space" || g.type === "decor")
+        if (g.type === "space" || g.type === "decor" || g.type === "cutout")
           warn(
             tr(
               `graphic « ${g.id} » left out: it is around the person, it has no layer of its own`,
@@ -224,4 +224,46 @@ export async function renderGraphicLayers(edl: Edl, o: LayerOptions): Promise<Ma
     if (layers.size === 0) await rmdir(outDir).catch(() => {});
   }
   return layers;
+}
+
+/** What a graphic lays on the frame at one instant: its own pixels alone, at a small size (RGBA, not multiplied). */
+export interface Ink {
+  graphic: Graphic;
+  frame: number;
+  data: Uint8ClampedArray;
+}
+
+/** Each graphic drawn alone at the asked frames, as the render draws it: for checking, nothing is written. */
+export async function inkGraphics(
+  edl: Edl,
+  o: { baseDir: string; registry?: PresetRegistry; width: number; frames: (g: Graphic) => number[] },
+  visit: (ink: Ink) => void,
+): Promise<{ width: number; height: number }> {
+  const { width: W, height: H } = edl.output;
+  const size = { width: o.width, height: Math.round((H * o.width) / W) };
+  const registry = o.registry ?? (await PresetRegistry.load());
+  const captions = new CaptionTimeline(edl, registry);
+  const painter = new GraphicsPainter(edl, W, H, editTheme(registry, edl), captions, "veil");
+  try {
+    await painter.load(o.baseDir, () => {});
+    const full = createCanvas(W, H).getContext("2d") as CanvasRenderingContext2D;
+    const small = createCanvas(size.width, size.height).getContext("2d") as CanvasRenderingContext2D;
+    full.quality = "good";
+    for (const g of edl.graphics) {
+      if (!painter.canDraw(g)) continue;
+      for (const frame of o.frames(g)) {
+        full.clearRect(0, 0, W, H);
+        painter.draw(full, frame, g);
+        if (!painter.canDraw(g)) break;
+        small.clearRect(0, 0, size.width, size.height);
+        small.drawImage(full.canvas as never, 0, 0, size.width, size.height);
+        visit({ graphic: g, frame, data: small.getImageData(0, 0, size.width, size.height).data });
+        await nextTurn();
+      }
+      painter.release(g);
+    }
+  } finally {
+    painter.close();
+  }
+  return size;
 }

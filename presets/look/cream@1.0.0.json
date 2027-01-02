@@ -1,0 +1,50 @@
+{
+  "name": "cream",
+  "version": "1.0.0",
+  "kind": "look",
+  "description": "Style « crème » : récit de voyage. Blancs crème et jamais purs, tons moyens dorés, ombres presque noires, verts adoucis. Pour des plans de jour.",
+  "sheet": {
+    "intent": "Le récit de voyage : lumière de papier.",
+    "palette": ["#2a2520", "#8c7a5c", "#d9c49a", "#fbedd0"],
+    "contrast": "Moyen.",
+    "saturation": "Un peu baissée.",
+    "skin": "Dorée.",
+    "shadows": "Presque noires.",
+    "highlights": "Crème.",
+    "uses": "Voyage de jour, village, plage.",
+    "limits": "Jaunit une nuit.",
+    "suits": ["day", "bright", "people"],
+    "spoils": ["night", "cool"]
+  },
+  "params": {
+    "gamma": 1.0,
+    "contrast": 0.12,
+    "pivot": 0.45,
+    "lift": 0.02,
+    "saturation": -0.06,
+    "warmth": 0.02,
+    "white": [0.985, 0.93, 0.815],
+    "shadowTint": [0.004, 0.004, -0.004],
+    "highlightTint": [0.015, 0.004, -0.012],
+    "hueShifts": [
+      {
+        "hue": 215,
+        "width": 30,
+        "shift": -7
+      },
+      {
+        "hue": 110,
+        "width": 35,
+        "shift": -14
+      }
+    ],
+    "skinProtect": 1,
+    "size": 33,
+    "texture": {
+      "grain": 0.1,
+      "vignette": 0.25,
+      "halation": 0.15,
+      "bloom": 0
+    }
+  }
+}

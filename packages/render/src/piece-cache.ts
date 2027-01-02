@@ -19,7 +19,7 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { gradeKey } from "@cutkiller/color";
-import { type Edl, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
+import { type Edl, EFFECTS_DIR, FILTERS, PresetRefSchema, sortedClips, trackClip } from "@cutkiller/core";
 import { CONTENT_KEY_WHOLE, confinePath, contentKey, ffmpegBin, run } from "@cutkiller/media";
 import { MotionTimeline, resolveTransitions } from "@cutkiller/motion";
 import { GL_CATALOG_FILE, PRESETS_DIR, type Preset, type PresetRegistry, REPO_ROOT } from "@cutkiller/style";
@@ -28,7 +28,7 @@ import { glUnavailableReason } from "./gl";
 import type { Piece, PieceLog } from "./pieces";
 
 /** Bump whenever the same edit is drawn or encoded otherwise: code, or a font or a picture the code names itself. */
-const RENDERER = 2;
+const RENDERER = 3;
 /** Room the pieces may take (bytes), and how much of what the disk has left for them at most. */
 const MOST = 10 * 2 ** 30;
 const SHARE = 0.25;
@@ -93,7 +93,7 @@ function textsOf(value: unknown): Set<string> {
 }
 
 /** Fields that hold a frame of the edit, and those that are heard or read, never seen. */
-const PLACES = new Set(["at", "atFrame", "frame", "fromFrame", "toFrame", "rightFrame"]);
+const PLACES = new Set(["at", "atFrame", "frame", "fromFrame", "toFrame", "rightFrame", "gone"]);
 const UNSEEN = new Set(["why", "gainDb", "audioSplitFrames"]);
 
 /** What the files read so far hold, by path. */
@@ -177,11 +177,17 @@ export async function pieceKeys(edl: Edl, o: KeyOptions): Promise<PieceKey> {
     for (let f = from; f < to && !tied; f++) tied = timeline.glitchAt(f) !== undefined;
     const shown = JSON.stringify({ ...seen, output: { ...seen.output, audio: undefined } }, (name, v) => {
       if (UNSEEN.has(name)) return undefined;
-      if (name === "cues") return v.map((f: number) => f - from);
+      if (name === "cues" || name === "rolls") return v.map((f: number) => f - from);
       return PLACES.has(name) && typeof v === "number" ? v - from : v;
     });
+    const models = new Set(seen.graphics.flatMap((g) => (g.type === "motion" ? [g.content.model] : [])));
     const parts = [
       ...[machine, shown, to - from, tied && from],
+      FILTERS.filter((f) => seen.graphics.some((g) => g.type === "filter" && g.filter === f.name)),
+      // A model drawn otherwise is drawn again, without a word to say here.
+      ...(await Promise.all(
+        [...models].sort().map((m) => contentKey(join(EFFECTS_DIR, "motion", m, "draw.ts"))),
+      )),
       await contents(seen, o.baseDir, o.registry, read),
       await Promise.all([...new Set(grades)].map((path) => contentOf(path, read))),
     ];

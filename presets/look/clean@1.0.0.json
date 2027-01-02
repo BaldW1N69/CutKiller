@@ -3,5 +3,18 @@
   "version": "1.0.0",
   "kind": "look",
   "description": "Look neutre et propre : légère courbe en S (contraste +8 %), noirs à peine relevés, saturation +6 %, peau préservée (pas de virage de teinte).",
+  "sheet": {
+    "intent": "Rien ne se voit, tout est en ordre.",
+    "palette": ["#202020", "#808080", "#e8e8e8"],
+    "contrast": "Léger.",
+    "saturation": "À peine plus vive.",
+    "skin": "Gardée.",
+    "shadows": "Neutres.",
+    "highlights": "Neutres.",
+    "uses": "Tutoriel, vidéo parlée, base de travail.",
+    "limits": "Sans caractère, c'est voulu.",
+    "suits": ["day", "people", "bright"],
+    "spoils": []
+  },
   "params": { "contrast": 0.08, "pivot": 0.45, "lift": 0.01, "saturation": 0.06, "warmth": 0, "size": 33 }
 }

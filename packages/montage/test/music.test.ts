@@ -1,6 +1,16 @@
 import type { BeatGrid, MusicSection } from "@cutkiller/core";
 import { describe, expect, it } from "vitest";
-import { cueSheet, DRIVING, driveOf, excerpt, frameOf, SOFT, silentSheet } from "../src";
+import {
+  cueSheet,
+  DRIVING,
+  driveOf,
+  excerpt,
+  excerptOnHit,
+  frameOf,
+  LEAD_S,
+  SOFT,
+  silentSheet,
+} from "../src";
 
 type Level = MusicSection["level"];
 
@@ -201,5 +211,25 @@ describe("grille des temps", () => {
     expect(frameOf(sheet, 3.5)).toBe(53);
     for (const beat of [-1, 4.5, 1.25, Number.NaN])
       expect(() => frameOf(sheet, beat)).toThrow(`temps ${beat}`);
+  });
+});
+
+describe("extrait dont la frappe tombe pendant le premier plan", () => {
+  const grid = song(120, [
+    ["calm", 40],
+    ["strong", 60],
+    ["calm", 60],
+  ]);
+  it("la frappe est l'entrée forte du morceau, l'attente ne dépasse pas ce que le plan montre", () => {
+    const range = excerptOnHit(grid, { ...o, leadS: 10 });
+    expect(range?.hit).toBeCloseTo(20);
+    expect(20 - (range?.in as number)).toBeCloseTo(LEAD_S.ideal);
+    expect(excerptOnHit(grid, { ...o, leadS: 2 })?.in).toBeCloseTo(18);
+  });
+  it("sans entrée forte : un premier temps ; sans temps : aucun", () => {
+    const range = excerptOnHit(song(120, [["medium", 200]]), { ...o, leadS: 3 });
+    expect((range?.hit as number) - (range?.in as number)).toBeGreaterThanOrEqual(LEAD_S.min);
+    expect(range?.hit).toBeCloseTo(2);
+    expect(excerptOnHit({ ...grid, beats: [], downbeats: [] }, { ...o, leadS: 3 })).toBeUndefined();
   });
 });
