@@ -57,7 +57,8 @@ Profils : `short`, `long`, `cinematic`, `cinematic-short`, `tutorial`. Looks : f
 - Requêtes vers l'extérieur : nom générique (`USER_AGENT`, `net.ts`), **jamais le pseudo, le dépôt ni l'e-mail de l'utilisateur**.
 
 **Tests** : `pnpm check && pnpm typecheck && xvfb-run -a pnpm test` (installer `espeak-ng` et `xvfb` avant). Sur GitHub, trois machines en parallèle
-(`render`, `rest`, `python`), et `test` réunit les trois. Vitest répartit les fichiers, jamais les tests d'un fichier : **couper un fichier de tests qui dépasse 2 min**.
+(`render`, `rest`, `python`), et `test` réunit les trois. Vitest répartit les fichiers, jamais les tests d'un fichier : **couper un fichier de tests qui dépasse 2 min**,
+et l'ajouter à `LONGEST` (`vitest.config.ts`) pour qu'il parte en premier.
 Chaque envoi annule le contrôle en cours : regrouper les envois ; `cancelled` n'est pas une réussite. Mac : sur `main` et à la demande seulement (Actions > Platforms).
 Détails : `README.fr.md`, `ROADMAP.md`, `docs/`.
 
@@ -116,22 +117,25 @@ Pas de rétro-ingénierie d'After Effects, DaVinci ou Premiere.
 ## 6. Prochaines étapes (ordre d'impact)
 1. **« Partir de ma vidéo »** (28/12) : `docs/superpowers/plans/2026-12-28-partir-de-sa-video.md`. Montage en musique sur son morceau. **Attendu de lui** : 10 à 20 plans dans
    `CutKiller\rendus-3d\ma-video`. Réussi si l'outil seul obtient 80/100 de lui.
-2. **Son avis est attendu** sur : intro `--from-start` v3, Himachal, quatre edits du 28/12 et « Tokyo » v3, voiture de course (version vidéo), couleur (étapes 2 à 6), mouvement (étapes 1 à 7), filtres préférés,
+2. **Rendre la note automatique honnête.** Dépôt noté **60/100** face au rendu professionnel (02/01, demandé par lui) : moteur solide, aucune vraie vidéo de lui, note trop flatteuse :
+   98,2 à une mire de barres de couleur (démo de la CI), 97 à un Short qu'il notait 70. Recaler sur ses notes (`CORRECTIONS.md`), ajouter visage couvert, zones vides, lumière.
+   Puis : correction et accord des couleurs dans `auto` (aujourd'hui commande à part) ; gros plans verticaux (sous-titre sur le front, bas de l'image vide : démo du README).
+3. **Son avis est attendu** sur : intro `--from-start` v3, Himachal, quatre edits du 28/12 et « Tokyo » v3, voiture de course (version vidéo), couleur (étapes 2 à 6), mouvement (étapes 1 à 7), filtres préférés,
    quatre scènes pilotées par les mots, modèles de sa vidéo de 29 techniques (sauf « Lunorbe »), motion design des trois Shorts, références n°9 et n°10.
-3. **Étalonnage** (`docs/couleur.md`) : étape 7, DaVinci ; accord des plans dans `auto` ; essai sur un vrai fichier HDR ou log (lui en demander un).
-4. **Mouvement** (`docs/mouvement.md`) : caméra posée par `auto` si les essais lui plaisent ; particules : arrivée progressive, son, défilement plus vif de près ; caméras 3D, fumée.
-5. **Himachal** : personnes qui surgissent dans leur propre décor, petits mots du titre sur la neige, bleus plus canard, SES plans (trépied, crête devant le ciel).
-6. **Feuille de route du 28/12** (`ARCHITECTURE_AUDIT.md`), effets d'abord : recettes de montage, puis trois formats d'un projet, 4K, pont Blender, interface en dernier.
-7. **Vitesse et qualité** (`docs/superpowers/plans/2026-12-27-vitesse-qualite.md`) : mesures groupées sur son PC ; lots 3 et 4 pas lancés, lui demander avant avec quoi il filme et s'il veut 1440p ou 4K.
-8. **Scènes 3D** : microscope (74) et imprimante (78), les plus faibles, puis versions verticales.
-9. **Égaler DaVinci** (22/12), dans l'ordre : détourage, son, vitesse et stabilisation, étalonnage par zones, recadrage sur qui parle, suivi et 3D, émission et réactions. Design à valider avant tout code.
-10. **Restes** : trous de 12 à 24 s quand rien de concret n'est dit ; tête coupée de dos ou de profil ; courbe de tension ; shot sequence d'accroche ; épingler `revision=` des modèles (sécurité).
+4. **Étalonnage** (`docs/couleur.md`) : étape 7, DaVinci ; essai sur un vrai fichier HDR ou log (lui en demander un).
+5. **Mouvement** (`docs/mouvement.md`) : caméra posée par `auto` si les essais lui plaisent ; particules : arrivée progressive, son, défilement plus vif de près ; caméras 3D, fumée.
+6. **Himachal** : personnes qui surgissent dans leur propre décor, petits mots du titre sur la neige, bleus plus canard, SES plans (trépied, crête devant le ciel).
+7. **Feuille de route du 28/12** (`ARCHITECTURE_AUDIT.md`), effets d'abord : recettes de montage, puis trois formats d'un projet, 4K, pont Blender, interface en dernier.
+8. **Vitesse et qualité** (`docs/superpowers/plans/2026-12-27-vitesse-qualite.md`) : mesures groupées sur son PC ; lots 3 et 4 pas lancés, lui demander avant avec quoi il filme et s'il veut 1440p ou 4K.
+9. **Scènes 3D** : microscope (74) et imprimante (78), les plus faibles, puis versions verticales.
+10. **Égaler DaVinci** (22/12), dans l'ordre : détourage, son, vitesse et stabilisation, étalonnage par zones, recadrage sur qui parle, suivi et 3D, émission et réactions. Design à valider avant tout code.
+11. **Restes** : trous de 12 à 24 s quand rien de concret n'est dit ; tête coupée de dos ou de profil ; courbe de tension ; shot sequence d'accroche ; épingler `revision=` des modèles (sécurité).
     GitHub Pages : lui seul peut l'activer (Settings > Pages > GitHub Actions).
 
 ## 7. Journal (cinq lignes ; la sixième descend dans `docs/memoire/journal.md`)
 | Date | Fait | PR |
 |---|---|---|
-| 2027-01-02 (2) | **Boucle de travail** : contrôle GitHub sur trois machines, mémoire ramenée à une page et rangée par sujet, PR 27 fusionnée, PR 2 à 10 fermées (branches gardées). | 28 |
+| 2027-01-02 (2) | **Boucle de travail** : contrôle GitHub sur trois machines (25 → 12 min), mémoire ramenée à une page et rangée par sujet, PR 27 fusionnée, PR 2 à 10 fermées (branches gardées). | 28 |
 | 2027-01-02 | Les particules **suivent la caméra du plan** ; lignes parasites supprimées (mesuré) ; calcul réparti sur plusieurs Blender ; vérifié sur sa carte. Comparaison montrée. | 27 |
 | 2026-12-29 (13) | **Mouvement, étape 7** : `particles` (Blender) : braises, neige, poussière, derrière la personne. Vidéo de 9 s montrée ; rendu sur son PC à faire. | 27 |
 | 2026-12-29 (12) | Les passages vifs **coupent plus vite** (étape `pace`). Avant/après montré (4 → 8 plans). | 27 |

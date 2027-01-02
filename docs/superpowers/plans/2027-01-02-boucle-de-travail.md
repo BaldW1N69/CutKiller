@@ -11,6 +11,13 @@ Demande : « lance un plan d'optimisation du repo », puis son choix : « **Bouc
 | Travail fini hors de `main` | PR 27, 20 666 lignes | 0 |
 | PR ouvertes abandonnées | 9 | 0 |
 
+**Résultat, le 2027-01-02** (validé par lui : « Valider tout le plan ») : contrôle à **12 min** au premier essai complet (53296450781) ; `MEMOIRE.md` à **14 Ko** ; PR 27 fusionnée ;
+PR 2 à 10 fermées, branches gardées. 1 781 tests avant, les mêmes après, plus deux nouveaux. Trouvé en route :
+- Les vidéos de test étaient refaites à chaque envoi (80 s) : gardées en cache.
+- Sans historique, Vitest lance d'abord les plus **gros** fichiers : les fichiers coupés, courts à lire et longs à exécuter, partaient en dernier (8 min 20 au lieu de 5 min 20
+  simulées). Ils partent en premier (`vitest.config.ts`, `LONGEST`) ; durée suivante notée dans la PR 28.
+- La démo tourne avec `python`, mieux équilibré qu'avec `rest`. Un cinquième fichier, `commandes.md`, garde le détail des commandes.
+
 **Interdit :** supprimer, sauter ou alléger un test ; perdre une de ses décisions ou de ses citations ; toucher aux images produites.
 **Hors du plan :** vitesse de rendu (lot 3 du 27/12) et qualité des vidéos (« Partir de ma vidéo », la suite juste après).
 
@@ -36,18 +43,18 @@ Le dépôt est public : les machines GitHub supplémentaires sont gratuites.
 
 ### 1. Fusionner la PR 27 (avec son accord)
 Elle passe d'abord : elle modifie `motion.test.ts`, `MEMOIRE.md` et la CI. Une autre session y travaille encore.
-- [ ] Sa session n'a plus rien à envoyer ; son dernier contrôle est vert (`success`, pas `cancelled`) ; toujours sans conflit avec `main`.
-- [ ] La sortir de l'état brouillon, la fusionner, vérifier que `main` est vert, repartir de `main`.
+- [x] Sa session n'a plus rien à envoyer ; son dernier contrôle est vert (`success`, pas `cancelled`) ; toujours sans conflit avec `main`.
+- [x] La sortir de l'état brouillon, la fusionner, vérifier que `main` est vert, repartir de `main`.
 
 ### 2. CI : 25 → environ 9 min
 **Fichiers :** `.github/workflows/ci.yml`, `platforms.yml`, `packages/render/test/motion*.test.ts`, `packages/cli/test/cli*.test.ts`.
-- [ ] `cache-dependency-glob: workers/uv.lock` pour `setup-uv`, dans les deux fichiers de CI.
-- [ ] `motion.test.ts` → cinq fichiers et un fichier d'outils communs (`motion-kit.ts`) : petites boîtes (483 s) en deux, vertical (167 s), horizontal (155 s), le reste.
-- [ ] `cli.test.ts` → un fichier pour chacun des trois longs montages, un pour les deux tests courts.
-- [ ] Trois tâches en parallèle : `render` (`packages/render`) ; `reste` (tout **sauf** `packages/render`, puis la démo) ; `python` (tests Python, audit, lint, types, schémas).
+- [x] `cache-dependency-glob: workers/uv.lock` pour `setup-uv`, dans les deux fichiers de CI.
+- [x] `motion.test.ts` → cinq fichiers et un fichier d'outils communs (`motion-kit.ts`) : petites boîtes (483 s) en deux, vertical (167 s), horizontal (155 s), le reste.
+- [x] `cli.test.ts` → un fichier pour chacun des trois longs montages, un pour les deux tests courts.
+- [x] Trois tâches en parallèle : `render` (`packages/render`) ; `reste` (tout **sauf** `packages/render`, puis la démo) ; `python` (tests Python, audit, lint, types, schémas).
   « Tout sauf » : un nouveau paquet est testé sans que personne n'ait à y penser.
-- [ ] Une tâche finale `test` réussit seulement si les trois réussissent : même nom qu'aujourd'hui.
-- [ ] **Preuve :** la liste des noms de tests est la même avant et après (1 781 aujourd'hui, TypeScript) ; 227 tests Python ; durée relevée sur deux envois.
+- [x] Une tâche finale `test` réussit seulement si les trois réussissent : même nom qu'aujourd'hui.
+- [x] **Preuve :** la liste des noms de tests est la même avant et après (1 781 aujourd'hui, TypeScript) ; 227 tests Python ; durée relevée sur deux envois.
 
 Simulé avec les durées réelles, sur 4 cœurs : `render` 6,2 min et `reste` 5,3 min de tests, plus environ 2 min 30 de préparation, et la démo pour `reste`.
 
@@ -62,16 +69,16 @@ Rien n'est effacé : le détail est **déplacé mot pour mot**, et lu seulement 
 | `docs/memoire/outils.md` | Outils évalués, retenus ou écartés, anciennes branches | Avant d'ajouter un outil |
 | `docs/memoire/journal.md` | Journal complet | Au besoin |
 
-- [ ] Chaque ligne déplacée se retrouve dans un des cinq fichiers, vérifié par script ; ce qui est résumé garde son original.
-- [ ] En tête de `MEMOIRE.md` : « sujet → fichier à lire », pour ne jamais redemander une décision déjà prise.
-- [ ] Un test refuse un `MEMOIRE.md` de plus de 20 Ko : sans lui, il regrossira (68 → 84 Ko en cinq jours).
-- [ ] `CLAUDE.md`, règles 1 et 3 : lire `MEMOIRE.md` **et le fichier du sujet** ; écrire le détail dans `docs/memoire/`.
+- [x] Chaque ligne déplacée se retrouve dans un des cinq fichiers, vérifié par script ; ce qui est résumé garde son original.
+- [x] En tête de `MEMOIRE.md` : « sujet → fichier à lire », pour ne jamais redemander une décision déjà prise.
+- [x] Un test refuse un `MEMOIRE.md` de plus de 20 Ko : sans lui, il regrossira (68 → 84 Ko en cinq jours).
+- [x] `CLAUDE.md`, règles 1 et 3 : lire `MEMOIRE.md` **et le fichier du sujet** ; écrire le détail dans `docs/memoire/`.
 
 ### 4. Vieilles PR (avec son accord)
-- [ ] Fermer les PR 2 à 10, sans commentaire. **Les branches restent** : `MEMOIRE.md` y renvoie comme archives.
+- [x] Fermer les PR 2 à 10, sans commentaire. **Les branches restent** : `MEMOIRE.md` y renvoie comme archives.
 
 ### 5. Finir
-- [ ] `pnpm check`, `typecheck`, tests ; mesures avant et après notées ici ; bilan dans `BILANS.md` ; une ligne de journal ; PR.
+- [x] `pnpm check`, `typecheck`, tests ; mesures avant et après notées ici ; bilan dans `BILANS.md` ; une ligne de journal ; PR.
 
 ## Risques
 

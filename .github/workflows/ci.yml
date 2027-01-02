@@ -82,7 +82,7 @@ jobs:
   # Green only if the three are.
   test:
     needs: [render, rest, python]
-    if: always()
+    if: ${{ !cancelled() }}  # a newer push cancels the run: no red cross for that
     runs-on: ubuntu-24.04
     steps:
       - run: |
