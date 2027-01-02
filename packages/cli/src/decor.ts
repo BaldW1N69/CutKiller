@@ -31,7 +31,7 @@ import {
 } from "@cutkiller/motion";
 import { modelShape, pictureShape } from "@cutkiller/render";
 import { z } from "zod";
-import { cutPerson, type Matte, onePerson, without } from "./depth";
+import { cutPerson, inWindow, type Matte, onePerson, without } from "./depth";
 import { heard } from "./things";
 
 export type DecorGraphic = Extract<Graphic, { type: "decor" }>;
@@ -320,6 +320,12 @@ export async function setDecors(
       }
       if (placed.some((p) => p.fromFrame < span.toFrame && span.fromFrame < p.toFrame)) {
         no(tr("another decor is there", "un autre décor est déjà là"));
+        continue;
+      }
+      if (inWindow(depthSpans(edl, span.fromFrame, span.toFrame) ?? [])) {
+        no(
+          tr("the face is too close to stand in a decor", "le visage est trop près pour tenir dans un décor"),
+        );
         continue;
       }
       const matteFile = matteName(edl, span.fromFrame, span.toFrame);

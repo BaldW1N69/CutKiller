@@ -28,7 +28,7 @@ import { glUnavailableReason } from "./gl";
 import type { Piece, PieceLog } from "./pieces";
 
 /** Bump whenever the same edit is drawn or encoded otherwise: code, or a font or a picture the code names itself. */
-const RENDERER = 3;
+const RENDERER = 4;
 /** Room the pieces may take (bytes), and how much of what the disk has left for them at most. */
 const MOST = 10 * 2 ** 30;
 const SHARE = 0.25;

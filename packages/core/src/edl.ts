@@ -138,6 +138,8 @@ export const VideoClipSchema = z.object({
     .default({ scale: 1, x: 0, y: 0 }),
   /** Rectangle of the frame the picture fills (fractions); absent: the whole frame. */
   box: BoxSchema.optional(),
+  /** What is around `box`: the same picture, out of focus and darker (a face filmed too close for a tall frame). */
+  surround: z.literal("blur").optional(),
   /**
    * The picture stands this much higher (fraction of the frame), so that captions fit under
    * the mouth in a very close shot. What it leaves at the bottom is its own reflection, in the dark.
@@ -182,6 +184,12 @@ export const VideoClipSchema = z.object({
       balance: z
         .tuple([z.number().positive(), z.number().positive(), z.number().positive()])
         .default([1, 1, 1]),
+      /** Shadows lifted by this many stops, highlights kept: a face filmed against the light. */
+      relightEv: z.number().min(0).max(4).optional(),
+      /** Skin hues alone: turned (degrees, towards yellow) and their colour multiplied. */
+      skin: z
+        .object({ turn: z.number().min(-20).max(20), saturation: z.number().min(0.5).max(1.5) })
+        .optional(),
       look: z.string().optional(),
       /**
        * Scene adjustment of the look's S-curve (added to its contrast): a flat scene

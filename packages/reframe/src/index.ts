@@ -1,6 +1,8 @@
 import {
+  type Box,
   cleanScale,
   clipFrames,
+  clipRect,
   cubicBezierAt,
   type Diagnostic,
   type Ease,
@@ -9,6 +11,7 @@ import {
   EdlSchema,
   NAMED_EASES,
   type Pass,
+  type PassContext,
   tr,
   type VideoClip,
 } from "@cutkiller/core";
@@ -54,6 +57,43 @@ export const cleanEdgesPass: Pass = {
   },
 };
 
+/** Window of a face filmed too close: its top, its largest and smallest heights, what is kept over the captions. */
+const WINDOW = { top: 0.09, most: 0.62, least: 0.45, overCaptions: 0.035 };
+
+/** Left out on each side of the rush, of its width. */
+const RUSH_EDGE = 0.025;
+
+/**
+ * Rushes whose face would fill a tall frame, and the window their picture stands in instead: as
+ * wide as the frame, over the captions. One per rush: the framing does not change at each cut.
+ */
+function windows(edl: Edl, ctx: PassContext): Map<string, Box> {
+  const out = new Map<string, Box>();
+  const { width: W, height: H } = edl.output;
+  const { tightFace } = ctx.profile.reframe;
+  if (W >= H || edl.meta.kind === "music-montage") return out;
+  const { placement } = ctx.profile.captions;
+  const under = placement.anchor === "center" ? placement.y : 1;
+  const h = Math.min(WINDOW.most, under - WINDOW.overCaptions - WINDOW.top);
+  if (h < WINDOW.least) return out;
+  const clips = (edl.video[0]?.clips ?? []).filter((c) => c.why?.kind !== "broll");
+  for (const id of new Set(clips.map((c) => c.source))) {
+    const source = edl.sources[id];
+    if (!source?.width || !source.height || source.still) continue;
+    const kept = clips.filter((c) => c.source === id);
+    const faces = (ctx.analysis.subjects?.[id]?.samples ?? [])
+      .filter((s) => s.faces.length > 0 && kept.some((c) => s.t >= c.in && s.t <= c.out))
+      .map((s) => Math.max(...s.faces.map((f) => f.w)))
+      .sort((a, b) => a - b);
+    const wide = faces[Math.floor(faces.length / 2)];
+    // Width of the crops, as fractions of the rush: filling the frame, and in the window.
+    const full = (source.height * W) / H / source.width;
+    if (wide === undefined || full >= 1 || full / h > 1 || wide / full <= tightFace) continue;
+    out.set(id, { x: 0, y: WINDOW.top, w: 1, h: Math.round(h * 1000) / 1000 });
+  }
+  return out;
+}
+
 /**
  * Passe « reframe » : quand le rush n'a pas le format de sortie (16:9 → 9:16), le
  * cadre de chaque plan suit le visage du sujet comme une caméra posée — immobile
@@ -66,7 +106,8 @@ export const reframePass: Pass = {
     const cfg = ctx.profile.reframe;
     const diagnostics: Diagnostic[] = [];
     if (!cfg.enabled) return { edl, diagnostics };
-    const { width: W, height: H, fps } = edl.output;
+    const { fps } = edl.output;
+    const framed = windows(edl, ctx);
     const ease = EaseSchema.parse(cfg.ease) as Ease;
     // Moves are slowed down until their acceleration stays under the QA bound
     // (with a margin for key frames rounded to whole frames).
@@ -84,6 +125,8 @@ export const reframePass: Pass = {
         const subjects = ctx.analysis.subjects?.[clip.source];
         if (!source?.width || !source.height || !subjects || source.still || clip.fit !== "cover")
           return clip;
+        const box = clip.box ?? (t === 0 && clip.why?.kind !== "broll" ? framed.get(clip.source) : undefined);
+        const { w: W, h: H } = clipRect(edl, { ...clip, box });
         const srcAspect = source.width / source.height;
         if (Math.abs(srcAspect - W / H) / (W / H) < 0.05) return clip;
         const axis = srcAspect > W / H ? "x" : "y";
@@ -101,16 +144,19 @@ export const reframePass: Pass = {
         if (!camera) return clip;
         reframed++;
         moves += Math.max(0, camera.length - 1) / 2;
+        // A window shows more of the rush, but not its very edge: a frame, a stand, a lamp.
+        const keep = !clip.box && box && crop < 1 - 2 * RUSH_EDGE ? crop / 2 + RUSH_EDGE : 0;
         const keys: NonNullable<VideoClip["reframe"]>["keys"] = [];
         for (const k of camera) {
           const frame = clip.at + Math.min(frames, Math.round(k.t * fps));
-          const value = Math.round(Math.min(1, Math.max(0, k.value)) * 1e4) / 1e4;
+          const value = Math.round(Math.min(1 - keep, Math.max(keep, k.value)) * 1e4) / 1e4;
           const last = keys.at(-1);
           if (last && frame <= last.frame) continue;
           keys.push(keys.length === 0 ? { frame, value } : { frame, value, ease });
         }
         return {
           ...clip,
+          ...(!clip.box && box && { box, surround: "blur" as const }),
           transform: { ...clip.transform, x: 0, y: 0 },
           reframe: { axis, keys, why: { kind: "subject", note: `visage suivi, ${keys.length} clé(s)` } },
         };
@@ -124,6 +170,15 @@ export const reframePass: Pass = {
         `${reframed} plan(s) recadré(s) sur le visage, ${Math.round(moves)} mouvement(s) de caméra`,
       ),
     });
+    if (framed.size > 0)
+      diagnostics.push({
+        level: "info",
+        code: "reframe.window",
+        message: tr(
+          `${framed.size} rush(es) with a face too close for a tall frame: shown in a window, over themselves out of focus`,
+          `${framed.size} rush(s) au visage trop près pour le vertical : montrés dans une fenêtre, sur leur propre image floue`,
+        ),
+      });
     return { edl: EdlSchema.parse({ ...edl, video }), diagnostics };
   },
 };

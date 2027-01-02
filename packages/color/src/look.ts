@@ -76,8 +76,8 @@ export function applyLook(p: LookParams, rgb: [number, number, number]): [number
     ws * ((p.shadowTint[c] as number) - luma(p.shadowTint)) +
     wh * ((p.highlightTint[c] as number) - luma(p.highlightTint));
   const toned: [number, number, number] = [r + tone(0), g + tone(1), b + tone(2)];
-  const turned = (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01);
-  return turned.map((v, c) => v * (1 - (1 - (p.white[c] as number)) * t * t)) as [number, number, number];
+  const shifted = (p.hueShifts.length > 0 ? shiftHues(p, toned) : toned).map(clamp01);
+  return shifted.map((v, c) => v * (1 - (1 - (p.white[c] as number)) * t * t)) as [number, number, number];
 }
 
 /** Bell weights of the shadows and of the highlights: nothing at pure black nor at pure white. */
@@ -120,6 +120,11 @@ function shiftHues(p: LookParams, rgb: [number, number, number]): [number, numbe
   for (const s of p.hueShifts) deg += s.shift * Math.exp(-((hueDistance(h, s.hue) / s.width) ** 2));
   const skin = Math.exp(-((hueDistance(h, 25) / 15) ** 2));
   deg *= 1 - p.skinProtect * skin;
+  return turned(rgb, deg);
+}
+
+/** A colour turned by `deg` about the grey axis, at its own luma. */
+function turned(rgb: [number, number, number], deg: number): [number, number, number] {
   if (Math.abs(deg) < 1e-6) return rgb;
   // Rotation about the grey axis (1,1,1)/√3 keeps the chroma; the luma is restored after.
   const y0 = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
@@ -165,11 +170,40 @@ export function shoulder(m: number, top: number, knee = 0.5): number {
   return knee + (1 - knee) * (1 - (1 - u) ** p);
 }
 
-/** Grade of a clip: linear-light gains (exposure × balance) with a highlight shoulder, then the look. */
+/** What a face filmed against the light needs, besides the gains of its shot. */
+export interface FaceFix {
+  relightEv?: number | undefined;
+  skin?: { turn: number; saturation: number } | undefined;
+}
+
+/** Linear colour with its shadows lifted by `ev` stops: black and white stay, its hue too. */
+export function relit(rgb: [number, number, number], ev = 0): [number, number, number] {
+  if (ev <= 0) return rgb;
+  const g = 2 ** ev;
+  const k = g / (1 + (g - 1) * clamp01(Math.max(...rgb)));
+  return rgb.map((v) => v * k) as [number, number, number];
+}
+
+/** Hue (HSV) of a skin in the shade, and how far around it a colour is taken for skin. */
+const SHADED_SKIN = { hue: 12, width: 22 };
+
+/** Skin hues turned and calmed at the same luma; the greys, the blues and the greens are left alone. */
+export function fixSkin(rgb: [number, number, number], fix: FaceFix["skin"]): [number, number, number] {
+  const h = fix && hsvHue(rgb);
+  if (!fix || h === undefined) return rgb;
+  const vivid = clamp01((Math.max(...rgb) - Math.min(...rgb)) / 0.06);
+  const w = Math.exp(-((hueDistance(h, SHADED_SKIN.hue) / SHADED_SKIN.width) ** 2)) * vivid;
+  const y = luma(rgb);
+  const k = 1 + (fix.saturation - 1) * w;
+  return turned(rgb, fix.turn * w).map((v) => clamp01(y + (v - y) * k)) as [number, number, number];
+}
+
+/** Grade of a clip: linear-light gains (exposure × balance) with a highlight shoulder, its face, then the look. */
 export function gradeCube(
   look: LookParams | undefined,
   gains: [number, number, number],
   title: string,
+  face: FaceFix = {},
 ): string {
   const n = look?.size ?? 33;
   const top = Math.max(...gains);
@@ -180,7 +214,11 @@ export function gradeCube(
         const lin = [ri, gi, bi].map((i, c) => srgbToLinear(i / (n - 1)) * (gains[c] as number));
         const m = Math.max(...lin);
         const k = m > 0 ? shoulder(m, top) / m : 1;
-        const graded = lin.map((v) => clamp01(linearToSrgb(v * k))) as [number, number, number];
+        const bright = relit(lin.map((v) => v * k) as [number, number, number], face.relightEv);
+        const graded = fixSkin(
+          bright.map((v) => clamp01(linearToSrgb(v))) as [number, number, number],
+          face.skin,
+        );
         const [r, g, b] = look ? applyLook(look, graded) : graded;
         lines.push(`${r.toFixed(6)} ${g.toFixed(6)} ${b.toFixed(6)}`);
       }
@@ -193,7 +231,10 @@ export const gradeKey = (c: {
   balance: number[];
   look?: string | undefined;
   contrast?: number | undefined;
-}) => `${c.look ?? "-"}|${c.exposureEv}|${c.balance.join(",")}${c.contrast ? `|${c.contrast}` : ""}`;
+  relightEv?: number | undefined;
+  skin?: FaceFix["skin"];
+}) =>
+  `${c.look ?? "-"}|${c.exposureEv}|${c.balance.join(",")}${c.contrast ? `|${c.contrast}` : ""}${c.relightEv || c.skin ? `|face ${c.relightEv ?? 0} ${c.skin?.turn ?? 0} ${c.skin?.saturation ?? 1}` : ""}`;
 
 /** The look with a scene's contrast adjustment (clamped to the S-curve's monotonic range). */
 export function sceneLook(look: LookParams, contrast = 0): LookParams {

@@ -49,10 +49,10 @@ It understands 16 languages, detected by itself. Animated titles are chosen in E
 Each edit comes with a report: 58 measurable rules, each with the exact moment to look at. An interview filmed against a window, for instance:
 
 ```
-Quality check: 37.2/100      Clean file 15.6/20 · On screen 5.9/35 · Editorial 15.7/25
+Quality check: 66.3/100      Clean file 15.6/20 · On screen 35/35 · Editorial 15.7/25
 
-❌ Lit face: backlit for 13.4 s, dark before a background nearly white
-❌ Room around the face: cramped for 7.2 s (84 % of the width)
+❌ Sharpness: picture enlarged ×3.15 (source 640×360)
+❌ Ending: ends mid-sentence
 ❌ A new picture at regular intervals: 10.8 s without one (limit 4.5 s)
 ```
 

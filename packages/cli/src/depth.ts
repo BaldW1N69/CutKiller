@@ -170,6 +170,10 @@ export function onePerson(edl: Edl, ctx: PassContext, g: Span): boolean {
   return true;
 }
 
+/** Whether a shot stands in a window: its person ends at its edge, they cannot stand in the frame. */
+export const inWindow = (spans: readonly { clip: VideoClip }[]) => spans.some((s) => s.clip.surround);
+const tooClose = () => tr("the face is too close", "le visage est trop près");
+
 /** Where a height of the frame goes with the person. */
 const down = (y: number, scale: number, shift: number) => 1 + (y - 1) * scale + shift;
 
@@ -215,6 +219,7 @@ export function depthPlace(
   const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame);
   const nobody = tr("nobody is seen", "personne à l'image");
   if (!lines || !spans || !faces?.length) return nobody;
+  if (inWindow(spans)) return tooClose();
   const size = SIZES[W < H ? "tall" : "wide"];
   const safe = profileSafeArea(ctx.profile);
   const seen = outlinesOf(edl, g, spans, matte);
@@ -343,6 +348,7 @@ export function asidePlace(
   const { width: W, height: H } = edl.output;
   const spans = depthSpans(edl, g.fromFrame, g.toFrame);
   const faces = faceBoxes(edl, ctx.analysis, g.fromFrame, g.toFrame);
+  if (spans && inWindow(spans)) return tooClose();
   const seen = spans && outlinesOf(edl, g, spans, matte);
   if (!faces?.length || !seen) return tr("nobody is seen", "personne à l'image");
   const { outlines, furthest } = seen;

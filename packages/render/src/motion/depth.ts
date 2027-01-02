@@ -10,6 +10,7 @@ import {
   type Aside,
   type Box,
   clipEnd,
+  clipRect,
   type Depth,
   type Edl,
   type FontRef,
@@ -36,6 +37,7 @@ import {
 import { type Canvas, type CanvasRenderingContext2D, createCanvas } from "canvas";
 import { FrameReader } from "../frames";
 import { settle, TURN_S } from "../space";
+import { paintSurround } from "../surround";
 import { hashString } from "../texture";
 import {
   blockAt,
@@ -250,7 +252,15 @@ export class DepthFilms {
       const place = placeOf(this.edl, clip, f, t);
       const [[x0, y0], [x1, y1]] = [place(0, 0), place(1, 1)];
       const { w, h } = film.size;
+      ctx.save();
+      if (clip.box) {
+        const r = clipRect(this.edl, clip);
+        ctx.beginPath();
+        ctx.rect(r.x, r.y, r.w, r.h);
+        ctx.clip();
+      }
       ctx.drawImage(film.person, 0, 0, w, h, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
+      ctx.restore();
     };
   }
 
@@ -262,7 +272,9 @@ export class DepthFilms {
     const window = set && "box" in set ? set.window : undefined;
     if (!film?.seen || !film.whole || !clip || !window) return undefined;
     const { whole, person, size } = film;
-    return (ctx, t, q, grown, only) => {
+    // From where the shot stands: the whole frame, or a window already.
+    const stood = clip.box ?? { x: 0, y: 0, w: 1, h: 1 };
+    const draw: Windowed = (ctx, t, q, grown, only) => {
       const { width: W, height: H } = this.edl.output;
       const { box } = window;
       const from = placeOf(this.edl, clip, g.fromFrame + film.read - 1, t);
@@ -275,7 +287,10 @@ export class DepthFilms {
         return [between(ax, nx) * W, between(ay, ny) * H] as const;
       };
       const [[x0, y0], [x1, y1]] = [at(0, 0), at(1, 1)];
-      const edge = { y: between(0, box.y) * H, bottom: between(1, box.y + box.h) * H };
+      const edge = {
+        y: between(stood.y, box.y) * H,
+        bottom: between(stood.y + stood.h, box.y + box.h) * H,
+      };
       ctx.save();
       ctx.beginPath();
       if (only) ctx.rect(0, 0, W, edge.y);
@@ -285,6 +300,21 @@ export class DepthFilms {
       ctx.restore();
       return { top: edge.y, foot: Math.min(edge.bottom, y1) };
     };
+    if (clip.surround)
+      draw.around = (ctx, t) => {
+        const { width: W, height: H } = this.edl.output;
+        const place = placeOf(this.edl, clip, g.fromFrame + film.read - 1, t);
+        const [[x0, y0], [x1, y1]] = [place(0, 0), place(1, 1)];
+        // The part of the rush seen in the window.
+        const part = {
+          x: ((stood.x - x0) / (x1 - x0)) * size.w,
+          y: ((stood.y - y0) / (y1 - y0)) * size.h,
+          w: (stood.w / (x1 - x0)) * size.w,
+          h: (stood.h / (y1 - y0)) * size.h,
+        };
+        paintSurround(ctx, whole, part, W, H);
+      };
+    return draw;
   }
 
   /** Whether the title leaves with its shot: the cut takes it away, nothing else has to. */
@@ -307,13 +337,17 @@ export class DepthFilms {
  * Draws a shot `q` of the way to its window, `grown` times as large there: the picture, or `only`
  * the person where they come out of it. Gives where its picture starts and ends (px).
  */
-type Windowed = (
-  ctx: CanvasRenderingContext2D,
-  t: number,
-  q: number,
-  grown: number,
-  only?: boolean,
-) => { top: number; foot: number };
+interface Windowed {
+  (
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    q: number,
+    grown: number,
+    only?: boolean,
+  ): { top: number; foot: number };
+  /** What was around the shot, when it stood in a window before. */
+  around?: (ctx: CanvasRenderingContext2D, t: number) => void;
+}
 
 /** Letters of a line at their size, and where each starts. */
 interface Letters {
@@ -837,8 +871,14 @@ function shrunk(
   const { s, leaving, q, drift } = progress(g, t, fps, theme, cut, true);
   const grown = 1 + PERSON_DRIFT * drift;
   const night = nightAround(palette, clamp01(q));
+  ctx.save();
+  if (windowed.around) {
+    windowed.around(ctx, t);
+    ctx.globalAlpha *= clamp01(q);
+  }
   ctx.fillStyle = night;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
   const { top, foot } = windowed(ctx, t, q, grown);
   // Where the picture ends, it is lost in the dark, as in a shot raised for its captions.
   const from = foot - (RAISED_FOOT + (SILL - RAISED_FOOT) * q) * H;

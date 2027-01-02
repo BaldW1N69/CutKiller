@@ -45,7 +45,7 @@ Il comprend 16 langues, reconnues tout seul. Les titres animés ne sont choisis 
 
 ### Il se note lui-même
 
-Chaque montage arrive avec un rapport : 58 règles mesurables, avec le moment exact à regarder. Une interview filmée devant une fenêtre : **37,2/100** (fichier propre 15,6/20, ce qu'on voit 5,9/35, éditorial 15,7/25), avec un visage à contre-jour pendant 13,4 s et trop serré dans le cadre. La note s'arrête à 80 : le choix des images, le goût et l'émotion ne se mesurent pas.
+Chaque montage arrive avec un rapport : 58 règles mesurables, avec le moment exact à regarder. Une interview filmée devant une fenêtre : **66,3/100** (fichier propre 15,6/20, ce qu'on voit 35/35, éditorial 15,7/25), avec une source de 360 lignes trop agrandie et une fin en milieu de phrase. La note s'arrête à 80 : le choix des images, le goût et l'émotion ne se mesurent pas.
 
 Une bonne note veut dire un montage propre, pas une bonne histoire. Cette partie reste la tienne : change ce que tu veux et relance, seul ce qui a changé est redessiné.
 

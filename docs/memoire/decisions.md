@@ -123,6 +123,10 @@ par une image**, illisible avec nos polices fines (chez ses modèles, « ICELAND
 du rush (`aside.window`), visage entier, titre au-dessus sur fond sombre ; titres en minuscules, ligne forte en italique ; fins de titre pendantes coupées ;
 un sous-titre ne redit pas les mots du titre qui vient de partir ; zoom réduit quand il pousse un sous-titre sur le front. Ne sert pas à un rush déjà vertical (rien de plus large à montrer).
 
+**« Corriger couleurs, cadre » (2027-01-02)** : maquettes montrées (A fenêtre sur fond uni, B fenêtre sur fond flou, C plein écran sans zoom). À « Quand le visage est filmé trop près pour le vertical,
+quel cadrage veux-tu ? », il a choisi « **B. Fenêtre, fond flou** » : même cadrage que A, l'image elle-même floue derrière, les autres plans plein écran. FAIT (`surround`, `reframe.tightFace` 62 %) :
+une fenêtre par rush, sous-titre juste dessous. Dans une fenêtre, pas de nombre posé sur le front ; un titre garde la fenêtre sombre du 24/12. Ne pas reposer la question.
+
 **Demandes du 2026-12-24** : (a) « retravaille les fonts pour les sous titres normaux […] c'est **crispant** » (Geist gras) : FAIT, il a choisi
 « **A Instrument Sans** » (éditorial, par défaut), graisse fine dans les trois autres looks ; ne pas revenir au gras. « **Les sous-titres doivent s'adapter au visage et
 aux contraintes des réseaux sociaux** » : FAIT (passe `caption-room`) : très gros plan → image du plan remontée (`raise`), bas fondu dans le noir sous

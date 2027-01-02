@@ -247,3 +247,66 @@ describe("passe reframe et géométrie du cadrage", () => {
     expect(codes).toContain("motion.linear");
   });
 });
+
+describe("a face filmed too close for a tall frame", () => {
+  /** A 640×360 rush with a face this wide, and the edit as it is framed. */
+  const framed = (w: number, more: Record<string, unknown> = {}, out = { width: 1080, height: 1920 }) => {
+    const edl = parseEdl({
+      version: "1.4.0",
+      output: { format: "short", ...out, fps: 30, video: { bitrateMbps: 16 }, audio: {} },
+      sources: { a: { path: "a.mp4", durationS: 6, width: 640, height: 360 } },
+      video: [
+        {
+          id: "main",
+          clips: [
+            { id: "c1", source: "a", in: 0, out: 3, at: 0 },
+            { id: "c2", source: "a", in: 3, out: 6, at: 90 },
+          ],
+        },
+      ],
+    } satisfies EdlInput);
+    if (!edl.ok) throw new Error(JSON.stringify(edl.diagnostics));
+    const samples = track(6, () => 0.7).map(({ t, value }) => ({
+      t,
+      faces: [
+        { x: value - w / 2, y: 0.2, w, h: 0.5, score: 0.9, rgb: [0.7, 0.5, 0.4] as [number, number, number] },
+      ],
+      rgb: [0.5, 0.5, 0.5] as [number, number, number],
+    }));
+    const analysis: Analysis = {
+      sources: { a: { path: "a.mp4", durationS: 6, hasVideo: true, hasAudio: false } },
+      subjects: { a: { width: 640, height: 360, sampleFps: 5, samples } },
+    };
+    const input = { ...edl.edl, meta: { ...edl.edl.meta, ...more } };
+    return reframePass.run(input as never, { analysis, profile: short });
+  };
+
+  it("stands in a window over the captions, the same for all its shots, and shows more of the rush", () => {
+    // 0.25 of the rush is 0.8 of a frame that shows a third of it.
+    const { edl, diagnostics } = framed(0.25);
+    const clips = edl.video[0]?.clips ?? [];
+    for (const c of clips) {
+      expect(c.surround).toBe("blur");
+      expect(c.box?.w).toBe(1);
+      expect((c.box?.y ?? 0) + (c.box?.h ?? 1)).toBeLessThan(short.captions.placement.y);
+      // Not the edge of the rush: the crop stays inside it.
+      const crop = (360 * 1080) / (1920 * (c.box?.h ?? 1)) / 640;
+      for (const k of c.reframe?.keys ?? []) expect(k.value + crop / 2).toBeLessThan(0.98);
+    }
+    expect(clips[1]?.box).toEqual(clips[0]?.box);
+    expect(diagnostics.some((d) => d.code === "reframe.window")).toBe(true);
+    expect(validateEdl(edl).filter((d) => d.level === "error")).toEqual([]);
+  });
+
+  it("leaves alone a face that fits, a wide frame and a music montage", () => {
+    for (const { edl } of [
+      framed(0.12),
+      framed(0.25, {}, { width: 1920, height: 1080 }),
+      framed(0.25, { kind: "music-montage" }),
+    ])
+      for (const c of edl.video[0]?.clips ?? []) {
+        expect(c.box).toBeUndefined();
+        expect(c.surround).toBeUndefined();
+      }
+  });
+});

@@ -5,7 +5,7 @@
  * face in the dark, a caption on a forehead and a third of the screen with nothing in it.
  */
 import { CaptionTimeline } from "@cutkiller/captions";
-import { type Edl, type Face, type Subjects, tr } from "@cutkiller/core";
+import { clipFrames, type Edl, type Face, type Subjects, tr } from "@cutkiller/core";
 import { mediaInput } from "@cutkiller/media";
 import type { PresetRegistry } from "@cutkiller/style";
 import { streamFrames } from "../decode";
@@ -249,8 +249,15 @@ export function judgeLook(
           ),
     );
   }
+  /** Under a picture that stands in a window over itself, the blur is meant: only what is emptier than it counts. */
+  const ground = (s: LookSample) => {
+    const f = Math.round(s.t * fps);
+    const shot = edl?.video[0]?.clips.find((c) => f >= c.at && f < c.at + clipFrames(c, fps));
+    return shot?.surround && shot.box ? 1 - shot.box.y - shot.box.h + 0.02 : 0;
+  };
+  const low = (s: LookSample) => Math.max(EMPTY_BAND.bottom, ground(s));
   /** The band furthest over its limit (1 = at the limit). */
-  const over = (s: LookSample) => Math.max(s.top / EMPTY_BAND.top, s.bottom / EMPTY_BAND.bottom);
+  const over = (s: LookSample) => Math.max(s.top / EMPTY_BAND.top, s.bottom / low(s));
   results.push(
     judged(
       "look.empty",
@@ -258,11 +265,11 @@ export function judgeLook(
       (s) => over(s) > 1,
       (r, s) => {
         const worst = r.reduce((a, b) => (over(a) >= over(b) ? a : b));
-        const low = worst.bottom / EMPTY_BAND.bottom >= worst.top / EMPTY_BAND.top;
-        const height = percent(low ? worst.bottom : worst.top);
+        const atFoot = worst.bottom / low(worst) >= worst.top / EMPTY_BAND.top;
+        const height = percent(atFoot ? worst.bottom : worst.top);
         return tr(
-          `${low ? "bottom" : "top"} of the frame empty for ${s.toFixed(1)} s (${height} of its height)`,
-          `${low ? "bas" : "haut"} de l'image vide pendant ${s.toFixed(1)} s (${height} de la hauteur)`,
+          `${atFoot ? "bottom" : "top"} of the frame empty for ${s.toFixed(1)} s (${height} of its height)`,
+          `${atFoot ? "bas" : "haut"} de l'image vide pendant ${s.toFixed(1)} s (${height} de la hauteur)`,
         );
       },
       fps,

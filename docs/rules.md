@@ -390,7 +390,7 @@ Threshold (all profiles): ≤ 20 % of a caption over a face
 
 Weight **5** · measured on render
 
-Threshold (all profiles): empty band ≤ 25 % of the height at the bottom, 40 % at the top
+Threshold (all profiles): empty band ≤ 25 % of the height at the bottom, 40 % at the top (the blur under a window is not empty)
 
 ### `look.framing` — Room around the face in an upright frame
 

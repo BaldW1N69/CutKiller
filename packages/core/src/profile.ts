@@ -105,6 +105,11 @@ export const StyleProfileSchema = z.object({
       maxFaceOffset: z.number().min(0).max(0.5).default(0.25),
       /** QA: largest acceleration of the crop centre, px/frame² (output pixels): no jolt. */
       maxAccelPx: z.number().positive().default(3),
+      /**
+       * In a tall frame, a face wider than this (fraction of the frame, before any zoom) is too
+       * close: the picture stands in a window that shows more of the rush, over itself out of focus.
+       */
+      tightFace: z.number().min(0.2).max(1).default(0.62),
     })
     .default({
       enabled: true,
@@ -116,6 +121,7 @@ export const StyleProfileSchema = z.object({
       minFaceInFrame: 0.95,
       maxFaceOffset: 0.25,
       maxAccelPx: 3,
+      tightFace: 0.62,
     }),
   /**
    * Screen recordings (tutorials): zoom on where the screen changes (cursor,
@@ -158,6 +164,13 @@ export const StyleProfileSchema = z.object({
        * it): a window at the back fools the camera's meter, whatever the skin type.
        */
       backlitSkinLightness: z.number().min(0).max(100).default(36),
+      /**
+       * The same, for a face lost in the shade (seen at L* 21 or less). In between, the floor slides
+       * from one to the other: a dark skin that is lit is never made lighter than it is.
+       */
+      shadedSkinLightness: z.number().min(0).max(100).default(52),
+      /** Against the light, the shadows alone are lifted, by this many stops at most: the window keeps its detail. */
+      maxRelightEv: z.number().min(0).max(4).default(3.5),
       /** A shot whose own skin is further than this (CIE ΔE76) from its source's is matched on its own. */
       shotMatchDeltaE: z.number().positive().default(4),
       /** QA: largest skin difference between a shot and the edit's reference, CIELAB lightness and chroma. */
@@ -185,6 +198,8 @@ export const StyleProfileSchema = z.object({
       minCorrection: 0.04,
       minSkinLightness: 25,
       backlitSkinLightness: 36,
+      shadedSkinLightness: 52,
+      maxRelightEv: 3.5,
       shotMatchDeltaE: 4,
       maxSkinDeltaL: 6,
       maxSkinDeltaAb: 6,

@@ -9,7 +9,7 @@ import {
   type VideoClip,
 } from "@cutkiller/core";
 import { lightnessToY, linearToSrgb, lumaLinear, type Rgb, srgbToLab, srgbToLinear } from "./lab";
-import { applyLook, LookParamsSchema } from "./look";
+import { applyLook, type FaceFix, fixSkin, LookParamsSchema, relit } from "./look";
 
 export const toLinear = (rgb: Rgb): Rgb => rgb.map((v) => Math.max(1e-4, srgbToLinear(v))) as Rgb;
 
@@ -50,6 +50,33 @@ function backlit(
     }),
   );
   return against.length >= 3 && median(against) === 1;
+}
+
+/**
+ * A skin lifted out of the shade is redder than it was seen: what a skin in a good light measures
+ * (CIELAB hue, degrees, and chroma), and the furthest it is turned.
+ */
+const LIT_SKIN = { hue: 45, chroma: 24, mostTurn: 14, leastSaturation: 0.7 };
+
+/** L* of a face lost in the shade, and of one dark enough to be either in the shade or dark-skinned. */
+const SHADE = [21, 27] as const;
+
+/** What brings a display colour of skin to that of a lit one; nothing when it is there already. */
+function skinFix(rgb: Rgb): FaceFix["skin"] {
+  const hueOf = (c: Rgb) => {
+    const [, a, b] = srgbToLab(c);
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  };
+  const chromaOf = (c: Rgb) => Math.hypot(...srgbToLab(c).slice(1));
+  let turn = 0;
+  while (turn < LIT_SKIN.mostTurn && hueOf(fixSkin(rgb, { turn, saturation: 1 })) < LIT_SKIN.hue) turn += 0.5;
+  let saturation = 1;
+  while (
+    saturation > LIT_SKIN.leastSaturation &&
+    chromaOf(fixSkin(rgb, { turn, saturation })) > LIT_SKIN.chroma
+  )
+    saturation = Math.round((saturation - 0.02) * 100) / 100;
+  return turn === 0 && saturation === 1 ? undefined : { turn, saturation };
 }
 
 /** Median luma of a shot this far from the edit's is brought half-way, within these stops. */
@@ -240,20 +267,34 @@ export const colorPass: Pass = {
 
     // Floor: a reference skin darker than L* minSkinLightness is lifted (all shots alike),
     // higher against the light. The floor holds after the look, whose contrast darkens it.
+    // Against the light, the shadows alone go up: with the exposure, the window would burn.
     let lift = 0;
+    let face: FaceFix = {};
     if (reference) {
-      const floor = backlit(ctx.analysis.subjects, bySource)
-        ? Math.max(cfg.minSkinLightness, cfg.backlitSkinLightness)
-        : cfg.minSkinLightness;
+      const against = backlit(ctx.analysis.subjects, bySource);
       const lightness = srgbToLab(reference.map(linearToSrgb) as Rgb)[0];
+      const shade = Math.min(1, Math.max(0, (SHADE[1] - lightness) / (SHADE[1] - SHADE[0])));
+      const floor = against
+        ? Math.max(
+            cfg.minSkinLightness,
+            cfg.backlitSkinLightness + shade * (cfg.shadedSkinLightness - cfg.backlitSkinLightness),
+          )
+        : cfg.minSkinLightness;
       if (lightness < floor) {
         const params = preset ? LookParamsSchema.parse(preset.params) : undefined;
-        const seen = (ev: number) => {
-          const skin = (reference as Rgb).map((v) => Math.min(1, linearToSrgb(v * 2 ** ev))) as Rgb;
-          return srgbToLab(params ? applyLook(params, skin) : skin)[0];
-        };
-        lift = Math.log2(lightnessToY(floor) / lumaLinear(reference));
-        while (lift < cfg.maxExposureEv && seen(lift) < floor - 0.1) lift += 0.02;
+        const shown = (lin: Rgb) => lin.map((v) => Math.min(1, linearToSrgb(v))) as Rgb;
+        const seen = (skin: Rgb) => srgbToLab(params ? applyLook(params, skin) : skin)[0];
+        const base = reference;
+        if (against) {
+          let ev = 0;
+          while (ev < cfg.maxRelightEv && seen(shown(relit(base, ev))) < floor - 0.1) ev += 0.02;
+          const skin = skinFix(shown(relit(base, ev)));
+          face = { relightEv: Math.round(ev * 100) / 100, ...(skin && { skin }) };
+        } else {
+          lift = Math.log2(lightnessToY(floor) / lumaLinear(base));
+          while (lift < cfg.maxExposureEv && seen(shown(base.map((v) => v * 2 ** lift) as Rgb)) < floor - 0.1)
+            lift += 0.02;
+        }
       }
     }
 
@@ -301,13 +342,14 @@ export const colorPass: Pass = {
               (b) => Math.round(Math.max(1 - cfg.maxBalance, Math.min(1 + cfg.maxBalance, b)) * 1e4) / 1e4,
             ) as Rgb;
           exposureEv = Math.round(exposureEv * 1e3) / 1e3;
-          if (exposureEv !== 0 || balance.some((b) => b !== 1)) corrected++;
+          if (exposureEv !== 0 || balance.some((b) => b !== 1) || face.relightEv) corrected++;
         }
         return {
           ...clip,
           color: {
             exposureEv,
             balance,
+            ...(tone && !targets.has(clip.id) ? face : {}),
             ...(look ? { look } : {}),
             ...(look && sceneContrast.has(clip.source) ? { contrast: sceneContrast.get(clip.source) } : {}),
             why: { kind: tone ? "skin-match" : "look-only" },
@@ -319,8 +361,8 @@ export const colorPass: Pass = {
       level: "info",
       code: "color.summary",
       message: tr(
-        `${corrected} shot(s) matched to the reference skin (${bySource.size} source(s), ${matched} shot(s) matched on their own${lift > 0 ? `, lifted ${lift.toFixed(2)} EV` : ""}), look ${look ?? "none"}${sceneContrast.size > 0 ? `, contrast adapted on ${sceneContrast.size} scene(s)` : ""}`,
-        `${corrected} plan(s) corrigé(s) sur la peau de référence (${bySource.size} source(s), ${matched} plan(s) raccordé(s) isolément${lift > 0 ? `, relevée de ${lift.toFixed(2)} EV` : ""}), look ${look ?? "aucun"}${sceneContrast.size > 0 ? `, contraste adapté sur ${sceneContrast.size} scène(s)` : ""}`,
+        `${corrected} shot(s) matched to the reference skin (${bySource.size} source(s), ${matched} shot(s) matched on their own${face.relightEv ? `, face against the light lifted ${face.relightEv.toFixed(2)} EV` : ""}${lift > 0 ? `, lifted ${lift.toFixed(2)} EV` : ""}), look ${look ?? "none"}${sceneContrast.size > 0 ? `, contrast adapted on ${sceneContrast.size} scene(s)` : ""}`,
+        `${corrected} plan(s) corrigé(s) sur la peau de référence (${bySource.size} source(s), ${matched} plan(s) raccordé(s) isolément${face.relightEv ? `, visage à contre-jour relevé de ${face.relightEv.toFixed(2)} EV` : ""}${lift > 0 ? `, relevée de ${lift.toFixed(2)} EV` : ""}), look ${look ?? "aucun"}${sceneContrast.size > 0 ? `, contraste adapté sur ${sceneContrast.size} scène(s)` : ""}`,
       ),
     });
     return { edl: EdlSchema.parse({ ...edl, video }), diagnostics };
