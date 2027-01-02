@@ -29,6 +29,9 @@ particules). Ordre conseillé : une fiche par effet, bibliothèque d'effets, tro
 **Fiche par effet : filtres FAITS** (18 anciens identiques au bit près, 12 neufs tirés de ses vidéos, un dossier chacun). **8 modèles de motion design FAITS** (28/12, images identiques, `docs/modeles.md`). Reste : les recettes de montage.
 
 ## Montage en musique
+**But premier de l'outil (02/01)** : « faire des edits avec de la musique pour instagram », d'après les vidéos et liens déjà envoyés. Entre recettes, copie d'une référence et « mes plans d'abord », il a choisi
+« **Recettes par style** ». Ordre proposé : « Tokyo », puis « Voyage », « Parc », « Nuit en Chine ». Il propose d'ouvrir un compte TikTok pour montrer ce qu'il aime : pas de compte ni de mot de passe, des fichiers.
+
 Il a choisi un **montage en musique** et donné son morceau (« will u still be dere », 126 BPM, frappe à 18,96 s ; jamais dans le dépôt). 14 modèles Instagram envoyés, 11 vidéos vues :
 `docs/research/references-montage-musical.md`. Fait : `--open`, titre en blocs, `night-blue`, `cream` ; essai « dernier métro » : « **Bonne direction** ». Il veut en plus : **partir du début du morceau**, plus dynamique sur les percussions, mosaïques et clonage (maquette de 34 s, voir le plan). **Suite, par ce qui revient
 dans ses modèles** : un titre par partie (TOKYO, KYOTO…) avec police qui change à chaque temps ; bandes noires qui se ferment avant une reprise ; grille où chaque case vit ;
