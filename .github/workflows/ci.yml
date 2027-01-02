@@ -9,52 +9,38 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Three machines side by side. Vitest spreads files over the cores, never the tests of one file:
+# a test file that grows past two minutes is better split than given another machine.
 jobs:
-  test:
+  render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Tests of the renderer
+        run: xvfb-run -a pnpm test packages/render/  # écran virtuel : transitions GL (headless-gl)
 
-      - name: FFmpeg, espeak-ng (fixtures vocales)
-        run: |
-          # A third-party repository of the runner image (e.g. packages.microsoft.com, 403 on
-          # 2026-12-11) can make `apt-get update` fail; Ubuntu's own lists still refresh.
-          sudo apt-get update || echo "::warning::apt-get update failed for some repositories"
-          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng xvfb
-          ffmpeg -version | head -1
-          espeak-ng --version
-
-      - name: Cache des modèles (Whisper, wav2vec2) et des analyses
-        uses: actions/cache@v4
+  rest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
         with:
-          path: |
-            ~/.cache/cutkiller
-          key: models-${{ hashFiles('workers/cutkiller_workers/transcribe.py', 'workers/cutkiller_workers/align.py', 'workers/cutkiller_workers/subjects.py') }}
-          restore-keys: models-
+          python: "true"
+      # Everything but the renderer, so that a new package is tested without being listed here.
+      - name: Tests of every other package (unitaires + intégration FFmpeg + bout en bout)
+        run: xvfb-run -a pnpm test --exclude 'packages/render/**'
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      - uses: astral-sh/setup-uv@v6
-      - name: Workers Python (dont transcription réelle, modèles en cache)
-        working-directory: workers
-        run: |
-          uv sync --locked
-          uv run ruff check .
-          uv run ruff format --check .
-          (cd .. && pnpm fixtures)
-          uv run pytest -q
-
-      - name: Dependency audit (shipped packages)
-        run: |
-          pnpm audit --prod --audit-level moderate
-          cd workers && uv export --no-dev --no-hashes --format requirements-txt > /tmp/req.txt
-          uvx pip-audit --no-deps --disable-pip -r /tmp/req.txt
+          python: "true"
 
       - name: Lint
         run: pnpm check
@@ -65,8 +51,18 @@ jobs:
       - name: Référence des règles à jour (docs/rules.md)
         run: pnpm run docs:rules && git diff --exit-code docs/rules.md
 
-      - name: Tests (unitaires + intégration FFmpeg + bout en bout)
-        run: xvfb-run -a pnpm test  # écran virtuel : transitions GL (headless-gl)
+      - name: Workers Python (dont transcription réelle, modèles en cache)
+        working-directory: workers
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest -q
+
+      - name: Dependency audit (shipped packages)
+        run: |
+          pnpm audit --prod --audit-level moderate
+          cd workers && uv export --no-dev --no-hashes --format requirements-txt > /tmp/req.txt
+          uvx pip-audit --no-deps --disable-pip -r /tmp/req.txt
 
       - name: Démo bout en bout + quality-check
         run: |
@@ -82,3 +78,13 @@ jobs:
             out/demo/edit.edl.json
             out/demo/final.mp4
           if-no-files-found: ignore
+
+  # Green only if the three are.
+  test:
+    needs: [render, rest, python]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "render: ${{ needs.render.result }}, rest: ${{ needs.rest.result }}, python: ${{ needs.python.result }}"
+          ${{ needs.render.result == 'success' && needs.rest.result == 'success' && needs.python.result == 'success' }}

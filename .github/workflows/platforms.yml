@@ -33,6 +33,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: astral-sh/setup-uv@v6
+        with:
+          # By default it looks through all of node_modules for lock files: 2 minutes.
+          cache-dependency-glob: workers/uv.lock
       - name: Python workers
         working-directory: workers
         run: uv sync --locked
